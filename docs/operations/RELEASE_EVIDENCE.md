@@ -772,3 +772,10 @@ Counts below belong to their recorded release and test scope. Full details, fail
 - [Consolidated 2026 evidence](../archive/RELEASE_EVIDENCE_2026.md).
 - [November release details](../archive/RELEASE_EVIDENCE_2026_11.md).
 - [Preserved published variants](../archive/PUBLISHED_DOC_VARIANTS_2026.md).
+
+## Targeted candidate E2E and full-suite environment — 28 November 2026
+
+- On the current `codex/motion-system` worktree, `npm run verify:build` passed (TypeScript and Vite production build). With a test-only Supabase publishable key, the real project's allowed origin, and Playwright interception of every `/auth/v1/*` request, the focused About/Figma, TMDB discovery/import fixture, and motion suites passed **9/9**. This confirms local candidate behavior only; the Auth fixture did not contact hosted Supabase or write user data.
+- The repository-wide frontend E2E command enumerates **885 tests**, including API mutation and integration scenarios that require a Spring API on `127.0.0.1:8081` plus isolated disposable test data. This environment has no local API or database, so the broad run was stopped after its first 20 cases and is not a full-suite result. No production endpoint or account was used for writes.
+- The `static app sends baseline browser security headers` assertion expects hosting headers, while the Vite development server does not emulate a deployed host. This local-dev assertion is not evidence that GitHub Pages has the headers; production GitHub Pages still lacks them as recorded in the host acceptance above.
+- GitHub Actions check-runs for candidate `e870c747de8581a4ba18f8f39c8e74d029a100f0` were rechecked: `verify`, isolated Supabase migration replay, and Cloudflare Pages all succeeded; Supabase Preview was skipped because repository Supabase branches are disabled. PR #48 remains open as draft. No production deployment, Supabase setting, or hosted data changed.
