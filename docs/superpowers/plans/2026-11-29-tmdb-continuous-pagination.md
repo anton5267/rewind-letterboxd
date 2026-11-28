@@ -71,5 +71,5 @@
 
 - [x] Run the focused Deno tests (**96 passed**) and `scripts/verify-supabase-review-rls.ps1` against disposable PostgreSQL/Auth/TMDB mocks; transactional import, privacy flows, migrations and cleanup passed.
 - [x] Run `frontend/npm run verify:build` and focused TMDB/Films Playwright (**1 passed**) including the page 1,250 UI bound.
-- [ ] Run `git diff --check`, inspect the full diff, document exact results/limits, commit only intended paths, and push `codex/motion-system`.
-- [ ] Confirm GitHub `verify`, isolated Supabase migration replay, and Cloudflare Pages checks pass. Do not deploy production or mutate hosted Supabase.
+- [x] Ran `git diff --check`, reviewed the implementation/test/docs diff, committed only task files, and pushed `codex/motion-system` as PR #48.
+- [x] GitHub `verify`, isolated Supabase migration replay, and Cloudflare Pages preview succeeded. Supabase Preview was skipped because no Supabase branch database exists. A focused Playwright run passed against Cloudflare preview with API calls intercepted; live CORS/API acceptance remains open. No production deployment or hosted Supabase mutation.
