@@ -1,6 +1,13 @@
 # REWIND — release evidence
 
-Reviewed 28 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
+Reviewed 29 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
+
+## TMDB continuous 8-card pagination candidate — 29 November 2026
+
+- Fixed public TMDB title search and discovery so REWIND pages of eight map continuously across TMDB pages of twenty. App page 2 now returns provider results 9–16; app page 3 joins results 17–24 across provider pages 1 and 2. Filters, locale, adult exclusion, and unique film IDs remain intact.
+- The public route and Films UI now accept pages through 1,250, derived from TMDB's documented 500-provider-page cap. `totalResults` and `totalPages` describe only the first 10,000 results reachable through that cap; when TMDB reports more, the UI does not claim it can page through the inaccessible remainder. Search/discovery stays server-side, and selected imports still add only the film a signed-in user chooses to their Watchlist.
+- TDD evidence: five new Edge assertions failed against the old implementation for the exact skipped-window and page-limit defects. After the fix, the focused Deno suites passed **96/96**; a Playwright navigation test passed **1/1** through page 1,250; `npm run verify:build` passed; and `scripts/verify-supabase-review-rls.ps1` passed its disposable PostgreSQL 17/Auth/TMDB-mock migration, privacy, import/idempotency, and cleanup flows.
+- Candidate only. It has not been pushed/checked by GitHub CI yet. No live TMDB import, hosted Supabase mutation, production deployment, or bulk Watchlist import occurred.
 
 ## Local Supabase Auth confirmation and recovery — 28 November 2026
 

@@ -1,0 +1,35 @@
+import { expect, test } from "@playwright/test";
+
+test("TMDB discovery keeps REWIND page numbers shareable through the 1,250-page limit", async ({ page }) => {
+  const requestedPages: number[] = [];
+  await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
+  await page.route("**/api/auth/csrf", route => route.fulfill({ json: { token: "tmdb-page-window" } }));
+  await page.route("**/api/auth/refresh", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
+  await page.route("**/api/*/unread-count", route => route.fulfill({ json: { count: 0 } }));
+  await page.route("**/api/genres", route => route.fulfill({ json: [] }));
+  await page.route("**/api/movies/search**", route => route.fulfill({ json: { content: [], number: 0, size: 36, totalPages: 0, totalElements: 0 } }));
+  await page.route("**/api/reviews/recent**", route => route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0 } }));
+  await page.route("**/api/reviews/popular**", route => route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0 } }));
+  await page.route("**/api/lists/public/team**", route => route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0 } }));
+  await page.route("**/api/tmdb/movies/discover**", route => {
+    const requested = Number(new URL(route.request().url()).searchParams.get("page"));
+    requestedPages.push(requested);
+    return route.fulfill({ json: {
+      content: [{ tmdbId: 101, title: `TMDB page ${requested}`, releaseDate: "2025-01-01", posterUrl: null, overview: "Fixture" }],
+      page: requested,
+      totalPages: 1250,
+      totalResults: 10000,
+    } });
+  });
+
+  await page.goto("/en/films?tmdbPage=3");
+  await expect(page.getByRole("heading", { name: "TMDB page 3" })).toBeVisible();
+  await page.locator("#tmdb-discovery-panel nav button").filter({ hasText: "Next" }).click();
+  await expect(page).toHaveURL(/tmdbPage=4/);
+  await expect(page.getByRole("heading", { name: "TMDB page 4" })).toBeVisible();
+
+  await page.goto("/en/films?tmdbPage=1250");
+  await expect(page.getByRole("heading", { name: "TMDB page 1250" })).toBeVisible();
+  await expect(page.locator("#tmdb-discovery-panel nav button").filter({ hasText: "Next" })).toBeDisabled();
+  expect(requestedPages).toContain(1250);
+});
