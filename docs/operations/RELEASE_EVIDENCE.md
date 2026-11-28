@@ -798,6 +798,8 @@ Counts below belong to their recorded release and test scope. Full details, fail
 
 Mobile follow-up, 29 Nov: focused desktop/mobile test passed. Figma viewport `731:1085` is 393×1601 but clips scrolling content; comparing full document height was invalid and was removed. Local hero (499.28px), first heading (y542.28), and first grid (y581.88) match the source within 1px; overflow is zero. The app hides expansion controls when all loaded films fit (11 director, 12 writer), while Figma shows them unconditionally; consequently the writer heading is y1000.88 locally vs y1058 in Figma. This known 57px mobile visual difference remains open; the conditional control behavior was kept meaningful. Screenshot: `artifacts/visual-audit-20261125/people/james-cameron-uk-mobile-393.png`.
 
+Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104` (Writer) have `ON_PRESS → CHANGE_TO` the button's component state `664:1256`; neither has a destination frame or route. The READY screenshot still shows both controls, but it supplies no action beyond the button state. Current API filmography contains 11 directed and 12 written films, which already fit in the app's first 12-card view; rendering a “show all” control would be a no-op. The 57px spacing difference is therefore still a visual mismatch, but the current app avoids a misleading dead-end control until there is a defined product action.
+
 ## PR #48 Cloudflare branch-preview accessibility acceptance — 29 November 2026
 
 - GitHub check `Cloudflare Pages` deployed commit `be2ea9b340fd65117a384ea1c69973be5c07a695` to [the `codex-motion-system` branch preview](https://codex-motion-system.rewind-site-preview.pages.dev/).
