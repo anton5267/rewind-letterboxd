@@ -9,6 +9,7 @@
 .directorPage .hero { background: linear-gradient(180deg, transparent 40%, #000 95%), url("/images/search-hero-desktop.png") center top / max(100%, 1612px) 907px no-repeat, #000; }
 .heroIdentity { display: flex; width: min(720px, 100%); margin-inline: auto; align-items: center; flex-direction: column; gap: 12px; text-align: center; }
 .avatar, .avatarFallback { display: block; flex: 0 0 auto; width: 265px; height: 265px; box-sizing: border-box; border: 0; border-radius: 50%; object-fit: cover; background: #303030; }
+.directorPage .avatar { object-position: center 25%; }
 .avatarFallback { display: grid; place-items: center; color: #ddd; font-size: 58px; font-weight: 700; }
 .heroCopy { display: flex; min-width: 0; max-width: 100%; align-items: center; flex-direction: column; overflow-wrap: anywhere; }
 .heroCopy h1 { order: 1; max-width: 100%; margin: 0; font-size: 58px; line-height: 1.12; }

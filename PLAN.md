@@ -74,6 +74,10 @@ Spring Boot/MySQL/Redis/Mailpit мають окремий локальний ж�
 
 ## Наступна робота
 
+28.11.2026 James Cameron READY `547:904`: localized Figma portrait and 15 unique posters in test-only fixtures; portrait crop aligned; person E2E 16/16 and `npm run verify:build` pass. This closes local source artwork validation only; runtime stays dynamic, production artwork was not changed or independently accepted. [Handoff](docs/frontend/FIGMA_HANDOFF.md#james-cameron-director-profile--exact-source-artwork-fixtures--28-november-2026) · [Evidence](docs/operations/RELEASE_EVIDENCE.md#james-cameron-ready-source-artwork-fixtures--28-november-2026).
+
+29.11.2026 James Cameron mobile `731:1085`: exact hero/first-section geometry and poster crop now verified locally with Figma artwork; the source frame is clipped to a 1601px viewport. Remaining visual difference is a 57px writer-section offset because Figma shows expansion controls at 11/12 cards while the product hides controls without extra films. Keep this visible in the parity matrix; do not add a dead-end control. [Handoff](docs/frontend/FIGMA_HANDOFF.md#james-cameron-director-profile--mobile-viewport-geometry--29-november-2026).
+
 28.11.2026 Admin Edit List READY frame `1344:6018`: локально вирівняно hero, dynamic avatar, 12-пунктову навігацію та editor anchors; focused Playwright workflow 1/1 і `npm run verify:build` успішні. Commit `fa2a5a1` у PR #48; GitHub CI `46197589643` і isolated Supabase migration replay успішні. Production не змінювався. [Деталі](docs/frontend/FIGMA_HANDOFF.md#admin-edit-list--centered-identity-and-full-navigation-dock--28-november-2026), [план](docs/superpowers/plans/2026-11-28-admin-list-detail-hero.md), [докази](docs/operations/RELEASE_EVIDENCE.md#admin-edit-list-centered-identity-and-full-navigation-dock--28-november-2026).
 
 28.11.2026 frontend dependency security: повний `npm audit` і `npm audit --omit=dev` (low threshold) завершились із 0 findings; lockfile не змінився. Доказ стосується лише npm frontend tree, не Deno Edge/Spring/MySQL. [Деталі](docs/operations/RELEASE_EVIDENCE.md#frontend-dependency-audit--28-november-2026).
