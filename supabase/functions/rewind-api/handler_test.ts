@@ -63,11 +63,32 @@ Deno.test("public TMDB discovery validates filters, returns cached-public data, 
     || imports !== 0) {
     throw new Error(`Public TMDB discovery contract failed: ${JSON.stringify({ status: response.status, body, cache: response.headers.get("Cache-Control"), calls: discoveryCalls, imports })}`);
   }
-  for (const query of ["page=0", "page=501", "genreId=-1", "year=1800", "minRating=10.1", "language=fr"]) {
+  for (const query of ["page=0", "page=1251", "genreId=-1", "year=1800", "minRating=10.1", "language=fr"]) {
     const invalid = await handler(new Request(`https://project.supabase.co/api/tmdb/movies/discover?${query}`));
     if (invalid.status !== 400) throw new Error(`Invalid discovery filter ${query} returned ${invalid.status}`);
   }
   if (discoveryCalls.length !== 1 || imports !== 0) throw new Error("Invalid or read-only discovery called a provider import");
+});
+
+Deno.test("public TMDB routes accept app page 1250 and forward it unchanged", async () => {
+  const calls: unknown[] = [];
+  const handler = handlerWith({
+    searchTmdbCatalog: async (_query, _year, page, language) => {
+      calls.push(["search", page, language]);
+      return { content: [], page, totalPages: 1250, totalResults: 10000 };
+    },
+    discoverTmdbCatalog: async (input) => {
+      calls.push(["discover", input.page, input.language]);
+      return { content: [], page: input.page, totalPages: 1250, totalResults: 10000 };
+    },
+  });
+
+  const search = await handler(new Request("https://project.supabase.co/api/tmdb/movies/search?q=Movie&page=1250&language=en"));
+  const discovery = await handler(new Request("https://project.supabase.co/api/tmdb/movies/discover?page=1250&language=uk"));
+  if (search.status !== 200 || discovery.status !== 200
+    || JSON.stringify(calls) !== JSON.stringify([["search", 1250, "en"], ["discover", 1250, "uk"]])) {
+    throw new Error(`TMDB app page upper bound was not forwarded: ${JSON.stringify({ search: search.status, discovery: discovery.status, calls })}`);
+  }
 });
 
 function authHandler(overrides: Partial<RewindApiRepository> = {}, valid = true, confirmed = true, authOverrides: Partial<RewindAuthVerifier> = {}) {
