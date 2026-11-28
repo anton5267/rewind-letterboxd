@@ -763,6 +763,10 @@ Counts below belong to their recorded release and test scope. Full details, fail
 - The live signup-confirmation body routes signup tokens to the GitHub Pages `email-action` fragment handler with `token_hash`, matching the repository's `supabase/templates/confirmation.html`. The production Site URL matches this link base. The URL/subject are aligned; live link consumption remains unverified.
 - Real hosted confirmation/recovery/email-change acceptance remains open and requires a controlled QA inbox. Consider a transactional SMTP provider if the owner needs stronger deliverability at public scale. Supabase's current [custom SMTP guidance](https://supabase.com/docs/guides/auth/auth-smtp) says the built-in mail service is best-effort and recommends custom SMTP for production; the project already has custom SMTP, but its dashboard warning still applies to the configured Gmail service.
 
+## Frontend dependency audit — 28 November 2026
+
+- Ran `npm audit --omit=dev --audit-level=low` and full `npm audit --audit-level=low` from `frontend/` against the checked-in lockfile. Both reported **0 vulnerabilities**; the commands made no dependency or lockfile changes. This covers the npm frontend dependency tree, not Supabase/Deno imports or the separate Spring/MySQL application.
+
 ## History
 
 - [Consolidated 2026 evidence](../archive/RELEASE_EVIDENCE_2026.md).
