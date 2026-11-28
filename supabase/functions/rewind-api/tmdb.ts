@@ -24,6 +24,10 @@ export class TmdbError extends Error {
 
 const API_URL = "https://api.themoviedb.org/3";
 const IMAGE_URL = "https://image.tmdb.org/t/p/";
+const TMDB_PROVIDER_PAGE_SIZE = 20;
+const REWIND_CATALOG_PAGE_SIZE = 8;
+const TMDB_MAX_PROVIDER_PAGE = 500;
+const REWIND_MAX_CATALOG_PAGE = TMDB_MAX_PROVIDER_PAGE * TMDB_PROVIDER_PAGE_SIZE / REWIND_CATALOG_PAGE_SIZE;
 const text = (v: unknown): string | null => typeof v === "string" ? v : null;
 const number = (v: unknown): number | null => typeof v === "number" && Number.isFinite(v) ? v : null;
 const records = (v: unknown): Record<string, unknown>[] => Array.isArray(v)
@@ -127,22 +131,23 @@ export async function searchTmdbMoviePage(
 ): Promise<TmdbMovieCandidatePage> {
   const normalized = query.trim();
   if (normalized.length < 2 || normalized.length > 120) throw new TmdbError(400, "Invalid movie search");
-  if (!Number.isInteger(page) || page < 1 || page > 500) throw new TmdbError(400, "Invalid movie search page");
+  if (!Number.isInteger(page) || page < 1 || page > REWIND_MAX_CATALOG_PAGE) throw new TmdbError(400, "Invalid movie search page");
   if (!apiKey?.trim()) throw new TmdbError(503, "TMDB integration is disabled");
-  const params: Record<string, string> = { language: language === "uk" ? "uk-UA" : "en-US", query: normalized, include_adult: "false", page: String(page) };
+  const params: Record<string, string> = { language: language === "uk" ? "uk-UA" : "en-US", query: normalized, include_adult: "false" };
   if (year !== null) params.primary_release_year = String(year);
-  const body = await apiGet("/search/movie", params, apiKey, fetcher, baseUrl);
-  if (!Array.isArray(body.results)) throw new TmdbError(502, "TMDB returned invalid search results");
-  const content = records(body.results).flatMap((entry) => {
+  const result = await fetchTmdbCandidateWindow("/search/movie", params, page, apiKey, fetcher, baseUrl);
+  const seen = new Set<number>();
+  const content = result.entries.flatMap((entry) => {
     const tmdbId = number(entry.id), title = text(entry.title)?.trim();
-    if (!tmdbId || !title) return [];
+    if (!tmdbId || !title || seen.has(tmdbId)) return [];
+    seen.add(tmdbId);
     return [{ tmdbId, title, releaseDate: text(entry.release_date), overview: text(entry.overview), posterUrl: image(entry.poster_path, "w185") }];
-  }).slice(0, 8);
+  }).slice(0, REWIND_CATALOG_PAGE_SIZE);
   return {
     content,
     page,
-    totalPages: Math.max(1, Math.min(number(body.total_pages) ?? page, 500)),
-    totalResults: Math.max(0, number(body.total_results) ?? content.length),
+    totalPages: result.totalPages,
+    totalResults: result.totalResults,
   };
 }
 export async function searchTmdbMovies(query: string, year: number | null, apiKey: string | undefined, fetcher: typeof fetch = fetch, baseUrl = API_URL): Promise<TmdbMovieCandidate[]> {
@@ -155,7 +160,7 @@ export async function discoverTmdbMoviePage(
   fetcher: typeof fetch = fetch,
   baseUrl = API_URL,
 ): Promise<TmdbMovieCandidatePage> {
-  const validPage = Number.isInteger(input.page) && input.page >= 1 && input.page <= 500;
+  const validPage = Number.isInteger(input.page) && input.page >= 1 && input.page <= REWIND_MAX_CATALOG_PAGE;
   const validYear = input.year === null || (Number.isInteger(input.year) && input.year >= 1888 && input.year <= 2100);
   const validGenre = input.genreId === null || (Number.isSafeInteger(input.genreId) && input.genreId > 0);
   const validRating = input.minRating === null || (Number.isFinite(input.minRating) && input.minRating >= 0 && input.minRating <= 10);
@@ -165,17 +170,15 @@ export async function discoverTmdbMoviePage(
   if (!apiKey?.trim()) throw new TmdbError(503, "TMDB integration is disabled");
   const params: Record<string, string> = {
     language: input.language === "uk" ? "uk-UA" : "en-US",
-    page: String(input.page),
     sort_by: "popularity.desc",
     include_adult: "false",
   };
   if (input.year !== null) params.primary_release_year = String(input.year);
   if (input.genreId !== null) params.with_genres = String(input.genreId);
   if (input.minRating !== null) params["vote_average.gte"] = String(input.minRating);
-  const body = await apiGet("/discover/movie", params, apiKey, fetcher, baseUrl);
-  if (!Array.isArray(body.results)) throw new TmdbError(502, "TMDB returned invalid discovery results");
+  const result = await fetchTmdbCandidateWindow("/discover/movie", params, input.page, apiKey, fetcher, baseUrl);
   const seen = new Set<number>();
-  const content = records(body.results).flatMap((entry) => {
+  const content = result.entries.flatMap((entry) => {
     const tmdbId = number(entry.id), title = text(entry.title)?.trim();
     if (!tmdbId || !Number.isSafeInteger(tmdbId) || tmdbId < 1 || !title || seen.has(tmdbId)) return [];
     seen.add(tmdbId);
@@ -183,12 +186,44 @@ export async function discoverTmdbMoviePage(
       tmdbId, title, releaseDate: text(entry.release_date), overview: text(entry.overview),
       posterUrl: image(entry.poster_path, "w185"), voteAverage: number(entry.vote_average),
     }];
-  }).slice(0, 8);
+  }).slice(0, REWIND_CATALOG_PAGE_SIZE);
   return {
     content,
     page: input.page,
-    totalPages: Math.max(1, Math.min(number(body.total_pages) ?? input.page, 500)),
-    totalResults: Math.max(0, number(body.total_results) ?? content.length),
+    totalPages: result.totalPages,
+    totalResults: result.totalResults,
+  };
+}
+
+async function fetchTmdbCandidateWindow(
+  path: string,
+  baseParams: Record<string, string>,
+  appPage: number,
+  apiKey: string,
+  fetcher: typeof fetch,
+  baseUrl: string,
+): Promise<{ entries: Record<string, unknown>[]; totalPages: number; totalResults: number }> {
+  const start = (appPage - 1) * REWIND_CATALOG_PAGE_SIZE;
+  const providerPage = Math.floor(start / TMDB_PROVIDER_PAGE_SIZE) + 1;
+  const providerOffset = start % TMDB_PROVIDER_PAGE_SIZE;
+  const params = (page: number) => ({ ...baseParams, page: String(page) });
+  const first = await apiGet(path, params(providerPage), apiKey, fetcher, baseUrl);
+  if (!Array.isArray(first.results)) throw new TmdbError(502, "TMDB returned invalid movie results");
+  const providerPages = Math.max(1, Math.min(number(first.total_pages) ?? providerPage, TMDB_MAX_PROVIDER_PAGE));
+  const entries = records(first.results).slice(providerOffset, providerOffset + REWIND_CATALOG_PAGE_SIZE);
+  if (records(first.results).length === TMDB_PROVIDER_PAGE_SIZE && entries.length < REWIND_CATALOG_PAGE_SIZE && providerOffset + REWIND_CATALOG_PAGE_SIZE > records(first.results).length
+    && providerPage < providerPages) {
+    const next = await apiGet(path, params(providerPage + 1), apiKey, fetcher, baseUrl);
+    if (!Array.isArray(next.results)) throw new TmdbError(502, "TMDB returned invalid movie results");
+    const needed = REWIND_CATALOG_PAGE_SIZE - entries.length;
+    entries.push(...records(next.results).slice(0, needed));
+  }
+  const providerResults = Math.max(0, number(first.total_results) ?? providerPages * TMDB_PROVIDER_PAGE_SIZE);
+  const reachableResults = Math.min(providerResults, providerPages * TMDB_PROVIDER_PAGE_SIZE);
+  return {
+    entries,
+    totalPages: Math.max(1, Math.min(Math.ceil(reachableResults / REWIND_CATALOG_PAGE_SIZE), REWIND_MAX_CATALOG_PAGE)),
+    totalResults: reachableResults,
   };
 }
 

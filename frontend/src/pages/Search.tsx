@@ -227,7 +227,7 @@ export default function Search() {
       const parsed = Number(value);
       return Number.isSafeInteger(parsed) && parsed > 0 && parsed <= max ? parsed : undefined;
     };
-    const page = parsePositive(params.get("tmdbPage"), 500) ?? 1;
+    const page = parsePositive(params.get("tmdbPage"), 1250) ?? 1;
     const genreId = parsePositive(params.get("tmdbGenreId"), 2_147_483_647);
     const rawYear = parsePositive(params.get("tmdbYear"), 2100);
     const year = rawYear !== undefined && rawYear >= 1888 ? rawYear : undefined;
@@ -278,7 +278,7 @@ export default function Search() {
 
   const loadTmdbPage = (page: number) => {
     const q = searchParams.get("q")?.trim() ?? "";
-    if (q.length < 2 || page < 1 || page > 500) return;
+    if (q.length < 2 || page < 1 || page > 1250) return;
     setTmdbLoading(true); setTmdbError(false); setTmdbImportError(false);
     searchTmdbMovies(q, searchParams.get("year") || undefined, page, lang)
       .then(({ data }) => { setTmdbResults(data.content); setTmdbTotalPages(data.totalPages); setTmdbPage(data.page); })

@@ -19,7 +19,7 @@ export async function handleTmdbCatalogRoutes(context: HttpRouteContext): Promis
     const rawPage = query.has("page") ? optionalPositiveInteger(query.get("page")) : 1;
     const language = query.get("language") ?? "en";
     if (q.length < 2 || q.length > 120 || (query.has("year") && (year === null || year < 1888 || year > 2100))
-      || rawPage === null || rawPage > 500 || (language !== "uk" && language !== "en")) {
+      || rawPage === null || rawPage > 1250 || (language !== "uk" && language !== "en")) {
       return json({ message: "Invalid TMDB search parameters" }, 400, corsHeaders);
     }
     try {
@@ -43,7 +43,7 @@ export async function handleTmdbCatalogRoutes(context: HttpRouteContext): Promis
     const rawRating = query.get("minRating");
     const minRating = rawRating === null ? null : /^(?:0|[1-9]|10)(?:\.\d)?$/.test(rawRating) ? Number(rawRating) : null;
     const language = query.get("language") ?? "en";
-    if (rawPage === null || rawPage > 500
+    if (rawPage === null || rawPage > 1250
       || (query.has("year") && (year === null || year < 1888 || year > 2100))
       || (query.has("genreId") && genreId === null)
       || (query.has("minRating") && (minRating === null || minRating > 10))
