@@ -65,6 +65,25 @@ test("Admin list editor matches Figma and supports the reported-list workflow", 
   await page.goto("/en/admin?view=list-detail&listId=960023");
   const regularEditor = page.getByRole("region", { name: "Edit List" });
   await expect(regularEditor).toBeVisible();
+  const heroAvatar = await page.locator("main > header [class*='avatar']").boundingBox();
+  expect(heroAvatar?.x).toBeCloseTo(584, 0);
+  expect(heroAvatar?.y).toBeCloseTo(292, 0);
+  expect(heroAvatar?.width).toBeCloseTo(272, 0);
+  expect(heroAvatar?.height).toBeCloseTo(277, 0);
+  const adminDock = page.locator("main > header nav");
+  const dockBox = await adminDock.boundingBox();
+  expect(dockBox?.x).toBeCloseTo(354, 0);
+  expect(dockBox?.y).toBeCloseTo(772, 0);
+  expect(dockBox?.width).toBeCloseTo(746, 0);
+  expect(dockBox?.height).toBeCloseTo(96, 0);
+  const dockLinks = await adminDock.getByRole("link").all();
+  expect(dockLinks).toHaveLength(12);
+  for (const link of dockLinks) {
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("aria-label", /.+/);
+  }
+  const editorHeading = await page.getByRole("heading", { name: "Edit List" }).boundingBox();
+  expect(editorHeading?.y).toBeCloseTo(1074, 0);
   await expect(regularEditor.getByRole("heading", { name: "Author of the List" })).toBeVisible();
   await expect(regularEditor.getByRole("heading", { name: "Year" })).toBeVisible();
   await expect(regularEditor.getByRole("heading", { name: "Status" })).toBeVisible();

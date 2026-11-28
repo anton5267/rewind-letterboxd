@@ -74,6 +74,8 @@ Spring Boot/MySQL/Redis/Mailpit мають окремий локальний ж�
 
 ## Наступна робота
 
+28.11.2026 Admin Edit List READY frame `1344:6018`: локально вирівняно hero, dynamic avatar, 12-пунктову навігацію та editor anchors; focused Playwright workflow 1/1 і `npm run verify:build` успішні. Зміни підготовлені в поточній PR-гілці, але ще не commit/push; production не змінювався. [Деталі](docs/frontend/FIGMA_HANDOFF.md#admin-edit-list--centered-identity-and-full-navigation-dock--28-november-2026), [план](docs/superpowers/plans/2026-11-28-admin-list-detail-hero.md), [докази](docs/operations/RELEASE_EVIDENCE.md#admin-edit-list-centered-identity-and-full-navigation-dock--28-november-2026).
+
 28.11.2026 frontend dependency security: повний `npm audit` і `npm audit --omit=dev` (low threshold) завершились із 0 findings; lockfile не змінився. Доказ стосується лише npm frontend tree, не Deno Edge/Spring/MySQL. [Деталі](docs/operations/RELEASE_EVIDENCE.md#frontend-dependency-audit--28-november-2026).
 
 28.11.2026 read-only Supabase Auth review: GitHub Pages Site URL і його UK/EN login/reset callbacks налаштовані; signup/email provider активні, підтвердження пошти обов’язкове. Custom SMTP уже ввімкнений через Gmail, але Supabase попереджає про слабшу transactional deliverability; реальні signup/recovery/change-email callbacks не перевірені й поштовий лист не надсилався. Не змінювати allowlist або SMTP без QA-контексту; повний доказ потребує контрольованої тестової поштової скриньки та реальної доставки. [Деталі](docs/operations/RELEASE_EVIDENCE.md#production-supabase-auth-url-and-smtp-configuration-review--28-november-2026).
