@@ -196,15 +196,22 @@ test("announcement cancellation sends nothing and a failed delivery retries once
   await form.getByRole("button", { name: "Перевірити й надіслати" }).click();
   await expect(form.getByRole("alert")).toHaveText("Не вдалося надіслати оголошення. Спробуй ще раз.");
   expect(sendCount).toBe(1);
-  await form.getByRole("button", { name: "Перевірити й надіслати" }).click();
+  await form.getByRole("button", { name: "Скасувати" }).click();
+  await page.getByRole("button", { name: "Повідомити про оновлення" }).click();
+  const reopenedForm = page.locator("form").filter({ has: page.getByLabel("Тип оголошення") });
+  await reopenedForm.getByLabel("Заголовок · Українською").fill("Оновлення");
+  await reopenedForm.getByLabel("Текст повідомлення · Українською").fill("Додали нові можливості.");
+  await reopenedForm.getByLabel("Заголовок · In English").fill("Updates");
+  await reopenedForm.getByLabel("Текст повідомлення · In English").fill("New features are ready.");
+  await reopenedForm.getByRole("button", { name: "Перевірити й надіслати" }).click();
   await expect.poll(() => sendCount).toBe(2);
-  await expect(form).toHaveAttribute("aria-busy", "true");
-  const submit = form.getByRole("button", { name: "Надсилаю…" });
+  await expect(reopenedForm).toHaveAttribute("aria-busy", "true");
+  const submit = reopenedForm.getByRole("button", { name: "Надсилаю…" });
   await expect(submit).toBeDisabled();
-  await form.evaluate(element => element.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await reopenedForm.evaluate(element => element.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await expect.poll(() => sendCount).toBe(2);
   expect(idempotencyKeys[0]).toEqual(idempotencyKeys[1]);
 
   releaseRetry?.();
-  await expect(form.getByRole("status")).toHaveText("Надіслано користувачам: 2.");
+  await expect(reopenedForm.getByRole("status")).toHaveText("Надіслано користувачам: 2.");
 });

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAdminActivityOverview, getAdminNotifications, type AdminActivityOverview, type AdminNotification } from "../api/admin.api";
 import AdminLoading from "./AdminLoading";
-import AdminAnnouncementComposer from "./AdminAnnouncementComposer";
+import AdminAnnouncementComposer, { type PendingAnnouncementRequest } from "./AdminAnnouncementComposer";
 import RetryNotice from "./RetryNotice";
 import { formatDateTime, localizeNotificationType, useLocale } from "../i18n";
 import { getUserName } from "../utils/userIdentity";
@@ -22,6 +22,7 @@ export default function AdminActivity() {
   const [attempt, setAttempt] = useState(0);
   const [announcementKind, setAnnouncementKind] = useState<AnnouncementKind | null>(null);
   const announcementTrigger = useRef<HTMLButtonElement | null>(null);
+  const pendingAnnouncementRequest = useRef<PendingAnnouncementRequest | null>(null);
 
   const openAnnouncement = (kind: AnnouncementKind, trigger: HTMLButtonElement) => {
     announcementTrigger.current = trigger;
@@ -109,6 +110,7 @@ export default function AdminActivity() {
           key={announcementKind}
           initialKind={announcementKind}
           onClose={closeAnnouncement}
+          pendingRequest={pendingAnnouncementRequest}
         />}
       </div>
     </section>

@@ -99,8 +99,8 @@
 .announcementForm textarea,
 .announcementForm select { width: 100%; padding: 10px 12px; border: 1px solid var(--rewind-line); border-radius: 12px; color: #fff; background: rgba(255,255,255,.06); font: inherit; box-sizing: border-box; }
 .announcementForm textarea { resize: vertical; }
-.announcementForm button { justify-self: start; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 999px; color: #151515; background: var(--rewind-gold); font: inherit; font-weight: 700; cursor: pointer; }
-.announcementForm button:disabled { opacity: .55; cursor: not-allowed; }
+.announcementForm button[type="submit"] { justify-self: start; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 999px; color: #151515; background: var(--rewind-gold); font: inherit; font-weight: 700; cursor: pointer; }
+.announcementForm button[type="submit"]:disabled { opacity: .55; cursor: not-allowed; }
 
 .metricsPanel {
   display: grid;

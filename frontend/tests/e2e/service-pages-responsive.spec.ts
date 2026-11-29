@@ -348,7 +348,9 @@ test("READY About Us desktop geometry matches its Figma editorial frame", async 
   for (const [index, y] of [763, 962, 1183, 1382, 1598, 1797, 1996, 2195].entries()) expect(Math.abs((bodies[index]?.y ?? 0) - y)).toBeLessThan(2);
   const credits = page.locator("main > article > section[class*='credits']");
   await expect(credits.getByRole("heading", { name: "Film data and images" })).toBeVisible();
-  await expect(credits.getByRole("img", { name: "The Movie Database (TMDB)" })).toBeVisible();
+  const tmdbLogo = credits.getByRole("img", { name: "The Movie Database (TMDB)" });
+  await expect(tmdbLogo).toBeVisible();
+  await expect.poll(() => tmdbLogo.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(credits).toContainText("This product uses the TMDB API but is not endorsed or certified by TMDB.");
   expect((await credits.boundingBox())?.y).toBeCloseTo(2337, 0);
   expect(Math.abs(((await page.locator("footer").boundingBox())?.y ?? 0) - 2648)).toBeLessThan(2);

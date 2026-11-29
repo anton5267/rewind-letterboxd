@@ -5,14 +5,17 @@ import styles from "./AdminActivity.module.css";
 
 type Kind = "FEATURES" | "UPDATES";
 type Draft = { titleUk: string; bodyUk: string; titleEn: string; bodyEn: string };
+export type PendingAnnouncementRequest = { fingerprint: string; key: string };
 const emptyDraft: Draft = { titleUk: "", bodyUk: "", titleEn: "", bodyEn: "" };
 
 export default function AdminAnnouncementComposer({
   initialKind,
   onClose,
+  pendingRequest,
 }: {
   initialKind: Kind;
   onClose: () => void;
+  pendingRequest: React.MutableRefObject<PendingAnnouncementRequest | null>;
 }) {
   const { lang, t } = useLocale();
   const en = lang === "en";
@@ -22,7 +25,6 @@ export default function AdminAnnouncementComposer({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
-  const pendingRequest = useRef<{ fingerprint: string; key: string } | null>(null);
   const campaignSelect = useRef<HTMLSelectElement>(null);
 
   useEffect(() => {
