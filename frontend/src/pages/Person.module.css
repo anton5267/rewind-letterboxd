@@ -51,6 +51,7 @@
 @media (min-width: 1024px) and (max-width: 1199px) { .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px 24px; } }
 @media (max-width: 767px) {
   .page { padding-bottom: env(safe-area-inset-bottom); }
+  .compactFilmography { padding-bottom: 57px; }
   .page.statePage { padding: 120px 16px 64px; }
   .stateBack { display: block; position: absolute; z-index: 2; top: 50px; left: 16px; }
   .stateTitle { font-size: 28px; }

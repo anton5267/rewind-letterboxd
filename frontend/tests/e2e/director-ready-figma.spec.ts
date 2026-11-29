@@ -126,9 +126,7 @@ test("READY James Cameron director frame matches desktop Figma composition", asy
   expect(Math.abs(phoneGeometry.hero - 499)).toBeLessThanOrEqual(1);
   expect(Math.abs(phoneGeometry.directedHeading - 542)).toBeLessThanOrEqual(1);
   expect(Math.abs(phoneGeometry.directedGrid - 582)).toBeLessThanOrEqual(1);
-  // The source phone frame includes mobile “All films” controls for both sections.
-  // This fixture has 11 director and 12 writer credits, so the app correctly hides
-  // its expansion controls; that leaves the writer section 57px above the source.
-  expect(phoneGeometry.writtenHeading).toBeLessThan(1058);
+  await expect(page.getByRole("button", { name: "Показати всі фільми" })).toHaveCount(0);
+  expect(Math.abs(phoneGeometry.writtenHeading - 1058)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: resolve(process.cwd(), "../artifacts/visual-audit-20261125/people/james-cameron-uk-mobile-393.png"), fullPage: false });
 });

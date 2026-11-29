@@ -194,6 +194,7 @@ export default function Person() {
   const films = decade === ""
     ? person.films
     : person.films.filter(film => getFilmDecade(film.releaseDate) === Number(decade));
+  const compactDirectorFilmography = type === "director" && !loading && !error && films.length > 0 && films.length <= 12;
 
   return <main className={`${styles.page} ${type === "director" ? styles.directorPage : ""}`} aria-labelledby="person-title" aria-busy={loading || genresLoading} onKeyDown={event => { if (event.key === "Escape" && filtersOpen) { event.preventDefault(); setFiltersOpen(false); filterButton.current?.focus(); } }}>
     <section className={`${styles.hero} ${person.biography?.trim() ? styles.heroWithBiography : ""}`}>
@@ -214,7 +215,7 @@ export default function Person() {
       </div>
     </section>
 
-    <section className={styles.content} aria-labelledby="filmography-title" aria-busy={loading || genresLoading}>
+    <section className={`${styles.content} ${compactDirectorFilmography ? styles.compactFilmography : ""}`} aria-labelledby="filmography-title" aria-busy={loading || genresLoading}>
       {error && <RetryNotice className={styles.error} message={t("loadPersonError")} retryLabel={t("retry")} onRetry={retryPerson} />}
       {genreError && <RetryNotice className={styles.error} message={t("loadGenresError")} retryLabel={t("retry")} onRetry={retryGenres} />}
       <div className={styles.filmographyHeader}>
