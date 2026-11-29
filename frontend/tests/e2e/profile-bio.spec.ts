@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { appApiPath, installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 const userId = 981000;
 const originalBio = "A short original profile note.";
@@ -14,15 +15,19 @@ for (const { lang, label, saveLabel, successLabel } of [
   { lang: "uk", label: "Про себе", saveLabel: "Зберегти", successLabel: "Профіль оновлено." },
   { lang: "en", label: "About me", saveLabel: "Save", successLabel: "Profile updated." },
 ] as const) {
-  test(`profile bio can be edited and appears publicly in ${lang}`, async ({ page }, testInfo) => {
+  test(`profile bio can be edited and appears publicly in ${lang}`, async ({ context, page }, testInfo) => {
+    if (process.env.E2E_BASE_URL?.startsWith("https://")) {
+      await installHostedAuthFixture(context);
+      await seedHostedAuthSession(context);
+    }
     let bio: string | null = originalBio;
     let location: string | null = null;
     let pronoun: string | null = null;
     let patchBody: Record<string, unknown> | null = null;
 
-    await page.route(url => url.pathname.startsWith("/api/"), async route => {
+    await page.route(url => appApiPath(url.pathname) !== "", async route => {
       const request = route.request();
-      const pathname = new URL(request.url()).pathname;
+      const pathname = appApiPath(new URL(request.url()).pathname);
 
       if (pathname === "/api/users/me") {
         return route.fulfill({ json: { id: userId, username: "bio-reader", role: "USER" } });

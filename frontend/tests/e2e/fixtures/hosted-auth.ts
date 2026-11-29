@@ -1,5 +1,12 @@
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 
+export function appApiPath(pathname: string) {
+  if (pathname.startsWith("/api/")) return pathname;
+  const edgePrefix = "/functions/v1/rewind-api";
+  const edgeIndex = pathname.indexOf(`${edgePrefix}/api/`);
+  return edgeIndex < 0 ? "" : pathname.slice(edgeIndex + edgePrefix.length);
+}
+
 export async function seedHostedAuthSession(context: BrowserContext) {
   await context.addInitScript(() => {
     localStorage.setItem("sb-cuirmicbzspomijgkkwo-auth-token", JSON.stringify({
