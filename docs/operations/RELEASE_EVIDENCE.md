@@ -1147,3 +1147,10 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 
 - Re-ran `frontend/tests/e2e/accessibility.spec.ts` against `https://rewind-site-preview.pages.dev` after PR #63 merged. All **5/5** tests passed: 18 public UK/EN routes at 320, 768, and 1280px; named controls and horizontal-overflow checks; keyboard reachability; one main/header/footer and one h1 per route; image alternatives and valid links; five HTTP security headers; and WCAG 2 A/AA axe checks.
 - This is read-only public-site acceptance. It did not sign in, create accounts, send email, write production content, or exercise private routes. Real hosted email confirmation/recovery, two-account privacy scenarios, and authenticated admin acceptance remain open.
+
+
+## READY Dune public-review detail source/runtime recheck — 29 November 2026
+
+- Fresh Figma design context for `1480:6826` includes a screenshot with the complete backdrop and Dune poster (`1480:6832`), review copy, rating panel, liked-member rail and footer. This resolves the historical 26 November observation of a blank poster area in the Figma canvas; the artwork in the current source is visible.
+- A visual check of the full-page local fixture capture and `frontend/tests/e2e/review-dune-details-figma.spec.ts` confirmed source geometry on desktop and phone (**2/2 passed**): desktop poster 275×411 at (120,538), review at (450,794), rating panel 251×170 at (1069,653), liker rail y=1400 and footer y=1640; phone poster 120×180 at (16,245), liker rail y≈762 and fixed nav y=840.
+- Fixture sample review/artwork do not represent live production records. Public review and poster data remain API-driven. No source design, application code, production record, Auth state or deployment changed.
