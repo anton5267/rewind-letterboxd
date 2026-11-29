@@ -1154,6 +1154,15 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - Re-ran `frontend/tests/e2e/accessibility.spec.ts` against `https://rewind-site-preview.pages.dev` after PR #63 merged. All **5/5** tests passed: 18 public UK/EN routes at 320, 768, and 1280px; named controls and horizontal-overflow checks; keyboard reachability; one main/header/footer and one h1 per route; image alternatives and valid links; five HTTP security headers; and WCAG 2 A/AA axe checks.
 - This is read-only public-site acceptance. It did not sign in, create accounts, send email, write production content, or exercise private routes. Real hosted email confirmation/recovery, two-account privacy scenarios, and authenticated admin acceptance remain open.
 
+## Private system-list default — production Edge v76 — 29 November 2026
+
+- Root cause: `ensureSystemLists()` created each newly provisioned Watchlist with `is_public=true`, contrary to the opt-in privacy contract and the explicit visibility control in the profile UI. Only future system lists were affected; the existing production list was left unchanged.
+- PR #74 (`e1c09b6`) extracts the helper into a pool-free module and adds a regression asserting all three new system lists default to private. The test failed before the fix, observing `WATCHLIST=true`.
+- Local verification: `npx --yes deno@2.9.6 test` passed **208/208**; `npx --yes deno@2.9.6 check index.ts` and `git diff --check` passed. GitHub CI run [46281040265](https://github.com/anton5267/rewind-letterboxd/actions/runs/46281040265) passed both `verify` and isolated migration replay. Cloudflare preview for the PR deployed successfully.
+- Production `rewind-api` deployed as version **76** (`verify_jwt=false`, as before). Supabase read-back confirmed v76 and the bundled source contains the new private default. Read-only smoke after deployment returned genres **200**, TMDB discovery **200/8**, and production Cloudflare CORS preflight **204** with the expected exact origin.
+- Security/performance/health advisor snapshot after deployment: no health findings; the existing leaked-password-protection warning remains plan-limited on Supabase Free; three RLS-without-policy INFO findings are on private `rewind` tables; 23 unused-index INFO findings remain. No schema migration, Auth setting, user account, existing list visibility, or production content was changed.
+- TMDB discovery continues to fetch catalog candidates automatically for browsing. A film enters a user's Watchlist only after that user explicitly selects it while signed in; this preserves personal control and avoids silently filling a user's private list. No production import was used for verification.
+
 
 ## READY Dune public-review detail source/runtime recheck — 29 November 2026
 
