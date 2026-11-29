@@ -208,6 +208,12 @@ test("announcement cancellation sends nothing and a failed delivery retries once
   await expect(reopenedForm).toHaveAttribute("aria-busy", "true");
   const submit = reopenedForm.getByRole("button", { name: "Надсилаю…" });
   await expect(submit).toBeDisabled();
+  const cancel = reopenedForm.getByRole("button", { name: "Скасувати" });
+  await expect(cancel).toBeDisabled();
+  await expect(cancel).toHaveCSS("cursor", "not-allowed");
+  const cancelBackground = await cancel.evaluate(element => getComputedStyle(element).backgroundColor);
+  await cancel.hover();
+  await expect(cancel).toHaveCSS("background-color", cancelBackground);
   await reopenedForm.evaluate(element => element.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await expect.poll(() => sendCount).toBe(2);
   expect(idempotencyKeys[0]).toEqual(idempotencyKeys[1]);
