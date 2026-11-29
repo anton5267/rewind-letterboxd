@@ -18,6 +18,12 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - Read-only HEAD to `https://codex-motion-system.rewind-site-preview.pages.dev/` returned HTTP 200 with CSP `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, strict-origin referrer policy, and disabled camera/microphone/geolocation.
 - The run and preview prove candidate CI and public static delivery only. Supabase production remains at 65 migrations; the announcement migration and corresponding Edge implementation are not deployed. The canonical URL remains GitHub Pages, and hosted email callbacks/two-account private flows remain unverified.
 
+## Production Supabase Auth configuration recheck — 29 November 2026
+
+- Read-only dashboard inspection confirmed the canonical Site URL remains `https://anton5267.github.io/rewind-letterboxd/` and the exact redirect allowlist contains 16 entries: UK/EN login and reset-password routes for GitHub Pages and three Cloudflare Pages hosts, including all four approved `codex-motion-system.rewind-site-preview.pages.dev` callbacks. No wildcard was added; the Site URL and allowlist were not changed during this inspection.
+- New signups and the Email provider are enabled; email confirmation is required. Anonymous sign-ins and manual identity linking are disabled. Custom SMTP is enabled at `smtp.gmail.com:587`, with the configured sender identity and SMTP username masked and the password left untouched. Supabase warns that Gmail is intended for personal rather than transactional use, so public-volume deliverability may be affected.
+- This confirms configuration, not a fresh confirmation/recovery email delivery or callback round trip. No email was sent and no account, Auth setting, or production data was changed. Hosted two-account private-data acceptance remains a separate release gate.
+
 ## Admin announcement isolated acceptance — 29 November 2026
 
 - Added `scripts/verify-supabase-review-rls.ps1` coverage for the authenticated Admin announcement flow against disposable PostgreSQL 17 and local Auth/TMDB mocks. The run passed audience authorization, active-user targeting, non-admin denial, exactly-once delivery, idempotent retry, mismatched-copy conflict, bilingual inbox API response, and audit persistence. The disposable recipient was restored after the run; all containers were removed by the harness.
