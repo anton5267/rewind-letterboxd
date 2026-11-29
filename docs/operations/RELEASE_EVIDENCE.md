@@ -1103,3 +1103,10 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - With Cloudflare Pages serving as the production site and exact callbacks already allowlisted, changed Supabase Auth `Site URL` from `https://anton5267.github.io/rewind-letterboxd/` to `https://rewind-site-preview.pages.dev/`.
 - Re-opened the dashboard configuration and verified the value persisted. The existing 16 exact callback entries remained unchanged, including all UK/EN login and reset-password routes for GitHub Pages, stable Cloudflare Pages, and the two configured preview hosts.
 - This changes the default destination used when Auth does not receive a specific allowlisted redirect; it does not by itself prove an actual confirmation or recovery email round trip. No user, Auth provider, CORS origin, database schema, or user data changed.
+
+## Stable Cloudflare public and authenticated route recheck — 29 November 2026
+
+- Against `https://rewind-site-preview.pages.dev`, `frontend/tests/e2e/accessibility.spec.ts` passed **5/5**: public route names/responsive layout, five security headers, keyboard controls, landmarks/alternatives, and WCAG 2 A/AA axe across all 18 public UK/EN routes.
+- Public production TMDB discovery and Ukrainian “Дюна” search returned HTTP 200. The focused hosted Cloudflare TMDB suites passed **5/5** with Auth/API intercepted; the authenticated selection scenario verified the expected `addToWatchlist` payload without making a production write.
+- Read-only UI inspection of the already-authenticated Admin Movies preview session loaded the protected catalog page and showed the current 51-row catalog. No film was edited or created. This preview-browser evidence does not replace a live sign-in on the stable origin or real email confirmation/recovery.
+- Supabase Auth `Site URL` now points to the stable Cloudflare origin; the existing 16 exact callback URLs were preserved and the value persisted after dashboard reload. The remaining release work is route-by-route Figma completion and real controlled email/private-account acceptance.
