@@ -6,8 +6,10 @@ const evidenceDir = resolve(process.cwd(), "../artifacts/visual-audit-20261125/a
 
 for (const language of ["uk", "en"] as const) {
   test(`${language} registration password-byte-limit error matches mobile Figma`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 393, height: 852 });
     await page.goto(`/${language}/register`);
+    await waitForMobileAuthStyles(page);
     await fillRegistrationForm(page, language, "а".repeat(37));
     await page.locator('main button[type="submit"]').click();
     const alert = page.getByRole("alert");
@@ -22,9 +24,11 @@ for (const language of ["uk", "en"] as const) {
   });
 
   test(`${language} registration request-failure error matches mobile Figma`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.route(url => new URL(url).pathname.endsWith("/auth/v1/signup"), route => route.fulfill({ status: 500, json: { message: "fixture registration failure" } }));
     await page.setViewportSize({ width: 393, height: 852 });
     await page.goto(`/${language}/register`);
+    await waitForMobileAuthStyles(page);
     await fillRegistrationForm(page, language);
     await page.locator('main button[type="submit"]').click();
     const alert = page.getByRole("alert");
@@ -39,6 +43,7 @@ for (const language of ["uk", "en"] as const) {
   });
 
   test(`${language} registration confirmation-required success matches mobile Figma`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
     let intercepted = false;
     await page.route(url => new URL(url).pathname.endsWith("/api/auth/csrf"), route =>
       route.fulfill({ status: 200, json: { token: "register-confirmation-fixture" } })
@@ -62,6 +67,7 @@ for (const language of ["uk", "en"] as const) {
     });
     await page.setViewportSize({ width: 393, height: 852 });
     await page.goto(`/${language}/register`);
+    await waitForMobileAuthStyles(page);
     await fillRegistrationForm(page, language);
     await page.locator('main button[type="submit"]').click();
     await expect.poll(() => intercepted).toBe(true);
@@ -87,6 +93,12 @@ async function fillRegistrationForm(page: Page, _language: "uk" | "en", password
   await page.locator("#register-username").fill("rewind-member");
   await page.locator("#register-email").fill("member@example.invalid");
   await page.locator("#register-password").fill(password);
+}
+
+async function waitForMobileAuthStyles(page: Page) {
+  await expect.poll(() => page.locator("body").evaluate(element => getComputedStyle(element).margin)).toBe("0px");
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(() => page.locator("main [class*=card]").evaluate(element => getComputedStyle(element).minHeight)).toBe("852px");
 }
 
 async function saveCapture(page: Page, name: string) {

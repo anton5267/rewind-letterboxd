@@ -18,6 +18,12 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - The admin announcement composer suite passed locally **4/4** against Vite with Auth/API fixtures. It covers UK/EN content, exact character boundaries, cancellation, retry idempotency, duplicate-submit locking, and localized inbox rendering. Edge handler limit assertions passed in the CI run above.
 - PR #48 remains open and draft. No candidate migration, Edge function, or frontend was deployed to production. Current release gates remain route-by-route Figma acceptance, real hosted email confirmation/recovery and private two-account flows, plus final production-host/Auth/CORS acceptance.
 
+## Auth registration desktop and mobile acceptance — 29 November 2026
+
+- Reopened Figma desktop Create Account frame `605:2176` in the current Copy file; it renders the expected English registration form and maps to `/register`. The desktop layout remains an implementation proposal built from the verified phone form and the shared Figma Auth shell because the desktop source does not provide a matching registration state.
+- Updated the old desktop state checks to match the current layout rather than superseded coordinates, and to intercept both legacy and hosted Supabase signup transports. Geometry checks wait for styles/fonts and use reduced motion so the 480ms card entrance animation cannot shift measurements mid-capture.
+- Focused local Playwright passed **11/11 desktop** scenarios (`register-desktop-design-proposal.spec.ts` plus `register-desktop-figma-states.spec.ts`) and **6/6 mobile** scenarios (`register-mobile-figma-states.spec.ts`), covering UK/EN geometry, password byte-limit, request failure, and email-confirmation-required success. These use local UI fixtures; they do not send hosted Auth emails or verify production callbacks.
+
 ## Current Cloudflare branch-preview accessibility recheck — 29 November 2026
 
 - Read-only HEAD requests to `/`, `/uk/films/`, `/en/films/`, `/uk/login/`, and `/en/login/` on `codex-motion-system.rewind-site-preview.pages.dev` returned **200**. Each response included all five configured security headers: `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, strict-origin referrer policy, and disabled camera/microphone/geolocation.
