@@ -9,6 +9,11 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - GitHub Actions run [46212102127](https://github.com/anton5267/rewind-letterboxd/actions/runs/46212102127) passed full verification and isolated migration replay with the new Edge/PostgreSQL flow included. Cloudflare Pages deployed exact head `f9ab8f7` to [the branch preview](https://codex-motion-system.rewind-site-preview.pages.dev). Read-only `/`, `/uk/admin/`, and `/uk/notifications/` returned HTTP 200 and all five security headers (DENY, nosniff, CSP `frame-ancestors 'none'`, strict-origin referrer policy, and disabled camera/microphone/geolocation).
 - No production campaign, message, account, or notification was created. These checks validate the candidate feature; the candidate is still not deployed to production.
 
+## Figma Search Members recheck — 29 November 2026
+
+- Reopened current READY Figma node `1480:7390` in the current Copy file. The live rendered 1440-wide frame shows the centered search field and four member result rows.
+- Focused Playwright checks on this checkout passed **2/2** for desktop (`1440×1392`) and phone (`393×852`) Search Members results. This confirms candidate route/layout behavior with deterministic fixture data; member records, avatars and counts remain production API-driven. No data or production setting was changed.
+
 ## Hosted Auth callback configuration — 29 November 2026
 
 - Supabase Dashboard read-only inspection confirms Site URL remains `https://anton5267.github.io/rewind-letterboxd/`; the 12 redirect URLs include the four GitHub Pages login/recovery routes, four URLs for `codex-cloudflare-pages-secur.rewind-site-preview.pages.dev`, and four for `rewind-site-preview.pages.dev`.

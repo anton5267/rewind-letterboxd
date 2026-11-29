@@ -54,7 +54,7 @@
 
 ### Task 2: Implement audited gaps by screen family
 
-- [ ] READY desktop Search Members (`1480:7390`): live source is visible at 1440×1392 with four member rows; prior local geometry evidence matches. Reconfirm current route/data behavior before acceptance.
+- [x] READY desktop Search Members (`1480:7390`): reopened current Figma source and screenshot on 29 Nov; the 1440×1392 frame shows four member rows. Fresh focused Playwright desktop and phone people-result scenarios pass 2/2, confirming `/search?tab=users`, API-backed query behavior and responsive geometry. User images/content remain dynamic; source portraits are fixture-only. See the Global Search desktop/mobile acceptance notes below.
 
 - [ ] READY desktop Search Tags (`1480:7445`): live source is visible at 1440×1024 and shows 13 tag chips in two rows. Verify current local UK/EN geometry and behavior before acceptance.
 

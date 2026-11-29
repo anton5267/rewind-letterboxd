@@ -70,6 +70,10 @@ Downloaded each visible poster from its individual READY Figma layer because the
 
 Live Figma frame `1480:7390` shows the shared logo/navigation without the standalone global-search shortcut; the page already has a centered search field. Local `/en/search?tab=users` previously rendered the extra 47px shortcut, shifting the logo from source x≈385 to x≈324. The search route now hides that redundant control on desktop and uses a two-column header; other routes retain the shared shortcut. The user-results Playwright asserts x=385, exact source portraits, four 1200×119 rows, and captures `artifacts/visual-audit-20261126/search-results-desktop/rewind-search-users-dune-en-desktop-1440x1392.png`. Focused user-results and five desktop search variants pass 6/6. No API/data changes; local only.
 
+### Global Search Members recheck — 29 November 2026
+
+Reopened current READY frame `1480:7390` through the Figma design context; it still shows the centered search field and four 1200×119 member rows. Fresh Playwright desktop/phone focused scenarios pass 2/2 against the UK/EN route implementation and deterministic fixture data. Runtime usernames, avatars and follower counts remain API-backed; source portraits are test-only. This closes the stale plan checklist item for Search Members and does not claim that fixture identities match production accounts.
+
  ### Review detail comments extension — 26 November 2026
 **Current source:** [REWIND — implementation rules](https://www.figma.com/design/BDO9GO1oscOeUTcu4VXVKA/REWIND?node-id=5321-8872), file key `BDO9GO1oscOeUTcu4VXVKA`. Treat the live Figma file as the design source; old `.fig` and export snapshots are not proof of current frame content.
 ### Admin Settings — mobile loading and error states — 25 November 2026
