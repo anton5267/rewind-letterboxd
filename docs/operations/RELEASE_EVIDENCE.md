@@ -14,6 +14,11 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - Reopened current READY Figma node `1480:7390` in the current Copy file. The live rendered 1440-wide frame shows the centered search field and four member result rows.
 - Focused Playwright checks on this checkout passed **2/2** for desktop (`1440×1392`) and phone (`393×852`) Search Members results. This confirms candidate route/layout behavior with deterministic fixture data; member records, avatars and counts remain production API-driven. No data or production setting was changed.
 
+## Figma Search Tags recheck — 29 November 2026
+
+- Reopened current READY node `1480:7445`; the rendered desktop frame is 1440×1024 with 13 chips on two rows.
+- Focused local Playwright passed **1/1**, asserting chip count, source-order labels, exact two-row positions and widths/heights within system-font tolerance, and no horizontal overflow. API content remains dynamic; fixture labels are test-only.
+
 ## Hosted Auth callback configuration — 29 November 2026
 
 - Supabase Dashboard read-only inspection confirms Site URL remains `https://anton5267.github.io/rewind-letterboxd/`; the 12 redirect URLs include the four GitHub Pages login/recovery routes, four URLs for `codex-cloudflare-pages-secur.rewind-site-preview.pages.dev`, and four for `rewind-site-preview.pages.dev`.

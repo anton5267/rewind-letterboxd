@@ -56,7 +56,7 @@
 
 - [x] READY desktop Search Members (`1480:7390`): reopened current Figma source and screenshot on 29 Nov; the 1440×1392 frame shows four member rows. Fresh focused Playwright desktop and phone people-result scenarios pass 2/2, confirming `/search?tab=users`, API-backed query behavior and responsive geometry. User images/content remain dynamic; source portraits are fixture-only. See the Global Search desktop/mobile acceptance notes below.
 
-- [ ] READY desktop Search Tags (`1480:7445`): live source is visible at 1440×1024 and shows 13 tag chips in two rows. Verify current local UK/EN geometry and behavior before acceptance.
+- [x] READY desktop Search Tags (`1480:7445`): reopened current Figma source and screenshot on 29 Nov; the 1440×1024 frame shows 13 chips over two rows. Fresh focused Playwright geometry/data fixture check passes 1/1 and the route remains API-driven. See the Global Search desktop tags acceptance note.
 
 - [x] READY desktop Search Lists (`1480:7490`): live source is visible at 1440×1518 with two 1200×339 cards and five-poster collages. Images are delayed in Figma’s canvas; the first blank-looking capture was premature. Source order and artwork match the local deterministic fixture checks; hosted results remain dynamic.
 

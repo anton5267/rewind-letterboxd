@@ -74,6 +74,10 @@ Live Figma frame `1480:7390` shows the shared logo/navigation without the standa
 
 Reopened current READY frame `1480:7390` through the Figma design context; it still shows the centered search field and four 1200×119 member rows. Fresh Playwright desktop/phone focused scenarios pass 2/2 against the UK/EN route implementation and deterministic fixture data. Runtime usernames, avatars and follower counts remain API-backed; source portraits are test-only. This closes the stale plan checklist item for Search Members and does not claim that fixture identities match production accounts.
 
+### Global Search Tags recheck — 29 November 2026
+
+Reopened current READY frame `1480:7445` through the Figma design context; it shows 13 rounded tag chips on two rows at 1440×1024. The focused local Playwright geometry fixture passes 1/1, checking chip count, text order, row positions, dimensions and responsive overflow. Tag results remain API-backed; the Figma sample values exist only in the deterministic fixture.
+
  ### Review detail comments extension — 26 November 2026
 **Current source:** [REWIND — implementation rules](https://www.figma.com/design/BDO9GO1oscOeUTcu4VXVKA/REWIND?node-id=5321-8872), file key `BDO9GO1oscOeUTcu4VXVKA`. Treat the live Figma file as the design source; old `.fig` and export snapshots are not proof of current frame content.
 ### Admin Settings — mobile loading and error states — 25 November 2026
