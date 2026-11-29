@@ -31,6 +31,24 @@ test("desktop registration proposal keeps the auth shell anchors at the Figma ca
   }
   expect(geometry.submit).toMatchObject({ x: 406.5, width: 627, height: 89 });
   expect(geometry.submit?.y).toBeCloseTo(895, 0);
+  const sourceStyles = await page.evaluate(() => {
+    const style = (selector: string) => {
+      const element = document.querySelector(selector);
+      if (!element) return null;
+      const computed = getComputedStyle(element);
+      return { fontSize: computed.fontSize, fontWeight: computed.fontWeight, color: computed.color };
+    };
+    return {
+      title: style("main h1"),
+      submit: style('main button[type="submit"]'),
+      login: style('main a[href$="/login"]'),
+      footerText: document.querySelector('main a[href$="/login"]')?.parentElement?.innerText.trim(),
+    };
+  });
+  expect(sourceStyles.title?.fontWeight).toBe("600");
+  expect(sourceStyles.submit).toMatchObject({ fontSize: "24px", fontWeight: "500", color: "rgb(126, 126, 126)" });
+  expect(sourceStyles.login?.color).toBe("rgb(130, 130, 130)");
+  expect(sourceStyles.footerText).toBe("Already have an account? Log In");
   expect(geometry.pageHeight).toBe(1752);
   expect(geometry.pageWidth).toBe(1440);
   await mkdir(evidenceDir, { recursive: true });
