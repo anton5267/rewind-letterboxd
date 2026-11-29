@@ -12,6 +12,10 @@ Re-ran the READY desktop Tags screen `1480:7445` at 1440×1024 and the mobile Ta
 
 # REWIND — Figma design handoff
 
+### Admin Settings — current four-field DRAFT and legacy READY — 29 November 2026
+
+Reopened the UK/EN DRAFTs `5626:6634` and `5626:6470` alongside legacy READY `1404:4076`. The DRAFT composition presents exactly the four controls the live Admin Settings API supports: site name, interface language, maintenance mode, and Journal enabled. Its 1440×2378 page and 1200×734 workspace align with the local fixture capture; `service-pages-responsive.spec.ts` checks the four controls and the main desktop anchors. The DRAFT values are illustrative; live settings continue to come from the protected API. The separate READY design still depicts time zone, logo, moderation policy, quotas, theme, cache, and backup controls that have no current API behavior. Those remain unimplemented and are not represented as working settings. No code, Figma, Supabase, production data, or deployment changed.
+
 ### Mobile Search — expanded All results — 29 November 2026
 
 Reopened READY frame `1480:8934` and reconciled it with the existing fixture-backed Playwright flow for `/en/search?q=dune`. The 393px source composition includes six films, four reviews, three members, seven tags, two lists, and three Journal articles; the local source-art fixtures check each visible asset and the section/card anchors (films y=267, reviews y=440, members y=1209, tags y=1437, lists y=1492, Journal y=1918). The full local page remains overflow-free and its source-art regression is in `global-search-responsive.spec.ts`. This accepts the expanded mobile layout and source fixture composition; live search results remain API-driven and are not expected to reproduce Figma sample content. No product, Figma, Supabase, production data, or deployment changes.
