@@ -1141,6 +1141,7 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 
 - Reopened the production URL Configuration page after approval to add four Cloudflare preview callback routes. The exact UK/EN login and reset-password routes for `codex-motion-system.rewind-site-preview.pages.dev` were already present among the 16 redirect URLs.
 - The Site URL remains `https://rewind-site-preview.pages.dev/`; the pre-existing 16-entry list was left unchanged. This is configuration inspection only; no hosted setting, Auth user/session, schema, or production data changed. Real email confirmation and recovery remain unverified.
+- The active PR #73 Cloudflare branch preview is `codex-docs-writer-route-prod.rewind-site-preview.pages.dev` (HTTP 200, `noindex`). Its four Auth callback paths are not in the inspected allowlist. Approval was requested before adding that exact preview host; no Auth configuration was changed.
 
 ## Supabase hosted Auth email-template and quota recheck — 29 November 2026
 
