@@ -49,7 +49,7 @@ export default function AdminReportedComments() {
           <p className={styles.author}>{report.username}</p>
           <p className={styles.content}>{report.content}</p>
         </div>
-        <Metric label={t("year")} value={new Intl.DateTimeFormat(lang === "uk" ? "uk-UA" : "en-GB", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(report.reportCreatedAt))} className={styles.date} />
+        <Metric label={t("year")} value={new Intl.DateTimeFormat(lang === "uk" ? "uk-UA" : "en-GB", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(report.reportCreatedAt)).replace(/\//g, ".")} className={styles.date} />
         <Metric label={t("adminReportedCommentsLikes")} value={String(report.parentLikesCount)} className={styles.likes} />
         <Metric label={t("adminReportedCommentsReplies")} value={String(report.parentRepliesCount)} className={styles.replies} />
         <div className={styles.reason}>
