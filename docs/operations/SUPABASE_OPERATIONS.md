@@ -2,7 +2,7 @@
 
 GitHub Pages remains the current canonical URL while the free, Git-linked Cloudflare Pages project completes Auth/CORS and release acceptance. This runbook covers the hosted Supabase service; it is separate from the local Spring Boot/MySQL Compose environment and legacy VPS runbook.
 
-**Current production snapshot (29 November 2026):** project `REWIND` is ACTIVE_HEALTHY on Free, `rewind-api` is ACTIVE v74, and hosted migration history has 65 versions. The local candidate adds `20261129012200_admin_announcement_campaigns` as version 66; it has passed isolated replay but has not been applied to production. `20261129002220_journal_article_poster_images` is already applied. Sections below with older API versions and migration counts are dated historical acceptance records, not current state. Before production operations, check the [latest release evidence](RELEASE_EVIDENCE.md#hosting-and-supabase-account-read-only-review--29-november-2026).
+**Current production snapshot (29 November 2026):** project `REWIND` is ACTIVE_HEALTHY on Free, `rewind-api` is ACTIVE v75, and hosted migration history has 66 versions. Migration `20261129075859_admin_announcement_campaigns` was applied additively after confirming existing notifications were compatible; the local migration filename now matches hosted history to prevent replay under a second timestamp. `20261129002220_journal_article_poster_images` is already applied. Sections below with older API versions and migration counts are dated historical acceptance records, not current state. Before production operations, check the [latest release evidence](RELEASE_EVIDENCE.md#production-supabase-schema-and-edge-deployment--29-november-2026).
 
 ## On-demand TMDB movie catalog (deployed 2026-11-28)
 
