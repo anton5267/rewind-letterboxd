@@ -12,6 +12,12 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - [Supabase password-security docs](https://supabase.com/docs/guides/auth/password-security) confirm leaked-password protection is Pro+ only; the [current plan comparison](https://supabase.com/pricing) shows it is not included on Free. The REWIND signup, reset, and change-password UI enforces at least 8 characters and a 72-byte UTF-8 maximum. Do not upgrade the plan or weaken existing rules as part of this task.
 - No Cloudflare/Supabase setting, schema, data, Auth callback, CORS, or deployment was changed during this inspection. Real production Auth email and two-account acceptance remain release gates.
 
+## PR #48 current-head CI and preview smoke — 29 November 2026
+
+- GitHub Actions run [46216886299](https://github.com/anton5267/rewind-letterboxd/actions/runs/46216886299) for head `09204c28ed34d630553aa080a599923a6960d750` completed successfully: `verify` and `supabase-migration-replay` both passed. The run covered MySQL backend tests, Edge API and isolated PostgreSQL flows, TMDB crosswalk, frontend build/typecheck, HTTPS proxy validation, and a clean 66-migration replay with announcement schema/access assertions.
+- Read-only HEAD to `https://codex-motion-system.rewind-site-preview.pages.dev/` returned HTTP 200 with CSP `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, strict-origin referrer policy, and disabled camera/microphone/geolocation.
+- The run and preview prove candidate CI and public static delivery only. Supabase production remains at 65 migrations; the announcement migration and corresponding Edge implementation are not deployed. The canonical URL remains GitHub Pages, and hosted email callbacks/two-account private flows remain unverified.
+
 ## Admin announcement isolated acceptance — 29 November 2026
 
 - Added `scripts/verify-supabase-review-rls.ps1` coverage for the authenticated Admin announcement flow against disposable PostgreSQL 17 and local Auth/TMDB mocks. The run passed audience authorization, active-user targeting, non-admin denial, exactly-once delivery, idempotent retry, mismatched-copy conflict, bilingual inbox API response, and audit persistence. The disposable recipient was restored after the run; all containers were removed by the harness.
