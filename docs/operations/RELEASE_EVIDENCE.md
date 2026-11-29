@@ -54,6 +54,11 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - Reopened ranked `1480:6134` and unranked `1480:6071` READY frames; artwork is present after Figma finishes loading. The ranked “My Top” list shows eight numbered selections plus an unranked ninth poster; “Christopher Nolan Best Films” shows 12 posters.
 - `public-list-detail-figma.spec.ts` verifies source order/titles and successful image loads from local source-export fixtures. The recorded responsive/detail suite passed **8/8**. This closes the stale blank-canvas discrepancy; fixtures are not published user data.
 
+## Desktop Auth source recheck — 29 November 2026
+
+- Current READY `605:2173` renders the expected welcome/Auth Entry composition; `605:2176` renders the expected English Create Account form. They map to `/auth` and `/register` respectively. Prior screenshots showing overlapping reset/mobile artwork or a recovery form were transient canvas render states.
+- The local registration proposal test already matches the 1440×1752 source anchors and covers reduced motion plus localized request-error and confirmation-success states (**5/5** recorded). This closes the source-identity blocker without changing auth or hosted configuration.
+
 ## Hosted Auth callback configuration — 29 November 2026
 
 - Supabase Dashboard read-only inspection confirms Site URL remains `https://anton5267.github.io/rewind-letterboxd/`; the 12 redirect URLs include the four GitHub Pages login/recovery routes, four URLs for `codex-cloudflare-pages-secur.rewind-site-preview.pages.dev`, and four for `rewind-site-preview.pages.dev`.
