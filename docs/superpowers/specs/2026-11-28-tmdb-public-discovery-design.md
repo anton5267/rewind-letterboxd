@@ -16,8 +16,8 @@ Give REWIND visitors a useful TMDB catalogue page before they know a title to se
 ## API and data
 
 - Add read-only `GET /api/tmdb/movies/discover?page=&genreId=&year=&minRating=&language=`.
-- Return at most eight normalized movie candidates plus `page`, `totalPages` (capped at 500), and `totalResults`.
-- Validate page 1–500, supported language `uk|en`, genre IDs as positive safe integers, year 1888–2100, and rating 0–10.
+- Return at most eight normalized movie candidates plus `page`, `totalPages`, and `totalResults`. Continuous pagination maps eight-result REWIND pages over TMDB's 20-result provider pages, so the app can expose up to 1,250 pages (10,000 provider results) while never requesting provider pages above 500.
+- Validate app page 1–1,250, supported language `uk|en`, genre IDs as positive safe integers, year 1888–2100, and rating 0–10. The 1,250-page limit applies to both TMDB search and discovery.
 - Set `include_adult=false`, `sort_by=popularity.desc`, and a localized TMDB language. Keep `TMDB_API_KEY` server-side.
 - Reuse the existing public genre API with an optional `tmdbId` field; expose mapped TMDB genre IDs only. Do not make local database genre IDs look like TMDB IDs.
 - Cache normalized discovery requests briefly in the Edge isolate (10 minutes, bounded to 256 entries) and return public cache headers.
