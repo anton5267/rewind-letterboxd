@@ -7,6 +7,13 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - Public GET `https://cuirmicbzspomijgkkwo.supabase.co/functions/v1/rewind-api/api/writers/1293082?sort=newest&language=en` returned HTTP 200 with `type=WRITER`, person ID `1293082`, and two writing-film entries. No Edge deployment, database setting, or production record changed.
 - The UK and EN detail URLs for `/people/writer/1293082/` on both `anton5267.github.io/rewind-letterboxd` and `rewind-site-preview.pages.dev` returned HTTP 200 with the page title `Kim Byung-woo | REWIND`. A read-only browser run on the UK GitHub Pages page rendered two writing films and two directed films with zero JavaScript errors; the EN pages on both hosts rendered the person name and Writing credits heading with zero errors.
 - This checks one real public writer and the existing API/UI path. It does not verify all credit-role variants, filters/sorts, authenticated interactions, or full Figma parity. No user data or email was touched.
+
+## TMDB on-demand film search — public acceptance — 29 November 2026
+
+- On stable Cloudflare Pages, the public `/uk/films?q=Oppenheimer` route returned zero matches from the REWIND catalogue and loaded eight TMDB cards on page 1 of 4, including the 2023 `Оппенгеймер` record. Search was fetched on demand; no bulk copy of TMDB's catalogue was attempted.
+- The global-search category selector's `Шукати серед фільмів TMDB` option carries the entered query into `/uk/films?q=...`; the returned TMDB cards show the sign-in action. The page explains that adding a chosen film places it in the REWIND catalogue and the user's Watchlist. The browser was signed out; no sign-in, import, or Watchlist write occurred.
+- This confirms one real TMDB query and the selection gate only. It does not verify every TMDB search term, authenticated import persistence, rate limits, or all languages. No Supabase setting or production content changed.
+
 ## Production Supabase schema and Edge deployment — 29 November 2026
 
 - Applied the additive `admin_announcement_campaigns` schema migration; hosted history records version `20261129075859`. Before applying, read-only counts showed only existing `FOLLOW` notification rows, so the new ANNOUNCEMENT constraint did not invalidate existing data. The migration adds the campaign table and nullable notification FK; no user rows were written.
