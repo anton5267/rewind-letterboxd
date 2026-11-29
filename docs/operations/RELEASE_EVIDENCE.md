@@ -1130,3 +1130,8 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - Read-only Supabase log query for 10:51–10:54 UTC showed no `/api/users/me` or Supabase refresh requests and no `bad_jwt` events. This means there was no post-deploy live signed-in request to exercise the recovery path; it does not establish real-session acceptance. No IPs, user identifiers, tokens, emails, or raw request payloads were read.
 - GitHub Pages deploy run `46254329657` for the same merged code commit succeeded. At 10:58 UTC, `https://anton5267.github.io/rewind-letterboxd/` returned HTTP **200** with bundle `assets/index-COP6HxEC.js`; the bundle contains the same local sign-out recovery path, and `/uk/home/` returned HTTP **200** with the app root.
 - No Supabase Auth configuration, user, session, schema, or production content was changed for the deployment. Continue with an already-authorized controlled account session when safely available; otherwise keep live Auth acceptance open rather than creating synthetic production activity.
+
+## Supabase Auth redirect allowlist recheck — 29 November 2026
+
+- Reopened the production URL Configuration page after approval to add four Cloudflare preview callback routes. The exact UK/EN login and reset-password routes for `codex-motion-system.rewind-site-preview.pages.dev` were already present among the 16 redirect URLs.
+- The Site URL remains `https://rewind-site-preview.pages.dev/`; the pre-existing 16-entry list was left unchanged. This is configuration inspection only; no hosted setting, Auth user/session, schema, or production data changed. Real email confirmation and recovery remain unverified.
