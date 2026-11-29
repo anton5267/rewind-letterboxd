@@ -40,20 +40,24 @@ async function installDirectorFixture(context: BrowserContext) {
       contentType: "image/png",
     });
   });
-  await context.route(url => new URL(url).pathname.startsWith("/api/"), route => {
+  await context.route(url => {
+    const pathname = new URL(url).pathname;
+    return pathname.startsWith("/api/") || pathname.includes("/functions/v1/rewind-api/api/");
+  }, route => {
     const url = new URL(route.request().url());
-    if (url.pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
-    if (url.pathname === "/api/genres") return route.fulfill({ json: [] });
-    if (url.pathname === "/api/directors/85") return route.fulfill({ json: {
+    const apiPath = url.pathname.slice(url.pathname.lastIndexOf("/api/"));
+    if (apiPath === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (apiPath === "/api/genres") return route.fulfill({ json: [] });
+    if (apiPath === "/api/directors/85") return route.fulfill({ json: {
       id: 85, name: "James Cameron", photoUrl: art("portrait-james-cameron.png"), type: "DIRECTOR",
       relatedPeople: [{ id: 85, type: "WRITER" }],
       biography: "James Francis Cameron is a Canadian filmmaker. He is a major figure in the post-New Hollywood era and often uses novel technologies with a classical filmmaking style. Cameron first gained",
       biographyLanguage: "en", careerJobs: ["Producer"], films: credits(directedTitles, 990_000),
     } });
-    if (url.pathname === "/api/writers/85") return route.fulfill({ json: {
+    if (apiPath === "/api/writers/85") return route.fulfill({ json: {
       id: 85, name: "James Cameron", photoUrl: art("portrait-james-cameron.png"), type: "WRITER", films: credits(writtenTitles, 991_000),
     } });
-    if (url.pathname.startsWith("/api/movies/") && url.pathname.endsWith("/details")) return route.fulfill({ json: { backdropUrl: null } });
+    if (apiPath.startsWith("/api/movies/") && apiPath.endsWith("/details")) return route.fulfill({ json: { backdropUrl: null } });
     return route.fulfill({ json: { content: [], totalElements: 0, totalPages: 0, number: 0 } });
   });
   return imageContentTypes;
