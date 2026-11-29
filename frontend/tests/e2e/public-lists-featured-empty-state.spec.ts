@@ -80,9 +80,10 @@ test("featured empty status waits for the current view response after landing na
   await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: {} }));
   await page.route("**/api/users/popular-reviewers**", route => route.fulfill({ json: [] }));
   await page.route("**/api/tags/popular", route => route.fulfill({ json: [] }));
-  await page.route(url => url.pathname.startsWith("/api/lists/public/"), async route => {
+  await page.route(url => /(?:^|\/)api\/lists\/public\//.test(url.pathname), async route => {
     const url = new URL(route.request().url());
-    if (url.pathname === "/api/lists/public/featured") {
+    const apiPath = url.pathname.match(/(?:^|\/)api(\/.*)$/)?.[1];
+    if (apiPath === "/lists/public/featured") {
       if (url.searchParams.get("size") !== "6") await new Promise(resolve => setTimeout(resolve, 600));
       const content = [featuredList];
       return route.fulfill({ json: { content, totalPages: 1, totalElements: 1, number: 0, size: 12 } });
