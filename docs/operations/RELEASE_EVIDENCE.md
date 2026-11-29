@@ -2,6 +2,13 @@
 
 Reviewed 29 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## PR #48 current candidate recheck — 29 November 2026
+
+- Current candidate is `e646849` (`e646849dc9e44ec7ddbeeebe16f526ae79500561`) on draft PR [#48](https://github.com/anton5267/rewind-letterboxd/pull/48). GitHub `verify` and isolated Supabase migration replay passed on this revision; Cloudflare Pages deployed the same revision to the branch preview at `https://codex-motion-system.rewind-site-preview.pages.dev/`. Supabase Preview remains skipped because no isolated Supabase branch is configured.
+- Focused local browser regressions passed **8/8** for TMDB search/discovery and Featured-list empty/loading/error behavior. This includes clearing a title query, preserving a manually closed discovery panel during REWIND pagination, explicit TMDB selection adding the chosen film to the shared catalog and the signed-in user's Watchlist, and waiting for a successful Featured response before announcing an empty state. These browser flows use API/Auth fixtures.
+- The four approved UK/EN login and recovery callbacks for the current branch preview were already present in Supabase's exact redirect allowlist. The prior approval caused no new production setting change; `Site URL` remains GitHub Pages.
+- Outstanding release gates: real hosted confirmation/recovery email and callback round trips, signed-in persistence/isolation with two controlled accounts, full route-by-route Figma acceptance, and final production host/API acceptance. No account or email was created, no real email was sent, and production Pages, Edge, Auth, schema, and user data remain unchanged.
+
 ## Hosting and Supabase account read-only review — 29 November 2026
 
 - The connected Cloudflare account contains Pages project `rewind-site-preview`, linked to `anton5267/rewind-letterboxd`. Build command is `node frontend/scripts/build-cloudflare-pages.mjs`, output is `frontend/dist`, and automatic production deployments track `master`. The project can serve the site's public UI at `https://rewind-site-preview.pages.dev/`; it has no custom domain. Project settings expose a rename control, but renaming changes the Pages hostname and needs coordinated Auth/CORS verification, so it was not changed.
