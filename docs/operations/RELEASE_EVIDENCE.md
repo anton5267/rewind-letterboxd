@@ -2,12 +2,13 @@
 
 Reviewed 29 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
-## Hosted Auth callback configuration — read-only check — 29 November 2026
+## Hosted Auth callback configuration — 29 November 2026
 
 - Supabase Dashboard read-only inspection confirms Site URL remains `https://anton5267.github.io/rewind-letterboxd/`; the 12 redirect URLs include the four GitHub Pages login/recovery routes, four URLs for `codex-cloudflare-pages-secur.rewind-site-preview.pages.dev`, and four for `rewind-site-preview.pages.dev`.
-- Email provider, new-user signup, and email confirmation are enabled. Secure email change is enabled. The current PR preview host `codex-motion-system.rewind-site-preview.pages.dev` is not in the Auth redirect allowlist, even though its exact origin is permitted by production Edge v74 CORS. The app builds login and reset callback URLs from the current page origin, so hosted Auth callback acceptance for this branch preview remains open.
-- No Auth settings were changed and no email/account was created or sent. Adding exactly four callback URLs for this one preview hostname is pending owner confirmation because it expands the Auth redirect allowlist.
-- Supabase Free reports leaked-password protection as unavailable/disabled; this is a plan limitation. The security advisor also reports RLS-enabled service-only tables without policies (INFO), while the `rewind` schema remains outside the Data API. No security settings were changed during this check.
+- Email provider, new-user signup, and email confirmation are enabled. Secure email change is enabled. The app builds login and reset callback URLs from the current page origin.
+- After owner approval, added exactly four redirect URLs for `https://codex-motion-system.rewind-site-preview.pages.dev`: `/uk/login/`, `/en/login/`, `/uk/reset-password/`, and `/en/reset-password/`. Dashboard confirmed **16 total URLs** and “Successfully added 4 URLs”; the canonical GitHub Pages Site URL and the existing 12 redirects remain unchanged. No wildcard was added.
+- This closes redirect-allowlist configuration only. No real email, account, or callback was exercised; hosted confirmation/recovery delivery and two-account acceptance remain open. The exact preview origin was already permitted by production Edge v74 CORS.
+- Supabase Free reports leaked-password protection as unavailable/disabled; this is a plan limitation. The security advisor also reports RLS-enabled service-only tables without policies (INFO), while the `rewind` schema remains outside the Data API. No leaked-password or RLS setting was changed.
 
 ## Production poster images migration — 29 November 2026
 
