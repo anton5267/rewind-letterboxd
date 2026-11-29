@@ -59,6 +59,11 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - Current READY `605:2173` renders the expected welcome/Auth Entry composition; `605:2176` renders the expected English Create Account form. They map to `/auth` and `/register` respectively. Prior screenshots showing overlapping reset/mobile artwork or a recovery form were transient canvas render states.
 - The local registration proposal test already matches the 1440×1752 source anchors and covers reduced motion plus localized request-error and confirmation-success states (**5/5** recorded). This closes the source-identity blocker without changing auth or hosted configuration.
 
+## Journal source/API contract recheck — 29 November 2026
+
+- Compared READY mixed overview `604:848` and Christmas Adventures detail `844:1547`: both use the same three-panel cover collage. The local feed and article detail use shared `JournalCover` rendering over API `coverImages`; typed `contentBlocks` support the source's headings, paragraphs, lists and inline full/aside illustrations. `posterImages` separately supplies the overview's right-side film stack. Existing UK/EN fixture coverage verifies the shared media path.
+- Read-only public Journal API requests for EN and UK both returned `totalElements: 0`. No published article can serve as a real content/artwork parity sample. No editorial data was created or changed; the public empty state remains correct until real articles are published.
+
 ## Hosted Auth callback configuration — 29 November 2026
 
 - Supabase Dashboard read-only inspection confirms Site URL remains `https://anton5267.github.io/rewind-letterboxd/`; the 12 redirect URLs include the four GitHub Pages login/recovery routes, four URLs for `codex-cloudflare-pages-secur.rewind-site-preview.pages.dev`, and four for `rewind-site-preview.pages.dev`.
