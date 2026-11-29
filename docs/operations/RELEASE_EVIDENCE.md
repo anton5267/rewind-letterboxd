@@ -1,6 +1,12 @@
 # REWIND — release evidence
 
 Reviewed 29 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
+
+## Writer filmography — read-only production acceptance — 29 November 2026
+
+- Public GET `https://cuirmicbzspomijgkkwo.supabase.co/functions/v1/rewind-api/api/writers/1293082?sort=newest&language=en` returned HTTP 200 with `type=WRITER`, person ID `1293082`, and two writing-film entries. No Edge deployment, database setting, or production record changed.
+- The UK and EN detail URLs for `/people/writer/1293082/` on both `anton5267.github.io/rewind-letterboxd` and `rewind-site-preview.pages.dev` returned HTTP 200 with the page title `Kim Byung-woo | REWIND`. A read-only browser run on the UK GitHub Pages page rendered two writing films and two directed films with zero JavaScript errors; the EN pages on both hosts rendered the person name and Writing credits heading with zero errors.
+- This checks one real public writer and the existing API/UI path. It does not verify all credit-role variants, filters/sorts, authenticated interactions, or full Figma parity. No user data or email was touched.
 ## Production Supabase schema and Edge deployment — 29 November 2026
 
 - Applied the additive `admin_announcement_campaigns` schema migration; hosted history records version `20261129075859`. Before applying, read-only counts showed only existing `FOLLOW` notification rows, so the new ANNOUNCEMENT constraint did not invalidate existing data. The migration adds the campaign table and nullable notification FK; no user rows were written.
