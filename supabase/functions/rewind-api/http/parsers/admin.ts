@@ -1,6 +1,25 @@
 import type { AdminJournalArticleRequest } from "../../contracts/journal.ts";
 import { journalPlainText, parseJournalMedia } from "./journal_media.ts";
-import type { AdminCreateNotificationRequest, AdminModerationTarget, AdminMovieWriteRequest, AdminUserUpdateRequest } from "../../contracts/admin.ts";
+import type { AdminAnnouncementRequest, AdminCreateNotificationRequest, AdminModerationTarget, AdminMovieWriteRequest, AdminUserUpdateRequest } from "../../contracts/admin.ts";
+
+export function parseAdminAnnouncement(value: unknown): AdminAnnouncementRequest | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const body = value as Record<string, unknown>;
+  const allowedKeys = new Set(["kind", "idempotencyKey", "titleUk", "bodyUk", "titleEn", "bodyEn"]);
+  if (Object.keys(body).some((key) => !allowedKeys.has(key))) return null;
+  if ((body.kind !== "FEATURES" && body.kind !== "UPDATES")
+    || typeof body.idempotencyKey !== "string"
+    || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.idempotencyKey)) return null;
+  const fields = ["titleUk", "bodyUk", "titleEn", "bodyEn"] as const;
+  const limits = { titleUk: 120, titleEn: 120, bodyUk: 1000, bodyEn: 1000 } as const;
+  const copy: Record<string, string> = {};
+  for (const field of fields) {
+    const raw = body[field];
+    if (typeof raw !== "string" || Array.from(raw.trim()).length < 1 || Array.from(raw.trim()).length > limits[field]) return null;
+    copy[field] = raw.trim();
+  }
+  return { kind: body.kind, idempotencyKey: body.idempotencyKey, titleUk: copy.titleUk, bodyUk: copy.bodyUk, titleEn: copy.titleEn, bodyEn: copy.bodyEn };
+}
 
 export function parseAdminUserUpdate(value: unknown): AdminUserUpdateRequest | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;

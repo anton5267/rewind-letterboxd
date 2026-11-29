@@ -4,6 +4,8 @@
 
 The public React application runs on [GitHub Pages](https://anton5267.github.io/rewind-letterboxd/). `rewind-api`, Supabase Auth, private PostgreSQL application tables and profile-image Storage provide the hosted service. Source and deployment configuration remain in GitHub. [Architecture](../../README.md#architecture), [current release evidence](RELEASE_EVIDENCE.md).
 
+Cloudflare Pages project `rewind-site-preview.pages.dev` is connected to the same repository and is the approved free hosting candidate because it serves the required security headers. Supabase Site URL and the current canonical public link remain on GitHub Pages until production Auth callbacks, CORS, and full post-deploy acceptance pass. See the dated [current hosting/Auth review](RELEASE_EVIDENCE.md#hosting-and-supabase-account-read-only-review--29-november-2026) before changing either host.
+
 Deploy the frontend through `.github/workflows/deploy-pages.yml`. It uses the project base path `/rewind-letterboxd/`, `VITE_PUBLIC_CATALOG_ONLY=false`, the Edge API URL and client-safe Supabase configuration. Deploy Edge from the complete `supabase/functions/rewind-api` source graph and `deno.json`; retain type-only modules in Git. Apply reviewed versioned hosted migrations separately and verify the resulting source/schema state.
 
 ## Auth configuration

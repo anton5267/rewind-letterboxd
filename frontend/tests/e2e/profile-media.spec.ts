@@ -26,15 +26,16 @@ async function fixture(context: BrowserContext, options: { hold?: boolean; failF
     const file = files.get(route.request().url());
     return route.fulfill(file ? { status: 200, ...file } : { status: 404 });
   });
-  await context.route(url => url.pathname.startsWith("/api/"), async route => {
+  await context.route(url => url.pathname.includes("/api/"), async route => {
     const request = route.request();
     const url = new URL(request.url());
+    const apiPath = url.pathname.slice(url.pathname.indexOf("/api/"));
     const actor = request.headers().authorization?.endsWith("6") ? 6 : 7;
-    if (url.pathname === "/api/users/me") return route.fulfill({ json: { id: actor, username: `reader-${actor}`, role: "USER" } });
-    if (url.pathname === "/api/profile/me") return route.fulfill({ json: profile(actor) });
-    if (url.pathname === "/api/users/7/profile") return route.fulfill({ json: { ...profile(7), followersCount: 0, followingCount: 0 } });
-    if (url.pathname.startsWith("/api/profile/me/media/")) {
-      const kind = url.pathname.split("/").at(-1)!;
+    if (apiPath === "/api/users/me") return route.fulfill({ json: { id: actor, username: `reader-${actor}`, role: "USER" } });
+    if (apiPath === "/api/profile/me") return route.fulfill({ json: profile(actor) });
+    if (apiPath === "/api/users/7/profile") return route.fulfill({ json: { ...profile(7), followersCount: 0, followingCount: 0 } });
+    if (apiPath.startsWith("/api/profile/me/media/")) {
+      const kind = apiPath.split("/").at(-1)!;
       writes.push({ actor, expectedUserId: url.searchParams.get("expectedUserId"), kind, method: request.method(), type: request.headers()["content-type"], size: request.postDataBuffer()?.length ?? 0 });
       if (options.hold) await gate;
       if (options.failFirst && !failed) { failed = true; return route.fulfill({ status: 503, json: {} }); }
@@ -43,8 +44,8 @@ async function fixture(context: BrowserContext, options: { hold?: boolean; failF
       images.set(actor, next);
       return route.fulfill({ json: next });
     }
-    if (url.pathname.includes("unread-count")) return route.fulfill({ json: { count: 0 } });
-    if (url.pathname.endsWith("social-links") || url.pathname === "/api/lists/my") return route.fulfill({ json: [] });
+    if (apiPath.includes("unread-count")) return route.fulfill({ json: { count: 0 } });
+    if (apiPath.endsWith("social-links") || apiPath === "/api/lists/my") return route.fulfill({ json: [] });
     return route.fulfill({ json: empty });
   });
   return { writes, release };

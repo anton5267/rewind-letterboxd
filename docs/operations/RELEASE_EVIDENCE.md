@@ -1,6 +1,321 @@
 # REWIND — release evidence
 
-Reviewed 28 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
+Reviewed 29 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
+## Production Supabase schema and Edge deployment — 29 November 2026
+
+- Applied the additive `admin_announcement_campaigns` schema migration; hosted history records version `20261129075859`. Before applying, read-only counts showed only existing `FOLLOW` notification rows, so the new ANNOUNCEMENT constraint did not invalidate existing data. The migration adds the campaign table and nullable notification FK; no user rows were written.
+- Read-only verification confirmed `rewind.announcement_campaigns` exists with RLS enabled, exactly two policies, `rewind_edge_app` SELECT/INSERT access, no `anon` SELECT access, and the expected notifications FK. Security advisors still report three internal tables with RLS but no policies (INFO) and leaked-password protection disabled (WARN, Free tier); health advisors are empty.
+- Deployed the CI-verified local `rewind-api` candidate to production as v75 (`verify_jwt=false`, preserving the existing public handler behavior). Live `GET /functions/v1/rewind-api/api/genres` returned HTTP 200, JSON, and 17 genres. This is read-only route smoke evidence; no Auth email, private account flow, or announcement delivery was triggered.
+- Local migration filename synchronized to hosted version `20261129075859` so future CLI migration replay does not apply the already-hosted DDL under a second version. Frontend PR #48 and Pages remain unreleased pending the separate hosting rollout and remaining acceptance work.
+
+## PR #48 current head and Ukrainian catalog acceptance — 29 November 2026
+
+- The code/UI candidate `089dc6d587c44d37fdaf0f7183ee71f690ef1d8d` passed GitHub Actions run [46238848710](https://github.com/anton5267/rewind-letterboxd/actions/runs/46238848710). The current PR head `9aabde89cc0b06183a6fb942365e114ab6afca9f` is documentation-only and passed both CI jobs in run [46239319374](https://github.com/anton5267/rewind-letterboxd/actions/runs/46239319374): MySQL backend tests, frontend build/typecheck, Edge API verification, and clean isolated Supabase migration replay. Supabase Preview is skipped because no isolated database branch is configured on the Free plan.
+- Read-only UI acceptance on the Cloudflare branch preview selected the Ukrainian Action genre and applied it. The local catalogue changed from 51 to 28 results, while the live TMDB panel loaded Ukrainian results. No imports, account changes, or writes occurred. The accessibility tree marked native `<option>` entries disabled even though the `<select>` remained enabled and keyboard selection worked; this was an accessibility-tree reporting artifact, not a site defect.
+- A direct read-only `GET /api/genres` returned 17 mapped genres. An `OPTIONS` preflight from `https://codex-motion-system.rewind-site-preview.pages.dev` returned **204** and the exact matching `Access-Control-Allow-Origin`.
+- Supabase's exact redirect allowlist already contained all four current-preview login and recovery callbacks; no callback was added and the canonical Site URL remains GitHub Pages. PR #48 remains draft. Real hosted email delivery, signed-in two-account persistence/isolation, full route-by-route Figma acceptance, and production deployment remain open release gates.
+
+## PR #48 current candidate recheck — 29 November 2026
+
+- At the time of the preview recheck, PR #48 was at `4bb9fea` (documentation-only after code commit `ee2458a`). `verify`, isolated Supabase migration replay, and Cloudflare Pages succeeded on that revision; preview: `https://codex-motion-system.rewind-site-preview.pages.dev/`. Supabase Preview is skipped because no isolated Supabase database is attached.
+- The later documentation-only revision `c427e3b` also passed GitHub `verify`, both isolated migration-replay checks, and Cloudflare Pages deployment; application code is unchanged from `ee2458a`.
+- On that deployed branch preview, a read-only guest session selected the TMDB History genre (`tmdbGenreId=36`) and received historical film results including Oppenheimer and Schindler's List; Next loaded a distinct second page (`tmdbPage=2`). Guest cards showed a Log in action. No film was imported and no user data changed; authenticated Watchlist persistence remains unverified.
+- Focused browser regressions previously passed **8/8** for TMDB search/discovery and Featured-list states; public accessibility passed **5/5** for UK/EN routes, headers, keyboard access, landmarks/image alternatives, and WCAG 2 A/AA.
+- The first preview run exposed one test-harness matcher that only recognized root `/api/...` requests. It was updated to also recognize the Supabase Edge-prefixed API path; the focused preview suite then passed 8/8. The production app behavior did not require a change.
+- The four approved UK/EN login and recovery callbacks for the current branch preview were already present in Supabase's exact redirect allowlist. The prior approval caused no new production setting change; `Site URL` remains GitHub Pages.
+- Supabase Preview was skipped. Supabase's current [pricing](https://supabase.com/pricing) lists Branching as not included on Free; [branch usage docs](https://supabase.com/docs/guides/platform/manage-your-usage/branching) say preview compute is billed by usage. No branch was created and no paid plan was enabled, preserving the owner's free-only constraint.
+- Outstanding release gates: real hosted confirmation/recovery email and callback round trips, signed-in persistence/isolation with two controlled accounts, full route-by-route Figma acceptance, and final production host/API acceptance. No account or email was created, no real email was sent, and production Pages, Edge, Auth, schema, and user data remain unchanged.
+
+## Hosting and Supabase account read-only review — 29 November 2026
+
+- The connected Cloudflare account contains Pages project `rewind-site-preview`, linked to `anton5267/rewind-letterboxd`. Build command is `node frontend/scripts/build-cloudflare-pages.mjs`, output is `frontend/dist`, and automatic production deployments track `master`. The project can serve the site's public UI at `https://rewind-site-preview.pages.dev/`; it has no custom domain. Project settings expose a rename control, but renaming changes the Pages hostname and needs coordinated Auth/CORS verification, so it was not changed.
+- The stable Pages host and current PR branch preview previously returned HTTP 200 with all five configured security headers; public accessibility passed 5/5 on the branch preview. The project currently calls itself a preview and production still tracks `master`; this is hosting readiness evidence, not authorization to switch the live canonical URL or release the draft PR.
+- Supabase project `REWIND` (`cuirmicbzspomijgkkwo`) is `ACTIVE_HEALTHY` on the Free plan, PostgreSQL 17.11.0.011, in `eu-central-1`. Read-only project state shows `rewind-api` ACTIVE v74; the latest production migration is `20261129002220_journal_article_poster_images`.
+- Production migration history has 66 versions. The additive `admin_announcement_campaigns` migration was applied as hosted version `20261129075859`; the local migration filename is synchronized to that exact version to prevent replay under a second timestamp. Verification confirmed the new table exists with RLS enabled, two policies, no `anon` SELECT, and the expected FK from notifications. Health advisors returned no findings. Security advisors still report three private RLS-enabled tables without policies and leaked-password protection disabled on the Free plan.
+- Supabase advisors returned no health findings. Security findings: leaked-password protection is disabled (WARN); three `rewind` tables have RLS but no policies (`password_reset_tokens`, `refresh_sessions`, `review_archive`, INFO). Direct read-only privilege checks confirmed `anon`, `authenticated`, `service_role`, and `rewind_edge_app` have neither schema `USAGE` nor table access; only `postgres` has owner-level access. Keep RLS enabled and do not add grants/policies without a concrete application access path. Performance advisor reported 21 unused indexes; this is informational and not enough evidence to remove indexes from the live database.
+- [Supabase password-security docs](https://supabase.com/docs/guides/auth/password-security) confirm leaked-password protection is Pro+ only; the [current plan comparison](https://supabase.com/pricing) shows it is not included on Free. The REWIND signup, reset, and change-password UI enforces at least 8 characters and a 72-byte UTF-8 maximum. Do not upgrade the plan or weaken existing rules as part of this task.
+- Since this read-only account review, the additive admin-announcement migration was applied and its table, grants, RLS, and policies were verified. No user data, Auth callback, CORS, or function deployment was changed during the review. Real production Auth email and two-account acceptance remain release gates.
+
+## PR #48 latest CI and release status — 29 November 2026
+
+- Current PR head `38b464c52de1e15ecb15eae44e0ecc39436fff1c`; GitHub Actions run [46218884131](https://github.com/anton5267/rewind-letterboxd/actions/runs/46218884131) completed successfully. Both `verify` and `supabase-migration-replay` passed, including MySQL backend tests, Edge/PostgreSQL integration, TMDB crosswalk, frontend build/typecheck, HTTPS proxy validation, and clean isolated replay of the candidate migration.
+- The admin announcement composer suite passed locally **4/4** against Vite with Auth/API fixtures. It covers UK/EN content, exact character boundaries, cancellation, retry idempotency, duplicate-submit locking, and localized inbox rendering. Edge handler limit assertions passed in the CI run above.
+- PR #48 remains open and draft. No candidate migration, Edge function, or frontend was deployed to production. Current release gates remain route-by-route Figma acceptance, real hosted email confirmation/recovery and private two-account flows, plus final production-host/Auth/CORS acceptance.
+
+## Auth registration desktop and mobile acceptance — 29 November 2026
+
+- Reopened Figma desktop Create Account frame `605:2176` in the current Copy file; it renders the expected English registration form and maps to `/register`. The desktop layout remains an implementation proposal built from the verified phone form and the shared Figma Auth shell because the desktop source does not provide a matching registration state.
+- Updated the old desktop state checks to match the current layout rather than superseded coordinates, and to intercept both legacy and hosted Supabase signup transports. Geometry checks wait for styles/fonts and use reduced motion so the 480ms card entrance animation cannot shift measurements mid-capture.
+- Focused local Playwright passed **11/11 desktop** scenarios (`register-desktop-design-proposal.spec.ts` plus `register-desktop-figma-states.spec.ts`) and **6/6 mobile** scenarios (`register-mobile-figma-states.spec.ts`), covering UK/EN geometry, password byte-limit, request failure, and email-confirmation-required success. These use local UI fixtures; they do not send hosted Auth emails or verify production callbacks.
+
+## Current Cloudflare branch-preview accessibility recheck — 29 November 2026
+
+- Read-only HEAD requests to `/`, `/uk/films/`, `/en/films/`, `/uk/login/`, and `/en/login/` on `codex-motion-system.rewind-site-preview.pages.dev` returned **200**. Each response included all five configured security headers: `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, strict-origin referrer policy, and disabled camera/microphone/geolocation.
+- Set PowerShell `$env:E2E_BASE_URL=https://codex-motion-system.rewind-site-preview.pages.dev` and ran `npm exec playwright test tests/e2e/accessibility.spec.ts -- --reporter=line` from `frontend/`: **5/5 passed** in 58.1s, covering public route controls/responsiveness, headers, keyboard reachability, landmarks/image alternatives, and WCAG 2 A/AA axe audit.
+- PR head during the check was `9513ab0af1ba7196f01612855968888f112a3229`, a documentation-only commit; the deployed code equivalence is the previously CI-verified `38b464c` code head. This remains guest/public acceptance and does not test real Auth callbacks, private two-account isolation, or production deployment.
+
+## Current Cloudflare branch-preview TMDB and Films Discovery smoke — 29 November 2026
+
+- Read-only guest inspection of `/en/films/discover/` rendered API-backed REWIND Films Discovery content; six visible film posters loaded from TMDB image URLs. The live database supplied empty “Just reviewed”, “Popular reviews”, and “Crew picks” states, which rendered their localized empty copy rather than sample data.
+- On `/en/films/`, the live REWIND catalog reported 51 results. TMDB Popular discovery rendered eight guest-browsable candidates with TMDB detail links and Login actions; page 2 changed all eight visible titles, retained eight loaded posters, and updated the URL to `?tmdbPage=2`. Guest cards exposed no Add-to-Watchlist action. No import, Watchlist write, or Supabase mutation occurred.
+- Follow-up read-only check selected the `Action` genre. The control remained selected, the URL updated to `?tmdbGenreId=28`, the TMDB cards and posters finished loading, and there were no browser-visible alerts or stuck loading state.
+- This confirms live on-demand TMDB browsing and pagination on the branch preview. It is not a full TMDB catalog import; adding a film to a personal Watchlist requires authentication and an explicit action. Candidate import code remains in PR #48 and is not deployed to production.
+- PR head during the smoke was `4fffbf794a848aff1b4bb03510dc2772ccf461ac`; the intervening commits after CI head `38b464c` were documentation-only, so the tested frontend/Edge code is the CI-verified code head.
+
+## PR #48 earlier CI and preview smoke — 29 November 2026
+
+- GitHub Actions run [46216886299](https://github.com/anton5267/rewind-letterboxd/actions/runs/46216886299) for head `09204c28ed34d630553aa080a599923a6960d750` completed successfully: `verify` and `supabase-migration-replay` both passed. The run covered MySQL backend tests, Edge API and isolated PostgreSQL flows, TMDB crosswalk, frontend build/typecheck, HTTPS proxy validation, and a clean 66-migration replay with announcement schema/access assertions.
+- Read-only HEAD to `https://codex-motion-system.rewind-site-preview.pages.dev/` returned HTTP 200 with CSP `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, strict-origin referrer policy, and disabled camera/microphone/geolocation.
+- The run and preview prove candidate CI and public static delivery only. Supabase production remains at 65 migrations; the announcement migration and corresponding Edge implementation are not deployed. The canonical URL remains GitHub Pages, and hosted email callbacks/two-account private flows remain unverified.
+
+## Production Supabase Auth configuration recheck — 29 November 2026
+
+- Read-only dashboard inspection confirmed the canonical Site URL remains `https://anton5267.github.io/rewind-letterboxd/` and the exact redirect allowlist contains 16 entries: UK/EN login and reset-password routes for GitHub Pages and three Cloudflare Pages hosts, including all four approved `codex-motion-system.rewind-site-preview.pages.dev` callbacks. No wildcard was added; the Site URL and allowlist were not changed during this inspection.
+- New signups and the Email provider are enabled; email confirmation is required. Anonymous sign-ins and manual identity linking are disabled. Custom SMTP is enabled at `smtp.gmail.com:587`, with the configured sender identity and SMTP username masked and the password left untouched. Supabase warns that Gmail is intended for personal rather than transactional use, so public-volume deliverability may be affected.
+- This confirms configuration, not a fresh confirmation/recovery email delivery or callback round trip. No email was sent and no account, Auth setting, or production data was changed. Hosted two-account private-data acceptance remains a separate release gate.
+
+## Admin announcement UI and validation boundary coverage — 29 November 2026
+
+- Expanded the local Playwright fixture suite to cover UK `FEATURES` and EN `UPDATES`, exact 120-character titles and 1,000-character bodies, whitespace-only prevention, explicit cancellation with no POST, retry after a simulated 503 using the same idempotency key, disabled/re-entrant duplicate-submit behavior, and UK/EN inbox copy. `npx playwright test tests/e2e/admin-announcement-composer.spec.ts --reporter=line --timeout=30000` passed **4/4** against local Vite with intercepted Auth/API fixtures.
+- Extended the Edge route contract assertions to accept exact maximum lengths and reject an over-limit title/body. The local machine does not have Deno installed; fresh CI on the pushed revision is the verification gate for these Edge assertions.
+- All email/auth and `/api/*` calls in the browser suite are intercepted; no announcement, account, notification, or production data was created. The isolated PostgreSQL announcement acceptance remains documented above.
+
+## Admin Films paired Figma source/local recheck — 29 November 2026
+
+- Reopened Figma READY catalog `1260:3772` (1440×3352) and Edit Film `1260:4840` (1440×3128); inspected the source renders alongside regenerated local full-page captures at 1440px.
+- `npx playwright test tests/e2e/admin-movies-figma-review.spec.ts --reporter=line --timeout=30000` from `frontend/` passed **1/1**. It verifies six ordered source poster fixtures, catalog/search/card/pagination geometry, opening the editor, editor field values and geometry, loaded poster, and footer after the editor.
+- This accepts only the paired desktop state. Mobile/intermediate-width parity and live hosted admin records remain unverified; no Supabase or production data was changed.
+
+## Admin announcement isolated acceptance — 29 November 2026
+
+- Added `scripts/verify-supabase-review-rls.ps1` coverage for the authenticated Admin announcement flow against disposable PostgreSQL 17 and local Auth/TMDB mocks. The run passed audience authorization, active-user targeting, non-admin denial, exactly-once delivery, idempotent retry, mismatched-copy conflict, bilingual inbox API response, and audit persistence. The disposable recipient was restored after the run; all containers were removed by the harness.
+- Added Playwright coverage for admin copy entry, explicit confirmation (dismissal sends nothing), bilingual payload and receipt, and notification rendering in Ukrainian and English. Both scenarios passed against local Vite with Auth/API mocked.
+- GitHub Actions run [46212102127](https://github.com/anton5267/rewind-letterboxd/actions/runs/46212102127) passed full verification and isolated migration replay with the new Edge/PostgreSQL flow included. Cloudflare Pages deployed exact head `f9ab8f7` to [the branch preview](https://codex-motion-system.rewind-site-preview.pages.dev). Read-only `/`, `/uk/admin/`, and `/uk/notifications/` returned HTTP 200 and all five security headers (DENY, nosniff, CSP `frame-ancestors 'none'`, strict-origin referrer policy, and disabled camera/microphone/geolocation).
+- No production campaign, message, account, or notification was created. These checks validate the candidate feature; the candidate is still not deployed to production.
+
+## Figma Search Members recheck — 29 November 2026
+
+- Reopened current READY Figma node `1480:7390` in the current Copy file. The live rendered 1440-wide frame shows the centered search field and four member result rows.
+- Focused Playwright checks on this checkout passed **2/2** for desktop (`1440×1392`) and phone (`393×852`) Search Members results. This confirms candidate route/layout behavior with deterministic fixture data; member records, avatars and counts remain production API-driven. No data or production setting was changed.
+
+## Figma Search Tags recheck — 29 November 2026
+
+- Reopened current READY node `1480:7445`; the rendered desktop frame is 1440×1024 with 13 chips on two rows.
+- Focused local Playwright passed **1/1**, asserting chip count, source-order labels, exact two-row positions and widths/heights within system-font tolerance, and no horizontal overflow. API content remains dynamic; fixture labels are test-only.
+
+## Hidden Figma Search Reviews frame disposition — 29 November 2026
+
+- Current metadata for node `1480:7311` confirms a hidden 1440×2176 frame; the isolated screenshot endpoint returns only 1×1, so this pass makes no visual-parity claim. Prior live prototype-link inspection identifies it as the Reviews-only Search state linked from the shared category menu, rather than a Home composition.
+- The local `/search?tab=reviews` implementation remains the route for that category. Focused desktop Playwright passed **1/1** for four API-fixture review cards at the recorded source anchors. No code or production data changed.
+
+## Figma tagged-list source/runtime recheck — 29 November 2026
+
+- Reopened desktop `1480:6898` (1440×2388) and phone `1480:8527` through Figma. Both loaded frames visibly contain five-poster collages; the old blank-preview reading came from incomplete image rendering.
+- Local `tagged-lists-ready-layout.spec.ts` passed **3/3**, checking source anchors, poster stacks, UK/EN and intermediate-width containment. Runtime content remains API-driven; Figma list names/posters are test-only. No product or production data changed.
+
+## Figma Dune Review detail artwork recheck — 29 November 2026
+
+- Reopened live READY node `1480:6826` (1440×1905); hero artwork, Dune poster, ratings panel, reviewer portraits and footer art are all rendered. The earlier blank-poster observation is no longer current.
+- `review-dune-details-figma.spec.ts` and `review-details-responsive.spec.ts` passed **4/4** for desktop/phone source anchors, review text reachability, unavailable/retryable states and liked-member access. Artwork fixtures remain local test evidence; hosted content is unchanged.
+
+## Figma mobile Search Films artwork recheck — 29 November 2026
+
+- Reopened READY node `1480:8594` at 393×852 after the Figma canvas finished loading. All six Dune posters are visible in a four-plus-two grid; the old blank result area was an incomplete image render.
+- The focused `global-search-responsive.spec.ts` scenario passed **1/1**, checking poster order, source-scale geometry and responsive overflow. Live search results remain API-driven; the source images are test fixtures only.
+
+## Public profile Lists artwork recheck — 29 November 2026
+
+- The earlier blank preview observation for READY frames `1480:6383` and expanded tags `1480:6501` was a partial Figma image render. The current loaded source shows overlapping poster stacks in all three cards.
+- The recorded `public-profile-crew-lists-figma.spec.ts` run passed **1/1** with all 15 exact source exports, image-load checks, order, desktop/phone geometry, and responsive overflow. The fixture images are local test evidence; actual lists and membership remain API-backed. This resolves the stale blank-art blocker, but does not claim parity for every expanded-state detail.
+
+## Films Discover source recheck — 29 November 2026
+
+- Reopened READY desktop `1480:6235` (1440×2722) and phone `1480:7843` (393×1235). The rendered source nodes and their loaded-source handoff record confirm poster rails and review artwork; the earlier blank/numeric phone capture was premature.
+- The recorded local anchor/public-stats fallback suite passed **2/2**. `/stats/watched-films` supplies the aggregate where available; it is omitted on mobile and when unavailable. Exact runtime artwork/order stays API-driven, and no production content was added.
+- Live preview review found the singular English aggregate rendered as “1 films watched.” Shared formatting now produces English singular/plural and Ukrainian one/few/many forms on both Films Discovery and guest Home. Regression E2E passed **1/1** across 0/1/2 English and Ukrainian 1/2/5/11/21 locally and against hosted SHA `155849c`; the complete Films Discovery file then passed **3/3** locally and **3/3** against the branch preview, including Figma anchors and API-failure fallback. `npm run verify:build` passed. PR preview only; no production deployment or data change occurred.
+
+## Public list detail artwork recheck — 29 November 2026
+
+- Reopened ranked `1480:6134` and unranked `1480:6071` READY frames; artwork is present after Figma finishes loading. The ranked “My Top” list shows eight numbered selections plus an unranked ninth poster; “Christopher Nolan Best Films” shows 12 posters.
+- `public-list-detail-figma.spec.ts` verifies source order/titles and successful image loads from local source-export fixtures. The recorded responsive/detail suite passed **8/8**. This closes the stale blank-canvas discrepancy; fixtures are not published user data.
+
+## Desktop Auth source recheck — 29 November 2026
+
+- Current READY `605:2173` renders the expected welcome/Auth Entry composition; `605:2176` renders the expected English Create Account form. They map to `/auth` and `/register` respectively. Prior screenshots showing overlapping reset/mobile artwork or a recovery form were transient canvas render states.
+- The local registration proposal test already matches the 1440×1752 source anchors and covers reduced motion plus localized request-error and confirmation-success states (**5/5** recorded). This closes the source-identity blocker without changing auth or hosted configuration.
+
+## Journal source/API contract recheck — 29 November 2026
+
+- Compared READY mixed overview `604:848` and Christmas Adventures detail `844:1547`: both use the same three-panel cover collage. The local feed and article detail use shared `JournalCover` rendering over API `coverImages`; typed `contentBlocks` support the source's headings, paragraphs, lists and inline full/aside illustrations. `posterImages` separately supplies the overview's right-side film stack. Existing UK/EN fixture coverage verifies the shared media path.
+- Read-only public Journal API requests for EN and UK both returned `totalElements: 0`. No published article can serve as a real content/artwork parity sample. No editorial data was created or changed; the public empty state remains correct until real articles are published.
+
+## Hosted Auth callback configuration — 29 November 2026
+
+- Supabase Dashboard read-only inspection confirms Site URL remains `https://anton5267.github.io/rewind-letterboxd/`; the 12 redirect URLs include the four GitHub Pages login/recovery routes, four URLs for `codex-cloudflare-pages-secur.rewind-site-preview.pages.dev`, and four for `rewind-site-preview.pages.dev`.
+- Email provider, new-user signup, and email confirmation are enabled. Secure email change is enabled. The app builds login and reset callback URLs from the current page origin.
+- After owner approval, added exactly four redirect URLs for `https://codex-motion-system.rewind-site-preview.pages.dev`: `/uk/login/`, `/en/login/`, `/uk/reset-password/`, and `/en/reset-password/`. Dashboard confirmed **16 total URLs** and “Successfully added 4 URLs”; the canonical GitHub Pages Site URL and the existing 12 redirects remain unchanged. No wildcard was added.
+- This closes redirect-allowlist configuration only. No real email, account, or callback was exercised; hosted confirmation/recovery delivery and two-account acceptance remain open. The exact preview origin was already permitted by production Edge v74 CORS.
+- Supabase Free reports leaked-password protection as unavailable/disabled; this is a plan limitation. The security advisor also reports RLS-enabled service-only tables without policies (INFO), while the `rewind` schema remains outside the Data API. No leaked-password or RLS setting was changed.
+
+## Production poster images migration — 29 November 2026
+
+- Applied the candidate's additive `poster_images` migration to hosted Supabase using the migration connector. Supabase assigned version `20261129002220`; the local PR migration file uses the same version so future replay does not attempt the DDL twice.
+- Read-only post-apply inspection confirms `rewind.journal_articles.poster_images` is nullable JSONB with a 1–3 element array constraint. `rewind_edge_app` has SELECT/INSERT/UPDATE column privileges; `anon` has no SELECT privilege. `rewind.journal_articles` still has **0 rows**. The migration changed schema and migration history only; it added no editorial content and updated no records.
+- No Edge Function or GitHub Pages deployment was performed in this step. Production `rewind-api` v74 still does not implement PR #48's selected-TMDB Watchlist import.
+
+## Production Edge v74 Cloudflare preview CORS and live API smoke — 29 November 2026
+
+- Read back production `rewind-api` v73 and redeployed its same 89-file bundle as v74 with one reviewed source change: `runtime/allowed_origins.ts` now adds only `https://codex-motion-system.rewind-site-preview.pages.dev`. `verify_jwt=false`, environment secrets, database schema/data and all other function files were preserved. No wildcard was added.
+- Live CORS verification: exact branch-origin OPTIONS returned **204** with the matching `Access-Control-Allow-Origin`; GET `/api/tmdb/movies/discover?page=1&language=en` returned **200** with eight real TMDB candidates. Existing GitHub Pages and stable Cloudflare origins still returned 204. An unrelated `https://another-branch.rewind-site-preview.pages.dev` remains rejected with **403** and no allow-origin header.
+- Headless Chrome on the branch preview then loaded live catalogue, genres and TMDB discovery successfully: Films heading visible, **8 live TMDB cards**, first result Iron Man, all three Supabase endpoints returned 200, and zero page errors. This was read-only; no import, sign-in or account write was performed.
+- This is a narrow CORS and guest-read fix, not deployment of the PR Edge candidate. Production v74 still does not accept `addToWatchlist`. At this checkpoint the additive `poster_images` migration was not yet applied; see the later [production migration checkpoint](#production-poster-images-migration--29-november-2026). No migration or production row changed as part of the v74 deploy.
+
+## TMDB continuous 8-card pagination candidate — 29 November 2026
+
+- Fixed public TMDB title search and discovery so REWIND pages of eight map continuously across TMDB pages of twenty. App page 2 now returns provider results 9–16; app page 3 joins results 17–24 across provider pages 1 and 2. Filters, locale, adult exclusion, and unique film IDs remain intact.
+- The public route and Films UI now accept pages through 1,250, derived from TMDB's documented 500-provider-page cap. `totalResults` and `totalPages` describe only the first 10,000 results reachable through that cap; when TMDB reports more, the UI does not claim it can page through the inaccessible remainder. Search/discovery stays server-side, and selected imports still add only the film a signed-in user chooses to their Watchlist.
+- TDD evidence: five new Edge assertions failed against the old implementation for the exact skipped-window and page-limit defects. After the fix, the focused Deno suites passed **96/96**; a Playwright navigation test passed **1/1** through page 1,250; `npm run verify:build` passed; and `scripts/verify-supabase-review-rls.ps1` passed its disposable PostgreSQL 17/Auth/TMDB-mock migration, privacy, import/idempotency, and cleanup flows.
+- Pushed to PR #48 as commits `0a3ff8c`, `a1f5f39`, and `4e3b1a3`; GitHub `verify` and isolated Supabase migration replay passed. Supabase Preview was skipped because the branch has no Supabase preview database. The focused UI fixture test passed **1/1** against Cloudflare Pages; after the separate CORS-only v74 update above, a live browser smoke also loaded the catalogue, genres and 8 TMDB cards. This proves the live preview API connection but **not** the new continuous page mapping: production v74 still runs the pre-candidate TMDB implementation. No import, schema migration, bulk Watchlist operation, or production pagination update occurred.
+
+## Local Supabase Auth confirmation and recovery — 28 November 2026
+
+- Started the repository's disposable Supabase stack from all checked-in migrations with local email confirmation enabled and Mailpit as the mail sink. A one-off Playwright browser flow passed UI registration, received the confirmation email, completed its explicit confirmation callback, requested password recovery, followed the recovery email, and changed the password successfully.
+- The first attempt exposed that the local Auth `site_url` lacked a trailing slash, producing malformed email callback URLs because the versioned email templates append `/uk` or `/en`. The local-only `supabase/config.toml` now ends `site_url` with `/`; the generated callback routes then resolved and both confirmation and recovery worked. Keep the hosted Supabase Auth Site URL slash-terminated to match the templates.
+- Playwright bypassed the app's production CSP only in its local test context so the local browser could contact `127.0.0.1:54321`; no CSP or production setting was loosened. Temporary `example.invalid` test accounts were deleted and Mailpit messages purged after the run.
+- This validates local implementation and callback behavior only. It does not verify hosted Auth Site URL / redirect allowlist / email templates, real email delivery, two-account privacy flows, hosted database changes, or deployment. No production data or settings changed.
+
+## GitHub Actions validation for PR #48 — 28 November 2026
+
+- Latest candidate commit `23236e3f8abdf646bfcaa14aa5dbf4e09598e819` passed GitHub Actions run [46167097791](https://github.com/anton5267/rewind-letterboxd/actions/runs/46167097791): backend/frontend verification and isolated Supabase migration replay both succeeded. This includes MySQL backend tests, Deno Edge API checks, frontend build/typecheck, published-writer route generation, TMDB crosswalk structure, HTTPS proxy configuration, and replay of every migration from a clean baseline.
+- The run follows a fixture-only correction that supplied `publishedAt` in the public-list detail API test fixture. Local Deno verification also passed **200/200 tests** and `deno check index.ts`.
+- This is candidate/CI evidence only. The PR remains a draft and this run did not deploy Edge Functions or Pages, modify hosted database records, import films, or test live user callbacks/private account flows.
+
+## Journal Awards poster stacks candidate — 28 November 2026
+
+- Added optional `posterImages` to the journal article contract, Admin editor, Edge API parser/repository, and Journal Awards feed. Admins can set up to three image URLs per story; old rows and clients that omit this field remain compatible, and explicit `null` clears a stack. The feed renders the source poster stack only when the API supplies it.
+- Added local migration for a nullable JSONB column, a 1–3 image-array constraint, and column-level app-role grants. It was applied to hosted Supabase later under connector-assigned version `20261129002220`; see the current [production migration checkpoint](#production-poster-images-migration--29-november-2026). At the earlier candidate checkpoint no hosted data or production settings had changed.
+- Exported and mapped 15 poster images from the five READY Figma Awards stories into local Playwright fixtures. The desktop acceptance checks the stack count, asset order, dimensions and placement; the mobile check verifies hidden stacks do not cause horizontal overflow. These are source-art fixtures, not production article content.
+- Local verification: `npx --yes deno check index.ts` and the full Deno suite **201/201**; `npm run verify:build` passed; `tests/e2e/journal-media.spec.ts` **4/4** on the Supabase-Auth-enabled local preview; `tests/e2e/journal-design-flow.spec.ts` **9/9**. Running the media suite against the default auth-disabled local server first failed because the legacy admin form intentionally lacks the hosted-auth content editor; it passed against the correct local auth-enabled server.
+- Both push and PR GitHub Actions runs for commit `8602fb9e2ce4836daf7a8e5e3f09866922a73d65` passed `verify` and isolated PostgreSQL migration replay: runs [46181663481](https://github.com/anton5267/rewind-letterboxd/actions/runs/46181663481) and [46181668567](https://github.com/anton5267/rewind-letterboxd/actions/runs/46181668567). Cloudflare branch preview [deployed](https://codex-motion-system.rewind-site-preview.pages.dev) and `tests/e2e/accessibility.spec.ts` passed **5/5** against it, including security headers and WCAG 2 A/AA.
+- After deployment, `tests/e2e/journal-design-flow.spec.ts` also passed **9/9** against the branch preview, including all five Awards Figma poster stacks. This test intercepts Journal data with fixture responses; it performs no live editorial write and does not prove that production Awards articles have poster data.
+- The work is still a release candidate in draft PR #48. Live content parity, production migration, Edge deployment and GitHub Pages deployment remain open. The live Awards feed is empty; no examples or records were added to production.
+
+## PR #48 Cloudflare preview acceptance — 28 November 2026
+
+- The current PR branch preview `https://codex-motion-system.rewind-site-preview.pages.dev` passed `frontend/tests/e2e/accessibility.spec.ts`: **5/5 scenarios**, including named controls/responsive layout, security headers, keyboard access, landmarks and image alternatives, and WCAG 2 A/AA checks across the public UK/EN routes.
+- The live preview exposed a stale assertion: Cloudflare's response policy is `X-Frame-Options: DENY` plus HTTP `frame-ancestors 'none'`; the app's meta CSP supplies `object-src 'none'`. The test now checks each policy at its actual enforcement layer. Nginx was aligned to the same no-iframe policy. This keeps framing protection at the HTTP header, where browsers enforce it.
+- This is read-only preview acceptance. No production deployment, hosted Supabase data, user account, or database record changed.
+
+## Cloudflare branch preview Supabase CORS recheck — 28 November 2026
+
+- Historical checkpoint before the production CORS-only `rewind-api` v74 update recorded above.
+- The branch URL returns HTTP 200 with the five security headers, but its browser preflight to `rewind-api` v73 returned **403 `Origin is not allowed`** on 28 November at 20:45 UTC. Supabase function logs confirmed the same `OPTIONS /api/users/me` request and status. This means the earlier guest-route/axe preview checks do not prove that live catalogue/API calls work from this branch origin.
+- Added only `https://codex-motion-system.rewind-site-preview.pages.dev` to the candidate Edge origin resolver. The test asserts that this exact host is allowed and another `pages.dev` branch stays denied. The focused origin suite passed **2/2**, the full Edge suite passed **201/201**, and `deno check index.ts` passed with Deno 2.9.6.
+- The candidate is not deployed: production Edge v73 still rejects this branch origin. No hosted CORS/Auth settings or user data changed. After design acceptance, deploy the reviewed Edge candidate and add/verify the exact UK/EN preview Auth callbacks before claiming signed-in preview acceptance; do not add a Pages wildcard.
+
+## Stable Cloudflare Pages alias recheck — 28 November 2026
+
+- Read-only `HEAD` checks returned HTTP 200 from GitHub Pages and the stable Cloudflare project alias `https://rewind-site-preview.pages.dev`. GitHub Pages still returns none of the five target security headers; the Cloudflare alias returns `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, strict-origin referrer policy, and a restrictive Permissions Policy.
+- The stable Cloudflare alias passed `frontend/tests/e2e/accessibility.spec.ts` **5/5**, including the public UK/EN route/layout checks, keyboard navigation, landmarks/alt text, response headers, and WCAG 2 A/AA audit. This is read-only public acceptance.
+- The stable alias and PR branch preview serve distinct entry bundles (`index-BCGErKVV.js` vs `index-BGVLGiXO.js`); therefore this run does not verify or deploy the current PR candidate. Hosted Auth callbacks, private user flows, source bundle parity, and production host selection remain open. No database, user, Supabase setting, or production host was changed.
+
+## Revalidation of TMDB Watchlist and public lists — 28 November 2026
+
+- Re-ran the focused local Playwright suites for TMDB discovery/add-to-Watchlist, public-list publication time, featured-list empty/error states, poster/layout parity, and share fallback: **18/18 passed**. `npm run verify:build` passed TypeScript and Vite production build.
+- Re-ran `scripts/verify-supabase-review-rls.ps1` using disposable PostgreSQL 17 and local Auth/TMDB mocks. TMDB import transaction/idempotency/quota/rollback, public-list publication timestamp lifecycle, and the broad Edge API/RLS flows passed. Containers and temporary mocks were cleaned up by the script.
+- The host environment has no local `deno` executable; the repository's verification script ran the Edge function in the official Deno container successfully. These are local candidate checks only: no hosted Supabase changes, production data, user accounts, or deployment were changed.
+- Re-ran all **39** E2E tests affected by the worktree changes. Local Auth suites used a test-only publishable-key placeholder with Auth requests intercepted; the GitHub Pages static-route smoke ran separately against production and passed **1/1**. The first local run used the legacy Spring-mode Vite server and caused environment-only failures; the correctly configured hosted-mode Auth fixtures then passed.
+
+## Production list publication migration — 28 November 2026
+
+- Applied `20261128163602_list_publication_timestamp` to project `cuirmicbzspomijgkkwo` after the focused browser suite, frontend build, and disposable PostgreSQL 17 Edge/RLS rehearsal passed. The newest recorded encrypted backup artifact `14823687186` has a successful restore and is retained through 23 December 2026.
+- The migration adds nullable `rewind.lists.published_at`, backfills currently public lists from `created_at` as the only available historical estimate, and adds a database-owned visibility-transition trigger plus consistency constraint. It does not alter list visibility, insert films, or change other production data.
+- Post-migration checks confirm the migration appears in hosted history; zero public rows lack a timestamp and zero private rows contain one. No Edge Function or Pages deployment occurred in this step. A local copy was synchronized to the hosted migration version `20261128163602` for future parity checks.
+
+## Oppenheimer Figma READY artwork fixture — 28 November 2026
+
+- Corrected the desktop READY-frame E2E to render the public guest state and use exact Figma exports for the backdrop, six related-film posters, and seven cast/crew portraits. The focused suite passes **2/2**, covering UK/EN desktop geometry and responsive widths from 320px through 1440px.
+- Assets live only in the local E2E fixture directory. Production has no Oppenheimer row, so this does not prove live artwork parity or add runtime data. No Supabase, production content, Figma file, or deployment changed.
+
+## Scoped Figma Inter typography — 28 November 2026
+
+- Figma reference `5321:9094` specifies Inter for updated screens. Applied it to the full Admin dashboard, mobile movie-detail routes and the mobile Create List form while preserving the legacy SF-first stack elsewhere and on desktop film details.
+- Matched mobile Dune review-card typography to Figma (18px padding, 35px avatar, 13px reviewer/score, 10px date, 12px copy). Inline comment controls are hidden on mobile movie cards; the linked reviewer page retains the full comment thread. The fixture uses Figma sample review text only for wrapping/geometry; hosted records remain API-driven.
+- Targeted fixture tests cover Inter on header/main/footer for Admin and mobile lists, Inter only below the movie-detail breakpoint, and legacy typography outside the specified screens. The selected Admin/list/Dune suite passed **4/4**; `npm run verify:build` passed TypeScript and Vite production build. No Figma, Supabase, production data, or deployment changes.
+
+## Mobile search film results and TMDB entry — 28 November 2026
+
+- Compared READY Figma frame `1480:8594` (393×852) with `/en/search?q=dune&tab=films`. The six-poster 4-column grid now begins at the Figma y=267 anchor. A TMDB-search CTA previously inserted above the results and shifted the grid down 48px; moved this action into the accessible result-category picker so the source composition remains intact. Selecting “Search all TMDB films” opens `/films?q={query}` without importing data.
+- On keyboard focus, the mobile horizontal poster rail previously clipped the focused card's 3px motion lift. Disabled only that lift inside the clipped rail; the focus outline and motion on other surfaces remain.
+- `global-search-responsive.spec.ts` + `global-search-alignment.spec.ts`: **28/28 passed**. Targeted global-search and empty-film scenarios in `search-controls.spec.ts`: **6/6 passed**. `npm run verify:build` passed typecheck and Vite production build. These used intercepted local fixtures; no production account, TMDB import, database row, or Figma source was changed.
+
+## Full Films catalogue production smoke — 28 November 2026
+
+- Read-only Playwright against GitHub Pages confirmed `/en/films/` and `/uk/films/` return HTTP 200, render the localized Films heading, load 50 catalog records, and have no JavaScript errors. Desktop page 1 shows 36 catalog posters and offers 2 pages; all 44 images in the page DOM (36 catalog plus 8 TMDB discovery) loaded successfully. At 1440px, the grid begins at x=120.5/y=607 with 1199px width and 174×260 first poster; filters remain at x=989/y=294 (331×49), pagination at y=2502.
+- At 393px, the Ukrainian catalog shows 24 cards per page and 3 pages. The Next action changes the URL to `?page=1` and announces page 2 of 3. The document has no horizontal overflow. The route also has no overflow at 1440px.
+- Axe WCAG 2 A/AA on both locales at 393×852 and 1440×900 reported zero violations; all four route/viewport checks had zero page errors.
+- At the production checkpoint, the Figma full-catalog frame ended with its footer at y=2691 while the footer began around y=3891 because the app appended TMDB discovery after the 50-record REWIND catalog. A local-only follow-up below collapses discovery and loads it on demand; production still reflects the published version until a later approved release. Live poster identities also differ from the Figma sample. No production writes, imports, or Supabase changes were made. The earlier runtime smoke used the direct GitHub Pages project path; the repo's root-relative local E2E helper is intended for the local Vite origin and cannot target that subpath unchanged.
+
+## TMDB discovery and title-search pagination — 28 November 2026
+
+- On production `/en/films/`, TMDB discovery returned 8 results on page 1; Next changed the URL to `?tmdbPage=2`, loaded 8 different results and updated the page indicator. No JavaScript errors occurred.
+
+- On production `/en/films/?q=Dune`, live TMDB search returned 8 results per page and 57 pages; the first results were Dune, Dune: Part Two, and Dune: Part Three. The public search route works without importing or copying the entire TMDB catalog into REWIND.
+- These checks were read-only. No “Add to REWIND” action, account mutation, or database write was performed; signed-in import acceptance remains open.
+
+## Current worktree TMDB live API mobile smoke — 28 November 2026
+
+- Served the current branch from local Vite at 393×852 with the published client-safe Supabase configuration held in process memory only. The current UI fetched the catalog, genres and TMDB discovery from the production Edge API; the TMDB endpoint returned HTTP 200 with 8 cards. Next changed the route to `?tmdbPage=2` and returned 8 different cards; all 8 poster images loaded. This exercised the current candidate UI against live read-only API data, not a fixture.
+- Browser document width stayed 393px, the five-item navigation remained fixed within the viewport at y=760–852, and there were zero JavaScript errors. Network inspection found only GET/OPTIONS requests; no import button was activated and no production rows were written. This does not verify hosted sign-in or authenticated import.
+
+## Local All Films discovery disclosure — 28 November 2026
+
+> Superseded by [TMDB auto discovery user default](#tmdb-auto-discovery-user-default--28-november-2026) below; this entry preserves the earlier implementation checkpoint.
+
+- Changed `/films` TMDB discovery from an always-expanded feed to an accessible native disclosure. The film catalog remains the main content; users can expand the TMDB section to apply genre/year/rating filters and import selected titles. Discovery requests now start only when the section is expanded. Title search still queries TMDB for terms of at least two characters, and imports remain an explicit signed-in action.
+- The initial local browser pass, without API environment settings, confirmed the collapsed state and showed the expected unavailable-API errors after expanding. A later process-local Supabase configuration verified populated catalog/discovery reads (details below); import behavior was not exercised. `frontend/npm run verify:build` passed. No automated browser/E2E suite was run. No production deployment, import, or data mutation occurred. The local footer position still needs a browser geometry capture before claiming exact Figma parity.
+
+## Local Vite backed by hosted Supabase — 28 November 2026
+
+- Verified the local React app can use the same hosted API configuration as GitHub Pages without a local MySQL/Spring service. A client-safe Supabase publishable key was read from the published browser bundle into the Vite process environment only; it was not printed or saved in the worktree. Local `/en/films` returned 50 records, the Action genre filter returned 27, expanding TMDB discovery returned eight titles, and searching “Dune” returned eight TMDB matches on page 1 of 57. The session remained signed out; no import, mutation, or production write was performed.
+- Added `frontend/.env.example` with the non-secret API endpoint and Auth settings plus a publishable-key placeholder, and documented the local Supabase-first workflow in `README.md` and `docs/operations/RUN_LOCAL.md`. `.env.local` remains ignored by Git. No key or local environment file was committed.
+- Evidence is limited to the guest catalog, genre filtering, TMDB discovery, and title search. Signed-in local actions, account flows, full-route parity, and production deployment of the recent UI changes remain unverified. No test suite was run in this check.
+
+## Local private-action fixture acceptance — 28 November 2026
+
+- `profile-media.spec.ts` passed **5/5** and `profile-email-change.spec.ts` passed **2/2** on an isolated Vite process with `VITE_SUPABASE_AUTH_ENABLED=true` and a fixture-only publishable key. Supabase Auth and application API requests were intercepted. Coverage includes invalid-file rejection, upload/retry/remove, retained drafts during upload, user-switch protection, confirmation-only email change, and UK/EN behavior.
+- `content-report-action.spec.ts` passed **2/2** (UK/EN), `admin-review-report-dismiss.spec.ts` **1/1** (UK/EN), messages keyboard focus specs **3/3**, and notification feed loading/error/empty states **6/6**. `list-comments.spec.ts` passed **12/12** on the isolated hosted-auth Vite mode, covering comment loading/retry/create/edit/delete/failure states, reply preference save/reload/reset, and stale-response protection when switching accounts. Combined local fixture result: **31/31**.
+- An earlier media run against the default legacy-auth Vite instance timed out because that mode intentionally renders the URL-avatar editor instead of hosted-auth file uploads. The hosted-auth tests pass when run against the separate configured Vite process; this was a test-mode mismatch, not a confirmed product failure.
+- These are frontend fixture checks, not live storage/Auth/Edge integration. They do not prove two-account message delivery, notification delivery, comment persistence against the hosted API, or a signed-in production media upload. No production account, database, Supabase, or hosted file was changed.
+
+## Films discovery and TMDB preview acceptance — 28 November 2026
+
+- Fixed Films Discovery search so submitted title search preserves the selected year, minimum rating, and genre in the `/films` URL. Search results therefore use every selected filter instead of silently dropping rating and genre. Updated the retry fixture to include the actual poster-preview film rendered by the Crew Picks rail, and changed the stale result assertion to match the current Films results card.
+- The full public Films/TMDB fixture group passed **9/9** against the Cloudflare branch preview, including automatic paginated discovery, close/reopen state, keyboard behavior, responsive Figma geometry, filter carry-through, and authenticated Add-to-Watchlist. `tests/e2e/films-discovery-recovery.spec.ts` also passed locally, and `npm run verify:build` passed.
+- The hosted-auth scenario uses the repository's mocked Supabase Auth fixture and intercepts `/api/tmdb/movies/import`; it does not sign into or write to a production account. Earlier preview failures showed that this scenario used a legacy Spring-auth fixture and that the crew retry fixture had no preview movies. Both test mismatches were corrected; the discovery-filter failure was a product bug and is now fixed.
+- Candidate commit `4b7e4cd61fdfb648f529a3d81a97f4833495fb1a` passed push and PR runs [46183020884](https://github.com/anton5267/rewind-letterboxd/actions/runs/46183020884) and [46183024629](https://github.com/anton5267/rewind-letterboxd/actions/runs/46183024629), including isolated migration replay, and the Cloudflare branch preview deployed successfully. Production GitHub Pages, hosted Supabase, and user data were not changed.
+
+## Guest Home Figma header parity — 28 November 2026
+
+- Compared current READY desktop `472:492` (1440×4934) and mobile `1411:3473` (393×2265) sources with the local fixture render. The guest “Just reviewed” header has only its title and watched-film count at both sizes; mobile “Popular Lists” has no “More” link, while the desktop list and other source-backed “More” links remain.
+- Removed the unsupported “More” link from “Just reviewed” and hid the “Popular Lists” link only at the phone breakpoint. The regression first failed on the visible link, then `home-guest-hero-figma.spec.ts` passed **1/1** across UK/EN and 320/393/768/1024/1440 widths; the 393×2265 capture matches the reviewed phone frame with no horizontal overflow. `npm run verify:build` and `git diff --check` passed.
+- This is local fixture-backed UI evidence. It does not validate live feed records or constitute a Pages deployment; no production content or Supabase data changed.
+
+## Supabase Edge suite and runtime snapshot — 28 November 2026
+
+- `npx --yes deno test --frozen --config deno.json` passed **200/200** in `supabase/functions/rewind-api`; `npx --yes deno check --frozen --config deno.json index.ts` also passed. These are local Edge unit/handler tests and type checking, not a disposable PostgreSQL/Auth integration run.
+- Read-only Supabase metadata confirmed project `REWIND` is `ACTIVE_HEALTHY` on PostgreSQL 17.11 and `rewind-api` is **v73 ACTIVE**, `verify_jwt=false`, bundle SHA-256 `59bfe9e2b2412e2fdcd15fc34dc4fad79e0e5e86d52fa6ad5ba01366dd79baf2`. No Edge deployment, migration, setting, or data change occurred.
+
+## Motion system candidate — 28 November 2026
+
+- Added shared CSS motion tokens and a reusable card interaction for Home films, Global Search films/lists/articles, and public-list cards. Pointer hover and keyboard focus use a restrained 3px lift and shadow without changing layout dimensions; reduced-motion explicitly disables transforms, shadows, and transitions.
+- `frontend/tests/e2e/motion-surfaces.spec.ts`: **3/3 passed** against fixture-intercepted local Vite. It covers Home pointer/keyboard/reduced-motion behavior, phone-width overflow, public featured-list hover, and Global Search film-card hover/focus/reduced motion. `npm run verify:build` passed TypeScript and Vite production build; `git diff --check` passed.
+- This is a local candidate check only. No production deployment or live Figma visual acceptance was performed; whole-site Figma and release gates remain open.
+
+## GitHub Pages public-route accessibility smoke — 28 November 2026
+
+- Ran `frontend/tests/e2e/accessibility.spec.ts` against the published GitHub Pages base URL with the already-known static response-header test excluded. **4/4** tests passed: named controls and horizontal containment across 18 public UK/EN routes at 320/768/1280px; keyboard reachability on Home, Films, and Help; page landmarks, heading order, image alternatives and valid links across 18 routes; and axe WCAG 2 A/AA with zero violations across those 18 routes.
+- This was a read-only guest smoke. It does not cover signed-in/private actions, all Figma states, runtime page errors, security response headers, or every viewport. No production setting, deployment, database, or content changed.
 
 ## TMDB live catalog, attribution, and RLS policy cleanup — 28 November 2026
 
@@ -61,7 +376,7 @@ Reviewed 28 November 2026. This page summarizes recorded production state and ac
 | Area | Last verified evidence |
 | --- | --- |
 | Frontend | Full UK/EN React application. Dated release/acceptance proofs are retained in the November archive. Current publication is tracked by the [Pages workflow](https://github.com/anton5267/rewind-letterboxd/actions/workflows/deploy-pages.yml). |
-| Edge API | `rewind-api` v72 ACTIVE; PostgreSQL 17.11. Read-only Supabase function metadata on 28 November reports bundle SHA-256 `0bbf1c4205793aa5b90c5de82966bc58536ec3df461705f98a104151d12b0265` and `verify_jwt=false`. Current source and hosted-file parity were not re-read in this snapshot. |
+| Edge API | `rewind-api` v73 ACTIVE; PostgreSQL 17.11. Read-only Supabase function metadata on 28 November reports bundle SHA-256 `59bfe9e2b2412e2fdcd15fc34dc4fad79e0e5e86d52fa6ad5ba01366dd79baf2` and `verify_jwt=false`. Current source and hosted-file parity were not re-read in this snapshot. |
 | Database | Private `rewind` schema and RLS. On 21 November, read-only catalog queries confirmed `movie_crew_credits` columns/types/defaults, four constraints, its primary/person indexes, RLS enabled (not forced), four expected edge-role policies, and SELECT/INSERT/DELETE grants for `rewind_edge_app` plus SELECT for `rewind_edge_reader`. The live migration history has 62 versions; latest is `20261128071028_cache_edge_policy_settings`. The 27-policy catalog assertion passes and `auth_rls_initplan` is absent after PR #40. The separate `multiple_permissive_policies` advisory has 24 groups and `unused_index` has 22 INFO notices. The earlier 61/61 migration parity check and PostgreSQL 17.11 replay passed in CI run `46104823492`; a fresh read-only comparison of this PR branch with production confirms exact 62/62 version/name parity. PR #41 also reruns clean PostgreSQL migration replay after renaming the source file to the hosted timestamp. Backup run `45186202919` and source-aware disposable restore run `45186518604` passed. The workflow compared hosted rowset manifests before and after export (refusing artifact upload if the source changed), then compared the pre-export manifest to restored rows; tables/FK/sequences were verified without logging private row counts or hashes. Encrypted artifact `14823687186` expires 23 December 2026. This proves hosted snapshot/restore integrity, not current hosted-to-local row reconciliation. The reconstructed migration remains non-original SQL and its source bytes cannot be recovered. |
 | Auth | Confirmation, recovery/reset and sign-in exercised with disposable identities. Profiles map by Supabase UUID. The current `+rewindtest` ADMIN identity remains protected from automatic cleanup. Cloudflare login and forgot-password pages load; no credentials were entered and no email was sent in the 28 November smoke. Four exact Cloudflare Auth callbacks were added; the current Site URL remains GitHub Pages. |
 | Local environment | The owner reports the local MySQL dataset is lost and has asked that it not be searched for again. No confirmed source is available, so exact local-to-hosted row reconciliation cannot be completed on current evidence. The encrypted hosted backup and disposable restore passed; no production import or overwrite was performed. |
@@ -95,7 +410,7 @@ Counts below belong to their recorded release and test scope. Full details, fail
 - Supabase project status is `ACTIVE_HEALTHY`, PostgreSQL 17.11.0.011. `rewind-api` v66 is ACTIVE. The hosted read-back was compared against the local runtime source at that checkpoint; 8 existing files were updated, 4 v66 runtime modules were added, and a second normalized comparison found **80/80 hosted runtime files matching the local working tree**. Later local writer-credit reviews added exclusions for non-writing storyboard/script-supervision/script-coordination jobs and separated career-job aggregation from the genre-filtered film query. The subsequent read-back documented below confirms both corrections are still absent from hosted v66; these runtime changes also remain absent from `HEAD`/`origin/master`, so master-level reconciliation remains open.
 - The live `rewind.movie_crew_credits` table has RLS enabled. Hosted v66 stores TMDB crew credits and exposes writer filmographies and movie writer details. The local frontend now links writers from movie details and renders writing jobs on person pages. `npm run verify:build` passed; no Playwright/E2E suite ran and the frontend was not published.
 - The live `rewind.tmdb_refresh_state` read-back shows the latest attempt and success at `2026-11-20 03:00:47 UTC`, 49 linked movies, 0 linked movies missing `original_language`, 1 movie without a TMDB ID, and 0 current refresh errors. The unmatched movie was not changed.
-- Checked official [Miraculous release materials](https://miraculous.com/disney-to-premiere-miraculous-world-tokyo-stellar-force/) for REWIND movie #36, `Miraculous World: Tokyo, Stellar Force`. They confirm the special but provide no TMDB ID; available indexed search results did not expose a confirmed TMDB listing. The database mapping remains unchanged rather than guessing.
+- Historical check, superseded by provider search on 28 November: official [Miraculous release materials](https://miraculous.com/disney-to-premiere-miraculous-world-tokyo-stellar-force/) confirmed the special but did not publish a TMDB ID, and indexed search did not expose a confirmed listing at that time. The later TMDB-backed endpoint search is recorded below.
 - A separate read-only lookup of the hosted catalogue found producer `Adam Sidman` (REWIND person ID `159`, TMDB person ID `1347824`) with the published crew jobs `Executive Producer` and `Unit Production Manager`. An anonymous GET to `/api/producers/159?language=en` returned those career jobs and the same two detailed jobs for `War of the Worlds`. No production data was changed.
 - Database queries were read-only. No Auth, Storage, production rows, migrations, Edge deployment, or Pages deployment were changed.
 
@@ -216,9 +531,9 @@ Counts below belong to their recorded release and test scope. Full details, fail
 ## Open release gates
 
 - **Hosted-to-local row reconciliation is unavailable.** Exact local MySQL rows/IDs/NULL cannot be compared because the owner reports that dataset lost and asked not to search for it again. Hosted export/restore integrity is accepted; it does not substitute for local comparison or recover Auth/Storage/settings/secrets. No production import/overwrite is permitted by the current instruction. [Recovery procedure](DEPLOYMENT_POSTGRESQL.md#supabase-free-backup-and-recovery--partially-accepted).
-- **Production Pages response headers remain unaccepted on the chosen host.** The current architecture is GitHub Pages frontend + Supabase backend; the owner confirmed Cloudflare is not part of the project. The recorded production `/uk/home` response lacked `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy`; meta policies and the separate Nginx config do not establish those HTTP response headers on GitHub Pages. The earlier Cloudflare Pages preview was only an evaluation candidate and is superseded; no Cloudflare account/project is expected, and no remote Cloudflare preview or deployment should be created. The header acceptance remains open for a full website release, but missing Cloudflare setup is not a blocker for the GitHub Pages + Supabase integration. No host or production deployment was changed.
-- Other controlled account flows and remaining Figma/layout gaps stay deferred under the current owner-defined Git/Supabase focus. Their detailed history is retained in [requirements](../project/PROJECT_REQUIREMENTS.md#implementation-status), [design handoff](../frontend/FIGMA_HANDOFF.md), and [work plan](../../PLAN.md#наступна-робота).
-- The 20 November 2026 03:00 UTC TMDB refresh succeeded: all 49 linked movies have `original_language`, no current row has a refresh error, and REWIND movie #36, `Miraculous World: Tokyo, Stellar Force` (release date 2025-12-07), remains without a confirmed TMDB ID. Preserve the unmatched record until a provider-confirmed mapping is found. [Worker procedure](SUPABASE_OPERATIONS.md).
+- **GitHub Pages response headers remain absent; Cloudflare Pages is a preview candidate, not yet accepted as production.** Production GitHub Pages still lacks `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, and `Permissions-Policy`. The stable Cloudflare Pages alias serves the REWIND app and all five headers, and a read-only Edge API call from that origin returns 200. The current Edge API exact-origin policy rejects the tested branch preview (`codex-motion-system.rewind-site-preview.pages.dev`) with 403; do not infer branch-preview CORS acceptance from the stable alias. Cloudflare documents a Free plan with up to 500 builds/month and unlimited free static-asset requests; Pages Functions would count toward Workers quotas. Confirm the account's plan/usage and whether the deployment invokes Functions before any production move. [Pages limits and pricing](https://developers.cloudflare.com/pages/platform/limits/). Cloudflare has not replaced GitHub Pages in production. No production host or data was changed in these checks.
+- Controlled private account flows and remaining Figma/layout gaps remain mandatory completion work, not accepted or waived. Their detailed status is retained in [requirements](../project/PROJECT_REQUIREMENTS.md#implementation-status), [design handoff](../frontend/FIGMA_HANDOFF.md), and [work plan](../../PLAN.md#наступна-робота).
+- The 20 November 2026 03:00 UTC TMDB refresh succeeded: all 49 formerly linked movies have `original_language`, and no current row had a refresh error. The official TMDB-backed API has now confirmed the missing #36 mapping to `1147411`, but hosted `rewind.movies.tmdb_id` remains NULL pending controlled Admin sync after the UX/release gates. The crosswalk now contains 50 pairs. No direct SQL update or production import was performed. [Worker procedure](SUPABASE_OPERATIONS.md).
 - Current advisor baseline: security reports three private RLS-enabled tables without policies and leaked-password protection disabled; direct grants checks found no SELECT for the client/app/reader roles on those tables. The organization is Free; leaked-password protection is a known plan limitation. Performance reports three profile-media RLS initplan warnings and 20 unused-index notices; health has no findings. No security setting, policy, grant, or index was changed. See the [dated advisor evidence](../archive/RELEASE_EVIDENCE_2026.md#pg_net-extension-registration-migration-isolated-verification--13112026-0516-utc).
 - Advisor remediation references: [RLS advisor](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy) · [initplan advisor](https://supabase.com/docs/guides/database/database-linter?lint=0003_auth_rls_initplan) · [dated historical evidence](../archive/RELEASE_EVIDENCE_2026.md#pg_net-extension-registration-migration-isolated-verification--13112026-0516-utc).
 
@@ -337,7 +652,7 @@ Counts below belong to their recorded release and test scope. Full details, fail
 ## TMDB mapping read-back — 23 November 2026
 
 - Read-only SQL against the active REWIND Supabase project selected `rewind.movies` rows where `id = 36` or `tmdb_id = 1147411`. The sole result was REWIND #36, `Miraculous World: Tokyo, Stellar Force`, with `tmdb_id = NULL` and release date `2025-12-07`; no movie row currently uses candidate ID `1147411`.
-- This confirms the current catalog state only. It does not establish that `1147411` is the correct TMDB identity; leave #36 unmapped until verified from TMDB itself. No production data was changed.
+- This confirms the current catalog state only; at the time, TMDB identity was unverified and no production data was changed. The official provider-search confirmation is now recorded in [TMDB movie 36 official search confirmation](#tmdb-movie-36-official-search-confirmation--28-november-2026).
 
 ## Release candidate pull request — 23 November 2026
 
@@ -449,8 +764,305 @@ Counts below belong to their recorded release and test scope. Full details, fail
 
 - Remaining release gates: full Figma/READY-screen visual acceptance, authenticated multi-account private flows, GitHub Pages response security headers, and local-to-hosted row reconciliation (the owner reported the local MySQL dataset lost and instructed not to search for it).
 
+## Cloudflare Pages preview and Supabase origin acceptance — 28 November 2026
+
+- The stable `https://rewind-site-preview.pages.dev/uk/home/` and deployment preview `https://codex-cloudflare-pages-secur.rewind-site-preview.pages.dev/uk/home/` both returned HTTP 200. The stable response includes CSP `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), microphone=(), geolocation=()`. The preview app was also opened in a browser and rendered the localized home page with film links.
+- Cloudflare dashboard identifies `anton5267/rewind-letterboxd` as the connected Git repository, with automatic deployments enabled. Its `rewind-site-preview.pages.dev` Production deployment follows `master` at commit `fa24bd9682f816ebdc2039d69f564fdf7f77550d` (`docs: record writer route release evidence (#47)`). The current `codex/motion-system` worktree is 13 commits ahead of that `master`; those local commits are not yet on the public Cloudflare Pages build.
+- Supabase Edge API CORS `OPTIONS` for the TMDB discovery route returned HTTP 204 and the exact allowed origin for both `https://anton5267.github.io` and the deployment preview domain. The Supabase Auth URL Configuration was inspected read-only: the existing GitHub Pages Site URL is unchanged; UK/EN login and password-reset callbacks exist for GitHub Pages, `rewind-site-preview.pages.dev`, and the deployment-preview hostname.
+- Fresh direct recheck of the stable alias `https://rewind-site-preview.pages.dev/uk/home/` returned HTTP 200 and all five configured security headers: `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), microphone=(), geolocation=()`. An exact-origin Supabase CORS preflight from `https://rewind-site-preview.pages.dev` returned HTTP 204. These are read-only preview checks; the actual Auth login and password-reset callbacks remain untested.
+- The old `rewind-letterboxd.antonlistvat47.workers.dev` address does not resolve; it is not the current Pages project. No Auth/CORS setting, production service, database, or user content was changed during this check. Guest rendering, CORS preflight, callback allow-list presence, and headers are accepted for the preview only. Actual sign-in/password-reset completion, private flows, full Figma parity, final host choice, and production deployment remain open.
+
+## All Films TMDB disclosure and Figma geometry — 28 November 2026
+
+- Added a compact UK/EN TMDB discovery control inside the Films hero. On the default route, the panel is hidden and the browser issues no TMDB discovery request. Opening it loads the existing read-only Supabase Edge endpoint; candidates still enter a user's REWIND catalogue only through the explicit authenticated add action. TMDB page/filter links reopen the panel, while title queries retain their existing TMDB text-search flow.
+- Focused Playwright test `films-tmdb-disclosure.spec.ts` passed 1/1, including lazy loading, one request on open, panel close/focus return, four deep-link parameters, same-page discovery → title-search → browser Back/Forward transitions, guest login instead of import action, a 44px mobile target, and zero horizontal overflow at 393px.
+- At 1440px, the fixture measured and asserted filters y=294, first poster y=607, pagination y=2502, and footer y=2691. Combined `films-desktop-catalog-figma.spec.ts` and `films-tmdb-disclosure.spec.ts` passed 2/2. `npm run verify:build` passed TypeScript and Vite production build.
+- A separate legacy runtime-only browser test did not reach its pagination assertion because it calls the configured live backend without fixture interception. The deterministic Figma catalog fixture and new focused discovery fixture both passed. No production write, Supabase change, Git push, or deployment occurred.
+
+## Featured Lists empty production state — 28 November 2026
+
+- Hosted schema and API follow-up confirmed migration `20261127174731_featured_list_categories` is applied, `rewind.lists.featured_category` exists, and `/api/lists/public/featured` returns HTTP 200. This closes the previously recorded schema/endpoint gate; production still has no published featured lists, so populated 9/6/6 source membership remains unverified.
+- Read-only aggregate SQL against the active `REWIND` Supabase project found exactly six rows in `rewind.lists`: two each of `WATCHLIST`, `WATCHED`, and `FAVORITES`; all six are private and have no `featured_category`. There are no public or featured lists. The result contains no usernames or row-level user data.
+- Fixture-backed E2E first failed because the page repeated generic empty text and retained empty categories; independent review also found a transient false empty status on landing-to-featured navigation. Results are now bound to the current feed/page/locale/navigation key. UK/EN empty-state, partial-category, transition, error/retry, and desktop/phone Figma tests pass **6/6**. `npm run verify:build` passed typecheck and Vite production build.
+- Loading skeletons and API error/retry behavior retain the prior three-category rendering; a transition regression confirms the skeleton stays visible until the current feed responds. Populated-category card layout and order are unchanged. The change is local only; there were no Supabase writes, schema changes, Git push, or deployment.
+
+## Public list publication timestamp — local implementation, 28 November 2026
+
+- Added local migration `20261128143356_list_publication_timestamp.sql`: current public rows are backfilled from `created_at` because historical visibility transitions were not stored; a database trigger sets the timestamp on public insert, refreshes it on republish, and clears it when a list becomes private. A check constraint enforces `is_public` iff `published_at` is non-null.
+- The public list detail Edge response now includes ISO `publishedAt`; the UK/EN page renders the translated relative time in a semantic `<time datetime>` element. Private list responses remain unavailable.
+- The complete public-list detail Playwright spec passed 9/9, including EN and UK wording and the source `datetime`; `npm run verify:build` passed; Deno typecheck passed using the repository's `deno.json` in the official Deno container. The disposable PostgreSQL 17 + local Auth/TMDB mock rehearsal passed the complete Edge/RLS flow, including public timestamp serialization, unpublish clearing the field and hiding the list, then republishing. `git diff --check` passed (Git reports existing LF/CRLF normalization notices only).
+- Local-only evidence: no hosted Supabase migration, user data, production Edge Function, Git push, or deployment was changed. The `created_at` backfill is only an estimate for lists that were public before this migration.
+- This local implementation was later applied to hosted Supabase as a separate schema release; see [production list publication migration](#production-list-publication-migration--28-november-2026). Edge and Pages still require a separately reviewed release.
+
+## Film share native-sheet fallback — local implementation, 28 November 2026
+
+- On supported browsers, the film action sheet still invokes the native `navigator.share` flow. If that flow fails for a non-cancellation reason, the page copies its URL to the clipboard and confirms success; user cancellation keeps the sheet open without copying. Browsers without the native share API go straight to clipboard fallback, and unavailable clipboard access shows localized guidance.
+- Added a fixture-backed Playwright scenario for a rejected native share sheet and successful URL copy. It passed 1/1 on local Vite; TypeScript/build verification is recorded after the change. The existing real-action-sheet scenario separately covers a successful native-share call, cancellation, and the no-native-share clipboard path.
+- Local-only change: no hosted Supabase, production data, GitHub, Figma, or deployment state was changed. Physical iOS/Android share-sheet acceptance remains open.
+
+## Supabase advisor and internal-table access recheck — 28 November 2026
+
+- The active `rewind-api` Edge Function is ACTIVE v73 with `verify_jwt=false`, SHA-256 `59bfe9e2b2412e2fdcd15fc34dc4fad79e0e5e86d52fa6ad5ba01366dd79baf2`.
+- The security advisor reports three `RLS Enabled No Policy` informational findings for `rewind.password_reset_tokens`, `rewind.refresh_sessions`, and `rewind.review_archive`, plus the existing `auth_leaked_password_protection` warning. Direct privilege checks confirm `anon` and `authenticated` have no `USAGE` on schema `rewind` and no `SELECT` on those tables; all three tables have RLS enabled. No grant or policy changes were made. Leaked-password protection remains a Supabase Free plan limitation.
+- The health advisor has no findings. Performance advisor currently reports 21 unused indexes; none were dropped because the project is new and those indexes support infrequently used user/admin/reporting flows.
+- This was read-only inspection. Database, Auth configuration, Edge Function, user data, GitHub, and deployments were unchanged.
+
+## TMDB auto discovery user default — 28 November 2026
+
+- Changed the local `/films` candidate so it opens and fetches the first page of TMDB popular movies on initial empty-query load. The visitor can close the feed; title search continues using the existing TMDB search flow. Deep links still restore the relevant TMDB filter/page state.
+- The feed uses the existing read-only Supabase Edge endpoint. Guest cards link to login, and only the existing explicit authenticated Add action imports a selected movie into REWIND. No bulk import or Supabase data write occurred.
+- TDD evidence: the updated Playwright test first failed at `aria-expanded` (`false`, expected `true`) before the implementation change. Review then exposed that Back/Clear after a title search left the feed closed, while local catalog pagination could reopen a manually dismissed filtered feed; isolated regressions failed before their fixes and passed afterward. The final `films-tmdb-disclosure.spec.ts` plus `films-desktop-catalog-figma.spec.ts` suite passed **4/4**. Coverage includes automatic request/render, guest login instead of Add, explicit close/focus restoration, close persistence through local pagination, TMDB deep links, title-search Back and Clear transitions, unchanged 1440px catalogue anchors, 44px mobile target and zero horizontal overflow at 393px.
+- `npm run verify:build` passed TypeScript and Vite production build. Automatic page load does not move keyboard focus; only visitor-opened transitions use the existing focus/scroll behavior. The visible feed intentionally extends page height beyond the Figma source footer, while closing it restores the shorter page. This is a local-only change; no Git push, Supabase change, production write, or deployment occurred.
+
+## Production TMDB discovery and pagination — 28 November 2026
+
+- A fresh read-only Playwright visit to the published GitHub Pages `/en/films/` returned HTTP 200 with no JavaScript errors. The visible “Popular films on TMDB” section loaded eight candidates automatically, exposed genre/year/rating filters, and showed a separate TMDB pagination control. Guest cards offered sign-in to add a selected title.
+- Clicking “Next” made a read-only discovery request and rendered eight different movies on page 2. No account, Watchlist, shared catalog, or Supabase content was changed. This verifies on-demand browse access across pages, not an exhaustive local copy of the entire TMDB database or a signed-in import.
+- From production Global Search, the “Search all TMDB films” action for `Dune` opened `/en/films?q=Dune`; TMDB returned eight candidate cards on page **1/57** with no JavaScript errors. The query stays on the read-only API path until the visitor explicitly signs in and adds a chosen title.
+- The matching local candidate's fixture acceptance is recorded in [TMDB auto discovery user default](#tmdb-auto-discovery-user-default--28-november-2026). Hosted Auth callbacks and real signed-in import remain separate release gates.
+
+## Host/header and TMDB discovery accessibility recheck — 28 November 2026
+
+- Fresh read-only `HEAD` to `https://anton5267.github.io/rewind-letterboxd/` returned HTTP 200, with no `X-Frame-Options`, CSP, `X-Content-Type-Options`, or `Referrer-Policy` headers. A later repeat had a connection reset, so this is an observed response, not a transport reliability claim.
+- Fresh `HEAD` to `https://rewind-site-preview.pages.dev/` returned HTTP 200 with `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
+- Supabase Edge CORS `OPTIONS` for `GET /api/tmdb/movies/discover` returned HTTP 204 and the exact requested `Access-Control-Allow-Origin` for both `https://anton5267.github.io` and `https://rewind-site-preview.pages.dev`.
+- Local fixture E2E now runs axe WCAG 2 A/AA while the automatically loaded TMDB section is visible. The combined discovery/accessibility and desktop catalog suite passes **4/4**, including clear/back restoration, guest Login/no-Add, persistent manual close, and Figma catalog anchors. No production setting, database data, GitHub branch, or deployment changed.
+
+## Cloudflare Pages preview — full public guest-route retest — 28 November 2026
+
+- Against the live `https://rewind-site-preview.pages.dev` host, Playwright passed the named-control and responsive-overflow check for all 18 public UK/EN routes at 320px, 768px, and 1280px. No unnamed visible interactive controls or horizontal overflow were found.
+- The same 18 routes passed the one-header/main/footer, one-H1, image-alt and link-href checks, plus the WCAG 2 A/AA axe audit with no violations. Combined live preview result: **3/3 E2E scenarios passed**.
+- This validates guest routes on the current Cloudflare deployment from `master`; it does not validate unpushed local UI changes, actual sign-in/password callbacks, private actions, or canonical-host migration. No account, Supabase setting, data, GitHub branch, or deployment was changed.
+
+## Auth fixture isolation correction — 28 November 2026
+
+- A legacy `supabase-auth-redirects.spec.ts` suite was mistakenly run against the live Cloudflare preview. Its `/api/auth/...` mocks did not intercept the hosted build's direct Supabase Auth requests. Trace review confirmed one `signup` request for `newmemberen@example.invalid` and one `recover` request for `member@example.invalid`.
+- The signup request created one unconfirmed Auth user with no sign-in. I deleted only that exact row after matching its email, creation timestamp, and null confirmation/sign-in fields. A follow-up read-only count confirmed zero rows for either fixture address. The recovery address had no Auth user; no database or application data was changed.
+- The suite now intercepts all `/auth/v1/**` calls by default and supplies explicit signup/recovery fixtures where needed, so unmocked test requests fail closed even when the base URL points at a hosted build. Local legacy-auth redirects passed **11/11**; separate hosted email-action and signup-locale fixtures passed **10/10** against local Vite with a dummy publishable key. No further Auth test was run against production.
+- Historical status at the time of this correction: the legacy reset-fragment and successful-PKCE fixtures failed because they did not establish the session/verifier. This was superseded later on 28 November 2026 by the synthetic fixtures and recovery-session fix documented in [Auth recovery and PKCE fixture update](#auth-recovery-and-pkce-fixture-update--28-november-2026). Real hosted callbacks remain unverified.
+- The live run was not valid release evidence. Production config, Edge Functions, user data (apart from the temporary test account created and then removed), GitHub, and deployments were not changed.
+
+## Auth recovery and PKCE fixture update — 28 November 2026
+
+- The local hosted-auth redirect and signup-locale suites passed **13/13** with fake publishable credentials and intercepted `/auth/v1/**` calls. The recovery-fragment case now establishes a synthetic session, exercises password update, and confirms the expected Auth request. The successful PKCE case uses a JSON-serialized verifier and confirms the token exchange payload and in-app continuation.
+- Reproducing the recovery flow exposed a real startup race: `ResetPassword` removed the recovery fragment before Supabase could establish a session. It now installs the URL-provided session first, clears the fragment only after setup completes, and enables password validation after the session is ready. The targeted E2E verifies the local client/UI flow against mocked Auth endpoints.
+- `frontend/npm run verify:build` passed TypeScript and Vite production build. No hosted Supabase, user data, GitHub branch, Pages, or production deployment was changed.
+- This is synthetic local acceptance, not proof that real hosted confirmation/recovery email callbacks work end-to-end. Those callbacks and private two-account production flows remain release gates.
+
+## TMDB add to personal Watchlist — local candidate — 28 November 2026
+
+- Global Films TMDB result buttons now say “Add to my Watchlist” / “Додати до мого списку перегляду”. The request imports a missing movie into the shared catalog and appends it to the initiating user's Watchlist in the same user-scoped transaction. Existing published movies skip the new-import quota; `(list_id, movie_id)` conflict handling keeps repeat selections idempotent.
+- The custom-list editor keeps its previous import behavior and does not additionally mutate Watchlist. Guests still browse without writes and are directed to login from the global catalog action.
+- `frontend`: `npm run verify:build` passed TypeScript and Vite production build. Deno 2.9.8 `deno check repositories/tmdb_catalog.ts http/routes/tmdb_catalog.ts` passed when run in `supabase/functions/rewind-api` so the checked-in `deno.json` import mapping was loaded. `git diff --check` passed with only the repository's CRLF normalization notices.
+- Read-only production schema inspection confirmed `lists` and `list_items` have RLS enabled; the `rewind_edge_app` role has the required SELECT access plus column-level INSERT on `list_items.list_id`, `movie_id`, and `position`; the existing `list_items_list_id_movie_id_key` constraint supports the idempotent insert. This checks compatibility only, not runtime writes.
+- The focused Playwright suite `films-tmdb-disclosure.spec.ts` passed **4/4** on a separate local Vite server with Supabase Auth disabled and API fixtures. Its authenticated UI case confirms the selected TMDB ID is sent with `addToWatchlist: true` and the user is navigated to the canonical REWIND film page. **Superseded by the next 28 November section:** a later PostgreSQL 17 Edge rehearsal covers the transaction, rollback, idempotency, and quota. Hosted signed-in behavior remains unverified. No schema/migration, hosted Supabase data, GitHub, Pages, or production deployment changed at this checkpoint.
+
+## TMDB Watchlist transaction and moderation response regression — 28 November 2026
+
+- `pwsh -NoProfile -File scripts/verify-supabase-review-rls.ps1` passed against an isolated Docker PostgreSQL 17 database with local Auth/TMDB mocks. The rehearsal applied the local application migrations; only Supabase infrastructure migrations for scheduled `pg_cron`/Vault refresh and moving `pg_net` were excluded because those services are not present in the disposable image. Supabase Storage's bucket metadata was represented by a local fixture table. Containers and the temporary Auth mock are removed by the script.
+- Authenticated TMDB import now has PostgreSQL-backed evidence for: new movie + metadata + import quota + Watchlist in one transaction; repeated add idempotency; adding an already published movie without another quota row; and full rollback if Watchlist is missing. Fixture writes were cleaned up before the broader HTTP checks. No hosted Supabase, production content, or account was touched.
+- The full local Edge/RLS HTTP rehearsal completed its remaining global search, profile, moderation, notifications, messaging, journal, catalog, and privilege checks. It exposed a separate admin review hide/unhide 500: the response mapper requires like/comment counts, but the post-update SELECT omitted them. `admin_moderation.ts` now selects both counts. The same PostgreSQL-backed flow passed after the fix.
+- Frontend Playwright fixture coverage remains 4/4, including authenticated add request and canonical movie-page redirect. This local rehearsal does not establish real hosted Auth callback behavior or production account acceptance.
+
+## All Films direct Figma source recheck — 28 November 2026
+
+- The connected Figma MCP successfully reopened READY desktop full catalogue `1480:4797` (1440×2956) and mobile full catalogue `1480:9187` (393×1215). The direct source screenshots match the existing local desktop source-art capture and its 36-poster order.
+- REWIND's API-backed catalog is dynamic; its current records/posters do not need to copy Figma's static sample data. The local candidate automatically loads a public, read-only TMDB discovery page with query/filter/pagination support. Only the visitor's explicit signed-in Add action imports a TMDB movie into the shared REWIND catalog and their Watchlist.
+- `films-tmdb-disclosure.spec.ts` and `films-desktop-catalog-figma.spec.ts` passed **5/5** together. `npm run verify:build` passed TypeScript and Vite production build. These are local fixtures/build checks, not a hosted signed-in transaction or a production deployment; no hosted Supabase, Figma, GitHub or production content changed.
+- A follow-up review run passed **8/8** across `films-tmdb-disclosure.spec.ts` and `public-lists-featured-empty-state.spec.ts`. It covers browser Back/Forward and clearing a title query, keeping a closed TMDB panel closed during local-catalog pagination, delayed Featured loading, and error/retry without a premature empty announcement. These are local API fixtures; they do not prove hosted TMDB/Auth behavior.
+- This closes the source comparison for the Films full-catalogue frames only. Whole-site READY/DRAFT visual acceptance, real auth/email callbacks, private two-account flows and final host selection remain open.
+
+## GitHub Pages accessibility and responsive recheck — 28 November 2026
+
+- Against the canonical `https://anton5267.github.io/rewind-letterboxd/` site, three read-only Playwright scenarios passed for 18 public UK/EN routes: named interactive controls and no overflow at 320/768/1280px; keyboard reachability on the primary routes; and one main/header/footer, one H1, image alternatives, and valid link targets. The WCAG 2 A/AA axe audit passed for all 18 routes. Combined result: **4/4 E2E scenarios passed**.
+- The known security-header scenario was deliberately excluded from this run; GitHub Pages does not return the required response headers, as recorded in the host/header check above. Guest-route checks do not establish real Auth callbacks, private actions, local unpushed UI, or complete Figma parity. No account, Supabase setting/data, GitHub branch, or deployment was changed.
+
+## GitHub Pages public catalog and person flow — 28 November 2026
+
+- The live read-only Playwright smoke passed **1/1** for the canonical GitHub Pages site. It verified sitemap and robots routes, UK/EN home, year/rating/genre filters, a film detail page and its credits, global search for a film and a person, actor filmography, and guest redirection from Profile/Messages to Login. All requests/actions in this scenario were reads; no account, production content, or Supabase data was changed.
+- Updated the smoke to match the current UX: the desktop Figma catalog intentionally hides its inline title input, so free-text titles are searched through Global Search; cast selection now targets a person route of type `actor` instead of assuming the first credit is an actor. This corrects stale test assumptions, not production application code.
+
+## Local Search, motion, and Figma acceptance — 28 November 2026
+
+- The combined local Playwright suites `global-search-alignment.spec.ts`, `global-search-responsive.spec.ts`, `motion-surfaces.spec.ts`, `search-controls.spec.ts`, and `home-guest-hero-figma.spec.ts` passed **44/44** on a local Vite server. Coverage includes UK/EN global search, responsive READY result layouts, keyboard navigation, loading/error/retry states, filters and URL normalization, reduced-motion interactions, and guest Home.
+- Updated `search-controls.spec.ts` to provide deterministic movie/genre/TMDB fixtures for the local Supabase-first frontend. Its film query/year, poster-rail, invalid-page, and valid-page cases no longer depend on an unavailable Spring API at `localhost:8081`. The test run made no backend or production writes.
+
+## Dune member review composer — Figma follow-up — 28 November 2026
+
+- Compared READY desktop frame `61:244` with the signed-in local detail page. The source frame does not show a permanently expanded review textarea, so the member composer now opens only after the “Review” action; existing-review edit remains directly open. The action focuses the textarea, and a new draft resets when the account or film changes or publish/delete succeeds.
+- `movie-details-dune-layout.spec.ts` and `review-reply-preference.spec.ts` passed **6/6** with hosted-auth fixtures. `movie-my-review-retry-focus.spec.ts` passed **6/6** in legacy-auth fixture mode, including keyboard focus recovery, preserving a manual Tab during delayed retry, and rejecting whitespace-only reviews. No live account or hosted data was used.
+- This closes one specific desktop detail-state mismatch only. Whole-site Figma parity, hosted Auth callbacks, private two-account flows, and final release/host acceptance remain open. The candidate is local and has not been deployed.
+
+## All Films Figma poster fixtures — 28 November 2026
+
+- Exported all 36 poster assets from READY desktop catalogue frame `1480:4797` in Figma file `BDO9GO1oscOeUTcu4VXVKA`; source-size exports are 174×260. A contact sheet verified the image sequence against the frame. Test-only files live under `frontend/tests/e2e/fixtures/films-catalog-figma/` with a title-to-order manifest.
+- `films-desktop-catalog-figma.spec.ts` now checks the exact ordered 36 film titles and waits until all 36 poster images load at the source width. The first RED run failed because the fixture still contained generic `Catalog fixture N` titles; after adding the source-backed movie and image fixtures, the focused Playwright scenario passed **1/1**.
+- `npm run verify:build` passed TypeScript and Vite production build; `git diff --check` passed. GitHub Actions push run `46176786478` and pull-request run `46176789959` both completed successfully for commit `1dd3b93abec64b7af2064065d20b94e4a7861a41`. PR #48 remains open as a draft. The PNGs are only read by the test route and are excluded from production frontend assets. No Figma design, production data, Supabase, GitHub Pages, or production deployment was changed.
+
+## Email-change local Auth fixture recheck — 28 November 2026
+
+- On the correctly configured isolated local Vite server (`VITE_SUPABASE_AUTH_ENABLED=true`, fixture-only publishable key), `profile-email-change.spec.ts` and `supabase-email-action.spec.ts` passed **10/10**. This covers the UK/EN settings UI, confirmation-only email request, intermediate/final email-change callbacks, signup confirmation, and password recovery; every Auth/API request was intercepted by Playwright.
+- An initial run against the already-running auth-disabled Vite server failed six cases before the expected authenticated state. Process inspection confirmed that server had no Auth-enabled fixture configuration. Re-running on a separate isolated auth-enabled port passed all ten cases. The failure was test-environment mode mismatch, not a product-code regression.
+- These are local synthetic fixtures only. They do not verify real hosted email delivery, callback allow-list behavior, or production email change. No hosted account, Supabase data/configuration, GitHub Pages, or production deployment was changed.
+
+## Journal Awards Figma main-cover artwork — 28 November 2026
+
+- Reopened READY Figma frame `604:967` and downloaded five rendered cover layers directly through the connected Figma MCP. Source-order exports are 515×296, 444×407, 444×407, 442×408, and 442×408. The files and title mapping are in `frontend/tests/e2e/fixtures/journal-awards-figma/`.
+- Added a fixture-backed regression that checks all five Awards titles and cover URLs in source order, scrolls each lazy-loaded cover into view, and confirms all five images load at their Figma export dimensions. The initial RED check confirmed the existing media-free feed fixture returned zero cover images; `journal-design-flow.spec.ts` then passed **9/9** with the exact source exports.
+- The five main covers and separate right-side stacks now have fixture-backed support: the candidate Journal API/Admin contract carries up to three `posterImages` per article, and the Awards feed renders those images independently of the main cover. This supersedes the older note that the Journal API had no stack field. The local `journal-design-flow.spec.ts` suite verifies source art and rendering; the live published Awards feed remains empty, so hosted content parity is unverified. No sample article data was added. GitHub push run `46178586258` and PR run `46178591006` both completed successfully for commit `f8775dd16f58f9c999fe6065773c983a784a5580`. Follow-up documentation commit `889494031b85b6bb6ab6665a576845683504ab9e` also passed both GitHub Actions push run `46178978992` and PR run `46178984040`. PR #48 remains a draft and production was not deployed. No production assets, Figma source, Supabase data, or published site changed.
+
+## Cloudflare Pages live API origin check — 28 November 2026
+
+- Read-only `GET /movies/search` against the hosted Edge API returned **200** with six catalogue records when sent from `https://rewind-site-preview.pages.dev`, the stable Cloudflare Pages alias. The same request with `Origin: https://codex-motion-system.rewind-site-preview.pages.dev` returned **403 `Origin is not allowed`**. The current exact-origin policy includes the stable alias but not branch-specific Pages previews; no wildcard or new production origin was added.
+- The earlier `home-live-catalog.spec.ts` smoke did not establish signed-in behavior: it mocked `/api/users/me`, while `AuthContext` determines sign-in from Supabase Auth. Its branch-preview run also could not load the live API because that origin is intentionally outside the allowlist. A synthetic Auth fixture needs isolated API routing before this can be treated as a valid member-home acceptance. No production user, data, or setting was changed.
+- The branch-preview asset and stable alias remain distinct builds. A candidate release must still be accepted on the stable alias after it receives the approved build; the branch-preview 403 alone does not show that the stable production origin is broken.
+
+## TMDB movie 36 official search confirmation — 28 November 2026
+
+- Queried the app's public TMDB-backed search endpoint from the approved stable Cloudflare origin with the exact title and year. The response returned TMDB ID `1147411`, title `Miraculous World: Tokyo, Stellar Force`, and release date `2025-12-07`, matching REWIND movie #36. This is provider-search evidence; prior third-party-only candidate evidence has been superseded.
+- A read-only Supabase query for `id = 36 OR tmdb_id = 1147411` still returns only #36 with `tmdb_id = NULL`; no production record currently uses candidate ID `1147411`.
+- Added `36,1147411` to `docs/project/TMDB_VERIFIED_CROSSWALK.csv`. Updated the structural verifier to require all IDs 1–50 and enforce the confirmed mapping for movie #36. The verifier first failed as expected at 49 rows, then passed with 50 rows and unique IDs. No production SQL, Admin sync, migration, or import was run. The eventual production update remains a controlled Admin-sync step after UX/release gates.
+
+## Auth registration mobile Figma follow-up and stable geometry checks — 28 November 2026
+
+- Compared READY mobile registration frame `944:1828` (393×852) with the local form. The account prompt's text was 13px too low because its 44px login hit target centered the label vertically. The prompt now aligns with the Figma y=650 anchor while the link retains its 44px target; success-state messaging is unaffected.
+- Added a geometry regression that separately checks prompt text, link text and hit target. `auth-responsive.spec.ts` plus `auth-figma-geometry.spec.ts` passed **5/5**; the geometry suite passed **6/6** across three repeated runs. `npm run verify:build` and `git diff --check` passed.
+- Stabilized existing Figma geometry checks by waiting for web fonts, finite entry transitions and two layout frames before measuring. This removed intermittent false 8px overflow/position failures without changing page dimensions.
+- Pushed commits `579de80` and `bb5b876` to `codex/motion-system`. For `bb5b876350f1450d4ee7314cea68762b8c5f6b53`, GitHub verify and isolated Supabase migration replay succeeded in both push and pull-request workflows (`46192833061`, `46192838337`); Cloudflare Pages generated branch preview `https://codex-motion-system.rewind-site-preview.pages.dev`. Supabase Preview was skipped because Supabase branches are disabled for this repository. GitHub Pages, hosted Edge, production Auth settings and user data were not changed. PR #48 remains a draft; the branch preview is not production acceptance.
+- Read-only browser check of the deployed branch preview `/en/register` returned HTTP 200 at 393×852. After font/layout settling, account prompt text was y=650, login link hit target 44px, document width 393px, and page errors/overflow were 0. `/api/*` and `/auth/v1/*` calls were mocked as unauthenticated; no form submission or write request occurred. This confirms preview rendering only, not hosted Auth delivery/callbacks.
+
+## Production Supabase Auth URL and SMTP configuration review — 28 November 2026
+
+- Read-only inspection of the hosted production dashboard confirms the Site URL is the canonical GitHub Pages origin. The redirect allowlist has 12 exact URLs: UK/EN login and password-reset routes for GitHub Pages, plus those routes for two Cloudflare Pages domains. No branch-specific Codex preview URL is allowlisted. Signup is enabled, Email provider is enabled, email confirmation is required, anonymous sign-ins/manual linking are disabled.
+- Custom SMTP is enabled at `smtp.gmail.com:587`. The sender identity and SMTP username are not recorded here; the password remained masked. Supabase displays a warning that this provider is oriented to personal rather than transactional use and deliverability may be affected. The dashboard's email/hour value was redacted in the browser accessibility output, so no exact production email quota is asserted.
+- Hosted signup and reset subjects contain UK/EN copy; the reset subject selects locale from the requested reset redirect. No settings were edited, no SMTP credentials were viewed, and no email was sent. These checks confirm configuration presence, not mailbox arrival, spam placement, end-to-end callback behavior, or email-change delivery.
+- The live signup-confirmation body routes signup tokens to the GitHub Pages `email-action` fragment handler with `token_hash`, matching the repository's `supabase/templates/confirmation.html`. The production Site URL matches this link base. The URL/subject are aligned; live link consumption remains unverified.
+- Real hosted confirmation/recovery/email-change acceptance remains open and requires a controlled QA inbox. Consider a transactional SMTP provider if the owner needs stronger deliverability at public scale. Supabase's current [custom SMTP guidance](https://supabase.com/docs/guides/auth/auth-smtp) says the built-in mail service is best-effort and recommends custom SMTP for production; the project already has custom SMTP, but its dashboard warning still applies to the configured Gmail service.
+
+## Frontend dependency audit — 28 November 2026
+
+- Ran `npm audit --omit=dev --audit-level=low` and full `npm audit --audit-level=low` from `frontend/` against the checked-in lockfile. Both reported **0 vulnerabilities**; the commands made no dependency or lockfile changes. This covers the npm frontend dependency tree, not Supabase/Deno imports or the separate Spring/MySQL application.
+
 ## History
 
 - [Consolidated 2026 evidence](../archive/RELEASE_EVIDENCE_2026.md).
 - [November release details](../archive/RELEASE_EVIDENCE_2026_11.md).
 - [Preserved published variants](../archive/PUBLISHED_DOC_VARIANTS_2026.md).
+
+## Targeted candidate E2E and full-suite environment — 28 November 2026
+
+- On the current `codex/motion-system` worktree, `npm run verify:build` passed (TypeScript and Vite production build). With a test-only Supabase publishable key, the real project's allowed origin, and Playwright interception of every `/auth/v1/*` request, the focused About/Figma, TMDB discovery/import fixture, and motion suites passed **9/9**. This confirms local candidate behavior only; the Auth fixture did not contact hosted Supabase or write user data.
+- The repository-wide frontend E2E command enumerates **885 tests**, including API mutation and integration scenarios that require a Spring API on `127.0.0.1:8081` plus isolated disposable test data. This environment has no local API or database, so the broad run was stopped after its first 20 cases and is not a full-suite result. No production endpoint or account was used for writes.
+- The `static app sends baseline browser security headers` assertion expects hosting headers, while the Vite development server does not emulate a deployed host. This local-dev assertion is not evidence that GitHub Pages has the headers; production GitHub Pages still lacks them as recorded in the host acceptance above.
+- GitHub Actions check-runs for candidate `e870c747de8581a4ba18f8f39c8e74d029a100f0` were rechecked: `verify`, isolated Supabase migration replay, and Cloudflare Pages all succeeded; Supabase Preview was skipped because repository Supabase branches are disabled. PR #48 remains open as draft. No production deployment, Supabase setting, or hosted data changed.
+- After the documentation-only candidate update deployed, `tests/e2e/accessibility.spec.ts` passed **5/5** against `https://codex-motion-system.rewind-site-preview.pages.dev`, including configured CSP/frame/nosniff/referrer headers, keyboard access, named controls, mobile widths, landmarks and image alternatives, and WCAG 2 A/AA axe checks. This is public guest-preview acceptance only; it does not verify hosted Auth callbacks, CORS-dependent signed-in API flows, private user actions, or production hosting.
+
+## Admin Edit List centered identity and full navigation dock — 28 November 2026
+
+- Revisited READY frame `1344:6018`. Added a route-scoped desktop hero for `view=list-detail`: avatar 272×277 at x=584/y=292, dock 746×96 at x=354/y=772, all 12 current destinations visible and named, heading y=1074, and editor card x=120/y=1218 at 1200×1019. Admin Activity, Moderation, and Settings follow the six core destinations; other links remain available after them. Styles are limited to widths >=1200px; the existing mobile presentation remains in place.
+- TDD: the new geometry assertion first failed on the existing left-aligned 80px avatar (x=120 vs expected x=584). After implementation, `E2E_BASE_URL=http://127.0.0.1:3000 npx playwright test tests/e2e/admin-list-detail-figma.spec.ts --grep "Admin list editor matches Figma" --reporter=line` passed **1/1**. The flow covers the regular and reported list editor, moderation actions, poster geometry, save/error behavior, and mobile no-overflow.
+- `frontend/npm run verify:build` passed TypeScript and the Vite production build. A fresh fixture-backed screenshot is at `artifacts/visual-audit-20261126/admin-list-moderation/edit-list-en-desktop-1440.png`; the avatar/list/account artwork shown there is test fixture content, not hosted user data.
+- GitHub CI run `46197589643` passed the complete `verify` job and isolated Supabase migration replay for commit `fa2a5a144b95da29ae858291e7d7e80b24455681`. This remains a candidate on PR #48; production deployment is not included. Figma, Supabase settings/data, production Pages, and production Edge were not changed. Full Figma and release acceptance remain open.
+
+## James Cameron READY source artwork fixtures — 28 November 2026
+
+- Exported original Figma artwork from READY frame `547:904`: the portrait and 15 unique posters used in both filmography sections. Stored these solely in `frontend/tests/e2e/fixtures/james-cameron-figma/` with a README mapping filenames to frame nodes. No fixture image is referenced by app runtime or copied into production catalog data.
+- Updated `director-ready-figma.spec.ts` to map the source poster order into fixture-backed API responses and verify each poster/portrait request uses the PNG artwork. The original generic SVG image route failed this assertion first; serving the exact Figma assets made it pass.
+- Direct screenshot inspection found the original portrait was center-cropped with its forehead cut. Added director avatar `object-position: center 25%`, confirmed the face crop visually, and pinned the computed value in the same E2E.
+- Seven relevant person specs passed **16/16**; they cover READY director/person frames, biography expand/collapse, career roles, responsive filmography, delayed related requests, and writer-route links. Geometry stayed within 1px of the source and horizontal overflow was 0. `npm run verify:build` passed TypeScript and Vite build.
+- This accepts local fixture art and a portrait crop improvement. Production portrait/poster data remains API-driven and was not inspected or changed. No Supabase, Figma source, GitHub deployment, or production state changed.
+
+Mobile follow-up baseline, 29 Nov: the initial focused desktop/mobile test confirmed that the Figma viewport `731:1085` is 393×1601 and clips scrolling content; full document height is not comparable. Hero (499.28px), first heading (y542.28), and first grid (y581.88) match the source within 1px; overflow is zero. At this checkpoint the Writer heading was y1000.88 versus Figma y1058 because the page correctly omitted controls when there were no extra films. The later 57px spacing correction supersedes that observation; see `James Cameron mobile filmography spacing — 29 November 2026` below. Screenshot: `artifacts/visual-audit-20261125/people/james-cameron-uk-mobile-393.png`.
+
+Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104` (Writer) have `ON_PRESS → CHANGE_TO` the button's component state `664:1256`; neither has a destination frame or route. The READY screenshot shows the controls, but the prototype supplies no action beyond pressed-state feedback. Current API filmography contains 11 directed and 12 written films, which fit in the app's first 12-card view; the app omits the no-op controls and now uses the spacing correction recorded in `James Cameron mobile filmography spacing — 29 November 2026` to align the Writer section with Figma.
+
+## PR #48 Cloudflare branch-preview accessibility acceptance — 29 November 2026
+
+- GitHub check `Cloudflare Pages` deployed commit `be2ea9b340fd65117a384ea1c69973be5c07a695` to [the `codex-motion-system` branch preview](https://codex-motion-system.rewind-site-preview.pages.dev/).
+- Ran `E2E_BASE_URL=https://codex-motion-system.rewind-site-preview.pages.dev npm exec playwright test tests/e2e/accessibility.spec.ts -- --reporter=line` from `frontend/`: **5/5 passed** in 43.2s. Scope covers public UK/EN routes, 18 route checks, named controls/mobile layout, Cloudflare security response headers, keyboard access, landmarks/image alternatives, and WCAG 2 A/AA axe audit.
+- This is guest/public preview evidence for the exact candidate commit. It does not establish real email delivery, Auth callbacks, two-account private-data isolation, or production deployment. No account sign-in, content write, Supabase mutation, or production deployment occurred.
+
+## Live TMDB discovery and account import behavior — 29 November 2026
+
+- This section preserves the earlier pre-v74 TMDB checkpoint. Its observations about discovery remain useful, while production API version and branch-preview CORS status were subsequently updated as recorded in `PLAN.md` and the hosting/Auth evidence above. The candidate import limitation remains current because PR #48 is still undeployed.
+- Read-only browser check of the published GitHub Pages site `/uk/films/` confirmed the live TMDB discovery API returned **200**, eight Ukrainian movie candidates, and `totalResults: 20001`; all eight titles rendered and guest cards linked to sign-in. No browser console errors occurred.
+- At that checkpoint production `rewind-api` was version **73** (SHA-256 `59bfe9e2b2412e2fdcd15fc34dc4fad79e0e5e86d52fa6ad5ba01366dd79baf2`) and matched `master`. Its deployed TMDB import route did not accept `addToWatchlist`; thus personal Watchlist import was unavailable in that version. PR #48 adds the explicit signed-in action and transaction that reuses/imports a catalogue film and inserts it idempotently into that user's Watchlist. New catalogue imports have a five-per-user-per-UTC-day limit. The candidate has passed GitHub verification and isolated migration replay but is not merged or deployed.
+- Historical checkpoint before production `rewind-api` v74: the branch preview failed CORS preflight while production v73 did not allow its exact origin. The origin was subsequently added to the allowlist and v74 deployed; the later live check recorded in `PLAN.md` confirmed catalogue, genres, and TMDB responses all returned 200 from the branch preview. Supabase Preview remains unconfigured for this PR. The original failure is retained here as history, not current status.
+- Ran `scripts/verify-supabase-review-rls.ps1` against disposable PostgreSQL 17 and local Auth/TMDB mocks. The live Edge candidate completed new-film import + Watchlist insert, idempotent repeat, existing-catalogue inclusion without quota, and rollback if Watchlist is unavailable; remaining isolation, messaging, social, moderation, catalogue, and Data API denial assertions passed. `docker ps` was empty afterward, confirming cleanup. No hosted Supabase or real account was used.
+
+## Admin announcement candidate — 29 November 2026
+
+- Replaced the disabled Admin Activity campaign actions with a bilingual in-app announcement composer, active-account audience count, browser confirmation, duplicate-submit lock, and localized delivery receipt. The user inbox renders UK/EN campaign copy and keeps the existing read/unread flow; Admin Notifications can filter announcement deliveries.
+- Added an idempotency key, strict field limits, transactional campaign + delivery inserts, and an audit event containing kind/count only. Email/push/external delivery is not implemented. No announcement was sent.
+- Added private campaign schema/RLS/grants, an isolated migration assertion step in CI, and one route contract test. Local frontend production build passed. Focused Deno check passed for the changed API/parser/repository and the handler test file. Full `index.ts` typecheck without the repo Deno config produced unrelated missing import-map and existing repository diagnostics; using the function config, changed files typecheck.
+- GitHub Actions run [46210310504](https://github.com/anton5267/rewind-letterboxd/actions/runs/46210310504) passed on head `2ae948e5adcf93bd6b8a296bc6d4ac2f5a2c5779`: the full Edge test suite (including the bilingual announcement route contract), frontend typecheck/build, and clean isolated Supabase migration replay with the new RLS/grant assertions.
+- Read-only Cloudflare branch-preview checks returned HTTP 200 for `/`, `/uk/admin/`, and `/uk/notifications/`. The Pages JS bundle contains the composer, idempotent retry key, and audience-count endpoint call. These checks confirm static frontend delivery only; the PR Edge Function and migration are not deployed to the preview's backing production Supabase, and Supabase Preview is not configured for this PR. Do not send a campaign until an isolated Edge+Postgres preview is available.
+- The isolated authenticated API+PostgreSQL flow is covered by `scripts/verify-supabase-review-rls.ps1`; it uses disposable PostgreSQL 17 and local Auth/TMDB mocks, with dedicated owner/actor/admin fixtures. It checks active-only audience targeting, role denials, transactional campaign/delivery/audit persistence, same-key idempotent retry, conflicting-key 409, and localized inbox content. The focused composer/inbox browser scenarios are also recorded as passing in `PLAN.md` under isolated acceptance.
+- On candidate head `8a8cddb1442d5f071374db2d70159325c0b96159`, GitHub Actions run [46225579468](https://github.com/anton5267/rewind-letterboxd/actions/runs/46225579468) completed the `verify` job successfully, including the isolated Edge + PostgreSQL integration step.
+- Hosted private Admin acceptance still needs an authenticated session on the PR preview; its unauthenticated route redirects to Home. Production database, Edge Function, Pages, and user notifications remain unchanged. No real campaign was sent.
+
+## Cloudflare preview live Supabase CORS and Auth allowlist — 29 November 2026
+
+- Read-only check from the exact PR-preview origin `https://codex-motion-system.rewind-site-preview.pages.dev` against production Supabase Edge Function `rewind-api` (active v74): the OPTIONS preflight for public TMDB discovery returned **204** and echoed the exact origin in `Access-Control-Allow-Origin`; GET `/api/tmdb/movies/discover?language=en&page=1` returned **200**, JSON page shape, and **8** films. No authentication token was used and no database write was requested.
+- The same public Pages URL returned **200** with all five expected response headers: CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, and Permissions-Policy.
+- In Supabase Auth → URL Configuration, all four previously approved callbacks were present for that exact host: UK/EN `/login/` and `/reset-password/`. The allowlist contained 16 entries; Site URL remained `https://anton5267.github.io/rewind-letterboxd/`.
+- This verifies public CORS/discovery and the Auth redirect allowlist configuration only. It does not verify a real invite/confirmation/recovery email round trip, private signed-in APIs, or authenticated Admin actions. No email was sent; no hosted setting or production data changed in this recheck.
+
+## Admin Films responsive acceptance — 29 November 2026
+
+- `admin-movies-figma-review.spec.ts` passed **1/1**, preserving desktop Figma catalog/editor anchors and checking EN catalog/editor and UK catalog at 320, 393, 768, 1024 and 1440px with no horizontal overflow.
+- Fixed mobile editor flow: admin dashboard CSS had kept the editor absolutely positioned, allowing the site footer to overlap the open form. It now participates in document flow at phone widths. Closed details panels no longer reveal their contents; compact poster columns stay aligned; long Ukrainian status labels wrap inside tablet cards.
+- Evidence screenshots are in `artifacts/visual-audit-20261125/admin-movies/`. Commit `4ea3afb` deployed successfully to the Cloudflare PR Preview; this UI-only candidate used fixture data and did not change hosted Supabase, production Pages, or user records.
+
+## PR #48 Cloudflare preview accessibility recheck — 29 November 2026
+
+- Latest candidate `4254d21f03b613af8292d4f6b64bae6ed764769f` deployed successfully to the Cloudflare branch preview: https://codex-motion-system.rewind-site-preview.pages.dev/.
+- Re-ran `E2E_BASE_URL=https://codex-motion-system.rewind-site-preview.pages.dev npm exec playwright test tests/e2e/accessibility.spec.ts -- --reporter=line` from `frontend/`: **5/5 passed** in 46.5s. This is public/guest acceptance across 18 UK/EN routes, names and mobile layout, host security headers, keyboard access, landmarks/alternatives, and axe WCAG 2 A/AA.
+- GitHub CI `verify` and isolated `supabase-migration-replay` succeeded on the exact head (runs [46225155529](https://github.com/anton5267/rewind-letterboxd/actions/runs/46225155529) and [46225151381](https://github.com/anton5267/rewind-letterboxd/actions/runs/46225151381)). Supabase Preview remains skipped because the PR has no Supabase database branch.
+- An attempted Admin Films E2E against this preview redirected `/en/admin` to the guest Home page because no admin session exists in the preview browser. Local API-backed Admin Films E2E passed 1/1 on the same code. Hosted authenticated Admin acceptance remains open; no user account or production data was used.
+
+## PR #48 release candidate recheck — 29 November 2026
+
+- Latest code candidate `155849c` fixed watched-film count localization and passed the full Films Discovery E2E **3/3** against Cloudflare branch preview. Subsequent commits `947082b` and `5c855ef` only update the parity/release evidence documents.
+- GitHub Actions run [46228128164](https://github.com/anton5267/rewind-letterboxd/actions/runs/46228128164) passed `verify` and `supabase-migration-replay` on docs-only HEAD `5c855ef`; its Cloudflare Pages deployment succeeded. Supabase Preview is skipped because there is no Supabase branch attached to this PR.
+- The latest branch preview accessibility run passed **5/5**: public UK/EN routes and mobile layout, response headers, keyboard access, landmarks/image alternatives, and WCAG 2 A/AA axe audit. The candidate remains in PR preview; production Pages and hosted Supabase data/functions were not changed.
+
+## Hosted-Auth message, notification, and profile fixture recheck — 29 November 2026
+
+- Updated the message and notification E2E harnesses to sign in through the existing hosted-Supabase Auth fixture before visiting private routes. These tests mock `/api/*` and use fixture-only identity; they do not contact a real user account or write hosted data.
+- The notification unread-count retry test now sets its failure threshold from the observed initial request count. Both the header and notifications page can request the count during initial render, so a fixed failure count made the test nondeterministic and could allow the first Retry to succeed unexpectedly.
+- Rechecked the relevant Auth-enabled isolated Vite suites: email-change/signup/recovery **10/10**, profile-media/list-comments **17/17**, message/notification **30/30**. `frontend/npm run verify:build` passed TypeScript and the Vite production build.
+- No production Pages, Edge Function, Supabase settings, schema, or user data changed. This validates fixture-backed UI/API behavior only; real hosted email callbacks and private-user acceptance remain open.
+
+## Cloudflare preview private-E2E isolation finding — 29 November 2026
+
+- Attempted the 57-case private profile/email/list-comment/message/notification fixture suite against the Cloudflare branch preview after its successful deployment. Stopped the run after the first six cases showed the local fixture harness was not intercepting this hosted build's API URL. The preview's API base is prefixed as `...supabase.co/functions/v1/rewind-api/api`; affected fixtures match only root-relative `/api/...` paths. Login therefore failed while fetching the REWIND profile, and a guest list case saw the live API's response instead of its fixture.
+- The failed checks performed only Auth fixture interception and API reads before failure; no content write, account write, or production configuration change occurred. These results are diagnostic only and are not hosted acceptance evidence.
+- Do not rerun private fixture suites against this preview while its backend points at production Supabase. Configure an isolated Supabase Preview branch/API and matching Auth callback allowlist first, or run the suites locally with the API fixture base. Public guest accessibility acceptance remains separately recorded above.
+
+## PR #48 preview recheck after fixture isolation finding — 29 November 2026
+
+- Latest documentation-only commit `a880f5d` deployed successfully to the Cloudflare branch preview. Re-ran `tests/e2e/accessibility.spec.ts` against that exact preview: **5/5 passed** (18 UK/EN public routes, named controls/mobile layout, security headers, keyboard, landmarks/image alternatives, WCAG 2 A/AA axe audit).
+- GitHub Actions run `46230676033` passed the full `verify` job and isolated Supabase migration replay. Supabase Preview remains skipped because no separate database branch is configured. Private E2E isolation findings are recorded in the section immediately above; this guest accessibility acceptance does not cover signed-in data flows or real email callbacks. Production remains unchanged.
+
+## Hosted preview private-UI fixture acceptance — 29 November 2026
+
+- After the preview isolation diagnosis, corrected the Playwright fixtures to recognize the app API path inside both root-relative `/api/...` and Supabase Edge-prefixed `.../functions/v1/rewind-api/api/...` URLs. Auth and API calls, including every write request, are intercepted by test fixtures; this validates the deployed frontend build and routes without exercising production data.
+- Against `https://codex-motion-system.rewind-site-preview.pages.dev/`, the focused profile/email, list comments, messages, notifications, and Auth callback UI suites passed **57/57**. The suite covers synthetic email confirmation/recovery, synthetic account switching, upload/comment/message/notification writes, retries, and focus behavior. No hosted account email was sent and no production write occurred.
+- Local `npm run verify:build` passed TypeScript and Vite production build. The test-harness changes are committed on PR #48; production Pages, Supabase Edge, and database were not deployed or modified.
+- This is hosted static-frontend plus mocked Auth/API acceptance, not real hosted Auth/email delivery or live two-account persistence. Those acceptance checks remain distinct.
+
+## Production Cloudflare origin CORS and Auth callback recheck — 29 November 2026
+
+- Read-only Supabase production Auth URL Configuration confirms `Site URL` remains `https://anton5267.github.io/rewind-letterboxd/` and the exact Cloudflare stable Pages origin has all four callbacks: UK/EN login and UK/EN reset-password. The GitHub Pages, security-preview, stable Cloudflare Pages, and current PR branch-preview callback groups are present (16 redirect URLs total). No Auth setting was changed.
+- Read-only CORS preflights to production `rewind-api` for `https://rewind-site-preview.pages.dev`, `https://codex-motion-system.rewind-site-preview.pages.dev`, and `https://anton5267.github.io` each returned **204** with the matching exact `Access-Control-Allow-Origin`; allowed methods and headers include the expected GET/auth/apikey requests. No wildcard origin was introduced.
+- This clears the Cloudflare stable origin's static CORS/callback configuration check. It does not complete real email delivery, Auth confirmation/recovery round trips, live signed-in persistence, canonical host switch, or post-deploy acceptance.
+- Re-run after deployment of exact PR head `738e67d`: the same focused hosted-preview suite passed **57/57** again. GitHub verify and isolated migration replay both passed on this head; Cloudflare Pages branch preview deployed successfully. Supabase Preview stayed skipped because no DB branch exists.
+
+## James Cameron mobile filmography spacing — 29 November 2026
+
+- The READY mobile Figma frame `731:1085` places the writer heading at y=1058px. With 11 director and 12 writer films, the product correctly omits each “show all films” button because there are no hidden cards, but that left the writer section 57px too high.
+- Added 57px of mobile bottom spacing to the compact primary director filmography only when it has 1–12 films and is loaded successfully. This preserves the no-dead-end-button behavior while matching the next section's source position.
+- Updated `director-ready-figma.spec.ts` to require the button remain absent and the writer heading to match y=1058 within 1px. Baseline failed at y=1000.875 (57.125px offset); after the fix it passed at y=1057.875. The focused Playwright test passed **1/1**, `npm run verify:build` passed TypeScript and Vite build, and `git diff --check` passed.
+- Re-ran that same geometry test against the deployed branch preview `https://codex-motion-system.rewind-site-preview.pages.dev/`: **1/1 passed** at y=1057.875. Updated its API fixture matcher to intercept both root `/api/...` and the Supabase Edge-prefixed `/functions/v1/rewind-api/api/...` path, so fixture data is used and no production API write occurs.
+- Supabase redirect allowlist was checked at the same time: the four approved callbacks for `codex-motion-system.rewind-site-preview.pages.dev` were already present among 16 exact redirect URLs, and the GitHub Pages Site URL was unchanged. No Supabase setting was edited and no production deployment occurred.

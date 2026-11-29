@@ -65,6 +65,36 @@ const near = (actual: number | undefined, expected: number) => {
   expect(Math.abs(actual! - expected)).toBeLessThan(1.1);
 };
 
+test("watched film count uses the correct English and Ukrainian plural forms", async ({ page }) => {
+  let count = 1;
+  await page.route("**/api/stats/watched-films", route => route.fulfill({ json: { count } }));
+
+  const watchedCount = page.getByTestId("films-watched-count");
+  await page.goto("/en/films/discover");
+  await expect(watchedCount).toHaveText("1 film watched");
+
+  count = 2;
+  await page.reload();
+  await expect(watchedCount).toHaveText("2 films watched");
+
+  count = 0;
+  await page.reload();
+  await expect(watchedCount).toHaveText("0 films watched");
+
+  const ukrainianCases = [
+    [1, "1 фільм переглянуто"],
+    [2, "2 фільми переглянуто"],
+    [5, "5 фільмів переглянуто"],
+    [11, "11 фільмів переглянуто"],
+    [21, "21 фільм переглянуто"],
+  ] as const;
+  for (const [value, expected] of ukrainianCases) {
+    count = value;
+    await page.goto("/uk/films/discover");
+    await expect(watchedCount).toHaveText(expected);
+  }
+});
+
 test("Films Discovery matches current desktop and phone READY anchors", async ({ page }, testInfo) => {
   const pageErrors: string[] = [];
   page.on("pageerror", error => pageErrors.push(error.message));

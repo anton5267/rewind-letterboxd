@@ -1,4 +1,4 @@
-import { discoverTmdbMoviePage, discoverTmdbMovies, fetchTmdbMovie, findTmdbMoviesByImdbId, mapTmdbMovie, searchTmdbMovieCandidates, searchTmdbMovies, TmdbError } from "./tmdb.ts";
+import { discoverTmdbMoviePage, discoverTmdbMovies, fetchTmdbMovie, findTmdbMoviesByImdbId, mapTmdbMovie, searchTmdbMovieCandidates, searchTmdbMoviePage, searchTmdbMovies, TmdbError } from "./tmdb.ts";
 function assertEquals(actual: unknown, expected: unknown) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(`Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
 }
@@ -100,10 +100,10 @@ Deno.test("TMDB discovery preserves supported filters and caps unique IDs", asyn
 });
 
 Deno.test("public TMDB discovery returns localized popular candidates with bounded pagination", async () => {
-  const result = await discoverTmdbMoviePage({ page: 2, year: 2020, genreId: 18, minRating: 7.5, language: "uk" }, "fixture", (input) => {
+  const result = await discoverTmdbMoviePage({ page: 1, year: 2020, genreId: 18, minRating: 7.5, language: "uk" }, "fixture", (input) => {
     const url = new URL(String(input));
     assertEquals(url.pathname, "/3/discover/movie");
-    assertEquals(url.searchParams.get("page"), "2");
+    assertEquals(url.searchParams.get("page"), "1");
     assertEquals(url.searchParams.get("primary_release_year"), "2020");
     assertEquals(url.searchParams.get("with_genres"), "18");
     assertEquals(url.searchParams.get("vote_average.gte"), "7.5");
@@ -113,19 +113,90 @@ Deno.test("public TMDB discovery returns localized popular candidates with bound
     assertEquals(url.searchParams.get("api_key"), "fixture");
     return jsonResponse({ page: 2, total_pages: 900, total_results: 18000, results: [
       { id: 3, title: "Popular", release_date: "2020-05-04", overview: "Plot", poster_path: "/popular.jpg", vote_average: 8.2 },
+      ...Array.from({ length: 7 }, (_, index) => ({ id: index + 4, title: `Movie ${index}` })),
       { id: 3, title: "Duplicate" },
-      ...Array.from({ length: 10 }, (_, index) => ({ id: index + 4, title: `Movie ${index}` })),
       { id: -5, title: "Invalid" },
+      ...Array.from({ length: 10 }, (_, index) => ({ id: index + 20, title: `More ${index}` })),
     ] });
   });
-  assertEquals(result.page, 2);
-  assertEquals(result.totalPages, 500);
-  assertEquals(result.totalResults, 18000);
+  assertEquals(result.page, 1);
+  assertEquals(result.totalPages, 1250);
+  assertEquals(result.totalResults, 10000);
   assertEquals(result.content.length, 8);
   assertEquals(result.content[0], {
     tmdbId: 3, title: "Popular", releaseDate: "2020-05-04", overview: "Plot",
     posterUrl: "https://image.tmdb.org/t/p/w185/popular.jpg", voteAverage: 8.2,
   });
+});
+
+function tmdbPageResults(page: number) {
+  return Array.from({ length: 20 }, (_, index) => {
+    const id = (page - 1) * 20 + index + 1;
+    return { id, title: `Movie ${id}`, release_date: "2020-01-01", overview: `Plot ${id}` };
+  });
+}
+
+Deno.test("TMDB search app page 2 returns the next eight results from provider page 1", async () => {
+  const requestedPages: number[] = [];
+  const result = await searchTmdbMoviePage("Movie", null, "fixture", (input) => {
+    const url = new URL(String(input));
+    const page = Number(url.searchParams.get("page"));
+    requestedPages.push(page);
+    return jsonResponse({ page, total_pages: 500, total_results: 10000, results: tmdbPageResults(page) });
+  }, undefined, 2, "en");
+
+  assertEquals(requestedPages, [1]);
+  assertEquals(result.page, 2);
+  assertEquals(result.totalPages, 1250);
+  assertEquals(result.totalResults, 10000);
+  assertEquals(result.content.map(movie => movie.tmdbId), [9, 10, 11, 12, 13, 14, 15, 16]);
+});
+
+Deno.test("TMDB search app page 3 joins provider pages without skipping results", async () => {
+  const requestedPages: number[] = [];
+  const result = await searchTmdbMoviePage("Movie", null, "fixture", (input) => {
+    const url = new URL(String(input));
+    const page = Number(url.searchParams.get("page"));
+    requestedPages.push(page);
+    return jsonResponse({ page, total_pages: 500, total_results: 10000, results: tmdbPageResults(page) });
+  }, undefined, 3, "en");
+
+  assertEquals(requestedPages, [1, 2]);
+  assertEquals(result.page, 3);
+  assertEquals(result.content.map(movie => movie.tmdbId), [17, 18, 19, 20, 21, 22, 23, 24]);
+});
+
+Deno.test("TMDB discovery keeps filters and locale across a provider-page boundary", async () => {
+  const requests: { page: number; genre: string | null; year: string | null; rating: string | null; language: string | null; adult: string | null }[] = [];
+  const result = await discoverTmdbMoviePage({ page: 3, year: 2020, genreId: 18, minRating: 7.5, language: "uk" }, "fixture", (input) => {
+    const url = new URL(String(input));
+    const page = Number(url.searchParams.get("page"));
+    requests.push({ page, genre: url.searchParams.get("with_genres"), year: url.searchParams.get("primary_release_year"), rating: url.searchParams.get("vote_average.gte"), language: url.searchParams.get("language"), adult: url.searchParams.get("include_adult") });
+    return jsonResponse({ page, total_pages: 900, total_results: 18000, results: tmdbPageResults(page) });
+  });
+
+  assertEquals(requests, [
+    { page: 1, genre: "18", year: "2020", rating: "7.5", language: "uk-UA", adult: "false" },
+    { page: 2, genre: "18", year: "2020", rating: "7.5", language: "uk-UA", adult: "false" },
+  ]);
+  assertEquals(result.page, 3);
+  assertEquals(result.totalPages, 1250);
+  assertEquals(result.totalResults, 10000);
+  assertEquals(result.content.map(movie => movie.tmdbId), [17, 18, 19, 20, 21, 22, 23, 24]);
+});
+
+Deno.test("TMDB app pages stop at the last item reachable within provider page 500", async () => {
+  let requestedPage = 0;
+  const result = await searchTmdbMoviePage("Movie", null, "fixture", (input) => {
+    const url = new URL(String(input));
+    requestedPage = Number(url.searchParams.get("page"));
+    return jsonResponse({ page: requestedPage, total_pages: 900, total_results: 18000, results: tmdbPageResults(requestedPage) });
+  }, undefined, 1250, "en");
+
+  assertEquals(requestedPage, 500);
+  assertEquals(result.totalPages, 1250);
+  assertEquals(result.content.map(movie => movie.tmdbId), [9993, 9994, 9995, 9996, 9997, 9998, 9999, 10000]);
+  await assertTmdbError(() => searchTmdbMoviePage("Movie", null, "fixture", fetch, undefined, 1251, "en"), "Invalid movie search page");
 });
 
 Deno.test("public TMDB discovery requires the server key and valid filters", async () => {

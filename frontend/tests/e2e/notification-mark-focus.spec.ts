@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
 
-test("marking notifications read returns focus to retry, next action, then heading", async ({ page }) => {
+test("marking notifications read returns focus to retry, next action, then heading", async ({ context, page }) => {
   const user = { id: 97000, username: "notification-owner", role: "USER", displayName: "Notification Owner", avatarUrl: null };
   const notifications = [97001, 97002].map((id, index) => ({
     id,
@@ -17,6 +18,7 @@ test("marking notifications read returns focus to retry, next action, then headi
   let failFirstRead = true;
   let preferenceWrites = 0;
   let followsEnabled = true;
+  await installHostedAuthFixture(context);
   await page.route("**/api/users/me", route => route.fulfill({ json: user }));
   await page.route("**/api/auth/csrf", route => route.fulfill({ json: { token: "notification-focus-fixture" } }));
   await page.route("**/api/auth/refresh", route => route.fulfill({ status: 401, json: {} }));
@@ -45,6 +47,7 @@ test("marking notifications read returns focus to retry, next action, then headi
   });
 
   await page.setViewportSize({ width: 393, height: 844 });
+  await signInHostedFixture(page, "uk");
   await page.goto("/uk/notifications");
   const actions = page.locator("button[data-notification-mark-unread]");
   await expect(actions).toHaveCount(2);

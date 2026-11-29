@@ -1,4 +1,4 @@
-import type { AdminCreateNotificationRequest, AdminNotificationResponse } from "../contracts/admin.ts";
+import type { AdminAnnouncementRequest, AdminCreateNotificationRequest, AdminNotificationResponse } from "../contracts/admin.ts";
 import type { RewindApiRepository } from "../contracts/repository.ts";
 import type { NotificationPreferencesResponse, NotificationResponse } from "../contracts/social.ts";
 import { RewindApiError } from "../http/errors.ts";
@@ -18,6 +18,7 @@ function toNotification(row: {
   id: string; notification_type: NotificationResponse["type"]; created_at: string; read_at: string | null;
   actor_id: string | null; actor_username: string | null; actor_display_name: string | null; actor_avatar_url: string | null;
   related_user_id: string | null; review_id: string | null;
+  campaign_kind: "FEATURES" | "UPDATES" | null; title_uk: string | null; body_uk: string | null; title_en: string | null; body_en: string | null;
 }): NotificationResponse {
   return {
     id: safeId(row.id, "Notification ID"), type: row.notification_type, createdAt: row.created_at, readAt: row.read_at,
@@ -27,6 +28,8 @@ function toNotification(row: {
     } : null,
     relatedUserId: row.related_user_id ? safeId(row.related_user_id, "User ID") : null,
     reviewId: row.review_id ? safeId(row.review_id, "Review ID") : null,
+    announcement: row.campaign_kind && row.title_uk !== null && row.body_uk !== null && row.title_en !== null && row.body_en !== null
+      ? { kind: row.campaign_kind, titleUk: row.title_uk, bodyUk: row.body_uk, titleEn: row.title_en, bodyEn: row.body_en } : null,
   };
 }
 
@@ -43,6 +46,8 @@ function toAdminNotification(row: {
 
 export const notificationsRepository: Pick<RewindApiRepository,
   | "getAdminNotifications"
+  | "getAdminAnnouncementAudienceCount"
+  | "createAdminAnnouncement"
   | "createAdminNotification"
   | "setAdminNotificationRead"
   | "markAdminNotificationsRead"
@@ -55,6 +60,54 @@ export const notificationsRepository: Pick<RewindApiRepository,
   | "getNotificationPreferences"
   | "updateNotificationPreferences"
 > = {
+
+  async getAdminAnnouncementAudienceCount(authUser) {
+    const { connection } = await beginAdminTransaction(authUser);
+    try {
+      const result = await connection.queryObject<{ count: string }>({ text: "SELECT COUNT(*)::text AS count FROM rewind.users WHERE is_active" });
+      await connection.queryObject("COMMIT");
+      return Number(result.rows[0]?.count ?? "0");
+    } catch (error) {
+      try { await connection.queryObject("ROLLBACK"); } catch { /* transaction may already be closed */ }
+      throw error;
+    } finally { connection.release(); }
+  },
+
+  async createAdminAnnouncement(authUser, body: AdminAnnouncementRequest) {
+    const { connection, userId } = await beginAdminTransaction(authUser);
+    try {
+      const inserted = await connection.queryObject<{ id: string }>({
+        text: `INSERT INTO rewind.announcement_campaigns (created_by,campaign_kind,idempotency_key,title_uk,body_uk,title_en,body_en)
+               VALUES ($1,$2,$3::uuid,$4,$5,$6,$7) ON CONFLICT (created_by,idempotency_key) DO NOTHING RETURNING id::text AS id`,
+        args: [userId, body.kind, body.idempotencyKey, body.titleUk, body.bodyUk, body.titleEn, body.bodyEn],
+      });
+      if (!inserted.rows[0]) {
+        const existing = await connection.queryObject<{ id: string; campaign_kind: "FEATURES" | "UPDATES"; title_uk: string; body_uk: string; title_en: string; body_en: string }>({
+          text: `SELECT id::text AS id,campaign_kind,title_uk,body_uk,title_en,body_en FROM rewind.announcement_campaigns
+                 WHERE created_by=$1 AND idempotency_key=$2::uuid`, args: [userId, body.idempotencyKey],
+        });
+        const campaign = existing.rows[0];
+        if (!campaign) throw new Error("Announcement idempotency record was not found.");
+        if (campaign.campaign_kind !== body.kind || campaign.title_uk !== body.titleUk || campaign.body_uk !== body.bodyUk
+          || campaign.title_en !== body.titleEn || campaign.body_en !== body.bodyEn) throw new RewindApiError(409, "Idempotency key was already used for different announcement copy");
+        const delivered = await connection.queryObject<{ count: string }>({ text: "SELECT COUNT(*)::text AS count FROM rewind.notifications WHERE campaign_id=$1", args: [campaign.id] });
+        await connection.queryObject("COMMIT");
+        return { campaignId: safeId(campaign.id, "Campaign ID"), deliveredCount: Number(delivered.rows[0]?.count ?? "0") };
+      }
+      const campaignId = safeId(inserted.rows[0].id, "Campaign ID");
+      const deliveries = await connection.queryObject<{ id: string }>({
+        text: `INSERT INTO rewind.notifications (recipient_id,notification_type,campaign_id)
+               SELECT id,'ANNOUNCEMENT',$1 FROM rewind.users WHERE is_active RETURNING id::text AS id`, args: [campaignId],
+      });
+      if (deliveries.rows.length === 0) throw new RewindApiError(409, "There are no active users to notify");
+      await recordAdminAudit(connection, userId, "ANNOUNCEMENT_SENT", "ANNOUNCEMENT", campaignId, `kind=${body.kind};recipients=${deliveries.rows.length}`);
+      await connection.queryObject("COMMIT");
+      return { campaignId, deliveredCount: deliveries.rows.length };
+    } catch (error) {
+      try { await connection.queryObject("ROLLBACK"); } catch { /* transaction may already be closed */ }
+      throw error;
+    } finally { connection.release(); }
+  },
 
   async getAdminNotifications(authUser, filters, page, size) {
     const { connection } = await beginAdminTransaction(authUser);
@@ -214,11 +267,14 @@ export const notificationsRepository: Pick<RewindApiRepository,
           id: string; notification_type: NotificationResponse["type"]; created_at: string; read_at: string | null;
           actor_id: string | null; actor_username: string | null; actor_display_name: string | null; actor_avatar_url: string | null;
           related_user_id: string | null; review_id: string | null;
+          campaign_kind: "FEATURES" | "UPDATES" | null; title_uk: string | null; body_uk: string | null; title_en: string | null; body_en: string | null;
         }>({
           text: `SELECT n.id::text AS id, n.notification_type, n.created_at::text AS created_at, n.read_at::text AS read_at,
                         actor.id::text AS actor_id, actor.username AS actor_username, actor.display_name AS actor_display_name,
-                        actor.avatar_url AS actor_avatar_url, n.related_user_id::text AS related_user_id, n.review_id::text AS review_id
+                        actor.avatar_url AS actor_avatar_url, n.related_user_id::text AS related_user_id, n.review_id::text AS review_id,
+                        campaign.campaign_kind, campaign.title_uk, campaign.body_uk, campaign.title_en, campaign.body_en
                  FROM rewind.notifications n LEFT JOIN rewind.users actor ON actor.id = n.actor_id AND actor.is_active
+                 LEFT JOIN rewind.announcement_campaigns campaign ON campaign.id = n.campaign_id
                  WHERE n.recipient_id = $1 ORDER BY n.created_at DESC, n.id DESC LIMIT $2 OFFSET $3`, args: [userId, size, page * size],
         }),
       ]);

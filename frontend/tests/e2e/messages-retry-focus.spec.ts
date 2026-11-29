@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
+import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
 
 const evidenceDir = path.resolve(process.cwd(), "..", "artifacts", "visual-audit-20261103", "messages-retry-focus");
 mkdirSync(evidenceDir, { recursive: true });
 
-test("messages list and thread Retry keep or move keyboard focus after recovery", async ({ page }) => {
+test("messages list and thread Retry keep or move keyboard focus after recovery", async ({ context, page }) => {
   const user = { id: 95010, username: "message-owner", role: "USER", displayName: "Message Owner", avatarUrl: null };
   const conversation = {
     id: 95000,
@@ -15,6 +16,7 @@ test("messages list and thread Retry keep or move keyboard focus after recovery"
   };
   let conversationAttempts = 0;
   let messageAttempts = 0;
+  await installHostedAuthFixture(context);
   await page.route("**/api/users/me", route => route.fulfill({ json: user }));
   await page.route("**/api/auth/csrf", route => route.fulfill({ json: { token: "message-retry-focus-fixture" } }));
   await page.route("**/api/auth/refresh", route => route.fulfill({ status: 401, json: {} }));
@@ -34,6 +36,7 @@ test("messages list and thread Retry keep or move keyboard focus after recovery"
   await page.route("**/api/conversations/95000/read", route => route.fulfill({ status: 204, body: "" }));
 
   await page.setViewportSize({ width: 393, height: 844 });
+  await signInHostedFixture(page, "uk");
   await page.goto("/uk/messages");
   const retryConversations = page.getByRole("button", { name: "Спробувати ще" });
   await expect(retryConversations).toBeVisible();

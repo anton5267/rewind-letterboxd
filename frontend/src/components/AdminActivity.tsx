@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAdminActivityOverview, getAdminNotifications, type AdminActivityOverview, type AdminNotification } from "../api/admin.api";
 import AdminLoading from "./AdminLoading";
+import AdminAnnouncementComposer from "./AdminAnnouncementComposer";
 import RetryNotice from "./RetryNotice";
-import { formatDateTime, useLocale } from "../i18n";
+import { formatDateTime, localizeNotificationType, useLocale } from "../i18n";
 import { getUserName } from "../utils/userIdentity";
 import { useAuth } from "../context/AuthContext";
 import styles from "./AdminActivity.module.css";
@@ -78,7 +79,7 @@ export default function AdminActivity() {
           {notificationsError ? <RetryNotice className={styles.error} message={t("adminLoadError")} retryLabel={t("retry")} disabled={loading} busy={loading} onRetry={() => setAttempt(value => value + 1)} />
             : notifications.length === 0 ? <p>{t("adminActivityNoNotifications")}</p>
               : <ul>{notifications.map(event => <li key={event.id}>
-                <span>{event.type === "FOLLOW" ? t("notificationFollowedYou") : t("notificationLikedReview")}</span>
+                <span>{event.type === "FOLLOW" ? t("notificationFollowedYou") : event.type === "REVIEW_LIKED" ? t("notificationLikedReview") : localizeNotificationType(event.type, t)}</span>
                 <time dateTime={event.createdAt}>{formatDateTime(event.createdAt, lang)}</time>
               </li>)}</ul>}
         </div>
@@ -86,11 +87,7 @@ export default function AdminActivity() {
       <div className={styles.campaignColumn}>
         <h3>{t("adminActivityNotifications")}</h3>
         <Link className={styles.manageNotifications} to={`${adminPath}?view=notifications`}>{t("adminActivityOpenNotifications")}</Link>
-        <div className={styles.campaignActions} aria-describedby="admin-campaign-unavailable">
-          <button type="button" disabled>{t("adminActivityNotifyFeatures")}</button>
-          <button type="button" disabled>{t("adminActivityNotifyUpdates")}</button>
-        </div>
-        <p className={styles.campaignHint} id="admin-campaign-unavailable">{t("adminActivityCampaignUnavailable")}</p>
+        <AdminAnnouncementComposer />
       </div>
     </section>
 

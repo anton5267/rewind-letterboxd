@@ -23,6 +23,7 @@ const emptyDraft: AdminNotificationWrite = { recipientId: 0, type: "FOLLOW", act
 const notificationTypeLabel = (type: string, t: Translator) => {
   if (type === "FOLLOW") return t("notificationFollowType");
   if (type === "REVIEW_LIKED") return t("notificationReviewLikedType");
+  if (type === "ANNOUNCEMENT") return t("adminActivityNotifications");
   return t("unknownNotificationType");
 };
 
@@ -32,7 +33,7 @@ export default function AdminNotifications() {
   const [page, setPage] = useState(0);
   const [revision, setRevision] = useState(0);
   const [filters, setFilters] = useState<AdminNotificationFilters>({});
-  const [typeFilter, setTypeFilter] = useState<"" | AdminNotificationWrite["type"]>("");
+  const [typeFilter, setTypeFilter] = useState<"" | AdminNotification["type"]>("");
   const [readFilter, setReadFilter] = useState<"" | "read" | "unread">("");
   const [recipientFilter, setRecipientFilter] = useState("");
   const [draft, setDraft] = useState<AdminNotificationWrite>(emptyDraft);
@@ -267,7 +268,7 @@ export default function AdminNotifications() {
       <button type="submit" aria-busy={busy} disabled={busy || !canCreateNotification}>{busy ? t("loading") : t("createNotification")}</button>
     </form>
     <form className={styles.filterForm} onSubmit={submitFilters}>
-      <select className={styles.control} aria-label={t("notificationTypeFilter")} value={typeFilter} onChange={event => setTypeFilter(event.target.value as "" | AdminNotificationWrite["type"])}><option value="">{t("allNotificationTypes")}</option><option value="FOLLOW">{t("notificationFollowType")}</option><option value="REVIEW_LIKED">{t("notificationReviewLikedType")}</option></select>
+      <select className={styles.control} aria-label={t("notificationTypeFilter")} value={typeFilter} onChange={event => setTypeFilter(event.target.value as "" | AdminNotification["type"])}><option value="">{t("allNotificationTypes")}</option><option value="FOLLOW">{t("notificationFollowType")}</option><option value="REVIEW_LIKED">{t("notificationReviewLikedType")}</option><option value="ANNOUNCEMENT">{t("adminActivityNotifications")}</option></select>
       <select className={styles.control} aria-label={t("notificationReadFilter")} value={readFilter} onChange={event => setReadFilter(event.target.value as "" | "read" | "unread")}><option value="">{t("allNotificationStates")}</option><option value="read">{t("read")}</option><option value="unread">{t("unread")}</option></select>
       <input className={styles.control} type="number" min="1" aria-label={t("notificationRecipientFilter")} placeholder={t("notificationRecipientFilter")} value={recipientFilter} onChange={event => setRecipientFilter(event.target.value)} />
       <button type="submit" disabled={busy}>{t("filterNotifications")}</button>

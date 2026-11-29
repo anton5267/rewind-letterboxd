@@ -6,7 +6,7 @@
 
 ## Goal
 
-Review the complete current REWIND design file, close the product UI gaps against its relevant screens and states, and make any missing UI designs consistent with the existing REWIND visual system. The result must work in the local React app and in the published GitHub Pages site.
+Review the complete current REWIND design file, close the product UI gaps against its relevant screens and states, and make any missing UI designs consistent with the existing REWIND visual system. The result must work in the local React app and on the selected free Cloudflare Pages hosting candidate; GitHub Pages remains a fallback. Do not switch the canonical host until Auth, CORS, security-header, and post-deploy acceptance pass.
 
 ## Current evidence
 
@@ -47,11 +47,11 @@ Compare local rendered screens with the mapped Figma frame at its source size an
 
 ### 4. Publish and verify the site
 
-Run the repository CI and Pages workflow for the reviewed source, preserve the existing GitHub Pages + Supabase architecture, and verify the deployed bundle after publication against the same route/state/viewport matrix. Do not change Supabase schema, production data, or secrets as part of visual parity work.
+Run repository CI and publish the reviewed source through the Git-linked Cloudflare Pages candidate; verify its deployed bundle against the same route/state/viewport matrix. Keep GitHub Pages available as fallback and switch the canonical public URL only after hosted Auth, CORS, security headers, and route acceptance pass. Do not change Supabase schema, production data, or secrets as part of visual parity work.
 
 ## Out of scope
 
-- Replacing GitHub Pages or changing Supabase hosting/data architecture.
+- Changing Supabase hosting or data architecture.
 - Adding endpoints, sample product data, or unsupported Admin behavior to make a mockup appear complete.
 - Editing or relabeling designer-authored Figma frames. Missing designs are documented as implementation decisions in the repository handoff.
 - Claiming overall parity based only on a successful build, one screenshot, or existing targeted tests.
@@ -63,8 +63,8 @@ Run the repository CI and Pages workflow for the reviewed source, preserve the e
 - Every in-scope `DRAFT` screen/state is reviewed and marked as implemented, superseded, ambiguous, or not applicable, with the reason recorded.
 - Missing UI designs are documented with their source pattern and constraints; implementation does not introduce unsupported behavior or data.
 - Local UK/EN rendering has no unreviewed visual or interaction gaps across the source viewports and representative responsive widths.
-- The reviewed changes pass the repository's relevant CI checks, are published to GitHub Pages, and receive post-deploy acceptance using the same route/state matrix.
+- The reviewed changes pass relevant CI checks, are published to Cloudflare Pages, and receive post-deploy acceptance using the same route/state matrix before the canonical URL is switched.
 
 ## Known hosting constraint
 
-GitHub Pages currently serves the site without CSP, X-Frame-Options, `X-Content-Type-Options`, or Referrer-Policy response headers. This proposal does not claim to close that hosting-level security-header gate or change the hosting architecture; its current evidence is in [release evidence](../operations/RELEASE_EVIDENCE.md#github-pages-response-header-check--23-november-2026).
+GitHub Pages currently serves the fallback site without CSP, X-Frame-Options, `X-Content-Type-Options`, or Referrer-Policy response headers. The Cloudflare Pages candidate has served all five configured security headers; the canonical URL remains on GitHub Pages until hosted Auth/CORS and post-deploy acceptance pass. Evidence and limits are recorded in [release evidence](../operations/RELEASE_EVIDENCE.md#hosting-and-supabase-account-read-only-review--29-november-2026).

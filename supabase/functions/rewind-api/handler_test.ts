@@ -63,11 +63,32 @@ Deno.test("public TMDB discovery validates filters, returns cached-public data, 
     || imports !== 0) {
     throw new Error(`Public TMDB discovery contract failed: ${JSON.stringify({ status: response.status, body, cache: response.headers.get("Cache-Control"), calls: discoveryCalls, imports })}`);
   }
-  for (const query of ["page=0", "page=501", "genreId=-1", "year=1800", "minRating=10.1", "language=fr"]) {
+  for (const query of ["page=0", "page=1251", "genreId=-1", "year=1800", "minRating=10.1", "language=fr"]) {
     const invalid = await handler(new Request(`https://project.supabase.co/api/tmdb/movies/discover?${query}`));
     if (invalid.status !== 400) throw new Error(`Invalid discovery filter ${query} returned ${invalid.status}`);
   }
   if (discoveryCalls.length !== 1 || imports !== 0) throw new Error("Invalid or read-only discovery called a provider import");
+});
+
+Deno.test("public TMDB routes accept app page 1250 and forward it unchanged", async () => {
+  const calls: unknown[] = [];
+  const handler = handlerWith({
+    searchTmdbCatalog: async (_query, _year, page, language) => {
+      calls.push(["search", page, language]);
+      return { content: [], page, totalPages: 1250, totalResults: 10000 };
+    },
+    discoverTmdbCatalog: async (input) => {
+      calls.push(["discover", input.page, input.language]);
+      return { content: [], page: input.page, totalPages: 1250, totalResults: 10000 };
+    },
+  });
+
+  const search = await handler(new Request("https://project.supabase.co/api/tmdb/movies/search?q=Movie&page=1250&language=en"));
+  const discovery = await handler(new Request("https://project.supabase.co/api/tmdb/movies/discover?page=1250&language=uk"));
+  if (search.status !== 200 || discovery.status !== 200
+    || JSON.stringify(calls) !== JSON.stringify([["search", 1250, "en"], ["discover", 1250, "uk"]])) {
+    throw new Error(`TMDB app page upper bound was not forwarded: ${JSON.stringify({ search: search.status, discovery: discovery.status, calls })}`);
+  }
 });
 
 function authHandler(overrides: Partial<RewindApiRepository> = {}, valid = true, confirmed = true, authOverrides: Partial<RewindAuthVerifier> = {}) {
@@ -576,7 +597,7 @@ Deno.test("public list feeds preserve paging and tag filters across Spring route
 Deno.test("public list detail hides unknown lists and has a separate authenticated like status", async () => {
   const detail = {
     id: 8, name: "Space films", description: null, ownerId: 3, ownerUsername: "filmfan",
-    ownerAvatarUrl: null, tags: ["Sci-Fi"], likeCount: 2, isRanked: false,
+    ownerAvatarUrl: null, tags: ["Sci-Fi"], likeCount: 2, isRanked: false, publishedAt: "2026-11-28T12:00:00Z",
     movies: [{ id: 20, title: "Arrival", releaseDate: "2016-11-11", rating: 7.9, photoUrl: null }],
   };
   const handler = authHandler({
@@ -1422,7 +1443,7 @@ Deno.test("profile social links require confirmation and validate allowlisted UR
 
 Deno.test("notification reads, preferences, and mark-read actions preserve recipient ownership", async () => {
   const calls: unknown[] = [];
-  const item = { id: 5, type: "FOLLOW" as const, createdAt: "2026-11-09T12:00:00Z", readAt: null,
+  const item = { id: 5, type: "FOLLOW" as const, createdAt: "2026-11-09T12:00:00Z", readAt: null, announcement: null,
     actor: { id: 7, username: "filmfan", displayName: null, avatarUrl: null }, relatedUserId: 7, reviewId: null };
   const handler = authHandler({
     async getNotifications(_user, page, size) { calls.push(["page", page, size]); return { content: [item], totalPages: 1, totalElements: 1, number: page }; },
@@ -1926,5 +1947,40 @@ Deno.test("admin TMDB candidate lookup preserves provider unavailable status", a
   const body = await response.json();
   if (response.status !== 503 || body.message !== "TMDB integration is disabled") {
     throw new Error(`TMDB unavailable status was not preserved: ${JSON.stringify({ status: response.status, body })}`);
+  }
+});
+
+Deno.test("admin announcement API validates bilingual copy and returns a delivery receipt", async () => {
+  const calls: unknown[] = [];
+  const campaign = { campaignId: 73, deliveredCount: 4 };
+  const repository = {
+    async getAdminAnnouncementAudienceCount() { calls.push(["audience"]); return 4; },
+    async createAdminAnnouncement(_user: unknown, body: unknown) { calls.push(["send", body]); return campaign; },
+  } as unknown as Partial<RewindApiRepository>;
+  const handler = authHandler(repository);
+  const headers = { Authorization: "Bearer valid-token", "Content-Type": "application/json" };
+  const audience = await handler(new Request("https://project.supabase.co/api/admin/announcements/audience-count", { headers }));
+  const blank = await handler(new Request("https://project.supabase.co/api/admin/announcements", {
+    method: "POST", headers, body: JSON.stringify({ kind: "FEATURES", idempotencyKey: "2b7c60b7-5a99-4e81-b462-6be20a2f0387", titleUk: "  ", bodyUk: "текст", titleEn: "Title", bodyEn: "Body" }),
+  }));
+  const oversizedTitle = await handler(new Request("https://project.supabase.co/api/admin/announcements", {
+    method: "POST", headers, body: JSON.stringify({ kind: "FEATURES", idempotencyKey: "2b7c60b7-5a99-4e81-b462-6be20a2f0387", titleUk: "T".repeat(121), bodyUk: "текст", titleEn: "Title", bodyEn: "Body" }),
+  }));
+  const oversized = await handler(new Request("https://project.supabase.co/api/admin/announcements", {
+    method: "POST", headers, body: JSON.stringify({ kind: "FEATURES", idempotencyKey: "2b7c60b7-5a99-4e81-b462-6be20a2f0387", titleUk: "Заголовок", bodyUk: "x".repeat(1001), titleEn: "Title", bodyEn: "Body" }),
+  }));
+  const sent = await handler(new Request("https://project.supabase.co/api/admin/announcements", {
+    method: "POST", headers, body: JSON.stringify({ kind: "UPDATES", idempotencyKey: "2b7c60b7-5a99-4e81-b462-6be20a2f0387", titleUk: ` ${"U".repeat(120)} `, bodyUk: ` ${"A".repeat(1000)} `, titleEn: ` ${"E".repeat(120)} `, bodyEn: ` ${"B".repeat(1000)} ` }),
+  }));
+  const unauthenticated = await authHandler({})(new Request("https://project.supabase.co/api/admin/announcements/audience-count"));
+  if (audience.status !== 200 || JSON.stringify(await audience.json()) !== JSON.stringify({ count: 4 })
+    || blank.status !== 400 || oversizedTitle.status !== 400 || oversized.status !== 400
+    || sent.status !== 200 || JSON.stringify(await sent.json()) !== JSON.stringify(campaign)
+    || unauthenticated.status !== 401
+    || JSON.stringify(calls) !== JSON.stringify([
+      ["audience"],
+      ["send", { kind: "UPDATES", idempotencyKey: "2b7c60b7-5a99-4e81-b462-6be20a2f0387", titleUk: "U".repeat(120), bodyUk: "A".repeat(1000), titleEn: "E".repeat(120), bodyEn: "B".repeat(1000) }],
+    ])) {
+    throw new Error(`Admin announcement contract failed: ${JSON.stringify({ calls, statuses: [audience.status, blank.status, oversizedTitle.status, oversized.status, sent.status, unauthenticated.status] })}`);
   }
 });

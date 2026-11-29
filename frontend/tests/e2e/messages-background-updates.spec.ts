@@ -99,11 +99,12 @@ async function fixture(context: BrowserContext) {
     });
   });
   await context.route(
-    (url) => url.pathname.startsWith("/api/"),
+    (url) => url.pathname.includes("/api/"),
     async (route) => {
       const request = route.request();
       const url = new URL(request.url());
-      if (url.pathname === "/api/users/me") {
+      const apiPath = url.pathname.slice(url.pathname.indexOf("/api/"));
+      if (apiPath === "/api/users/me") {
         return route.fulfill({
           json: {
             id: state.actor,
@@ -112,12 +113,12 @@ async function fixture(context: BrowserContext) {
           },
         });
       }
-      if (url.pathname.endsWith("unread-count")) {
+      if (apiPath.endsWith("unread-count")) {
         return route.fulfill({
           json: { count: 0 },
         });
       }
-      if (url.pathname === "/api/conversations") {
+      if (apiPath === "/api/conversations") {
         state.conversationRequests++;
         return route.fulfill({
           json: {
@@ -138,7 +139,7 @@ async function fixture(context: BrowserContext) {
           },
         });
       }
-      const match = url.pathname.match(
+      const match = apiPath.match(
         /^\/api\/conversations\/(\d+)\/(messages|read)$/,
       );
       if (match) {

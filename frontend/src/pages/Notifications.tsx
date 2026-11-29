@@ -12,9 +12,10 @@ import { notifyUnreadCountsChanged } from "../utils/unreadEvents";
 import { useNotificationUpdates } from "../hooks/useNotificationUpdates";
 import styles from "./Notifications.module.css";
 
-function label(item: NotificationItem, t: Translator) {
+function label(item: NotificationItem, t: Translator, lang: string) {
   if (item.type === "FOLLOW") return t("notificationFollowedYou");
   if (item.type === "REVIEW_LIKED") return t("notificationLikedReview");
+  if (item.type === "ANNOUNCEMENT" && item.announcement) return lang === "en" ? item.announcement.titleEn : item.announcement.titleUk;
   return localizeNotificationType(item.type, t);
 }
 
@@ -344,11 +345,17 @@ export default function Notifications() {
         {error && <RetryNotice className={`${styles.notificationFeedErrorNotice} ${lang === "en" ? styles.notificationFeedErrorNoticeEn : ""}`} messageClassName={styles.notificationFeedErrorMessage} message={t("loadNotificationsError")} retryLabel={t("retry")} onRetry={() => retryNotificationRead("feed")} />}
         {!loading && !error && data && (data.content.length === 0 ? <p className={`${styles.empty} ${styles.notificationFeedNotice}`}>{t("noNotifications")}</p> : <ul className={styles.list}>
           {data.content.map(item => <li className={`${styles.item} ${item.readAt ? "" : styles.itemUnread}`} key={item.id}>
-            <div className={`${styles.itemBody} ${lang === "en" ? item.readAt ? styles.itemBodyEnRead : styles.itemBodyEnUnread : ""}`} data-notification-item-body>
-              {item.actor ? <Link className={styles.actorName} data-notification-actor to={path(`/users/${item.actor.id}`)} onClick={() => { void markRead(item); }}>{getUserIdentity(item.actor, t("someone"))}</Link> : <span className={styles.actorName} data-notification-actor>{t("someone")}</span>}
-              <span className={styles.itemAction} data-notification-action>{item.type === "REVIEW_LIKED" && item.reviewId
-                ? <Link to={path(`/reviews/${item.reviewId}`)} onClick={() => { void markRead(item); }}>{label(item, t)}</Link>
-                : label(item, t)}</span>
+            <div className={`${styles.itemBody} ${item.type === "ANNOUNCEMENT" ? styles.announcementBody : ""} ${lang === "en" ? item.readAt ? styles.itemBodyEnRead : styles.itemBodyEnUnread : ""}`} data-notification-item-body>
+              {item.type === "ANNOUNCEMENT" && item.announcement ? <>
+                <strong className={styles.actorName}>{item.announcement.kind === "FEATURES" ? (lang === "en" ? "REWIND · New features" : "REWIND · Нові функції") : (lang === "en" ? "REWIND · Updates" : "REWIND · Оновлення")}</strong>
+                <span className={styles.itemAction} data-notification-action>{label(item, t, lang)}</span>
+                <p>{lang === "en" ? item.announcement.bodyEn : item.announcement.bodyUk}</p>
+              </> : <>
+                {item.actor ? <Link className={styles.actorName} data-notification-actor to={path(`/users/${item.actor.id}`)} onClick={() => { void markRead(item); }}>{getUserIdentity(item.actor, t("someone"))}</Link> : <span className={styles.actorName} data-notification-actor>{t("someone")}</span>}
+                <span className={styles.itemAction} data-notification-action>{item.type === "REVIEW_LIKED" && item.reviewId
+                  ? <Link to={path(`/reviews/${item.reviewId}`)} onClick={() => { void markRead(item); }}>{label(item, t, lang)}</Link>
+                  : label(item, t, lang)}</span>
+              </>}
             </div>
             <small className={styles.meta}>{formatDateTime(item.createdAt, lang)}</small>
             {!item.readAt && <button className={styles.markButton} type="button" data-notification-mark-unread={item.id} aria-busy={busyId === item.id} disabled={busyId !== null || markAllBusy} onClick={() => { void markRead(item); }}>{busyId === item.id ? t("loading") : t("markRead")}</button>}

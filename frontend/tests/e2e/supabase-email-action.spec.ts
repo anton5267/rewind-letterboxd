@@ -31,7 +31,6 @@ for (const language of ["uk", "en"] as const) {
 }
 
 async function mockSupabaseVerification(page: Page) {
-  const appOrigin = new URL(process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000").origin;
   const verificationBodies: Array<{ token_hash: string; type: string }> = [];
   await page.route("**/auth/v1/**", route => route.fulfill({ status: 404, json: { message: "Unmocked fixture Auth request" } }));
   await page.route("**/auth/v1/verify**", async route => {
@@ -54,12 +53,10 @@ async function mockSupabaseVerification(page: Page) {
       },
     } });
   });
-  await page.route(url => {
-    const requestUrl = new URL(url);
-    return requestUrl.origin === appOrigin && requestUrl.pathname.startsWith("/api/");
-  }, async route => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === "/api/users/me") {
+  await page.route(url => url.pathname.includes("/api/"), async route => {
+    const pathname = new URL(route.request().url()).pathname;
+    const apiPath = pathname.slice(pathname.indexOf("/api/"));
+    if (apiPath === "/api/users/me") {
       return route.fulfill({ json: { id: 7, username: "fixture-member", role: "USER" } });
     }
     return route.fulfill({ status: 401, json: { message: "Unauthenticated fixture request" } });

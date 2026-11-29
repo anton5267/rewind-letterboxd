@@ -1,9 +1,10 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
 
 for (const lang of ["uk", "en"] as const) {
-test(`message send button recovers focus to Retry and composer while preserving the draft (${lang})`, async ({ page }) => {
+test(`message send button recovers focus to Retry and composer while preserving the draft (${lang})`, async ({ context, page }) => {
   const user = { id: 95010, username: "message-owner", role: "USER", displayName: "Message Owner", avatarUrl: null };
   const conversation = {
     id: 95000,
@@ -13,6 +14,7 @@ test(`message send button recovers focus to Retry and composer while preserving 
   };
   let sendAttempts = 0;
   let sentMessage: { id: number; conversationId: number; senderId: number; body: string; createdAt: string; readAt: null } | null = null;
+  await installHostedAuthFixture(context);
   const previousMessage = { id: 95003, conversationId: conversation.id, senderId: conversation.otherUser.id, body: lang === "uk" ? "Дивився новий фільм?" : "New film tonight?", createdAt: "2026-11-18T12:40:00Z", readAt: null };
   await page.route("**/api/users/me", route => route.fulfill({ json: user }));
   await page.route("**/api/auth/csrf", route => route.fulfill({ json: { token: "message-focus-fixture" } }));
@@ -38,6 +40,7 @@ test(`message send button recovers focus to Retry and composer while preserving 
   });
 
   await page.setViewportSize({ width: 393, height: 852 });
+  await signInHostedFixture(page, lang);
   await page.goto(`/${lang}/messages`);
   await page.getByRole("button", { name: lang === "uk" ? /Олексій/ : /Alex Morgan/ }).click();
   const composer = page.getByLabel(lang === "uk" ? "Текст повідомлення" : "Message text");

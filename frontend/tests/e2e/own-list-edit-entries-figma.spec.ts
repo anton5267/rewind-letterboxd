@@ -73,6 +73,50 @@ test("READY own list Edit entries mobile frame matches its four-film layout", as
   await page.screenshot({ path: "../artifacts/visual-audit-20261124/lists/rewind-own-list-edit-entries-en-mobile-393x852.png", animations: "disabled" });
 });
 
+test("mobile list entries load and save the owner's personal film rating", async ({ page }) => {
+  const owner = { id: 98001, username: "emma-cerys", displayName: "Emma Cerys", role: "USER" };
+  const list = { id: 98021, name: "My Top", description: "A personal collection of favourite films.", listType: "CUSTOM", isPublic: true, isRanked: false, tags: ["mytop", "favorites"] };
+  const films = [
+    { id: 98101, title: "Babylon", releaseDate: "2022-01-01", rating: null, photoUrl: "https://fixture.invalid/list-edit/poster-01.png" },
+    { id: 98102, title: "The Holiday", releaseDate: "2006-01-01", rating: null, photoUrl: "https://fixture.invalid/list-edit/poster-02.png" },
+    { id: 98103, title: "Whiplash", releaseDate: "2014-01-01", rating: null, photoUrl: "https://fixture.invalid/list-edit/poster-03.png" },
+    { id: 98104, title: "Dead Poets Society", releaseDate: "1989-01-01", rating: null, photoUrl: "https://fixture.invalid/list-edit/poster-04.png" },
+  ];
+  const items = films.map((movie, index) => ({ id: 98201 + index, position: index, movie }));
+  const savedRatings: Array<{ movieId: number; rating: number }> = [];
+
+  await page.route(url => url.pathname.startsWith("/api/"), async route => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (pathname === "/api/users/me") return route.fulfill({ json: owner });
+    if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "list-edit-rating" } });
+    if (pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
+    if (pathname === "/api/notifications/unread-count") return route.fulfill({ json: { count: 0 } });
+    if (pathname === "/api/lists/my") return route.fulfill({ json: [list] });
+    if (pathname === "/api/lists/my/page") return route.fulfill({ json: { content: [list], number: 0, size: 12, totalPages: 1, totalElements: 1 } });
+    if (pathname === "/api/lists/98021/items") return route.fulfill({ json: items });
+    if (/^\/api\/movies\/\d+\/rating\/me$/.test(pathname)) {
+      const movieId = Number(pathname.split("/")[3]);
+      return route.fulfill({ json: { rating: movieId === 98101 ? 3 : 0 } });
+    }
+    if (/^\/api\/movies\/\d+\/rating$/.test(pathname) && request.method() === "PUT") {
+      savedRatings.push({ movieId: Number(pathname.split("/")[3]), rating: Number(request.postDataJSON().rating) });
+      return route.fulfill({ status: 204, body: "" });
+    }
+    return route.fulfill({ json: [] });
+  });
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/en/lists?list=98021&mode=edit");
+  await page.getByRole("button", { name: /^Edit entries/ }).click();
+  const rating = page.getByRole("group", { name: "Rate film Babylon" });
+  const threeStars = rating.getByRole("button", { name: "Rate as 3" });
+  await expect(threeStars).toHaveAttribute("aria-pressed", "true");
+  await rating.getByRole("button", { name: "Rate as 5" }).click();
+  await expect(rating.getByRole("button", { name: "Rate as 5" })).toHaveAttribute("aria-pressed", "true");
+  expect(savedRatings).toEqual([{ movieId: 98101, rating: 5 }]);
+});
+
 test("READY own list settings mobile frame matches its eight-film layout", async ({ page }) => {
   const owner = { id: 98001, username: "emma-cerys", displayName: "Emma Cerys", role: "USER" };
   const list = { id: 98021, name: "My Top", description: "A personal collection of films that shaped my taste and defined my rewatches. These are the movies I come back to again and again.", listType: "CUSTOM", isPublic: true, isRanked: true, tags: ["mytop", "favorites", "rewatch"] };

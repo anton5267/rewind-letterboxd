@@ -9,6 +9,7 @@ test("desktop registration proposal keeps the auth shell anchors at the Figma ca
   await page.setViewportSize({ width: 1440, height: 1614 });
   await page.goto("/en/register");
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await waitForAuthStyles(page);
   const geometry = await page.evaluate(() => {
     const box = (element: Element | null) => {
       const rect = element?.getBoundingClientRect();
@@ -35,6 +36,12 @@ test("desktop registration proposal keeps the auth shell anchors at the Figma ca
   await mkdir(evidenceDir, { recursive: true });
   await page.screenshot({ path: resolve(evidenceDir, "register-en-desktop-default-1440.png"), fullPage: true });
 });
+
+async function waitForAuthStyles(page: import("@playwright/test").Page) {
+  await expect.poll(() => page.locator("body").evaluate(element => getComputedStyle(element).margin)).toBe("0px");
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(() => page.locator("main [class*=card]").evaluate(element => element.getBoundingClientRect().x)).toBe(121);
+}
 
 for (const language of ["uk", "en"] as const) {
   test(`${language} implementation-created desktop registration error stays inside the auth card`, async ({ page }) => {

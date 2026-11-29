@@ -6,7 +6,7 @@
 
 Уточнення від 17.10.2026: користувач дозволив додавати обґрунтовані вимоги поза початковим ТЗ. Для адміністративних таблиць і черги зафіксовано: всі елементи доступні через серверну пагінацію без прихованих меж; пошук/фільтр починається з першої сторінки; однакові ключі сортування мають стабільний tie-breaker; після moderation/delete останнього елемента сторінки інтерфейс повертає на доступну сторінку; помилка завантаження показує retry, а застарілі записи не залишаються доступними для дій. Обґрунтування — відтворені пропуски/повтори, N+1 і відсутня UI-навігація. Реалізація й докази наведені у `PROGRESS.md`.
 
-Вебзастосунок для перегляду каталогу фільмів, власних списків і добірок, позначення переглянутого, оцінювання, написання оглядів та взаємодії з іншими користувачами. Фронтенд — **React**, бекенд — **Java Spring Boot**, база даних — **MySQL**. Це технології вихідного ТЗ. Погоджений публічний стек GitHub Pages + Supabase та локальний Spring/MySQL режим описані в [README](../../README.md#architecture).
+Вебзастосунок для перегляду каталогу фільмів, власних списків і добірок, позначення переглянутого, оцінювання, написання оглядів та взаємодії з іншими користувачами. Фронтенд — **React**; Supabase Free надає Auth, Edge API та PostgreSQL. GitHub є джерелом коду/CI; пов’язаний Cloudflare Pages проєкт є безплатним кандидатом на основний хост, а GitHub Pages залишається поточною публічною адресою до завершення release acceptance. Оригінальний локальний Spring/MySQL стек описано окремо в [README](../../README.md#architecture).
 
 ## 2. Функціональні вимоги
 
@@ -113,8 +113,8 @@
 | Напрям | Реалізовано | Залишилося прийняти або допрацювати |
 | --- | --- | --- |
 | Акаунти | Hosted signup/confirmation, sign-in/out, recovery/reset, UUID-bound profile, deletion/outbox та email-change UI/callback | Контрольований двоадресний email change, решта token/deletion edge cases. Поточну ADMIN identity зберігати. |
-| Каталог і персоналії | Пошук/фільтри, metadata/credits, ACTOR/DIRECTOR/PRODUCER filmography, writer pages, decade/genre/sort, біографії, TMDB job labels і written credits у локальному UI | Один фільм без підтвердженого TMDB ID, production acceptance для оновленого UI, повне покриття role/job варіантів і visual parity. |
-| Особисті дії й огляди | Watched/watchlist/favorites, ratings, review/comment CRUD, visibility/moderation, reply overrides | Решта production mutation/ownership flows і фізичний native Share. |
+| Каталог і персоналії | Пошук/фільтри, metadata/credits, ACTOR/DIRECTOR/PRODUCER filmography, writer pages, decade/genre/sort, біографії, TMDB job labels і written credits у локальному UI; TMDB search підтвердив усі 50 ID, включно з #36 → 1147411 | У production #36 ще `tmdb_id = NULL`; контрольований Admin sync і acceptance оновленого UI після release gates; повне покриття role/job варіантів і visual parity. |
+| Особисті дії й огляди | Watched/watchlist/favorites, ratings, review/comment CRUD, visibility/moderation, reply overrides | Решта production mutation/ownership flows. Film Web Share fallback covered locally for native-share rejection and cancellation; physical OS share-sheet acceptance remains open. |
 | Списки | Private/public CUSTOM, системні колекції, reorder, ranked mode, feeds/tags/likes, comments, reply overrides, pin, Admin curation | Owner save/order/rank/pin/comment/cleanup пройшли live acceptance. Admin feature/unfeature/hide/publish і populated featured feed прийняті live. Перестановка двох featured списків прийнята через Admin, SQL, гостьовий API і public reader. Залишаються двоакаунтні reply/comments/reports. |
 | Профілі та social | Bio/links, location/pronoun, owner names, avatar/banner, follow/block, activity, public statistics, messages/notifications | Names/bio/location/pronoun/reply save/clear і website link прийняті live. Медіа upload/replace/clear, двоакаунтна доставка, local SSE reconnect відкриті. |
 | Journal і службові сторінки | Feed/article/archive/audio/newsletter, author, cover collage/content blocks, Admin editor, help/legal/service routes. Live authoring, публікація та populated reader прийняті. | Повна layout parity. |
@@ -122,3 +122,7 @@
 | UK/EN і доступність | Локалізовані маршрути, responsive UI, keyboard/focus/retry, reduced-motion і цільові browser scenarios | Решта states/layouts за Figma, фізичні OS keyboard/zoom/Share перевірки. |
 | Безпека й дані | Приватна rewind schema, RLS/обмежені grants, UUID mapping, guest/owner/Admin guards, ізольований PG rehearsal | Encrypted backup/restore, local/hosted row reconciliation, збереження обох Spring migration histories, capacity/recovery review. Free-plan leaked-password limitation зафіксована. |
 | Передача | Повний Pages frontend + Supabase API, англійський README, схеми, модульна структура, операційні runbooks | Підсумкове приймання всіх вимог і відтворюваний recovery. |
+
+### Додаток, 29.11.2026 — адміністративні оголошення
+
+Два макетні елементи «повідомити про функції/оновлення» у Admin Activity тепер мають конкретну реалізацію-кандидат: активний ADMIN складає українську й англійську версії, бачить актуальну кількість активних акаунтів і підтверджує надсилання. Оголошення створює одну кампанію та внутрішні сповіщення для активних користувачів транзакційно; inbox показує текст мовою поточного інтерфейсу. Email/push не надсилаються. Міграція та код ще потребують isolated CI replay і перевірки PR preview; production не змінювався.

@@ -1,6 +1,6 @@
 # REWIND
 
-A bilingual Ukrainian/English platform for discovering films, rating and reviewing them, creating lists, and connecting with other members. The public application uses React, TypeScript, Vite, GitHub Pages, and Supabase. [Open REWIND](https://anton5267.github.io/rewind-letterboxd/).
+A bilingual Ukrainian/English platform for discovering films, rating and reviewing them, creating lists, and connecting with other members. The application uses React, TypeScript, Vite, GitHub for source/CI, and Supabase Free for Auth/API/PostgreSQL. [Open the current public REWIND site on GitHub Pages](https://anton5267.github.io/rewind-letterboxd/); the free [Cloudflare Pages candidate](https://rewind-site-preview.pages.dev/) is connected to this repository and is under release acceptance.
 
 Current status, feature gaps, and acceptance criteria are tracked in [PLAN](PLAN.md), [PROGRESS](docs/project/PROGRESS.md), and the [project requirements](docs/project/PROJECT_REQUIREMENTS.md). Verification results are recorded in [RELEASE_EVIDENCE](docs/operations/RELEASE_EVIDENCE.md).
 
@@ -10,7 +10,10 @@ Current status, feature gaps, and acceptance criteria are tracked in [PLAN](PLAN
 
 ```mermaid
 flowchart LR
-    Pages["GitHub Pages"] -->|"HTML · JS · CSS"| Browser["Browser · React · UK/EN"]
+    GitHub["GitHub · source and CI"] --> Cloudflare["Cloudflare Pages · free release candidate"]
+    GitHub --> Pages["GitHub Pages · current public fallback"]
+    Cloudflare -->|"HTML · JS · CSS"| Browser["Browser · React · UK/EN"]
+    Pages --> Browser
     Browser -->|"Sign-in and session"| Auth["Supabase Auth"]
     Browser -->|"HTTPS API"| Edge["Supabase Edge · rewind-api"]
     Edge -->|"Identity verification"| Auth
@@ -45,25 +48,46 @@ Redeployment uses the complete TypeScript source from Git, including `deno.json`
 
 ```mermaid
 flowchart LR
-    Browser["React · Vite 5173 or Nginx 3000"] -->|"/api · cookies · CSRF"| Spring["Spring Boot · 8081"]
+    Vite["React · Vite 5173"] -->|"HTTPS · publishable key · optional Auth token"| Edge["Supabase Edge · rewind-api"]
+    Edge --> Auth["Supabase Auth"]
+    Edge --> Database[("PostgreSQL · private rewind")]
+    Edge --> Storage["Supabase Storage"]
+    Legacy["Optional legacy local stack"] --> Spring["Spring Boot · 8081"]
     Spring --> MySQL[("MySQL 8.4")]
     Spring --> Redis[("Redis cache")]
     Spring -->|"SMTP"| Mailpit["Mailpit"]
     Flyway["Flyway migrations"] --> MySQL
 ```
 
-Spring uses HttpOnly access/refresh cookies, CSRF protection, and role, ownership, and blocking checks. Local MySQL data and hosted PostgreSQL data have separate lifecycles. Migrating local accounts and private records requires the verified procedures in the migration runbook.
+The recommended local frontend flow mirrors the hosted React + Supabase application and does not need Docker, Spring Boot, or a local database. GitHub Pages remains the current public fallback while Cloudflare Pages completes Auth/CORS and release acceptance. The optional legacy stack is retained for backend development; its MySQL data is separate from hosted PostgreSQL.
 
 ## Local development
 
-From the repository root, run these commands in PowerShell with Docker Desktop running.
+### Frontend with hosted Supabase (recommended)
+
+From `frontend/`, copy the tracked template to the ignored local environment file and replace the placeholder with the client-safe `SUPABASE_PUBLISHABLE_KEY` from GitHub repository Settings → Secrets and variables → Actions → Variables:
+
+```powershell
+Copy-Item .env.example .env.local
+# Edit .env.local and replace VITE_SUPABASE_PUBLISHABLE_KEY with the GitHub variable value.
+npm ci
+npm run dev -- --host 127.0.0.1
+```
+
+Use only the publishable client key in this file. Do not put `service_role`, database passwords, or other server secrets in a Vite variable; frontend variables are embedded in the browser bundle. `.env.local` is ignored by Git.
+
+Open the source frontend at `http://127.0.0.1:5173/uk/home`. The catalog, genre filter, and TMDB search/discovery use hosted APIs. Authenticated actions require signing in and follow production permissions.
+
+### Optional legacy Spring/MySQL stack
+
+Use this only when you specifically need the separate legacy backend. From the repository root, run these commands in PowerShell with Docker Desktop running:
 
 ```powershell
 .\scripts\init-dev-env.ps1
 docker compose up -d --build
 ```
 
-To edit frontend code with the local API running, start Vite from `frontend/`.
+To edit frontend code against that local API, leave `VITE_API_BASE_URL` unset in `.env.local` and start Vite from `frontend/`:
 
 ```powershell
 cd frontend

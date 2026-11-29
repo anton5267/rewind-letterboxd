@@ -24,6 +24,8 @@ jobs:
         run: supabase db query --file scripts/verify-rls-initplan.sql
       - name: Verify Edge policy consolidation
         run: supabase db query --file scripts/verify-rls-policy-consolidation.sql
+      - name: Verify announcement schema and access
+        run: supabase db query --file scripts/verify-admin-announcement-schema.sql
       - name: Verify migration history and PostgreSQL runtime
         run: |
           supabase migration list
@@ -80,6 +82,8 @@ jobs:
         run: |
           deno check index.ts
           deno test
+      - name: Verify Supabase Edge flows against isolated PostgreSQL
+        run: pwsh -NoProfile -File scripts/verify-supabase-review-rls.ps1
       - name: Verify curated TMDB crosswalk structure
         working-directory: frontend
         run: npm run verify:tmdb-crosswalk

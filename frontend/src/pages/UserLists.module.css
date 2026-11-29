@@ -302,8 +302,16 @@
   .itemMeta { display: contents; }
   .itemYear, .itemRating { color: var(--rewind-muted); font-size: 12px; line-height: 1.2; }
   .itemRating { flex-basis: 100%; }
-  .phoneCustomSection .itemInfo { display: flex; align-content: center; }
-  .entryStars { flex-basis: 100%; align-self: flex-start; margin-top: 1px; color: #555; font-size: 11px; letter-spacing: -.5px; line-height: 11px; }
+  .phoneCustomSection .itemInfo { display: flex; align-content: center; row-gap: 5px; transform: translateY(7px); }
+  .entryRating { display: flex; flex-basis: 100%; flex-wrap: wrap; align-self: flex-start; align-items: center; gap: 4px; margin-top: 1px; }
+  .entryRatingStars { display: flex; align-items: center; gap: 1px; }
+  .entryRatingStars button { display: grid; width: 20px; min-width: 20px; height: 24px; min-height: 24px; place-items: center; border: 0; border-radius: 2px; padding: 0; background: transparent; color: #555; font-size: 12px; line-height: 1; cursor: pointer; }
+  .entryRatingStars button[aria-pressed="true"] { color: #f3c969; }
+  .entryRatingStars button:hover:not(:disabled), .entryRatingStars button:focus-visible { color: #ffe09a; }
+  .entryRatingStars button:focus-visible { outline: 2px solid var(--rewind-cyan); outline-offset: 1px; }
+  .entryRatingStars button:disabled { cursor: default; }
+  .entryRatingError { flex-basis: 100%; color: #f08a91; font-size: 11px; line-height: 1.3; }
+  .entryRatingError button { border: 0; padding: 0; background: transparent; color: inherit; text-decoration: underline; }
   .itemActions { width: 75px; min-width: 0; grid-column: 3; grid-row: 1; align-self: center; flex-wrap: nowrap; justify-content: flex-end; gap: 5px; }
   .section .itemActions button { flex: 0 0 35px; width: 35px; min-width: 35px; height: 35px; min-height: 35px; border: 1px solid transparent; padding: 0; background: #191919; color: #fff; }
   .section .itemActions button:hover:not(:disabled) { border-color: var(--rewind-line); background: #353535; }
