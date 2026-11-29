@@ -2,6 +2,14 @@
 
 Reviewed 29 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## Hosting and Supabase account read-only review — 29 November 2026
+
+- The connected Cloudflare account contains Pages project `rewind-site-preview`, linked to `anton5267/rewind-letterboxd`. Build command is `node frontend/scripts/build-cloudflare-pages.mjs`, output is `frontend/dist`, and automatic production deployments track `master`. The project can serve the site's public UI at `https://rewind-site-preview.pages.dev/`; it has no custom domain. Project settings expose a rename control, but renaming changes the Pages hostname and needs coordinated Auth/CORS verification, so it was not changed.
+- The stable Pages host and current PR branch preview previously returned HTTP 200 with all five configured security headers; public accessibility passed 5/5 on the branch preview. The project currently calls itself a preview and production still tracks `master`; this is hosting readiness evidence, not authorization to switch the live canonical URL or release the draft PR.
+- Supabase project `REWIND` (`cuirmicbzspomijgkkwo`) is `ACTIVE_HEALTHY` on the Free plan, PostgreSQL 17.11.0.011, in `eu-central-1`. Read-only project state shows `rewind-api` ACTIVE v74; the latest production migration is `20261129002220_journal_article_poster_images`.
+- Supabase advisors returned no health findings. Security findings: leaked-password protection is disabled (WARN); three `rewind` tables have RLS but no policies (`password_reset_tokens`, `refresh_sessions`, `review_archive`, INFO). These are service-managed tables in a private schema; do not add broad client policies without a concrete access path. Performance advisor reported 21 unused indexes; this is informational and not enough evidence to remove indexes from the live database.
+- No Cloudflare/Supabase setting, schema, data, Auth callback, CORS, or deployment was changed during this inspection. Recheck leaked-password protection for availability on the Free plan and complete production Auth email/two-account acceptance before release.
+
 ## Admin announcement isolated acceptance — 29 November 2026
 
 - Added `scripts/verify-supabase-review-rls.ps1` coverage for the authenticated Admin announcement flow against disposable PostgreSQL 17 and local Auth/TMDB mocks. The run passed audience authorization, active-user targeting, non-admin denial, exactly-once delivery, idempotent retry, mismatched-copy conflict, bilingual inbox API response, and audit persistence. The disposable recipient was restored after the run; all containers were removed by the harness.
