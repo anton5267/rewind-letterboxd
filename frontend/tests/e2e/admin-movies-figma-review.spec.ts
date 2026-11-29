@@ -89,6 +89,20 @@ test("Admin films Figma catalog and editor render with API-backed fixture", asyn
   await mkdir(captureDirectory, { recursive: true });
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: resolve(captureDirectory, "admin-films-en-desktop-1440.png"), fullPage: true });
+
+  for (const width of [320, 393, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(database.getByRole("textbox", { name: "Search films in the catalog" })).toBeVisible();
+    if (width !== 1440) await page.screenshot({ path: resolve(captureDirectory, `admin-films-en-${width}-responsive.png`) });
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(database.getByLabel("Film title")).toBeHidden();
+  const actionsToggle = database.locator("[class*='movieActions'] > summary").first();
+  await actionsToggle.click();
+  await expect(database.locator("[class*='movieActions'][open] [class*='movieActionsPanel']").first()).toBeVisible();
+  await actionsToggle.click();
+  await expect(database.locator("[class*='movieActionsPanel']").first()).toBeHidden();
   await database.getByRole("button", { name: "Edit Film", exact: true }).first().click();
   await expect(database.getByRole("heading", { name: "Edit film" })).toBeVisible();
   await expect(database.getByLabel("Film title")).toHaveValue("Marty Supreme");
@@ -157,4 +171,43 @@ test("Admin films Figma catalog and editor render with API-backed fixture", asyn
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: resolve(captureDirectory, "admin-edit-film-en-desktop-1440.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
+  for (const width of [320, 393, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const titleInput = database.getByLabel("Film title");
+    await expect(titleInput).toBeVisible();
+    await expect(titleInput.locator("xpath=ancestor::form").locator("button[type='submit']")).toBeVisible();
+    if (width < 768) {
+      const mobileFlow = await page.evaluate(() => {
+        const panel = document.querySelector<HTMLElement>("[class*='editorContent']")!;
+        const editor = panel.parentElement!;
+        const panelRect = panel.getBoundingClientRect();
+        const footer = document.querySelector<HTMLElement>("footer")!;
+        return {
+          editorPosition: getComputedStyle(editor).position,
+          position: getComputedStyle(panel).position,
+          panelBottom: Math.round(panelRect.bottom + window.scrollY),
+          footerTop: Math.round(footer.getBoundingClientRect().top + window.scrollY),
+          documentHeight: document.documentElement.scrollHeight,
+        };
+      });
+      expect(mobileFlow.editorPosition).toBe("static");
+      expect(mobileFlow.position).toBe("static");
+      expect(mobileFlow.documentHeight).toBeGreaterThanOrEqual(mobileFlow.panelBottom);
+      expect(mobileFlow.footerTop).toBeGreaterThanOrEqual(mobileFlow.panelBottom);
+    }
+    if (width !== 1440) await page.screenshot({ path: resolve(captureDirectory, `admin-edit-film-en-${width}-responsive.png`) });
+  }
+
+  await page.goto("/uk/admin?view=movies");
+  const ukAdmin = page.locator("main[data-admin-movie-page='true']");
+  await expect(ukAdmin).toBeVisible();
+  await expect(ukAdmin.locator("form[role='search'] input")).toBeVisible();
+  for (const width of [320, 393, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), {
+      message: `Ukrainian Admin Films should fit at ${width}px`,
+    }).toBeLessThanOrEqual(width);
+    if (width === 320 || width === 393) await page.screenshot({ path: resolve(captureDirectory, `admin-films-uk-${width}-responsive.png`) });
+  }
 });

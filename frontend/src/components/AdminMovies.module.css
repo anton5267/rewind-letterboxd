@@ -136,6 +136,16 @@
   box-shadow: 0 20px 60px rgba(0, 0, 0, .52);
 }
 
+.editor:not([open]) > .editorContent { display: none; }
+
+@media (max-width: 767px) {
+  .sectionHeader { flex-wrap: wrap; }
+  .sectionHeader .editor { position: static; width: 100%; flex: 0 0 100%; }
+  .sectionHeader .editor > summary { width: fit-content; margin-left: auto; }
+  .editing .sectionHeader .editor > summary { display: none; }
+  .editorContent { position: static; width: 100%; max-height: none; margin-top: 10px; overflow: visible; }
+}
+
 .movieForm {
   display: grid;
   gap: 10px;
@@ -490,6 +500,8 @@
   box-shadow: 0 16px 40px rgba(0, 0, 0, .5);
 }
 
+.movieActions:not([open]) > .movieActionsPanel { display: none; }
+
 .syncControls {
   display: inline-flex;
   flex-wrap: wrap;
@@ -617,6 +629,11 @@
     flex-direction: column;
   }
 
+  :global(main[data-admin-movie-page=true]) .sectionHeader { min-height: 0; }
+  :global(main[data-admin-movie-page=true]) .sectionHeader .editor { position: static; width: 100%; flex: 0 0 100%; }
+  :global(main[data-admin-movie-page=true]) .sectionHeader .editor > summary { width: fit-content; margin-left: auto; }
+  :global(main[data-admin-movie-page=true]) .editing .sectionHeader .editor > summary { display: none; }
+
   .editorContent {
     position: static;
     width: auto;
@@ -637,6 +654,8 @@
     padding: 14px;
     border-radius: 22px;
   }
+
+  .posterColumn { flex-basis: 88px; }
 
   .poster {
     flex-basis: 88px;
@@ -662,6 +681,9 @@
   .movieRating {
     font-size: 15px;
   }
+
+  .movieStat { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .movieStat > span { min-width: 0; overflow-wrap: anywhere; }
 
   .movieCardActions > button {
     min-width: 0;
@@ -799,6 +821,9 @@
 @media (min-width: 768px) and (max-width: 1100px) {
   .movieRow { gap: 20px; }
   .poster { flex-basis: 120px; width: 120px; height: 180px; min-height: 180px; }
+  .movieStat { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .movieStat > span { min-width: 0; overflow-wrap: anywhere; }
+  .movieStat > strong { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
   .editing .movieForm { max-width: none; grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); gap: 18px 24px; }
   .editing .editorFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .editing .editorWideField { grid-column: 1 / -1; }
