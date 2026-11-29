@@ -6,7 +6,8 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 
 - Added `scripts/verify-supabase-review-rls.ps1` coverage for the authenticated Admin announcement flow against disposable PostgreSQL 17 and local Auth/TMDB mocks. The run passed audience authorization, active-user targeting, non-admin denial, exactly-once delivery, idempotent retry, mismatched-copy conflict, bilingual inbox API response, and audit persistence. The disposable recipient was restored after the run; all containers were removed by the harness.
 - Added Playwright coverage for admin copy entry, explicit confirmation (dismissal sends nothing), bilingual payload and receipt, and notification rendering in Ukrainian and English. Both scenarios passed against local Vite with Auth/API mocked.
-- GitHub Actions now runs the isolated Edge/PostgreSQL flow as part of verification. No production campaign, message, account, or notification was created. These checks validate the candidate feature; the candidate is still not deployed to production.
+- GitHub Actions run [46212102127](https://github.com/anton5267/rewind-letterboxd/actions/runs/46212102127) passed full verification and isolated migration replay with the new Edge/PostgreSQL flow included. Cloudflare Pages deployed exact head `f9ab8f7` to [the branch preview](https://codex-motion-system.rewind-site-preview.pages.dev). Read-only `/`, `/uk/admin/`, and `/uk/notifications/` returned HTTP 200 and all five security headers (DENY, nosniff, CSP `frame-ancestors 'none'`, strict-origin referrer policy, and disabled camera/microphone/geolocation).
+- No production campaign, message, account, or notification was created. These checks validate the candidate feature; the candidate is still not deployed to production.
 
 ## Hosted Auth callback configuration — 29 November 2026
 
