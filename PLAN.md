@@ -9,6 +9,7 @@
 Spring Boot/MySQL/Redis/Mailpit мають окремий локальний життєвий цикл. Наявні локальні зміни й дані зберігати. Перед перенесенням різних версій файлів проводити змістовне порівняння.
 
 ## Поточний перевірений стан — 29.11.2026
+- 29.11.2026: PR #48 docs-only HEAD `4bb9fea` пройшов GitHub `verify`, ізольований Supabase migration replay та Cloudflare Pages deploy. Live Figma recheck підтвердив мобільний READY-кадр `1480:7843`: 4 ranked posters (1–4), не 6; виправлено матрицю й handoff. На оновленому preview гостьовий TMDB History filter повернув історичні результати, Next завантажив іншу сторінку, а картки показали Login. Перевірка була read-only; імпорт, Auth email і production не змінювались. [Evidence](docs/operations/RELEASE_EVIDENCE.md#pr-48-current-candidate-recheck--29-november-2026).
 
 - Виправлено граматику публічного лічильника переглянутих фільмів: спільний formatter тепер формує EN singular/plural і правильні UK форми на Films Discovery та Home. Регресійний Playwright — **1/1** локально й **1/1** на hosted Cloudflare branch preview SHA `155849c`; увесь локальний Films Discovery файл — **3/3**, `npm run verify:build` — успішно. PR Preview оновлений; production не змінювався. [Докази](docs/operations/RELEASE_EVIDENCE.md#films-discover-source-recheck--29-november-2026).
 
