@@ -12,6 +12,10 @@ Re-ran the READY desktop Tags screen `1480:7445` at 1440×1024 and the mobile Ta
 
 # REWIND — Figma design handoff
 
+### Mobile Search — expanded All results — 29 November 2026
+
+Reopened READY frame `1480:8934` and reconciled it with the existing fixture-backed Playwright flow for `/en/search?q=dune`. The 393px source composition includes six films, four reviews, three members, seven tags, two lists, and three Journal articles; the local source-art fixtures check each visible asset and the section/card anchors (films y=267, reviews y=440, members y=1209, tags y=1437, lists y=1492, Journal y=1918). The full local page remains overflow-free and its source-art regression is in `global-search-responsive.spec.ts`. This accepts the expanded mobile layout and source fixture composition; live search results remain API-driven and are not expected to reproduce Figma sample content. No product, Figma, Supabase, production data, or deployment changes.
+
 ### Current inventory and acceptance boundary — 29 November 2026
 
 The current matrix contains 574 ordered rows with 574 unique IDs. Read-only comparison with the live Figma tree reconciles all IDs: 528 rows are visible, 46 hidden; 573 are direct children and one (`5623:6152`) is nested inside `1043:2233`. All rows have current metadata and visibility classification. This closes inventory bookkeeping only; exact READY/DRAFT screen-to-route mapping, screen-by-screen visual parity, and runtime checks remain open. Historical entries below retain their original dates and should not override this current status.
