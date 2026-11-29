@@ -10,9 +10,9 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 
 ## TMDB on-demand film search — public acceptance — 29 November 2026
 
-- On stable Cloudflare Pages, the public `/uk/films?q=Oppenheimer` route returned zero matches from the REWIND catalogue and loaded eight TMDB cards on page 1 of 4, including the 2023 `Оппенгеймер` record. Search was fetched on demand; no bulk copy of TMDB's catalogue was attempted.
+- On stable Cloudflare Pages, the public UK and EN `/films?q=Oppenheimer` routes returned zero matches from the REWIND catalogue and loaded eight TMDB cards on page 1 of 4 in the selected language. Search was fetched on demand; no bulk copy of TMDB's catalogue was attempted.
 - The global-search category selector's `Шукати серед фільмів TMDB` option carries the entered query into `/uk/films?q=...`; the returned TMDB cards show the sign-in action. The page explains that adding a chosen film places it in the REWIND catalogue and the user's Watchlist. The browser was signed out; no sign-in, import, or Watchlist write occurred.
-- This confirms one real TMDB query and the selection gate only. It does not verify every TMDB search term, authenticated import persistence, rate limits, or all languages. No Supabase setting or production content changed.
+- This confirms one real TMDB query in both locales and the selection gate only. It does not verify every TMDB search term, authenticated import persistence, rate limits, or all languages. No Supabase setting or production content changed.
 
 ## Production Supabase schema and Edge deployment — 29 November 2026
 
