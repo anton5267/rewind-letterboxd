@@ -1,5 +1,19 @@
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 
+export async function seedHostedAuthSession(context: BrowserContext) {
+  await context.addInitScript(() => {
+    localStorage.setItem("sb-cuirmicbzspomijgkkwo-auth-token", JSON.stringify({
+      access_token: "fixture-access-admin", refresh_token: "fixture-refresh-admin",
+      token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user: {
+        id: "b1f5872a-148b-4878-8581-06b809b29927", email: "fixture@example.invalid",
+        aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" },
+        user_metadata: {}, created_at: "2026-11-14T00:00:00Z",
+      },
+    }));
+  });
+}
+
 export async function installHostedAuthFixture(context: BrowserContext) {
   const session = (id: number) => ({
     access_token: `fixture-access-${id}`, refresh_token: `fixture-refresh-${id}`,
