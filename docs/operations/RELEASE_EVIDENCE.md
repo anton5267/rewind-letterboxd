@@ -976,6 +976,13 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - On candidate head `8a8cddb1442d5f071374db2d70159325c0b96159`, GitHub Actions run [46225579468](https://github.com/anton5267/rewind-letterboxd/actions/runs/46225579468) completed the `verify` job successfully, including the isolated Edge + PostgreSQL integration step.
 - Hosted private Admin acceptance still needs an authenticated session on the PR preview; its unauthenticated route redirects to Home. Production database, Edge Function, Pages, and user notifications remain unchanged. No real campaign was sent.
 
+## Cloudflare preview live Supabase CORS and Auth allowlist — 29 November 2026
+
+- Read-only check from the exact PR-preview origin `https://codex-motion-system.rewind-site-preview.pages.dev` against production Supabase Edge Function `rewind-api` (active v74): the OPTIONS preflight for public TMDB discovery returned **204** and echoed the exact origin in `Access-Control-Allow-Origin`; GET `/api/tmdb/movies/discover?language=en&page=1` returned **200**, JSON page shape, and **8** films. No authentication token was used and no database write was requested.
+- The same public Pages URL returned **200** with all five expected response headers: CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, and Permissions-Policy.
+- In Supabase Auth → URL Configuration, all four previously approved callbacks were present for that exact host: UK/EN `/login/` and `/reset-password/`. The allowlist contained 16 entries; Site URL remained `https://anton5267.github.io/rewind-letterboxd/`.
+- This verifies public CORS/discovery and the Auth redirect allowlist configuration only. It does not verify a real invite/confirmation/recovery email round trip, private signed-in APIs, or authenticated Admin actions. No email was sent; no hosted setting or production data changed in this recheck.
+
 ## Admin Films responsive acceptance — 29 November 2026
 
 - `admin-movies-figma-review.spec.ts` passed **1/1**, preserving desktop Figma catalog/editor anchors and checking EN catalog/editor and UK catalog at 320, 393, 768, 1024 and 1440px with no horizontal overflow.
