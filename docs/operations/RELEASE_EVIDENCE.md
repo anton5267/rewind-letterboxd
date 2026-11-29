@@ -978,4 +978,4 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 
 - `admin-movies-figma-review.spec.ts` passed **1/1**, preserving desktop Figma catalog/editor anchors and checking EN catalog/editor and UK catalog at 320, 393, 768, 1024 and 1440px with no horizontal overflow.
 - Fixed mobile editor flow: admin dashboard CSS had kept the editor absolutely positioned, allowing the site footer to overlap the open form. It now participates in document flow at phone widths. Closed details panels no longer reveal their contents; compact poster columns stay aligned; long Ukrainian status labels wrap inside tablet cards.
-- Evidence screenshots are in `artifacts/visual-audit-20261125/admin-movies/`. Local candidate and fixture data only; no hosted database, production deployment, or user records changed.
+- Evidence screenshots are in `artifacts/visual-audit-20261125/admin-movies/`. Commit `4ea3afb` deployed successfully to the Cloudflare PR Preview; this UI-only candidate used fixture data and did not change hosted Supabase, production Pages, or user records.
