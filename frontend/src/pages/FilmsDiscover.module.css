@@ -44,7 +44,8 @@
 .movieSuggestions a:focus-visible { outline: 2px solid var(--rewind-cyan); outline-offset: -3px; }
 .movieSearchStatus { position: absolute; z-index: 1; top: 53px; right: 0; left: 0; box-sizing: border-box; max-height: 136px; overflow: auto; margin: 0; border-radius: 26px; padding: 16px 20px; background: #282828; color: #aaa; font-size: 14px; }
 .movieSearchStatus button { position: static; display: inline; width: auto; height: auto; color: inherit; text-decoration: underline; }
-.genreRetry { position: absolute; right: max(5vw, calc((100vw - 1200px) / 2)); bottom: 4px; left: max(5vw, calc((100vw - 1200px) / 2)); }
+.hero:has(.genreRetry) { margin-bottom: 96px; }
+.genreRetry { position: absolute; top: calc(100% + 12px); right: max(5vw, calc((100vw - 1200px) / 2)); left: max(5vw, calc((100vw - 1200px) / 2)); }
 .content { display: flex; width: min(100%, 1200px); flex-direction: column; gap: 0; margin: 0 auto; }
 .section { min-width: 0; border-top: 1px solid var(--rewind-line); padding-top: 17px; }
 .heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 14px; margin-bottom: 56px; }
