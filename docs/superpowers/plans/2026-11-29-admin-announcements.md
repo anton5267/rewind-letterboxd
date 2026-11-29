@@ -94,5 +94,5 @@
 - [x] Document the new functional Admin Activity action and the no-send/no-deploy boundary.
 - [x] Run the complete relevant CI checks and isolated migration replay.
 - [x] Verify branch preview routes and response headers; no campaign was sent.
-- [ ] Verify authenticated admin/inbox flows against isolated Edge + PostgreSQL fixtures; do not target production.
+- [x] Verify authenticated admin/inbox flows against isolated Edge + PostgreSQL fixtures; do not target production. CI runs `scripts/verify-supabase-review-rls.ps1` against disposable PostgreSQL 17 and local Auth/TMDB mocks, covering active audience selection, admin-only authorization, transactional delivery, idempotent retries/conflicts, localized inbox delivery, and audit persistence. The isolated browser composer/inbox scenarios also passed; no production campaign was sent.
 - [x] Push the candidate on `codex/motion-system` and keep PR #48 in draft while the wider release gates remain open.
