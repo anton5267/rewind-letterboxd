@@ -7,30 +7,30 @@ User previously authorized autonomous project work and delegated configuration/p
 ## Task 1 — Database model and access policy
 
 - [x] Schema migration and least-privilege policies.
-- [ ] Isolated replay and SQL assertions.
+- [x] Isolated replay and SQL assertions.
 - Result: migration replay and RLS/grant assertions pass in GitHub Actions run 46210310504.
 
 ## Task 2 — Edge API and transactional repository
 
 - [x] Strict validation, audience count, transaction, audit, idempotency.
-- [ ] Route/repository tests and Deno checks.
+- [x] Route/repository tests and Deno checks.
 - Result: full Edge suite, including route contract test, passes in GitHub Actions run 46210310504; focused Deno checks pass.
 
 ## Task 3 — Admin composer
 
 - [x] Accessible bilingual composer and confirmation, validation, retry/receipt.
-- [ ] Focused Playwright flow and frontend build/typecheck.
-- Result: frontend typecheck/build passes in GitHub Actions run 46210310504; static preview bundle contains the composer; focused browser flow pending.
+- [x] Focused Playwright flow and frontend build/typecheck.
+- Result: frontend typecheck/build passes in GitHub Actions run 46210310504; `admin-announcement-composer.spec.ts` verifies bilingual copy, explicit confirmation, idempotency key payload, and send receipt.
 
 ## Task 4 — User and Admin inbox support
 
 - [x] Localized inbox card, read state, Admin notification type/filter.
-- [ ] Regression Playwright coverage and frontend build/typecheck.
-- Result: frontend typecheck/build passes in GitHub Actions run 46210310504; focused inbox browser regression pending.
+- [x] Regression Playwright coverage and frontend build/typecheck.
+- Result: frontend typecheck/build passes in GitHub Actions run 46210310504; `admin-announcement-composer.spec.ts` verifies announcement rendering in Ukrainian and English.
 
 ## Task 5 — Documentation and preview acceptance
 
 - [x] Update requirements/handoff/plan and release evidence.
 - [x] Verify current-head CI and isolated migration replay; no campaign send.
-- [ ] Verify authenticated admin/inbox flows against an isolated Edge + PostgreSQL preview.
-- Result: static branch-preview routes and headers checked; Supabase Preview was skipped because no preview DB branch exists for PR #48. Live admin/API integration remains pending.
+- [x] Verify authenticated admin/inbox flows against isolated Edge + PostgreSQL and browser fixtures.
+- Result: `scripts/verify-supabase-review-rls.ps1` passed against disposable PostgreSQL 17 + local Auth/TMDB mocks, including active audience, authorization, exact delivery count, retry idempotency, copy-conflict rejection, localized inbox API response, and audit persistence. Playwright passed both composer and UK/EN inbox flows using mocked Auth/API. GitHub Actions CI now runs the isolated Edge/PostgreSQL harness. No production campaign or user data was written. Supabase Preview remains unavailable because PR #48 has no preview DB branch.

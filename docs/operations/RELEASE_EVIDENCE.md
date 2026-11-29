@@ -2,6 +2,12 @@
 
 Reviewed 29 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## Admin announcement isolated acceptance — 29 November 2026
+
+- Added `scripts/verify-supabase-review-rls.ps1` coverage for the authenticated Admin announcement flow against disposable PostgreSQL 17 and local Auth/TMDB mocks. The run passed audience authorization, active-user targeting, non-admin denial, exactly-once delivery, idempotent retry, mismatched-copy conflict, bilingual inbox API response, and audit persistence. The disposable recipient was restored after the run; all containers were removed by the harness.
+- Added Playwright coverage for admin copy entry, explicit confirmation (dismissal sends nothing), bilingual payload and receipt, and notification rendering in Ukrainian and English. Both scenarios passed against local Vite with Auth/API mocked.
+- GitHub Actions now runs the isolated Edge/PostgreSQL flow as part of verification. No production campaign, message, account, or notification was created. These checks validate the candidate feature; the candidate is still not deployed to production.
+
 ## Hosted Auth callback configuration — 29 November 2026
 
 - Supabase Dashboard read-only inspection confirms Site URL remains `https://anton5267.github.io/rewind-letterboxd/`; the 12 redirect URLs include the four GitHub Pages login/recovery routes, four URLs for `codex-cloudflare-pages-secur.rewind-site-preview.pages.dev`, and four for `rewind-site-preview.pages.dev`.

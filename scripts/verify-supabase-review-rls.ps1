@@ -7,7 +7,7 @@ $networkName = "rewind-review-test-$runId"
 $postgresName = "rewind-review-postgres-$runId"
 $authMockName = "rewind-review-auth-$runId"
 $functionName = "rewind-review-edge-$runId"
-$authMockPath = Join-Path $env:TEMP "rewind-review-auth-$runId.ts"
+$authMockPath = Join-Path ([IO.Path]::GetTempPath()) "rewind-review-auth-$runId.ts"
 $postgresImage = 'postgres:17-alpine'
 $denoImage = 'denoland/deno:alpine'
 $pagesOrigin = 'https://anton5267.github.io'
@@ -1008,7 +1008,53 @@ SELECT (SELECT COUNT(*) FROM rewind.users WHERE supabase_user_id='44444444-4444-
         throw "Inactive linked profile was not denied by GET /api/users/me: status=$($inactiveAccount.StatusCode); body=$($inactiveAccount.Content)`n$($edgeFailureLog -join "`n")"
     }
 
-    Write-Output 'Local Deno Edge API completed global search, confirmed-password account deletion/outbox cleanup, inactive-account rejection, admin dashboard/settings/audit/lists/users/movies/TMDB sync-import-discovery, communication and review/comment moderation, admin journal, public journal, newsletter, review, social profile, notifications, conversations, messages, follow/block, activity, likes/comments, ownership, and public-user HTTP flows against PostgreSQL 17 with local Auth/TMDB mocks.'
+    $announcementAudience = Invoke-Edge 'GET' '/api/admin/announcements/audience-count' 'admin-token'
+    $announcementAudienceForbidden = Invoke-Edge 'GET' '/api/admin/announcements/audience-count' 'owner-token'
+    $announcementSendForbidden = Invoke-Edge 'POST' '/api/admin/announcements' 'owner-token' @{
+        kind = 'FEATURES'; idempotencyKey = [guid]::NewGuid().ToString();
+        titleUk = 'Test UK'; bodyUk = 'Test UK body'; titleEn = 'Test EN'; bodyEn = 'Test EN body'
+    }
+    Invoke-Postgres "UPDATE rewind.users SET is_active=FALSE WHERE id=1;" 'deactivate a disposable announcement recipient' | Out-Null
+    try {
+        $announcementActiveAudience = Invoke-Edge 'GET' '/api/admin/announcements/audience-count' 'admin-token'
+        $announcementKey = [guid]::NewGuid().ToString()
+        $announcementBody = @{
+            kind = 'FEATURES'; idempotencyKey = $announcementKey;
+            titleUk = 'Nova funktsiia'; bodyUk = 'Izolovana perevirka';
+            titleEn = 'New feature'; bodyEn = 'Isolated integration check'
+        }
+        $announcementSentResponse = Invoke-Edge 'POST' '/api/admin/announcements' 'admin-token' $announcementBody
+        $announcementSent = $announcementSentResponse.Content | ConvertFrom-Json
+        $announcementRetryResponse = Invoke-Edge 'POST' '/api/admin/announcements' 'admin-token' $announcementBody
+        $announcementRetry = $announcementRetryResponse.Content | ConvertFrom-Json
+        $announcementConflictBody = $announcementBody.Clone()
+        $announcementConflictBody.titleEn = 'Different copy'
+        $announcementConflict = Invoke-Edge 'POST' '/api/admin/announcements' 'admin-token' $announcementConflictBody
+        $announcementInboxResponse = Invoke-Edge 'GET' '/api/notifications?page=0&size=10' 'actor-token'
+        $announcementInbox = $announcementInboxResponse.Content | ConvertFrom-Json
+        $announcementDeliveryState = Invoke-Postgres @"
+SELECT (SELECT COUNT(*) FROM rewind.announcement_campaigns WHERE id=$($announcementSent.campaignId))::text
+ || '|' || (SELECT COUNT(*) FROM rewind.notifications WHERE campaign_id=$($announcementSent.campaignId) AND notification_type='ANNOUNCEMENT')::text
+ || '|' || (SELECT COUNT(*) FROM rewind.admin_audit_logs WHERE admin_id=3 AND action='ANNOUNCEMENT_SENT' AND target_id=$($announcementSent.campaignId) AND metadata='kind=FEATURES;recipients=2')::text;
+"@ 'announcement campaign, exactly-once delivery, and audit persistence'
+    } finally {
+        Invoke-Postgres "UPDATE rewind.users SET is_active=TRUE WHERE id=1;" 'restore disposable announcement recipient' | Out-Null
+    }
+    if ($announcementAudience.StatusCode -ne 200 -or ($announcementAudience.Content | ConvertFrom-Json).count -ne 3 -or
+        $announcementAudienceForbidden.StatusCode -ne 403 -or $announcementSendForbidden.StatusCode -ne 403 -or
+        $announcementActiveAudience.StatusCode -ne 200 -or ($announcementActiveAudience.Content | ConvertFrom-Json).count -ne 2 -or
+        $announcementSentResponse.StatusCode -ne 200 -or $announcementSent.deliveredCount -ne 2 -or
+        $announcementRetryResponse.StatusCode -ne 200 -or $announcementRetry.campaignId -ne $announcementSent.campaignId -or
+        $announcementRetry.deliveredCount -ne 2 -or $announcementConflict.StatusCode -ne 409 -or
+        $announcementInboxResponse.StatusCode -ne 200 -or
+        -not ($announcementInbox.content | Where-Object { $_.type -eq 'ANNOUNCEMENT' -and $_.announcement.titleUk -eq 'Nova funktsiia' -and $_.announcement.bodyEn -eq 'Isolated integration check' }) -or
+        $announcementDeliveryState -ne '1|2|1') {
+        $edgeFailureLog = docker logs $functionName 2>&1
+        throw "Admin announcement isolated flow failed: audience=$($announcementAudience.Content)/$($announcementActiveAudience.Content); forbidden=$($announcementAudienceForbidden.StatusCode)/$($announcementSendForbidden.StatusCode); send=$($announcementSentResponse.Content); retry=$($announcementRetryResponse.Content); conflict=$($announcementConflict.StatusCode); inbox=$($announcementInboxResponse.Content); persisted=$announcementDeliveryState`n$($edgeFailureLog -join "`n")"
+    }
+    Write-Output 'Isolated admin announcement audience, active-user targeting, role denial, transactional delivery, idempotent retry, conflict protection, localized inbox, and audit checks passed.'
+
+    Write-Output 'Local Deno Edge API completed global search, confirmed-password account deletion/outbox cleanup, inactive-account rejection, admin dashboard/settings/audit/lists/users/movies/TMDB sync-import-discovery, announcements, communication and review/comment moderation, admin journal, public journal, newsletter, review, social profile, notifications, conversations, messages, follow/block, activity, likes/comments, ownership, and public-user HTTP flows against PostgreSQL 17 with local Auth/TMDB mocks.'
 
     $publicBoundary = Invoke-Postgres @'
 SELECT has_schema_privilege('anon','rewind','USAGE')

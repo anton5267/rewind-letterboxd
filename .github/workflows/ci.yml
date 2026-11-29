@@ -82,6 +82,8 @@ jobs:
         run: |
           deno check index.ts
           deno test
+      - name: Verify Supabase Edge flows against isolated PostgreSQL
+        run: pwsh -NoProfile -File scripts/verify-supabase-review-rls.ps1
       - name: Verify curated TMDB crosswalk structure
         working-directory: frontend
         run: npm run verify:tmdb-crosswalk
