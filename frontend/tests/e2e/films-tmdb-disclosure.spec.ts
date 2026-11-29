@@ -41,6 +41,15 @@ test("TMDB discovery loads automatically and stays accessible, shareable, and wi
   await page.goto("/en/films");
   await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
 
+  await page.setViewportSize({ width: 1175, height: 893 });
+  const desktopOverlap = await page.evaluate(() => {
+    const search = document.querySelector("#film-search-query")!.getBoundingClientRect();
+    const toggle = document.querySelector("#tmdb-discovery-toggle")!.getBoundingClientRect();
+    return search.left < toggle.right && search.right > toggle.left && search.top < toggle.bottom && search.bottom > toggle.top;
+  });
+  expect(desktopOverlap).toBe(false);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   await expect(page.locator("#tmdb-discovery-toggle")).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#tmdb-discovery-panel")).toBeVisible();
   await expect(page.getByRole("heading", { name: "TMDB fixture" })).toBeVisible();
