@@ -190,7 +190,7 @@
 - [x] READY mobile Review / Dune / rating sheet open (1480:9407) checked against exact 393×852 Figma frame; tuned geometry and added passing fixture-driven E2E evidence. Continue with the next unreviewed READY source.
 
 - [x] READY mobile Review / Dune / detail (1480:9249) checked at 393×932; adjusted trailer, liked-member rail, and mobile detail navigation labels; focused responsive and parity tests pass. Continue with the next unreviewed READY source.
-- [ ] READY desktop Review / Dune / detail (`1480:6826`): current live frame is visible at 1440×1905 and its review/rating/likers/footer structure maps to `/en/reviews/:id`. The poster area appears blank in the current canvas while historic runtime fixtures/handoff claim poster parity; recheck source artwork and rerun desktop/mobile E2E before acceptance.
+- [x] READY desktop Review / Dune / detail (`1480:6826`): reopened the live 1440×1905 frame on 29 Nov; hero art, poster, rating panel, liker row and footer artwork are rendered. `review-dune-details-figma.spec.ts` and `review-details-responsive.spec.ts` pass 4/4 across desktop/phone, source anchors and full review text reachability. Artwork fixtures stay test-only; production movie/review/member data remains dynamic.
 
 - [x] READY ranked My Top phone detail (1480:9353) reviewed and aligned; source metadata conflicts with the list model, so documented and omitted instead of fabricated. Continue with unreviewed READY screens.
 

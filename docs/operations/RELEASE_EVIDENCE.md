@@ -29,6 +29,11 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - Reopened desktop `1480:6898` (1440×2388) and phone `1480:8527` through Figma. Both loaded frames visibly contain five-poster collages; the old blank-preview reading came from incomplete image rendering.
 - Local `tagged-lists-ready-layout.spec.ts` passed **3/3**, checking source anchors, poster stacks, UK/EN and intermediate-width containment. Runtime content remains API-driven; Figma list names/posters are test-only. No product or production data changed.
 
+## Figma Dune Review detail artwork recheck — 29 November 2026
+
+- Reopened live READY node `1480:6826` (1440×1905); hero artwork, Dune poster, ratings panel, reviewer portraits and footer art are all rendered. The earlier blank-poster observation is no longer current.
+- `review-dune-details-figma.spec.ts` and `review-details-responsive.spec.ts` passed **4/4** for desktop/phone source anchors, review text reachability, unavailable/retryable states and liked-member access. Artwork fixtures remain local test evidence; hosted content is unchanged.
+
 ## Hosted Auth callback configuration — 29 November 2026
 
 - Supabase Dashboard read-only inspection confirms Site URL remains `https://anton5267.github.io/rewind-letterboxd/`; the 12 redirect URLs include the four GitHub Pages login/recovery routes, four URLs for `codex-cloudflare-pages-secur.rewind-site-preview.pages.dev`, and four for `rewind-site-preview.pages.dev`.
