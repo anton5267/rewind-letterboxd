@@ -2,6 +2,13 @@
 
 Reviewed 29 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## PR #48 current head and Ukrainian catalog acceptance — 29 November 2026
+
+- Current PR head `089dc6d587c44d37fdaf0f7183ee71f690ef1d8d` passed GitHub Actions run [46238848710](https://github.com/anton5267/rewind-letterboxd/actions/runs/46238848710): MySQL backend tests, frontend build/typecheck, Edge API verification, and clean isolated Supabase migration replay. Supabase Preview is skipped because no isolated database branch is configured on the Free plan.
+- Read-only UI acceptance on the Cloudflare branch preview selected the Ukrainian Action genre and applied it. The local catalogue changed from 51 to 28 results, while the live TMDB panel loaded Ukrainian results. No imports, account changes, or writes occurred. The accessibility tree marked native `<option>` entries disabled even though the `<select>` remained enabled and keyboard selection worked; this was an accessibility-tree reporting artifact, not a site defect.
+- A direct read-only `GET /api/genres` returned 17 mapped genres. An `OPTIONS` preflight from `https://codex-motion-system.rewind-site-preview.pages.dev` returned **204** and the exact matching `Access-Control-Allow-Origin`.
+- Supabase's exact redirect allowlist already contained all four current-preview login and recovery callbacks; no callback was added and the canonical Site URL remains GitHub Pages. PR #48 remains draft. Real hosted email delivery, signed-in two-account persistence/isolation, full route-by-route Figma acceptance, and production deployment remain open release gates.
+
 ## PR #48 current candidate recheck — 29 November 2026
 
 - At the time of the preview recheck, PR #48 was at `4bb9fea` (documentation-only after code commit `ee2458a`). `verify`, isolated Supabase migration replay, and Cloudflare Pages succeeded on that revision; preview: `https://codex-motion-system.rewind-site-preview.pages.dev/`. Supabase Preview is skipped because no isolated Supabase database is attached.
