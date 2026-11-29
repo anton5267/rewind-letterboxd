@@ -8,6 +8,10 @@ Re-ran the READY desktop Tags screen `1480:7445` at 1440×1024 and the mobile Ta
 
 # REWIND — Figma design handoff
 
+### Current inventory and acceptance boundary — 29 November 2026
+
+The current matrix contains 574 ordered rows with 574 unique IDs. Read-only comparison with the live Figma tree reconciles all IDs: 528 rows are visible, 46 hidden; 573 are direct children and one (`5623:6152`) is nested inside `1043:2233`. All rows have current metadata and visibility classification. This closes inventory bookkeeping only; exact READY/DRAFT screen-to-route mapping, screen-by-screen visual parity, and runtime checks remain open. Historical entries below retain their original dates and should not override this current status.
+
 ### All Films — direct Figma MCP source recheck — 28 November 2026
 
 The Figma connector is available in this session. Reopened READY desktop full catalogue `1480:4797` (1440×2956) and READY mobile full catalogue `1480:9187` (393×1215) and captured both directly from the source file. The existing local source-art captures match the desktop frame's exact 36-poster order; the production catalog uses current API records, so its different poster identities are expected and must not be replaced with a static Figma fixture set. The current local candidate appends the automatically loaded, read-only TMDB discovery feed and leaves import behind the explicit signed-in Add action. Focused catalog/TMDB Playwright coverage passed 5/5 and `npm run verify:build` passed. This accepts the Films source comparison only; full-site visual acceptance and hosted authenticated flows remain open. No Figma source, Supabase, GitHub, production content or deployment changed.

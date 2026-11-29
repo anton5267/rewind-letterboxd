@@ -6,7 +6,7 @@
 
 ## Goal
 
-Review the complete current REWIND design file, close the product UI gaps against its relevant screens and states, and make any missing UI designs consistent with the existing REWIND visual system. The result must work in the local React app and in the published GitHub Pages site.
+Review the complete current REWIND design file, close the product UI gaps against its relevant screens and states, and make any missing UI designs consistent with the existing REWIND visual system. The result must work in the local React app and on the selected free Cloudflare Pages hosting candidate; GitHub Pages remains a fallback. Do not switch the canonical host until Auth, CORS, security-header, and post-deploy acceptance pass.
 
 ## Current evidence
 

@@ -2,9 +2,9 @@
 
 > **For agentic workers:** Use the native execution method and complete each task in sequence. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Audit current REWIND Figma screens, close in-scope UI gaps, and verify the app locally and on GitHub Pages.
+**Goal:** Audit current REWIND Figma screens, close in-scope UI gaps, and verify the app locally and on the selected free Cloudflare Pages hosting candidate; keep GitHub Pages as a fallback.
 
-**Architecture:** Keep the existing React/Vite routes, components, CSS modules, UK/EN localization, API contracts, GitHub Pages deployment, and Supabase backend. First produce an evidence-backed screen-to-route matrix, then make focused page-family changes and finish with responsive local and hosted acceptance. Treat DRAFT designs as candidates and never invent unsupported data or actions.
+**Architecture:** Keep the existing React/Vite routes, components, CSS modules, UK/EN localization, API contracts, GitHub CI/source, Cloudflare Pages candidate and Supabase backend. First produce an evidence-backed screen-to-route matrix, then make focused page-family changes and finish with responsive local and hosted acceptance. Treat DRAFT designs as candidates and never invent unsupported data or actions.
 
 **Tech Stack:** React 18, TypeScript, Vite, CSS modules, Playwright, GitHub Actions Pages.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Preserve current GitHub Pages + Supabase architecture and production data.
+- Preserve current API contracts and production data. Cloudflare Pages is the free hosting candidate; do not switch the canonical host until the full release gates pass.
 - Preserve UK/EN copy, URL/API contracts, access boundaries, keyboard focus, reduced motion, and loading/error/empty/retry states.
 - `[READY]` frames are primary sources; `[DRAFT]` frames remain candidates until their status is evidenced.
 - Do not edit designer-authored Figma frames or add unsupported endpoints, sample data, or Admin fields.
@@ -21,7 +21,7 @@
 
 ## Review Focus
 
-- The matrix contains all 574 top-level names/positions; its current ID count is 569 identified and five unresolved repeated-name rows. Some restored node attributes are historical; current metadata and rendered visual review remain frame-by-frame.
+- The matrix contains 574 ordered rows and 574 unique stable IDs. Current metadata classifies 528 visible and 46 hidden rows; 573 are direct children and one is nested under a frame. Inventory classification is complete; screen-by-screen visual and route/runtime review remains open.
 - Ambiguous READY/DRAFT naming or hidden state — classify by visibility and current design evidence before mapping.
 - Missing API data/actions — retain a truthful empty/disabled/error state and do not mock production behavior.
 - UK/EN labels and narrow widths (320/393px) — verify wrapping, focus targets, and no horizontal overflow.
@@ -43,14 +43,14 @@
 
 **Files:** Create `docs/frontend/FIGMA_PARITY_MATRIX.csv`; read `FIGMA_HANDOFF.md`, `FIGMA_PARITY_DESIGN.md`, and `docs/archive/FIGMA_FRAME_INVENTORY_2026.md`.
 
-> **Continuity correction — 26 November 2026:** The CSV has 574 rows aligned by live Figma name/position, with 569 stable IDs identified and five repeated-name IDs unresolved. Current Figma Find/selection has verified component `1164:2498` and Admin frame `1317:4617`. Current frame properties were checked for Search `1480:8934`, `1480:8889`, `1480:8856`, `1480:8804`, `1480:8767`, `1480:8709`, `1480:8594`, `1480:7083`, `1480:6991`, desktop no-results `1480:5809`, mobile Search entry `1480:8432`, and the Admin frame; `1480:8767` is visible, superseding the old archive hidden note. Historical screen-candidate family/routes were linked for 165 rows and 48 dated plan references remain historical evidence. Current metadata and visual dispositions for most restored rows still need review; Task 1 remains open until all rows have evidence-backed family/route/disposition and source/runtime review.
+> **Current inventory status — 29 November 2026:** The matrix contains 574 rows with 574 unique IDs, current visibility/type/dimensions and exact ID comparison against the live tree. It classifies 528 visible and 46 hidden rows; 573 entries are direct children and one (`5623:6152`) is nested under `1043:2233`. All IDs and inventory categories are reconciled. The separate screen-to-route review, READY/DRAFT visual inspection, and runtime acceptance remain in progress.
 
 - [x] Capture the current Page 1 layer names and positions for all 574 root rows; initialize source status and route-family candidates.
-- [ ] Retrieve and verify current metadata for all 574 Page 1 top-level rows and reconcile the name multiset. The current matrix identifies 569 stable IDs; five repeated-name rows remain unresolved. Historical geometry/visibility must not be counted as current evidence.
-- [ ] Map each visible READY frame and inspect each visible DRAFT candidate; classify hidden alternatives, references, components, and archive/prototype nodes without treating them as automatic product requirements. The earlier claim that all 378 visible READY/DRAFT frames had current evidence was inaccurate; the restored rows still require current visual and route/runtime review.
-- [x] Mark genuinely ambiguous or inaccessible frames explicitly; do not claim complete visual inspection where rendered context was unavailable. Nineteen repeated top-level names remain without guessed stable IDs; inaccessible or 1×1 hidden renders are explicitly recorded as evidence limits.
+- [x] Retrieve and verify current metadata for all 574 matrix rows and reconcile stable IDs against the live tree. The matrix has 574 unique IDs, 528 visible rows, 46 hidden rows, and no unresolved inventory IDs; one historical row is nested rather than a direct child.
+- [ ] Map each visible READY frame and inspect each visible DRAFT candidate at the exact current state/viewport. Hidden alternatives, references, components, and archive/prototype nodes are classified; visual/source-to-route and runtime review is still in progress.
+- [x] Mark genuinely ambiguous or inaccessible frames explicitly; do not claim complete visual inspection where rendered context was unavailable. There are no unresolved inventory IDs; inaccessible or 1×1 hidden renders remain explicit evidence limits.
 - [x] Cross-check matrix entries against routes in `frontend/src/App.tsx`, page components, existing handoff decisions, and archived inventory. Each row has a route/family candidate, and screen-level evidence is linked from the handoff or focused E2E where available.
-- [ ] Complete the full matrix audit. Current acceptance status: 574 rows and exact ordered name/position coverage are restored from the live tree; 234 IDs in the restored segment were recovered by unique archived-name match, and a component and an Admin frame ID were confirmed live; five IDs remain unresolved; 165 candidate archive mappings and 48 dated plan notes are attached; rows 318–574 still need current metadata and visual disposition review. Require evidence-backed family/route/disposition for every row before closing Task 1.
+- [ ] Complete the full screen-to-route and visual audit. Inventory metadata/ID reconciliation is done, but READY/DRAFT frames still need evidence-backed mapping to product routes/states and local runtime comparison; rows without accessible source render must remain marked as such. Close Task 1 only after this screen-level review is complete.
 
 ### Task 2: Implement audited gaps by screen family
 
