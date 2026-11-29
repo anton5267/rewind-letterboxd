@@ -36,6 +36,12 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - Extended the Edge route contract assertions to accept exact maximum lengths and reject an over-limit title/body. The local machine does not have Deno installed; fresh CI on the pushed revision is the verification gate for these Edge assertions.
 - All email/auth and `/api/*` calls in the browser suite are intercepted; no announcement, account, notification, or production data was created. The isolated PostgreSQL announcement acceptance remains documented above.
 
+## Admin Films paired Figma source/local recheck — 29 November 2026
+
+- Reopened Figma READY catalog `1260:3772` (1440×3352) and Edit Film `1260:4840` (1440×3128); inspected the source renders alongside regenerated local full-page captures at 1440px.
+- `npx playwright test tests/e2e/admin-movies-figma-review.spec.ts --reporter=line --timeout=30000` from `frontend/` passed **1/1**. It verifies six ordered source poster fixtures, catalog/search/card/pagination geometry, opening the editor, editor field values and geometry, loaded poster, and footer after the editor.
+- This accepts only the paired desktop state. Mobile/intermediate-width parity and live hosted admin records remain unverified; no Supabase or production data was changed.
+
 ## Admin announcement isolated acceptance — 29 November 2026
 
 - Added `scripts/verify-supabase-review-rls.ps1` coverage for the authenticated Admin announcement flow against disposable PostgreSQL 17 and local Auth/TMDB mocks. The run passed audience authorization, active-user targeting, non-admin denial, exactly-once delivery, idempotent retry, mismatched-copy conflict, bilingual inbox API response, and audit persistence. The disposable recipient was restored after the run; all containers were removed by the harness.
