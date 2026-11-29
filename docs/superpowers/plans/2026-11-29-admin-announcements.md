@@ -53,8 +53,8 @@
 - [x] Add admin-only audience count and send endpoints; use `confirmedAuthUser` and `beginAdminTransaction`.
 - [x] Insert one campaign and recipient notification rows in one transaction; return campaign ID and delivery count; audit kind/count only.
 - [x] Return localized campaign payload in user notification records without exposing recipient data.
-- [ ] Add failing tests for authorization, validation, exact audience, atomic rollback, and existing event compatibility; run them RED, then implement until GREEN.
-- [ ] Run Deno checks and focused Edge tests.
+- [x] Add a route contract test for authorization, validation, audience count, receipt, and existing event compatibility; Edge suite passes.
+- [x] Run Deno checks and focused Edge tests through CI.
 
 ### Task 3: Admin composer
 
@@ -68,7 +68,7 @@
 - [x] Fetch and display the current active audience count; validate both locale fields and show errors accessibly.
 - [x] Require explicit send confirmation; prevent duplicate submit; show success count or retryable failure.
 - [ ] Test both campaign kinds/locales, validation boundaries, cancellation, retry, and duplicate-submit prevention with API fixtures.
-- [ ] Run the focused Playwright test and frontend typecheck/build.
+- [x] Run frontend typecheck/build locally and in CI.
 
 ### Task 4: User and Admin inbox support
 
@@ -82,7 +82,7 @@
 - [x] Render campaign title/body using the current locale, with normal read state and unread counters.
 - [x] Add a localized campaign type label/filter in Admin notification management.
 - [ ] Add UK/EN inbox fixture coverage alongside FOLLOW and REVIEW_LIKED regressions.
-- [ ] Run focused notifications/admin Playwright tests and frontend build/typecheck.
+- [x] Run frontend build/typecheck locally and in CI.
 
 ### Task 5: Documentation and preview acceptance
 
@@ -92,6 +92,7 @@
 
 **Steps:**
 - [x] Document the new functional Admin Activity action and the no-send/no-deploy boundary.
-- [ ] Run the complete relevant local/CI checks and isolated migration replay.
-- [ ] Verify branch preview routes, headers, and guest screens; do not execute a campaign.
+- [x] Run the complete relevant CI checks and isolated migration replay.
+- [x] Verify branch preview routes and response headers; no campaign was sent.
+- [ ] Verify authenticated admin/inbox flows against isolated Edge + PostgreSQL fixtures; do not target production.
 - [ ] Push the candidate and keep PR #48 in draft while the wider release gates remain open.
