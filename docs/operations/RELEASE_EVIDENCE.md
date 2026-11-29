@@ -34,6 +34,16 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - Reopened live READY node `1480:6826` (1440×1905); hero artwork, Dune poster, ratings panel, reviewer portraits and footer art are all rendered. The earlier blank-poster observation is no longer current.
 - `review-dune-details-figma.spec.ts` and `review-details-responsive.spec.ts` passed **4/4** for desktop/phone source anchors, review text reachability, unavailable/retryable states and liked-member access. Artwork fixtures remain local test evidence; hosted content is unchanged.
 
+## Figma mobile Search Films artwork recheck — 29 November 2026
+
+- Reopened READY node `1480:8594` at 393×852 after the Figma canvas finished loading. All six Dune posters are visible in a four-plus-two grid; the old blank result area was an incomplete image render.
+- The focused `global-search-responsive.spec.ts` scenario passed **1/1**, checking poster order, source-scale geometry and responsive overflow. Live search results remain API-driven; the source images are test fixtures only.
+
+## Public profile Lists artwork recheck — 29 November 2026
+
+- The earlier blank preview observation for READY frames `1480:6383` and expanded tags `1480:6501` was a partial Figma image render. The current loaded source shows overlapping poster stacks in all three cards.
+- The recorded `public-profile-crew-lists-figma.spec.ts` run passed **1/1** with all 15 exact source exports, image-load checks, order, desktop/phone geometry, and responsive overflow. The fixture images are local test evidence; actual lists and membership remain API-backed. This resolves the stale blank-art blocker, but does not claim parity for every expanded-state detail.
+
 ## Hosted Auth callback configuration — 29 November 2026
 
 - Supabase Dashboard read-only inspection confirms Site URL remains `https://anton5267.github.io/rewind-letterboxd/`; the 12 redirect URLs include the four GitHub Pages login/recovery routes, four URLs for `codex-cloudflare-pages-secur.rewind-site-preview.pages.dev`, and four for `rewind-site-preview.pages.dev`.
