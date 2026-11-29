@@ -213,6 +213,8 @@ test("an authenticated TMDB selection adds the film to the Watchlist and opens i
   await installHostedAuthFixture(page.context());
   await page.route("**/api/users/me", route => route.fulfill({ json: { id: 990100, username: "tmdb-reader", role: "USER" } }));
   await page.route("**/api/auth/csrf", route => route.fulfill({ json: { token: "tmdb-watchlist-fixture" } }));
+  // Local Vite may run with the legacy auth transport while hosted preview uses Supabase Auth.
+  await page.route("**/api/auth/login", route => route.fulfill({ status: 204 }));
   await page.route("**/api/auth/refresh", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
   await page.route("**/api/*/unread-count", route => route.fulfill({ json: { count: 0 } }));
   await page.route("**/api/genres", route => route.fulfill({ json: [{ id: 1, tmdbId: 18, name: "Drama" }] }));
