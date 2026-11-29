@@ -24,6 +24,12 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - New signups and the Email provider are enabled; email confirmation is required. Anonymous sign-ins and manual identity linking are disabled. Custom SMTP is enabled at `smtp.gmail.com:587`, with the configured sender identity and SMTP username masked and the password left untouched. Supabase warns that Gmail is intended for personal rather than transactional use, so public-volume deliverability may be affected.
 - This confirms configuration, not a fresh confirmation/recovery email delivery or callback round trip. No email was sent and no account, Auth setting, or production data was changed. Hosted two-account private-data acceptance remains a separate release gate.
 
+## Admin announcement UI and validation boundary coverage — 29 November 2026
+
+- Expanded the local Playwright fixture suite to cover UK `FEATURES` and EN `UPDATES`, exact 120-character titles and 1,000-character bodies, whitespace-only prevention, explicit cancellation with no POST, retry after a simulated 503 using the same idempotency key, disabled/re-entrant duplicate-submit behavior, and UK/EN inbox copy. `npx playwright test tests/e2e/admin-announcement-composer.spec.ts --reporter=line --timeout=30000` passed **4/4** against local Vite with intercepted Auth/API fixtures.
+- Extended the Edge route contract assertions to accept exact maximum lengths and reject an over-limit title/body. The local machine does not have Deno installed; fresh CI on the pushed revision is the verification gate for these Edge assertions.
+- All email/auth and `/api/*` calls in the browser suite are intercepted; no announcement, account, notification, or production data was created. The isolated PostgreSQL announcement acceptance remains documented above.
+
 ## Admin announcement isolated acceptance — 29 November 2026
 
 - Added `scripts/verify-supabase-review-rls.ps1` coverage for the authenticated Admin announcement flow against disposable PostgreSQL 17 and local Auth/TMDB mocks. The run passed audience authorization, active-user targeting, non-admin denial, exactly-once delivery, idempotent retry, mismatched-copy conflict, bilingual inbox API response, and audit persistence. The disposable recipient was restored after the run; all containers were removed by the harness.

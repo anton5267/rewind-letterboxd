@@ -67,7 +67,7 @@
 - [x] Replace disabled buttons and unavailable copy with a shared UK/EN composer.
 - [x] Fetch and display the current active audience count; validate both locale fields and show errors accessibly.
 - [x] Require explicit send confirmation; prevent duplicate submit; show success count or retryable failure.
-- [ ] Test both campaign kinds/locales, validation boundaries, cancellation, retry, and duplicate-submit prevention with API fixtures.
+- [x] Test both campaign kinds/locales, exact 120/1,000-character boundaries, blank/oversized rejection, cancellation, retry with idempotency-key reuse, and duplicate-submit prevention with API fixtures (`admin-announcement-composer.spec.ts`, 4/4 on local Vite; Edge contract boundary assertions run in CI).
 - [x] Run frontend typecheck/build locally and in CI.
 
 ### Task 4: User and Admin inbox support
@@ -81,7 +81,7 @@
 - [x] Extend the notification model for UK/EN copy while keeping old notification fields intact.
 - [x] Render campaign title/body using the current locale, with normal read state and unread counters.
 - [x] Add a localized campaign type label/filter in Admin notification management.
-- [ ] Add UK/EN inbox fixture coverage alongside FOLLOW and REVIEW_LIKED regressions.
+- [x] Add UK/EN announcement inbox fixture coverage alongside the existing FOLLOW (`notification-background-updates.spec.ts`) and REVIEW_LIKED (`notification-review-link.spec.ts`) regression coverage.
 - [x] Run frontend build/typecheck locally and in CI.
 
 ### Task 5: Documentation and preview acceptance

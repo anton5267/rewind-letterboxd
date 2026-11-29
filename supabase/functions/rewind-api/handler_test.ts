@@ -1963,21 +1963,24 @@ Deno.test("admin announcement API validates bilingual copy and returns a deliver
   const blank = await handler(new Request("https://project.supabase.co/api/admin/announcements", {
     method: "POST", headers, body: JSON.stringify({ kind: "FEATURES", idempotencyKey: "2b7c60b7-5a99-4e81-b462-6be20a2f0387", titleUk: "  ", bodyUk: "текст", titleEn: "Title", bodyEn: "Body" }),
   }));
+  const oversizedTitle = await handler(new Request("https://project.supabase.co/api/admin/announcements", {
+    method: "POST", headers, body: JSON.stringify({ kind: "FEATURES", idempotencyKey: "2b7c60b7-5a99-4e81-b462-6be20a2f0387", titleUk: "T".repeat(121), bodyUk: "текст", titleEn: "Title", bodyEn: "Body" }),
+  }));
   const oversized = await handler(new Request("https://project.supabase.co/api/admin/announcements", {
     method: "POST", headers, body: JSON.stringify({ kind: "FEATURES", idempotencyKey: "2b7c60b7-5a99-4e81-b462-6be20a2f0387", titleUk: "Заголовок", bodyUk: "x".repeat(1001), titleEn: "Title", bodyEn: "Body" }),
   }));
   const sent = await handler(new Request("https://project.supabase.co/api/admin/announcements", {
-    method: "POST", headers, body: JSON.stringify({ kind: "UPDATES", idempotencyKey: "2b7c60b7-5a99-4e81-b462-6be20a2f0387", titleUk: " Оновлення ", bodyUk: " Нові можливості ", titleEn: " Updates ", bodyEn: " New features " }),
+    method: "POST", headers, body: JSON.stringify({ kind: "UPDATES", idempotencyKey: "2b7c60b7-5a99-4e81-b462-6be20a2f0387", titleUk: ` ${"U".repeat(120)} `, bodyUk: ` ${"A".repeat(1000)} `, titleEn: ` ${"E".repeat(120)} `, bodyEn: ` ${"B".repeat(1000)} ` }),
   }));
   const unauthenticated = await authHandler({})(new Request("https://project.supabase.co/api/admin/announcements/audience-count"));
   if (audience.status !== 200 || JSON.stringify(await audience.json()) !== JSON.stringify({ count: 4 })
-    || blank.status !== 400 || oversized.status !== 400
+    || blank.status !== 400 || oversizedTitle.status !== 400 || oversized.status !== 400
     || sent.status !== 200 || JSON.stringify(await sent.json()) !== JSON.stringify(campaign)
     || unauthenticated.status !== 401
     || JSON.stringify(calls) !== JSON.stringify([
       ["audience"],
-      ["send", { kind: "UPDATES", idempotencyKey: "2b7c60b7-5a99-4e81-b462-6be20a2f0387", titleUk: "Оновлення", bodyUk: "Нові можливості", titleEn: "Updates", bodyEn: "New features" }],
+      ["send", { kind: "UPDATES", idempotencyKey: "2b7c60b7-5a99-4e81-b462-6be20a2f0387", titleUk: "U".repeat(120), bodyUk: "A".repeat(1000), titleEn: "E".repeat(120), bodyEn: "B".repeat(1000) }],
     ])) {
-    throw new Error(`Admin announcement contract failed: ${JSON.stringify({ calls, statuses: [audience.status, blank.status, oversized.status, sent.status, unauthenticated.status] })}`);
+    throw new Error(`Admin announcement contract failed: ${JSON.stringify({ calls, statuses: [audience.status, blank.status, oversizedTitle.status, oversized.status, sent.status, unauthenticated.status] })}`);
   }
 });
