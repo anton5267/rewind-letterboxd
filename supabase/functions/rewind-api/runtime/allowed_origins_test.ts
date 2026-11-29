@@ -21,6 +21,9 @@ Deno.test("configured origins retain existing hosts and add only the exact appro
   if (!origins.includes("https://codex-motion-system.rewind-site-preview.pages.dev")) {
     throw new Error("The exact Cloudflare Pages branch preview must be allowed");
   }
+  if (!origins.includes("https://codex-docs-writer-route-prod.rewind-site-preview.pages.dev")) {
+    throw new Error("The approved docs/writer branch preview must be allowed");
+  }
   if (origins.includes("https://another-branch.rewind-site-preview.pages.dev")) {
     throw new Error("Unapproved Cloudflare Pages branch previews must remain blocked");
   }
@@ -45,6 +48,7 @@ Deno.test("default origin configuration keeps local development and GitHub Pages
       "http://127.0.0.1:5174",
       "https://rewind-site-preview.pages.dev",
       "https://codex-motion-system.rewind-site-preview.pages.dev",
+      "https://codex-docs-writer-route-prod.rewind-site-preview.pages.dev",
     ]
   ) {
     if (!origins.includes(expected)) {

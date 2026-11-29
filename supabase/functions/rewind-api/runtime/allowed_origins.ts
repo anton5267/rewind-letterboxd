@@ -9,6 +9,8 @@ const defaultAllowedOrigins = [
 const cloudflarePagesProductionOrigin = "https://rewind-site-preview.pages.dev";
 const cloudflarePagesBranchPreviewOrigin =
   "https://codex-motion-system.rewind-site-preview.pages.dev";
+const cloudflarePagesDocsWriterPreviewOrigin =
+  "https://codex-docs-writer-route-prod.rewind-site-preview.pages.dev";
 
 export function resolveAllowedOrigins(
   configuredOrigins: string | undefined,
@@ -24,5 +26,6 @@ export function resolveAllowedOrigins(
     ...origins,
     cloudflarePagesProductionOrigin,
     cloudflarePagesBranchPreviewOrigin,
+    cloudflarePagesDocsWriterPreviewOrigin,
   ])];
 }
