@@ -49,6 +49,11 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - Reopened READY desktop `1480:6235` (1440×2722) and phone `1480:7843` (393×1235). The rendered source nodes and their loaded-source handoff record confirm poster rails and review artwork; the earlier blank/numeric phone capture was premature.
 - The recorded local anchor/public-stats fallback suite passed **2/2**. `/stats/watched-films` supplies the aggregate where available; it is omitted on mobile and when unavailable. Exact runtime artwork/order stays API-driven, and no production content was added.
 
+## Public list detail artwork recheck — 29 November 2026
+
+- Reopened ranked `1480:6134` and unranked `1480:6071` READY frames; artwork is present after Figma finishes loading. The ranked “My Top” list shows eight numbered selections plus an unranked ninth poster; “Christopher Nolan Best Films” shows 12 posters.
+- `public-list-detail-figma.spec.ts` verifies source order/titles and successful image loads from local source-export fixtures. The recorded responsive/detail suite passed **8/8**. This closes the stale blank-canvas discrepancy; fixtures are not published user data.
+
 ## Hosted Auth callback configuration — 29 November 2026
 
 - Supabase Dashboard read-only inspection confirms Site URL remains `https://anton5267.github.io/rewind-letterboxd/`; the 12 redirect URLs include the four GitHub Pages login/recovery routes, four URLs for `codex-cloudflare-pages-secur.rewind-site-preview.pages.dev`, and four for `rewind-site-preview.pages.dev`.
