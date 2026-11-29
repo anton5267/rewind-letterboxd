@@ -1,8 +1,10 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
 
 const owner = { id: 97410, username: "notification-owner", role: "USER", displayName: "Notification Owner", avatarUrl: null };
 
-async function openFeedState(page: Page, lang: "uk" | "en", state: "error" | "loading" | "empty") {
+async function openFeedState(context: import("@playwright/test").BrowserContext, page: Page, lang: "uk" | "en", state: "error" | "loading" | "empty") {
+  await installHostedAuthFixture(context);
   await page.route("**/api/notifications/stream", route => route.abort());
   await page.route(/^https?:\/\/[^/]+\/api\//, async (route: Route) => {
     const url = new URL(route.request().url());
@@ -19,14 +21,15 @@ async function openFeedState(page: Page, lang: "uk" | "en", state: "error" | "lo
     return route.fulfill({ json: [] });
   });
   await page.setViewportSize({ width: 393, height: 852 });
+  await signInHostedFixture(page, lang);
   await page.goto(`/${lang}/notifications`);
   await expect(page.getByRole("region", { name: lang === "uk" ? "Налаштування сповіщень" : "Notification settings" }).getByRole("checkbox")).toHaveCount(2);
 }
 
 for (const lang of ["uk", "en"] as const) {
   for (const state of ["error", "loading", "empty"] as const) {
-    test(`Notifications feed ${state} matches Figma ${lang.toUpperCase()} mobile frame`, async ({ page }) => {
-      await openFeedState(page, lang, state);
+    test(`Notifications feed ${state} matches Figma ${lang.toUpperCase()} mobile frame`, async ({ context, page }) => {
+      await openFeedState(context, page, lang, state);
       const feed = page.locator('[data-notification-retry="feed"]');
       if (state === "error") await expect(feed.getByRole("alert")).toBeVisible();
       if (state === "loading") await expect(feed).toHaveAttribute("aria-busy", "true");

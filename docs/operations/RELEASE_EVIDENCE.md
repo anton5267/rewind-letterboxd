@@ -1002,3 +1002,10 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - Latest code candidate `155849c` fixed watched-film count localization and passed the full Films Discovery E2E **3/3** against Cloudflare branch preview. Subsequent commits `947082b` and `5c855ef` only update the parity/release evidence documents.
 - GitHub Actions run [46228128164](https://github.com/anton5267/rewind-letterboxd/actions/runs/46228128164) passed `verify` and `supabase-migration-replay` on docs-only HEAD `5c855ef`; its Cloudflare Pages deployment succeeded. Supabase Preview is skipped because there is no Supabase branch attached to this PR.
 - The latest branch preview accessibility run passed **5/5**: public UK/EN routes and mobile layout, response headers, keyboard access, landmarks/image alternatives, and WCAG 2 A/AA axe audit. The candidate remains in PR preview; production Pages and hosted Supabase data/functions were not changed.
+
+## Hosted-Auth message, notification, and profile fixture recheck — 29 November 2026
+
+- Updated the message and notification E2E harnesses to sign in through the existing hosted-Supabase Auth fixture before visiting private routes. These tests mock `/api/*` and use fixture-only identity; they do not contact a real user account or write hosted data.
+- The notification unread-count retry test now sets its failure threshold from the observed initial request count. Both the header and notifications page can request the count during initial render, so a fixed failure count made the test nondeterministic and could allow the first Retry to succeed unexpectedly.
+- Rechecked the relevant Auth-enabled isolated Vite suites: email-change/signup/recovery **10/10**, profile-media/list-comments **17/17**, message/notification **30/30**. `frontend/npm run verify:build` passed TypeScript and the Vite production build.
+- No production Pages, Edge Function, Supabase settings, schema, or user data changed. This validates fixture-backed UI/API behavior only; real hosted email callbacks and private-user acceptance remain open.
