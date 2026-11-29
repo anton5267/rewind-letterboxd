@@ -18,6 +18,12 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - The admin announcement composer suite passed locally **4/4** against Vite with Auth/API fixtures. It covers UK/EN content, exact character boundaries, cancellation, retry idempotency, duplicate-submit locking, and localized inbox rendering. Edge handler limit assertions passed in the CI run above.
 - PR #48 remains open and draft. No candidate migration, Edge function, or frontend was deployed to production. Current release gates remain route-by-route Figma acceptance, real hosted email confirmation/recovery and private two-account flows, plus final production-host/Auth/CORS acceptance.
 
+## Current Cloudflare branch-preview accessibility recheck — 29 November 2026
+
+- Read-only HEAD requests to `/`, `/uk/films/`, `/en/films/`, `/uk/login/`, and `/en/login/` on `codex-motion-system.rewind-site-preview.pages.dev` returned **200**. Each response included all five configured security headers: `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, strict-origin referrer policy, and disabled camera/microphone/geolocation.
+- Set PowerShell `$env:E2E_BASE_URL=https://codex-motion-system.rewind-site-preview.pages.dev` and ran `npm exec playwright test tests/e2e/accessibility.spec.ts -- --reporter=line` from `frontend/`: **5/5 passed** in 58.1s, covering public route controls/responsiveness, headers, keyboard reachability, landmarks/image alternatives, and WCAG 2 A/AA axe audit.
+- PR head during the check was `9513ab0af1ba7196f01612855968888f112a3229`, a documentation-only commit; the deployed code equivalence is the previously CI-verified `38b464c` code head. This remains guest/public acceptance and does not test real Auth callbacks, private two-account isolation, or production deployment.
+
 ## PR #48 earlier CI and preview smoke — 29 November 2026
 
 - GitHub Actions run [46216886299](https://github.com/anton5267/rewind-letterboxd/actions/runs/46216886299) for head `09204c28ed34d630553aa080a599923a6960d750` completed successfully: `verify` and `supabase-migration-replay` both passed. The run covered MySQL backend tests, Edge API and isolated PostgreSQL flows, TMDB crosswalk, frontend build/typecheck, HTTPS proxy validation, and a clean 66-migration replay with announcement schema/access assertions.
