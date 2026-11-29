@@ -4,6 +4,7 @@ DECLARE
   campaign_policy_count INTEGER;
   campaign_columns INTEGER;
   notification_check BOOLEAN;
+  campaign_fk BOOLEAN;
 BEGIN
   SELECT c.relrowsecurity INTO campaign_rls
   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -40,12 +41,27 @@ BEGIN
     RAISE EXCEPTION 'notification campaign/type consistency check is missing';
   END IF;
 
-  IF NOT has_table_privilege('rewind_edge_app', 'rewind.announcement_campaigns', 'SELECT,INSERT') THEN
+  SELECT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    JOIN pg_class t ON t.oid = c.conrelid
+    JOIN pg_namespace n ON n.oid = t.relnamespace
+    WHERE n.nspname = 'rewind' AND t.relname = 'notifications'
+      AND c.conname = 'notifications_campaign_id_fkey'
+      AND c.contype = 'f'
+  ) INTO campaign_fk;
+  IF campaign_fk IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'notification campaign foreign key is missing';
+  END IF;
+
+  IF NOT has_table_privilege('rewind_edge_app', 'rewind.announcement_campaigns', 'SELECT')
+      OR NOT has_table_privilege('rewind_edge_app', 'rewind.announcement_campaigns', 'INSERT') THEN
     RAISE EXCEPTION 'rewind_edge_app must select and insert campaigns';
   END IF;
   IF has_table_privilege('anon', 'rewind.announcement_campaigns', 'SELECT')
-      OR has_table_privilege('authenticated', 'rewind.announcement_campaigns', 'SELECT') THEN
-    RAISE EXCEPTION 'browser roles must not read announcement campaigns directly';
+      OR has_table_privilege('anon', 'rewind.announcement_campaigns', 'INSERT')
+      OR has_table_privilege('authenticated', 'rewind.announcement_campaigns', 'SELECT')
+      OR has_table_privilege('authenticated', 'rewind.announcement_campaigns', 'INSERT') THEN
+    RAISE EXCEPTION 'browser roles must not access announcement campaigns directly';
   END IF;
 END;
 $$;
