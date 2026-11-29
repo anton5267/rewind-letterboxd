@@ -50,7 +50,7 @@ export default function AdminReportedReviews() {
           <p className={styles.content}>{report.content}</p>
         </div>
         <Metric label={t("adminReportedReviewRating")} value={report.rating == null ? "—" : `★ ${report.rating.toFixed(1)}`} />
-        <Metric label={t("adminReportedReviewYear")} value={new Intl.DateTimeFormat(lang === "uk" ? "uk-UA" : "en-GB", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(report.createdAt))} />
+        <Metric label={t("adminReportedReviewYear")} value={new Intl.DateTimeFormat(lang === "uk" ? "uk-UA" : "en-GB", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(report.createdAt)).replace(/\//g, ".")} />
         <div className={styles.reportMeta}>
           <Metric label={t("reportedReason")} value={t(`reviewReportReason_${report.reportReason}`)} />
           <Metric label={t("adminReportedReviewLikes")} value={String(report.likesCount)} />

@@ -592,7 +592,11 @@ The current Figma search result selected frame `1317:4617` (1440×2435, visible)
 
 ### Admin Reported Reviews queue source recheck — 26 November 2026
 
-Live Figma selection of the exact `[READY] [ADMIN] [DESKTOP] Reported Reviews - Sulyma Bohdan` frame confirms `1319:5033` is a separate, visible queue screen at 1440×3217 (x=11542.49, y=-20221), with three report cards, pagination and footer. This supersedes the older archive-only uncertainty recorded above for the queue frame; it does not change the separately verified edit-detail frame `1317:4617`. The queue maps to `/admin?view=reported-reviews`. Source was visually confirmed; local screenshot parity is still pending.
+Live Figma selection of the exact `[READY] [ADMIN] [DESKTOP] Reported Reviews - Sulyma Bohdan` frame confirms `1319:5033` is a separate, visible queue screen at 1440×3217 (x=11542.49, y=-20221), with three report cards, pagination and footer. This supersedes the older archive-only uncertainty recorded above for the queue frame; it does not change the separately verified edit-detail frame `1317:4617`. The queue maps to `/admin?view=reported-reviews`. Local screenshot parity was pending at this checkpoint; the follow-up below supersedes that status.
+
+### Admin Reported Reviews queue — source-copy and date parity — 29 November 2026
+
+Rechecked READY `1319:5033` against the fresh local 1440×3217 fixture capture. The shared Admin hero now uses the existing Figma-only Lola James portrait and identity; the three visible report fixtures use the source film/user names, review copy, dates, reasons, rating and like/comment counts. Adjusted this queue's numeric date separator to match the source's `DD.MM.YYYY` format in both locales while leaving other screens' date formatting untouched. `admin-reported-reviews.spec.ts` passes with desktop layout/pagination, loaded hero portrait, source review copy, all three dates, and 393px UK/EN checks. Capture: `artifacts/visual-audit-20261124/admin-moderation/rewind-reported-reviews-en-desktop-1440x3217.png`. The role subtitle remains the app's translated administrator label rather than the Figma sample's “Admin Head”; live identity and review data remain API-driven. No Supabase data or production configuration changed.
 
 
 ### Shared component-set audit — 26 November 2026
