@@ -1135,3 +1135,10 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 
 - Reopened the production URL Configuration page after approval to add four Cloudflare preview callback routes. The exact UK/EN login and reset-password routes for `codex-motion-system.rewind-site-preview.pages.dev` were already present among the 16 redirect URLs.
 - The Site URL remains `https://rewind-site-preview.pages.dev/`; the pre-existing 16-entry list was left unchanged. This is configuration inspection only; no hosted setting, Auth user/session, schema, or production data changed. Real email confirmation and recovery remain unverified.
+
+## Supabase hosted Auth email-template and quota recheck — 29 November 2026
+
+- Read-only inspection of the current production confirmation and recovery templates found bilingual REWIND copy and links to `{{ .SiteURL }}{uk|en}/email-action/` with Supabase `TokenHash` action fragments. The local templates `supabase/templates/confirmation.html` and `recovery.html`, plus the React `EmailAction` route, implement the same signup/recovery flow. The recovery subject uses `.RedirectTo` to select language, while the email link host remains the configured stable Site URL.
+- The stable Site URL is Cloudflare Pages, and the 16-entry Auth allowlist still includes all four exact UK/EN login/reset-password callbacks for `codex-motion-system.rewind-site-preview.pages.dev`. Those four were already present; no setting was changed.
+- Custom SMTP is enabled via `smtp.gmail.com:587`. Supabase displays **30 emails/hour** and a **60-second minimum interval per user**, and warns the configured personal SMTP provider may affect transactional deliverability. Sender address, SMTP username, and password were not recorded or exposed; no credentials were viewed.
+- This confirms template/config alignment only. No email was sent, no Auth user or setting changed, and real mailbox delivery, confirmation/recovery callback round trips, and two-account acceptance remain open.
