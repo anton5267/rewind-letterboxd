@@ -203,6 +203,60 @@ test("mobile search landing follows the READY phone frame", async ({ page }, tes
   await page.screenshot({ path: testInfo.outputPath("search-landing-393.png"), fullPage: true });
 });
 
+test("desktop film quick-add is available only above the desktop breakpoint and returns guests to search", async ({ page }) => {
+  await mockSearch(page);
+  await page.setViewportSize({ width: 1101, height: 900 });
+  await page.goto("/en/search?q=dune");
+  await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
+
+  const quickAdd = page.getByRole("button", { name: "Add Dune (2021) to Watchlist", exact: true }).first();
+  await expect(quickAdd).toBeVisible();
+  await quickAdd.focus();
+  await expect(quickAdd).toBeFocused();
+  await quickAdd.click();
+  await expect(page).toHaveURL(/\/en\/login$/);
+  expect(JSON.stringify(await page.evaluate(() => history.state))).toContain("/en/search?q=dune");
+
+  await page.goto("/en/search?q=dune");
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
+  await expect(page.locator("button[class*=quickWatchlist]").first()).toBeHidden();
+});
+
+test("authenticated quick-add reports failure and can be retried", async ({ page }) => {
+  await mockSearch(page);
+  let attempts = 0;
+  await page.route(/^https?:\/\/[^/]+\/api\//, route => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (pathname === "/api/users/me" && request.method() === "GET") {
+      return route.fulfill({ json: { id: 987900, username: "fixture-reader", role: "USER" } });
+    }
+    if (pathname === "/api/auth/csrf" && request.method() === "GET") {
+      return route.fulfill({ json: { token: "fixture-csrf-token" } });
+    }
+    if (pathname === "/api/movies/987100/watchlist" && request.method() === "POST") {
+      attempts += 1;
+      return attempts === 1
+        ? route.fulfill({ status: 500, json: { message: "fixture failure" } })
+        : route.fulfill({ status: 204, body: "" });
+    }
+    return route.fallback();
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/search?q=dune");
+
+  const add = page.getByRole("button", { name: "Add Dune (2021) to Watchlist", exact: true }).first();
+  await expect(add).toBeVisible();
+  await add.click();
+  await expect(page.getByRole("alert").filter({ hasText: "Could not add the film" })).toBeVisible();
+  await expect(add).toBeEnabled();
+  await add.click();
+  await expect(page.getByRole("status").filter({ hasText: "Dune (2021) added to Watchlist" }).first()).toBeAttached();
+  await expect(page.getByRole("button", { name: "Dune (2021) added to Watchlist", exact: true }).first()).toBeDisabled();
+  expect(attempts).toBe(2);
+});
+
 test("mobile search empty state matches the READY 393px composition", async ({ page }, testInfo) => {
   await mockSearch(page);
   await page.setViewportSize({ width: 393, height: 852 });
@@ -444,7 +498,7 @@ test("mobile Search film results render six poster fixtures in the 393px grid", 
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/en/search?q=dune&tab=films");
 
-  const posters = page.locator("#films article > a");
+  const posters = page.locator("#films article [class*=posterLink]");
   await expect(posters).toHaveCount(6);
   await expect(page.getByRole("combobox", { name: "Show results for", exact: true }).locator('option[value="tmdb"]')).toHaveText("Search all TMDB films");
   const boxes = await posters.evaluateAll(elements => elements.map(element => {
@@ -474,7 +528,7 @@ test("READY desktop film results match source posters and the 1440px poster grid
   await page.setViewportSize({ width: 1440, height: 1062 });
   await page.goto("/en/search?q=dune&tab=films");
 
-  const posters = page.locator("#films article > a");
+  const posters = page.locator("#films article [class*=posterLink]");
   await expect(posters).toHaveCount(6);
   const boxes = await posters.evaluateAll(elements => elements.map(element => {
     const box = element.getBoundingClientRect();
@@ -504,7 +558,7 @@ test("desktop condensed search results match the READY 1440px composition", asyn
   await page.setViewportSize({ width: 1440, height: 2281 });
   await page.goto("/en/search?q=dune");
 
-  const posters = page.locator("#films article > a");
+  const posters = page.locator("#films article [class*=posterLink]");
   const reviews = page.locator("#reviews article:visible");
   await expect(posters).toHaveCount(6);
   await expect(reviews).toHaveCount(3);
@@ -822,7 +876,7 @@ test("long localized search results stay within every responsive viewport and de
         await expect(main.locator('#journal a[href*="/journal/"]')).toHaveCount(3);
         await expect(main.locator('#lists a[href*="/lists/public/"]')).toHaveCount(1);
         const firstFilm = response(locale, false).films.content[0];
-        await expect(films.first().locator(":scope > a")).toHaveAccessibleName(`${firstFilm.title} ${locale === "uk" ? "Постер" : "Poster"}`);
+        await expect(films.first().locator("[class*=posterLink]")).toHaveAccessibleName(`${firstFilm.title} ${locale === "uk" ? "Постер" : "Poster"}`);
         const fallback = films.first().locator('[class*="posterFallback"] > span');
         await expect(fallback).toBeVisible();
         expect(await fallback.evaluate(element => {

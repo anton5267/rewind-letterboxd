@@ -1684,7 +1684,7 @@ Deno.test("admin user routes preserve paging, fields, validation, active/HQ acti
     async getAdminUser(_auth, id) { calls.push(["get", id]); return id === 8 ? user : null; },
     async getAdminUserOverview(_auth, id) {
       calls.push(["overview", id]);
-      return id === 8 ? { stats: { watched: 3, reviews: 2, ratings: 4, watchlist: 5, favorites: 6, comments: 7, likesReceived: 8, followers: 9, customLists: 1 }, adminHistory: [] } : null;
+      return id === 8 ? { stats: { watched: 3, reviews: 2, ratings: 4, watchlist: 5, favorites: 6, comments: 7, likesReceived: 8, followers: 9, customLists: 1 }, lastActivityAt: null, adminHistory: [] } : null;
     },
     async updateAdminUser(_auth, id, update) { calls.push(["update", id, update]); return id === 8 ? { ...user, ...update } : null; },
     async setAdminUserActive(_auth, id, active) { calls.push(["active", id, active]); return id === 8; },
@@ -1792,15 +1792,33 @@ Deno.test("admin dashboard, audit, and site settings preserve authorization and 
   const settings = await handler(new Request("https://project.supabase.co/api/admin/settings", { headers }));
   const update = await handler(new Request("https://project.supabase.co/api/admin/settings/default_locale", { method: "PUT", headers, body: JSON.stringify({ value: " UK " }) }));
   const invalidValue = await handler(new Request("https://project.supabase.co/api/admin/settings/maintenance_mode", { method: "PUT", headers, body: JSON.stringify({ value: "sometimes" }) }));
+  const invalidSiteName = await handler(new Request("https://project.supabase.co/api/admin/settings/site_name", { method: "PUT", headers, body: JSON.stringify({ value: "x".repeat(81) }) }));
   const invalidKey = await handler(new Request("https://project.supabase.co/api/admin/settings/role", { method: "PUT", headers, body: JSON.stringify({ value: "ADMIN" }) }));
   const unauthenticated = await authHandler({})(new Request("https://project.supabase.co/api/admin/dashboard"));
   if (dashboard.status !== 200 || (await dashboard.json()).hiddenReviews !== 1 || activity.status !== 200
     || activityBody.users[0].email !== "latest@example.invalid" || activityBody.metrics.averageSessionMinutes !== null
     || wrongActivityMethod.status !== 405 || audit.status !== 200 || (await audit.json()).content[0].metadata !== "default_locale"
     || settings.status !== 200 || (await settings.json())[0].value !== "en" || update.status !== 200 || (await update.json()).value !== "UK"
-    || invalidValue.status !== 400 || invalidKey.status !== 400 || unauthenticated.status !== 401
+    || invalidValue.status !== 400 || invalidSiteName.status !== 400 || invalidKey.status !== 400 || unauthenticated.status !== 401
     || JSON.stringify(calls) !== JSON.stringify([["dashboard"], ["activity"], ["audit", 0, 100], ["settings"], ["update", "default_locale", "UK"]])) {
-    throw new Error(`Admin dashboard/settings contract changed: ${JSON.stringify({ calls, statuses: [dashboard.status, activity.status, wrongActivityMethod.status, audit.status, settings.status, update.status, invalidValue.status, invalidKey.status, unauthenticated.status] })}`);
+    throw new Error(`Admin dashboard/settings contract changed: ${JSON.stringify({ calls, statuses: [dashboard.status, activity.status, wrongActivityMethod.status, audit.status, settings.status, update.status, invalidValue.status, invalidSiteName.status, invalidKey.status, unauthenticated.status] })}`);
+  }
+});
+
+Deno.test("public site config exposes only the four safe settings without authentication", async () => {
+  const handler = handlerWith({
+    getPublicSiteConfig: async () => ({ defaultLocale: "en", journalEnabled: false, maintenanceMode: true, siteName: "Festival Rewind", secretSetting: "must stay private" }),
+  } as Partial<RewindApiRepository>);
+  const response = await handler(new Request("https://project.supabase.co/api/site/config", {
+    headers: { Origin: pagesOrigin },
+  }));
+  const body = await response.json();
+  const wrongMethod = await handler(new Request("https://project.supabase.co/api/site/config", { method: "POST" }));
+  if (response.status !== 200 || JSON.stringify(body) !== JSON.stringify({ defaultLocale: "en", journalEnabled: false, maintenanceMode: true, siteName: "Festival Rewind" })
+    || response.headers.get("Cache-Control") !== "no-store"
+    || response.headers.get("Access-Control-Allow-Origin") !== pagesOrigin
+    || wrongMethod.status !== 405) {
+    throw new Error(`Public site config contract failed: ${JSON.stringify({ status: response.status, body, cache: response.headers.get("Cache-Control"), wrongMethod: wrongMethod.status })}`);
   }
 });
 

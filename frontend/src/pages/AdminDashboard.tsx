@@ -25,6 +25,7 @@ import RetryButton from "../components/RetryButton";
 import RetryNotice from "../components/RetryNotice";
 import ResilientImage from "../components/ResilientImage";
 import { useAuth } from "../context/AuthContext";
+import { useSiteConfig } from "../context/SiteConfigContext";
 import { localizeUserRole, useLocale } from "../i18n";
 import styles from "./AdminDashboard.module.css";
 
@@ -40,6 +41,7 @@ function revealNavigationLink(nav: HTMLElement, link: HTMLElement) {
 
 export default function AdminDashboard() {
   const { isAuth, ready, user } = useAuth();
+  const { refresh: refreshSiteConfig } = useSiteConfig();
   const { lang, path, t } = useLocale();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedView = searchParams.get("view") ?? "dashboard";
@@ -239,6 +241,7 @@ export default function AdminDashboard() {
       const { data } = await updateAdminSetting(setting.key, setting.value);
       if (!isCurrent()) return;
       setSettings(current => current.map(item => item.key === data.key ? data : item));
+      if (data.key === "journal_enabled" || data.key === "maintenance_mode" || data.key === "site_name") refreshSiteConfig();
       settingsFocus.current = { scope, origin, target: "save", key: setting.key };
     } catch {
       if (!isCurrent()) return;
@@ -291,7 +294,7 @@ export default function AdminDashboard() {
                   <input type="checkbox" checked={setting.value.toLowerCase() === "true"} disabled={saveBusyKey !== null} onChange={event => setSettings(current => current.map(item => item.key === setting.key ? { ...item, value: String(event.target.checked) } : item))} />
                   <span>{settingLabel(setting.key)}</span>
                 </label>
-                  : <label className={styles.settingField}>{settingLabel(setting.key)}<input className={styles.settingInput} value={setting.value} disabled={saveBusyKey !== null} onChange={event => setSettings(current => current.map(item => item.key === setting.key ? { ...item, value: event.target.value } : item))} /></label>}
+                  : <label className={styles.settingField}>{settingLabel(setting.key)}<input className={styles.settingInput} maxLength={setting.key === "site_name" ? 80 : undefined} value={setting.value} disabled={saveBusyKey !== null} onChange={event => setSettings(current => current.map(item => item.key === setting.key ? { ...item, value: event.target.value } : item))} /></label>}
               <button ref={button => { if (button) settingButtons.current.set(setting.key, button); else settingButtons.current.delete(setting.key); }} type="button" disabled={saveBusyKey !== null} aria-busy={saveBusyKey === setting.key} onClick={event => { void saveSetting(setting, event.currentTarget); }}>{saveBusyKey === setting.key ? t("loading") : t("saveSetting")}</button>
             </li>)}</ul>}
       {saveError && <p className={`${styles.error} ${styles.settingsSaveError}`} role="alert" ref={settingsSaveAlert} tabIndex={-1}>{t("adminSaveError")} {failedSettingKey && <RetryButton label={t("retry")} disabled={saveBusyKey !== null} busy={saveBusyKey !== null} onClick={retrySettingSave} />}</p>}

@@ -347,7 +347,10 @@ export default function Notifications() {
           {data.content.map(item => <li className={`${styles.item} ${item.readAt ? "" : styles.itemUnread}`} key={item.id}>
             <div className={`${styles.itemBody} ${item.type === "ANNOUNCEMENT" ? styles.announcementBody : ""} ${lang === "en" ? item.readAt ? styles.itemBodyEnRead : styles.itemBodyEnUnread : ""}`} data-notification-item-body>
               {item.type === "ANNOUNCEMENT" && item.announcement ? <>
-                <strong className={styles.actorName}>{item.announcement.kind === "FEATURES" ? (lang === "en" ? "REWIND · New features" : "REWIND · Нові функції") : (lang === "en" ? "REWIND · Updates" : "REWIND · Оновлення")}</strong>
+                <strong className={styles.actorName}>{item.announcement.kind === "FEATURES" ? (lang === "en" ? "REWIND · New features" : "REWIND · Нові функції")
+                  : item.announcement.kind === "COMPLAINT" ? t("notificationComplaintNotice")
+                  : item.announcement.kind === "BLOCKING" ? t("notificationBlockingNotice")
+                  : (lang === "en" ? "REWIND · Updates" : "REWIND · Оновлення")}</strong>
                 <span className={styles.itemAction} data-notification-action>{label(item, t, lang)}</span>
                 <p>{lang === "en" ? item.announcement.bodyEn : item.announcement.bodyUk}</p>
               </> : <>

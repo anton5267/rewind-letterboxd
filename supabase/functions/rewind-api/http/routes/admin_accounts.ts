@@ -1,10 +1,10 @@
 import type { HttpRouteContext } from "../context.ts";
 import { parseAdminPage, parseRouteId } from "../parsers/query.ts";
-import { parseAdminUserUpdate } from "../parsers/admin.ts";
+import { parseAdminUserNotice, parseAdminUserUpdate } from "../parsers/admin.ts";
 import { confirmedAuthUser, json, repositoryFailure } from "../response.ts";
 
 const ADMIN_USERS_PATH = "/api/admin/users";
-const ADMIN_USER_PATTERN = /^\/api\/admin\/users\/(\d+)(?:\/(overview|activate|deactivate|hq))?$/;
+const ADMIN_USER_PATTERN = /^\/api\/admin\/users\/(\d+)(?:\/(overview|activate|deactivate|hq|notice))?$/;
 const ADMIN_DASHBOARD_PATH = "/api/admin/dashboard";
 const ADMIN_ACTIVITY_PATH = "/api/admin/activity";
 const ADMIN_AUDIT_LOGS_PATH = "/api/admin/audit-logs";
@@ -54,6 +54,7 @@ export async function handleAdminAccountRoutes(context: HttpRouteContext): Promi
       const allowedKeys = new Set(["site_name", "default_locale", "maintenance_mode", "journal_enabled"]);
       const normalized = value.trim();
       if (!allowedKeys.has(key)
+        || (key === "site_name" && normalized.length > 80)
         || ((key === "maintenance_mode" || key === "journal_enabled") && !/^(true|false)$/i.test(normalized))
         || (key === "default_locale" && !/^(uk|en)$/i.test(normalized))) return json({ message: "Invalid setting" }, 400, corsHeaders);
       if (!repository.updateAdminSetting) return json({ message: "Not found" }, 404, corsHeaders);
@@ -70,7 +71,8 @@ export async function handleAdminAccountRoutes(context: HttpRouteContext): Promi
     const idText = adminUserMatch?.[1] ?? null;
     const action = adminUserMatch?.[2] ?? null;
     const allowed = idText === null ? ["GET"] : action === "activate" || action === "deactivate" ? ["POST"]
-      : action === "hq" ? ["PUT"] : action === "overview" ? ["GET"] : ["GET", "PATCH"];
+      : action === "hq" ? ["PUT"] : action === "overview" ? ["GET"] : action === "notice" ? ["POST"] : ["GET", "PATCH"];
+    if (idText !== null && action === null) allowed.push("DELETE");
     if (!allowed.includes(request.method)) {
       corsHeaders.set("Allow", `${allowed.join(", ")}, OPTIONS`);
       return json({ message: "Method not allowed" }, 405, corsHeaders);
@@ -107,6 +109,20 @@ export async function handleAdminAccountRoutes(context: HttpRouteContext): Promi
         if (!repository.setAdminUserHq) return json({ message: "Not found" }, 404, corsHeaders);
         const result = await repository.setAdminUserHq(authUser, id, (body as { hq: boolean }).hq);
         return result ? json(result, 200, corsHeaders) : json({ message: "User not found" }, 404, corsHeaders);
+      }
+      if (action === "notice") {
+        let body: unknown;
+        try { body = await request.json(); } catch { return json({ message: "Invalid request body" }, 400, corsHeaders); }
+        const parsed = parseAdminUserNotice(body);
+        if (!parsed) return json({ message: "Invalid user notice" }, 400, corsHeaders);
+        if (!repository.createAdminUserNotice) return json({ message: "Not found" }, 404, corsHeaders);
+        return json(await repository.createAdminUserNotice(authUser, id, parsed), 200, corsHeaders);
+      }
+      if (request.method === "DELETE") {
+        if (!repository.deleteAdminUser) return json({ message: "Not found" }, 404, corsHeaders);
+        return await repository.deleteAdminUser(authUser, id)
+          ? new Response(null, { status: 204, headers: corsHeaders })
+          : json({ message: "User not found" }, 404, corsHeaders);
       }
       if (request.method === "PATCH") {
         let body: unknown;

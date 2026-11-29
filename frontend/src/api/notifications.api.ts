@@ -18,7 +18,7 @@ export interface NotificationItem {
   actor: NotificationActor | null;
   relatedUserId: number | null;
   reviewId: number | null;
-  announcement: { kind: "FEATURES" | "UPDATES"; titleUk: string; bodyUk: string; titleEn: string; bodyEn: string } | null;
+  announcement: { kind: "FEATURES" | "UPDATES" | "COMPLAINT" | "BLOCKING"; titleUk: string; bodyUk: string; titleEn: string; bodyEn: string } | null;
 }
 
 export type NotificationPage = Page<NotificationItem>;

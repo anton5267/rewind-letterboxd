@@ -42,6 +42,11 @@ export interface AdminAnnouncementRequest {
   titleUk: string; bodyUk: string; titleEn: string; bodyEn: string;
 }
 export interface AdminAnnouncementResult { campaignId: number; deliveredCount: number }
+export interface AdminUserNoticeRequest {
+  reason: "COMPLAINT" | "BLOCKING"; idempotencyKey: string;
+  titleUk: string; bodyUk: string; titleEn: string; bodyEn: string;
+}
+export interface AdminUserNoticeResult { notificationId: number; recipientId: number; createdAt: string }
 
 export interface AdminConversationResponse {
   id: number; userOneId: number; userTwoId: number; messageCount: number;
@@ -64,6 +69,7 @@ export interface AdminUserUpdateRequest {
 
 export interface AdminUserOverviewResponse {
   stats: { watched: number; reviews: number; ratings: number; watchlist: number; favorites: number; comments: number; likesReceived: number; followers: number; customLists: number };
+  lastActivityAt: string | null;
   adminHistory: { id: number; adminId: number; action: string; targetType: string; targetId: number | null; metadata: string | null; createdAt: string }[];
 }
 

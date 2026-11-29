@@ -122,8 +122,8 @@ for (const tab of ["connections", "avatar", "authentication", "profile"] as cons
       expect(geometry.pageHeight).toBe(2073);
       expect(geometry.footer.y).toBeCloseTo(1808, 0);
       const connections = browserPage.getByRole("region", { name: "Social links" });
-      await expect(connections.locator('[data-social-connection-card="x"]')).toContainText("Connected");
-      await expect(connections.locator('[data-social-connection-card="instagram"]')).toContainText("Connect");
+      await expect(connections.locator('[data-social-connection-card="x"]')).toContainText("Edit link");
+      await expect(connections.locator('[data-social-connection-card="instagram"]')).toContainText("Add link");
       await expect(connections.locator("input[type=url]:visible")).toHaveCount(0);
     }
     if (tab === "profile") {
@@ -158,7 +158,7 @@ for (const tab of ["connections", "avatar", "authentication", "profile"] as cons
       await expect(connections.getByLabel("TikTok")).toBeVisible();
       await expect(connections.getByLabel("Letterboxd")).toBeVisible();
       await expect(connections.getByRole("button", { name: "Save", exact: true })).toBeVisible();
-      await connections.getByRole("button", { name: "Connect Instagram" }).click();
+      await connections.getByRole("button", { name: "Add link Instagram" }).click();
       await expect(connections.getByLabel("Instagram URL")).toBeVisible();
     }
   });

@@ -12,6 +12,7 @@ export interface AdminActivityOverview {
 export interface AdminUser { id: number; username: string; displayName: string | null; email: string; role: string; avatarUrl: string | null; isActive: boolean; isHq: boolean; createdAt: string | null; followerCount?: number }
 export interface AdminUserOverview {
   stats: { watched: number; reviews: number; ratings: number; watchlist: number; favorites: number; comments: number; likesReceived: number; followers: number; customLists: number };
+  lastActivityAt: string | null;
   adminHistory: AuditLog[];
 }
 export interface AuditLog { id: number; adminId: number; action: string; targetType: string; targetId: number | null; metadata: string | null; createdAt: string }
@@ -63,6 +64,7 @@ export interface AdminNotification { id: number; recipientId: number; actorId: n
 export interface AdminNotificationWrite { recipientId: number; type: "FOLLOW" | "REVIEW_LIKED"; actorId?: number | null; relatedUserId?: number | null; reviewId?: number | null }
 export interface AdminNotificationFilters { type?: AdminNotification["type"]; read?: boolean; recipientId?: number }
 export interface AdminAnnouncementWrite { kind: "FEATURES" | "UPDATES"; idempotencyKey: string; titleUk: string; bodyUk: string; titleEn: string; bodyEn: string }
+export interface AdminUserNoticeWrite { reason: "COMPLAINT" | "BLOCKING"; idempotencyKey: string; titleUk: string; bodyUk: string; titleEn: string; bodyEn: string }
 export interface AdminModerationQueueItem { type: "REVIEW" | "COMMENT"; id: number; parentId: number | null; movieId: number | null; subject: string; userId: number; username: string; content: string; createdAt: string }
 export interface AdminModerationFilters { type?: AdminModerationQueueItem["type"]; query?: string }
 export interface AdminSetting { key: string; value: string; updatedBy: number | null; updatedAt: string }
@@ -71,6 +73,7 @@ export const getAdminActivityOverview = () => api.get<AdminActivityOverview>("/a
 export const getAdminUsers = (q = "", page = 0, size = 50) => api.get<Page<AdminUser>>("/admin/users", { params: { size, page, ...(q.trim() ? { q: q.trim() } : {}) } });
 export const getAdminUser = (id: number) => api.get<AdminUser>(`/admin/users/${id}`);
 export const getAdminUserOverview = (id: number) => api.get<AdminUserOverview>(`/admin/users/${id}/overview`);
+export const deleteAdminUser = (id: number) => api.delete<void>(`/admin/users/${id}`);
 export const updateAdminUser = (id: number, update: Partial<Pick<AdminUser, "username" | "displayName" | "avatarUrl" | "role">>) => api.patch<AdminUser>(`/admin/users/${id}`, update);
 export const setAdminHq = (id: number, hq: boolean) => api.put<AdminUser>(`/admin/users/${id}/hq`, { hq });
 export const setAdminUserActive = (id: number, active: boolean) => api.post<void>(`/admin/users/${id}/${active ? "activate" : "deactivate"}`);
@@ -122,6 +125,7 @@ export const getAdminConversations = (page = 0) => api.get<Page<AdminConversatio
 export const getAdminNotifications = (filters: AdminNotificationFilters = {}, page = 0) => api.get<Page<AdminNotification>>("/admin/notifications", { params: { size: 50, page, ...filters } });
 export const getAdminAnnouncementAudienceCount = () => api.get<{ count: number }>("/admin/announcements/audience-count");
 export const sendAdminAnnouncement = (announcement: AdminAnnouncementWrite) => api.post<{ campaignId: number; deliveredCount: number }>("/admin/announcements", announcement);
+export const sendAdminUserNotice = (recipientId: number, notice: AdminUserNoticeWrite) => api.post<{ notificationId: number; recipientId: number; createdAt: string }>(`/admin/users/${recipientId}/notice`, notice);
 export const createAdminNotification = (notification: AdminNotificationWrite) => api.post<AdminNotification>("/admin/notifications", notification);
 export const deleteAdminConversation = (id: number) => api.delete<void>(`/admin/conversations/${id}`);
 export const deleteAdminNotification = (id: number) => api.delete<void>(`/admin/notifications/${id}`);

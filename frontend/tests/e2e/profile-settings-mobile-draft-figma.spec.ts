@@ -16,7 +16,7 @@ const favorites = {
   number: 0, size: 24, totalPages: 1, totalElements: 4,
 };
 
-for (const locale of ["uk", "en"] as const) test(`${locale} mobile Profile settings matches the manual-social-links Figma frame`, async ({ context, page }) => {
+for (const locale of ["uk", "en"] as const) test(`${locale} manual social URLs remain editable from Connections`, async ({ context, page }) => {
   await installHostedAuthFixture(context);
   await context.route("https://images.example.invalid/**", route => route.fulfill({
     contentType: "image/png",
@@ -34,31 +34,18 @@ for (const locale of ["uk", "en"] as const) test(`${locale} mobile Profile setti
     return route.fulfill({ json: { content: [], number: 0, size: 24, totalPages: 0, totalElements: 0 } });
   });
 
-  await page.setViewportSize({ width: 393, height: 1950 });
+  await page.setViewportSize({ width: 393, height: 852 });
   await signInHostedFixture(page, locale);
-  await page.goto(`/${locale}/profile?settings=profile`);
+  await page.goto(`/${locale}/profile?settings=connections`);
   await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
   const form = page.locator('form[aria-labelledby="social-links-settings"]');
   await expect(form).toBeVisible();
-  const y = async (selector: string) => (await page.locator(selector).boundingBox())?.y ?? NaN;
-  expect(await y("#profile-identity-form-title")).toBeCloseTo(147, 0);
-  expect(await y("#settings-favorites-title")).toBeCloseTo(653, 0);
-  expect(await y("[data-profile-favorite-posters]")).toBeCloseTo(712, 0);
-  expect(await y("[data-profile-favorite-instructions]")).toBeCloseTo(838, 0);
-  expect(await y("#settings-avatar-title")).toBeCloseTo(895, 0);
-  expect(await y("[data-profile-media-panel=avatar] [data-profile-media-preview]")).toBeCloseTo(954, 0);
-  expect(await y("[data-profile-media-panel=avatar] [data-profile-media-actions]")).toBeCloseTo(1133, 0);
-  expect(await y("#settings-banner-title")).toBeCloseTo(1207, 0);
-  expect(await y("[data-profile-media-panel=banner] [data-profile-media-preview]")).toBeCloseTo(1266, 0);
-  expect(await y("[data-profile-media-panel=banner] [data-profile-media-actions]")).toBeCloseTo(1444, 0);
-  await expect(form.locator("label:visible")).toHaveText(["Instagram", "TikTok", "Letterboxd"]);
-  const heading = page.locator("#social-links-settings");
-  const fields = ["instagram", "tiktok", "letterboxd"].map(platform => page.locator(`#social-link-${platform}`));
-  const save = form.locator("button[type=submit]");
-
-  expect((await heading.boundingBox())?.y).toBeCloseTo(1520, 0);
-  for (const [index, y] of [1592, 1684, 1776].entries()) expect((await fields[index].boundingBox())?.y).toBeCloseTo(y, 0);
-  expect((await save.boundingBox())?.y).toBeCloseTo(1820, 0);
-
-  await page.screenshot({ path: `../artifacts/visual-audit-20261125/profile-settings/manual-social-links-${locale}-mobile-393x1950.png`, fullPage: true });
+  const otherLinks = form.locator("details[data-other-social-links]");
+  await otherLinks.locator("summary").click();
+  for (const platform of ["website", "tiktok", "letterboxd"]) {
+    await expect(form.locator(`#social-link-${platform}`)).toBeVisible();
+  }
+  await form.getByRole("button", { name: locale === "uk" ? /Instagram/ : /Instagram/ }).click();
+  await expect(form.getByLabel(/Instagram URL/i)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
 });

@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { searchGlobal, type GlobalSearchResponse } from "../api/search.api";
+import { setMovieFlag } from "../api/movies.api";
 import ResilientImage from "../components/ResilientImage";
 import RetryNotice from "../components/RetryNotice";
 import { editorialText, formatMovieCount, formatMovieYear, formatReviewDate, localizeJournalCategory, useLocale } from "../i18n";
 import { useRovingTabs } from "../hooks/useRovingTabs";
 import { getUserHandle, getUserInitial, getUserName } from "../utils/userIdentity";
+import { useSiteConfig } from "../context/SiteConfigContext";
+import { useAuth } from "../context/AuthContext";
 import styles from "./GlobalSearch.module.css";
 
 type SearchTab = "all" | "films" | "users" | "lists" | "tags" | "people" | "reviews" | "journal";
@@ -26,17 +29,25 @@ function Poster({ src, alt, fallback }: { src: string | null; alt: string; fallb
 
 export default function GlobalSearch() {
   const { lang, path, t } = useLocale();
+  const { config, loaded: siteConfigLoaded } = useSiteConfig();
+  const { isAuth, ready: authReady } = useAuth();
+  const journalEnabled = !siteConfigLoaded || config?.journalEnabled !== false;
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q")?.trim() ?? "";
   const rawTab = searchParams.get("tab");
   const tab: SearchTab = rawTab === "films" || rawTab === "users" || rawTab === "lists" || rawTab === "tags"
-    || rawTab === "people" || rawTab === "reviews" || rawTab === "journal" ? rawTab : "all";
+    || rawTab === "people" || rawTab === "reviews" || (rawTab === "journal" && journalEnabled) ? rawTab : "all";
+  const visibleSearchTabs: SearchTab[] = journalEnabled ? [...searchTabs] : searchTabs.filter(item => item !== "journal");
   const [input, setInput] = useState(query);
   const [results, setResults] = useState<GlobalSearchResponse | null>(null);
   const [loading, setLoading] = useState(Boolean(query));
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [watchlistBusyIds, setWatchlistBusyIds] = useState<Set<number>>(() => new Set());
+  const [watchlistAddedIds, setWatchlistAddedIds] = useState<Set<number>>(() => new Set());
+  const [watchlistErrorIds, setWatchlistErrorIds] = useState<Set<number>>(() => new Set());
   const [compactPhone, setCompactPhone] = useState(() => typeof window !== "undefined"
     && typeof window.matchMedia === "function"
     && window.matchMedia("(max-width: 767px)").matches);
@@ -46,6 +57,24 @@ export default function GlobalSearch() {
   const resultsPanelRef = useRef<HTMLDivElement>(null);
   const retryFocus = useRef<{ query: string; lang: string; origin: Element | null } | null>(null);
   const expandedResults = expandedQuery === query;
+
+  const addToWatchlist = async (movieId: number) => {
+    if (!authReady) return;
+    if (!isAuth) {
+      navigate(path("/login"), { state: { returnTo: `${location.pathname}${location.search}${location.hash}` } });
+      return;
+    }
+    setWatchlistBusyIds(current => new Set(current).add(movieId));
+    setWatchlistErrorIds(current => { const next = new Set(current); next.delete(movieId); return next; });
+    try {
+      await setMovieFlag(movieId, "watchlist");
+      setWatchlistAddedIds(current => new Set(current).add(movieId));
+    } catch {
+      setWatchlistErrorIds(current => new Set(current).add(movieId));
+    } finally {
+      setWatchlistBusyIds(current => { const next = new Set(current); next.delete(movieId); return next; });
+    }
+  };
 
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
@@ -126,11 +155,11 @@ export default function GlobalSearch() {
     tags: Boolean(results?.tags.length),
     people: Boolean(results?.people.length),
     reviews: Boolean(results?.reviews.content.length),
-    journal: Boolean(results?.journal.content.length),
+    journal: journalEnabled && Boolean(results?.journal.content.length),
   };
   const hasResults = results && (results.films.content.length > 0 || results.users.content.length > 0
     || results.lists.content.length > 0 || results.tags.length > 0 || results.people.length > 0
-    || results.reviews.content.length > 0 || results.journal.content.length > 0);
+    || results.reviews.content.length > 0 || (journalEnabled && results.journal.content.length > 0));
   const hasVisibleResults = tab === "all" ? Boolean(hasResults) : resultAvailability[tab];
 
   const selectTab = (nextTab: SearchTab) => {
@@ -155,7 +184,7 @@ export default function GlobalSearch() {
     select.scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
 
-  const { setTabRef, handleKeyDown } = useRovingTabs(searchTabs, selectTab);
+  const { setTabRef, handleKeyDown } = useRovingTabs(visibleSearchTabs, selectTab);
 
   const tabLabel = (item: SearchTab) => item === "all" ? t("allSearchResults") : item === "films" ? t("films") : item === "users" ? t("users") : item === "lists" ? t("searchLists") : item === "tags" ? t("searchTags") : item === "people" ? t("searchPeople") : item === "reviews" ? t("searchReviews") : t("journal");
   const resultCounts: Record<Exclude<SearchTab, "all">, number> | null = !loading && !error && results ? {
@@ -175,13 +204,13 @@ export default function GlobalSearch() {
     || results.lists.totalElements > 0
     || results.tags.length > 0
     || results.people.length > 0
-    || results.journal.totalElements > 0
+    || (journalEnabled && results.journal.totalElements > 0)
   ));
   const hasVisibleAllPreview = Boolean(results && (results.films.content.length > 0 || results.reviews.content.length > 0));
   const collapsedAllPreview = tab === "all" && !expandedResults && hasVisibleAllPreview;
   const categorySelect = <select ref={categorySelectRef} className={styles.categorySelect} aria-label={t("showSearchResultsFor")} aria-controls="global-search-results" value={tab} onChange={event => selectCategory(event.target.value)}>
     <option value="tmdb">{t("tmdbSearchTitle")}</option>
-    {searchTabs.map(item => <option value={item} key={item}>{tabLabel(item)}{item !== "all" && resultCounts ? ` (${resultCounts[item]})` : ""}</option>)}
+    {visibleSearchTabs.map(item => <option value={item} key={item}>{tabLabel(item)}{item !== "all" && resultCounts ? ` (${resultCounts[item]})` : ""}</option>)}
   </select>;
 
   return <main className={`${styles.page} ${tab === "films" ? styles.filmsOnly : ""} ${tab === "reviews" ? styles.reviewsOnly : ""} ${tab === "lists" ? styles.listsOnly : ""}`} data-global-search-empty={isEmptyState ? "true" : undefined} aria-labelledby="global-search-title" aria-busy={loading}>
@@ -215,7 +244,7 @@ export default function GlobalSearch() {
       </div>}
 
       {query && <nav className={styles.resultNav} role="tablist" aria-orientation="horizontal" aria-label={t("globalSearchResults")}>
-        {searchTabs.map(item => <button
+        {visibleSearchTabs.map(item => <button
           className={tab === item ? styles.activeTab : ""}
           type="button"
           role="tab"
@@ -274,9 +303,19 @@ export default function GlobalSearch() {
           }}>{results.films.content.map(movie => {
             const movieTitle = editorialText(movie.title, t("untitledFilm"));
             return <article className={`${styles.filmCard} rewindMotionSurface`} key={movie.id}>
-              <Link to={path(`/films/${movie.id}`)} className={styles.posterLink} aria-label={`${movieTitle} ${t("poster")}`} aria-describedby={`global-search-film-meta-${movie.id}`} title={movieTitle}>
-                <Poster src={movie.photoUrl} alt={movieTitle} fallback={movieTitle} />
-              </Link>
+              <div className={styles.posterFrame}>
+                <Link to={path(`/films/${movie.id}`)} className={styles.posterLink} aria-label={`${movieTitle} ${t("poster")}`} aria-describedby={`global-search-film-meta-${movie.id}`} title={movieTitle}>
+                  <Poster src={movie.photoUrl} alt={movieTitle} fallback={movieTitle} />
+                </Link>
+                <button className={`${styles.quickWatchlist} ${watchlistAddedIds.has(movie.id) ? styles.quickWatchlistAdded : ""}`} type="button"
+                  aria-label={t(watchlistAddedIds.has(movie.id) ? "filmAddedToWatchlist" : "addFilmToWatchlist").replace("{title}", movieTitle)}
+                  aria-busy={watchlistBusyIds.has(movie.id)} disabled={!authReady || watchlistBusyIds.has(movie.id) || watchlistAddedIds.has(movie.id)}
+                  onClick={() => void addToWatchlist(movie.id)}>
+                  <i className={`fa-solid ${watchlistAddedIds.has(movie.id) ? "fa-check" : "fa-plus"}`} aria-hidden="true" />
+                </button>
+                {watchlistErrorIds.has(movie.id) && <span className={styles.quickWatchlistStatus} role="alert">{t("watchlistQuickAddError")}</span>}
+                {watchlistAddedIds.has(movie.id) && <span className={styles.visuallyHidden} role="status">{t("filmAddedToWatchlist").replace("{title}", movieTitle)}</span>}
+              </div>
               <h3><Link to={path(`/films/${movie.id}`)}>{movieTitle}</Link></h3>
               <p id={`global-search-film-meta-${movie.id}`}>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.rating != null ? ` · ★ ${movie.rating}` : ""}</p>
             </article>;
@@ -356,7 +395,7 @@ export default function GlobalSearch() {
           })}</div>
         </section>}
 
-        {(tab === "all" || tab === "journal") && results.journal.content.length > 0 && <section id="journal" className={`${styles.section} ${tab === "all" ? styles.expandedOnly : ""}`} aria-labelledby="global-search-journal-heading" tabIndex={-1}>
+        {journalEnabled && (tab === "all" || tab === "journal") && results.journal.content.length > 0 && <section id="journal" className={`${styles.section} ${tab === "all" ? styles.expandedOnly : ""}`} aria-labelledby="global-search-journal-heading" tabIndex={-1}>
           <div className={styles.sectionHeading}><div><p className={styles.sectionKicker}>07 / {t("journal")}</p><h2 id="global-search-journal-heading" tabIndex={-1}>{t("searchJournal")}</h2></div><span>{results.journal.totalElements}</span></div>
           <div className={styles.articleGrid}>{results.journal.content.map(article => {
             const articleTitle = editorialText(article.title, t("untitledArticle"));

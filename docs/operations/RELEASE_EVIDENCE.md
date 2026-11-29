@@ -2,6 +2,27 @@
 
 Reviewed 29 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## Admin User Profile actions and disposable PostgreSQL replay — 29 November 2026
+
+- A fresh local run of `admin-user-profile-figma.spec.ts` first rendered the guest page because the worktree uses hosted Supabase Auth and this older fixture supplied only the legacy `/api/users/me` mock. Added the existing hosted-auth fixture and a seeded test session; the profile geometry test and a new notice/delete interaction test then passed **2/2** against local Vite. The interaction fixture verifies the localized recipient-only complaint notice payload, explicit send confirmation, success receipt/focus return, and a separately confirmed DELETE for the selected user. No live account was touched.
+- `npm run verify:build` passed TypeScript and Vite production build. Deno `check index.ts` passed, and the full Edge suite passed **209/209**, including new route coverage for confirmed Auth, admin authorization propagation, malformed notices, allowed methods, and response shapes.
+- Replayed all **68** migrations from a clean disposable Supabase PostgreSQL 17 stack using the same CLI version pinned in CI. The first replay correctly exposed a duplicate permissive SELECT policy on `rewind.user_activities`; the admin migration now extends the consolidated Edge policy instead of creating a second one. A clean replay then passed the repository RLS/init-plan, policy-consolidation, announcement-schema, and new admin-action schema verifiers.
+- Added a disposable SQL behavior check to CI for self-delete refusal, non-admin refusal, successful target deletion, audit logging, and queued Supabase Auth cleanup. The check cleans up its fixtures before returning; it passed against the local replay. The CI workflow now runs both admin-action schema and behavior checks after migration replay.
+- This acceptance is local and disposable only. Admin migrations remain unapplied to production; no production user, database, Auth configuration, email, or deployment was changed. Hosted signed-in admin actions and real email delivery remain open release gates.
+
+## Popular Reviews desktop and mobile fixture acceptance — 29 November 2026
+
+- Re-ran `frontend/tests/e2e/popular-reviews-figma.spec.ts` against the current local Vite worktree: **2/2 passed**. The tests use isolated API/artwork fixtures, not production accounts or data.
+- At desktop 1440px, the reviewer rail begins at `(120, 280)` and is `1200×180`; the Popular Reviews section begins at `(120, 634)`, its four-column review cards are `1200×315`, the first poster is `175×262`, pagination begins at y=2200, and the footer at y=2396. The full page is 2661px tall, matching live READY Figma `1480:4880` geometry.
+- At mobile 393px, the 14-avatar rail is `361×88` at y=120 with 40px avatars; review cards are `361×168` at y=327 and y=903; pagination is y=1106 and fixed bottom navigation y=1173. UK/EN copy, sort switching, poster/avatar loading, no horizontal overflow at 320px, keyboard focus and the More destination were covered.
+- This accepts local fixture-backed layout and interaction only. Review identities/counts/content remain API-driven, and hidden mobile READY node `1480:9087` is not treated as an active visual source. No production writes, imports, email sends, deployments, or Supabase changes occurred.
+
+## PR #78 Cloudflare preview public accessibility recheck — 29 November 2026
+
+- Re-ran `frontend/tests/e2e/accessibility.spec.ts` against `https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/`, the current PR #78 branch preview at head `fee1222cbbedce292d4b6407b0a79f2470a0ae05`: **5/5 passed**.
+- Verified named controls and mobile layout, all five configured response security headers, keyboard-reachable controls, complete landmarks and image alternatives, and axe WCAG 2 A/AA across public routes.
+- The public browser scenarios are guest/read-only checks; they do not establish hosted sign-up, confirmation/recovery email delivery, or private two-account persistence/isolation. PR #78 remains open and unmerged. No production deployment or Supabase/database changes were made during this run.
+
 ## Writer filmography — read-only production acceptance — 29 November 2026
 
 - Public GET `https://cuirmicbzspomijgkkwo.supabase.co/functions/v1/rewind-api/api/writers/1293082?sort=newest&language=en` returned HTTP 200 with `type=WRITER`, person ID `1293082`, and two writing-film entries. No Edge deployment, database setting, or production record changed.
@@ -1185,3 +1206,120 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - Deployed Edge Function v77 by adding that exact origin to the deployed v76 source; `verify_jwt=false` remained unchanged. OPTIONS preflight returned **204** and the requested exact `Access-Control-Allow-Origin` value.
 - Browser verification on the PR preview then loaded 17 genres and six popular films, showed one watched film, and showed valid empty states for reviews and crew picks. This was read-only; no database, user, or film records were changed.
 - PR #78 additionally replaces the developer-oriented API-running error with a connection/retry message in Ukrainian and English. Its updated Cloudflare build and current full design acceptance remain pending.
+
+## Privacy copy reflects hosted Supabase Auth — 29 November 2026
+
+- Found outdated UK/EN privacy and safety copy claiming authenticated sessions use HttpOnly cookies. The current browser client enables persisted Supabase Auth sessions, which use browser storage by default; password security documentation describes salted bcrypt password hashes. The copy now states local browser storage and salted bcrypt hashes, and says email is not shown on public profiles.
+- Updated `frontend/src/i18n.ts` and the privacy/safety sections in `frontend/src/pages/ServicePage.tsx`; the UK/EN Help copy also no longer tells Supabase Auth users to troubleshoot cookies. Read-only browser review of `/uk/privacy/` and `/en/privacy/` confirmed the updated privacy text appears in both languages.
+- `npm run verify:build` passed TypeScript and the Vite production build after the final edits. `git diff --check` passed. No tests were added or run. The correction is local and has not yet been pushed to PR #78 or deployed; no Supabase configuration, account, session, schema, or production data changed.
+- References: [Supabase JavaScript Auth reference](https://supabase.com/docs/reference/javascript/auth) and [Supabase password security](https://supabase.com/docs/guides/auth/password-security). Supabase Free does not include leaked-password protection; the existing plan-limited warning remains documented separately.
+
+## Featured Lists category contract — production recheck — 29 November 2026
+
+- Fresh read-only SQL confirmed `rewind.lists.featured_category` exists. Aggregate counts returned **0** public featured lists and **0** categorized public featured lists; no user-level rows were read.
+- The production endpoint `GET https://cuirmicbzspomijgkkwo.supabase.co/functions/v1/rewind-api/api/lists/public/featured` returned HTTP **200** with an empty page. Category schema and category-aware public/admin contracts are present; source-grouped UI and empty/partial states are covered by `public-lists-featured-figma.spec.ts` and `public-lists-featured-empty-state.spec.ts` in local fixtures.
+- This closes the stale plan claim that the API lacks curation-group metadata. It does not prove live poster/content parity: there are no published lists to compare. No database, account, list, or production setting was changed.
+
+## Admin User Profile actions — local implementation — 29 November 2026
+
+- Added an admin-only last-recorded-activity field and permanent account deletion with confirmation, last-active-admin/self-delete guards, audit entry, and the existing hosted Auth outbox cleanup. The activity timestamp describes content activity and is explicitly not presented as last sign-in.
+- Frontend `npm run verify:build` and Deno typecheck using the Edge Function import map passed. The disposable PostgreSQL 17 Edge integration rehearsal now covers self-delete denial, missing users, profile cascade, Auth deletion outbox, audit persistence, and the targeted-notice route; the full script passed on 29 November. `git diff --check` passed.
+- Both SQL migrations replayed successfully in that disposable PostgreSQL 17 environment. They were not applied to hosted/production Supabase; no user, database setting, or production deployment changed. Local changes remain uncommitted and not pushed.
+- TMDB discovery stays read-only; a signed-in user chooses **Add to my Watchlist** to import the selected title into REWIND and their own list. Importing every search result automatically is not enabled.
+- Figma's email edit affordance is still read-only in this admin view because Supabase Auth email changes use a confirmation workflow. See [design spec](../superpowers/specs/2026-11-29-admin-user-profile-actions.md) and [plan](../superpowers/plans/2026-11-29-admin-user-profile-actions.md).
+
+## Admin User Profile notices — local implementation — 29 November 2026
+
+- Added complaint/block notice composition in the Admin User Profile. Content is authored in UK/EN, reviewed before send, and sent to one active user's REWIND inbox. It uses distinct complaint/block notification types and copy, an audit record, and idempotent retry; it does not send email or push.
+- Existing announcement and notification storage is reused. A local migration extends the campaign-kind check constraint. The existing admin-delete/activity migration remains local too.
+- Frontend `npm run verify:build` and Deno typecheck passed. The disposable PostgreSQL 17 rehearsal verified admin-only access, one active recipient, bilingual payload persistence, retry idempotency, conflict rejection, inactive-recipient denial, and exactly one notification plus audit row. Both migrations replayed there. No production data/configuration changed; changes remain uncommitted/not pushed. Fresh visual and responsive acceptance was completed afterward; see the dated acceptance entries below.
+
+## Admin User Profile — fresh desktop visual acceptance — 29 November 2026
+
+- Rebuilt the local fixture page for READY Figma frame `1237:4369` and inspected the full-page capture at 1440×3059. The duplicate target name is gone; the target avatar and metadata sit in the right column beside the editable fields. The panel is `(120,1219) 1200×829`, history `(120,2133) 516×501`, activity `(804,2133) 516×501`, and footer y=2794, matching the source anchors.
+- Corrected the focused geometry assertion to select the two actual grid columns. `E2E_BASE_URL=http://127.0.0.1:3001 npm run test:e2e -- tests/e2e/admin-user-profile-figma.spec.ts` passed **1/1**; `git diff --check` passed.
+- This is a local desktop fixture comparison. The same fixture also checked 320/393/768/1024px: phone layouts use one column, tablet layouts use two, profile controls remain inside the card, and there is no horizontal overflow. The 393px screenshot was visually inspected. This establishes responsive behavior, not mobile Figma parity, since a corresponding READY phone frame has not been reviewed. Signed-in production admin actions and hosted application of both migrations remain open. No production data/configuration changed and no deployment was made.
+
+## Admin User Profile — integrated local verification — 29 November 2026
+
+- A full frontend `npm run verify:build` passed (TypeScript and Vite production build, 428 modules). The responsive profile E2E passed **1/1**, including desktop Figma anchors and no-overflow/card-boundary assertions at 320, 393, 768, and 1024px.
+- The full Supabase Edge suite initially failed type checking because the existing `handler_test.ts` overview fixture omitted the required `lastActivityAt` field. Updated the fixture to reflect the current API contract; `npx --yes deno@2.9.6 test` then passed **208/208**, and `npx --yes deno@2.9.6 check index.ts` passed. `git diff --check` passed.
+- Local verification only. The application migrations and Edge candidate remain uncommitted/unpublished; no production schema, data, user, or Auth configuration changed.
+
+## Account email editor — UK/EN confirmation flow fixture — 29 November 2026
+
+- A fresh local run exposed a fixture matcher bug: `profile-email-change.spec.ts` intercepted every pathname containing `/api/`, including Vite's source modules under `/src/api/`. This returned JSON for JavaScript modules, leaving the browser on the loading shell before the scenario began.
+- Narrowed the matcher to actual API endpoints (`pathname.startsWith("/api/")`). With Vite's hosted-Auth mode and a dummy local public key, the UK and EN email-confirmation editor scenarios passed **2/2**. They verify retry after rate limiting, confirmation-required behavior, no profile PATCH while changing email, pending and confirmed read-back states, unsaved profile draft retention, Escape/focus return, and 393px containment.
+- Browser/API/Auth requests were locally fixture-intercepted. No real Supabase call, email, user mutation, or production change occurred. Figma READY `1043:2233` remains partly obscured by nested DRAFT `5623:6152`; the source does not establish the full editor appearance.
+
+## Profile settings social connections — READY source reconciliation — 29 November 2026
+
+- Fresh Figma context and screenshot for READY `1043:2125` (393×1950) show the full profile/settings overview ending in a CONNECTIONS section with X (formerly Twitter) and Instagram cards. TikTok/Letterboxd manual URL fields are visible only in the nested DRAFT `5623:6152`; that DRAFT overlaps the parent frame and is not the READY platform-count reference.
+- The local account UI puts X/Instagram connection cards in `/profile?settings=connections` and keeps Website/TikTok/Letterboxd in the collapsed Other links section. Existing `profile-social-links-x.spec.ts` passed **2/2** in UK/EN at 393px, covering connect/save/reload/public-profile display. The full READY frame is a single 393×1950 page while local settings are split across tabs, so this test confirms the connection flow, not complete full-page parity.
+- Corrected the parity matrix and superseded contradictory handoff notes. No UI, Figma, Supabase, or production change was made.
+
+## PR #78 branch-preview accessibility recheck — 29 November 2026
+
+- From PowerShell in `frontend`, ran `$env:E2E_BASE_URL='https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev'; npm exec -- playwright test tests/e2e/accessibility.spec.ts --reporter=line` against PR head `fee1222cbbedce292d4b6407b0a79f2470a0ae05`.
+- Result: **5/5 passed**. Coverage includes public UK/EN screens, mobile named controls/layout, response security headers, keyboard navigation, landmarks and image alternatives, and axe WCAG 2 A/AA.
+- All four exact preview callback routes (`/uk|en/login/` and `/uk|en/reset-password/`) also return HTTP 200 from the Pages preview; this checks SPA route delivery, not real Auth/email completion. Guest/public acceptance only: no authentication, email, or Supabase data writes. GitHub `verify`, isolated migration replay, and Cloudflare Pages deployment also pass for this head; full Figma route acceptance and live signed-in/email scenarios remain open.
+
+## Mobile profile social-link overview — Figma READY 1043:2125 — 29 November 2026
+
+- Added compact X and Instagram link cards to the mobile Profile overview in Ukrainian and English. Existing profile URLs can be edited; empty cards say “Add link” / “Додати посилання”. Copy only promises a visible profile URL and does not claim OAuth or avatar sync.
+- Kept desktop profile unchanged and kept Website, TikTok, Letterboxd and other manual URLs under the separate Connections tab. Saving continues through the existing authenticated `/api/profile/me/social-links` endpoint.
+- Focused mobile Playwright: READY overview and Connections manual editing **4/4 passed** in UK/EN. The overview checks section order and Figma vertical anchors (CONNECTIONS heading y=1518, X/Instagram titles y=1574/1734, buttons y=1660/1820, dividers y=1713/1873), saves and reloads the Instagram URL, hides the non-source mobile settings link list below the final divider, and has no horizontal overflow at widths 320, 393, 768, 1024 and 1440px. Source-size capture: `artifacts/visual-audit-20261129/mobile-settings-connections/profile-mobile-en-393x1950.png`.
+- Refreshed that 393×1950 capture with the checked-in Figma avatar, banner, and four matching favorite-film poster fixtures; a new run against this worktree's own Vite server passed UK/EN overview **2/2**, and the screenshot was visually inspected. No external image service or production content was used.
+- Desktop account-settings Figma suite **4/4 passed**; social-link X flows **2/2 passed**. `npm run verify:build` passed TypeScript and Vite production build (428 modules). One unrelated live API social-link integration scenario timed out while waiting for `/api/auth/register`; that scenario requires the live test API and did not use the local fixture route. No production settings, database rows, accounts, emails, or deployments were changed.
+- The existing accessibility suite was also rerun against local Vite: four public-screen/keyboard/landmark/axe checks passed; its production response-header check cannot pass on the Vite dev server (no `nosniff` header). PR-preview header acceptance remains the prior Cloudflare result, not a claim about local Vite.
+
+## Mobile full-film catalogue — Figma READY 1480:9187 — 29 November 2026
+
+- Reopened the current 393×1215 READY frame and confirmed the 4×6 poster grid, 79×116 poster cards, compact three-filter row, previous/next controls, and fixed bottom navigation.
+- Ran `films-mobile-catalog-runtime.spec.ts` against the Cloudflare PR preview: **2/2 passed**. The live grid begins at `(16,228.25)`, first poster is `79×116`, pagination is at `y=1053.25`, the page fits 393px, and both pagination directions work. The runtime catalog is TMDB/API-fed, so posters and titles naturally differ from Figma's example.
+- The first local run on port 3005 had no CORS allowlist entry. Added a same-origin Vite proxy for development, with its client-safe key and API target in Git-ignored `frontend/.env.development.local`; the production build mode does not load those development-only settings. Local `GET /api/genres` returns **200/17**, and the mobile catalogue Playwright suite passed **2/2** at `127.0.0.1:5174`. No catalog, account, or other production data was written, and no secret/service-role key was stored.
+
+## Mobile expanded All-search results — Figma READY 1480:8934 — 29 November 2026
+
+- Reopened the 393×2801 Figma state. The source contains the search field, six-title horizontal poster rail, four 168px review cards, three user rows, seven tags, two list cards, and three 236px journal cards; the source's fixed-height frame places the navigation at its lower edge.
+- The local source-art fixture covers the same route state in both locales. UK and EN Playwright checks passed **2/2** against the current worktree: six 100×149 film posters start at y=267, review cards start at y=440 with the fourth at y=1017, users at y=1209, tags at y=1437, lists at y=1492/1705, journal cards at y=1918, and total page height is 2801px. No horizontal overflow.
+- The UI remains API-driven; fixture-only examples establish layout and artwork mapping, not the existence of those records in production. Empty live categories stay empty. No data or production state changed.
+
+## Local Supabase API proxy and list-editor fixture regression — 29 November 2026
+
+- Vite now loads development environment variables while evaluating its config, allowing the development-only `/api` proxy to forward to the configured hosted Edge Function target. `.env.example` documents a `.env.development.local` setup; Git ignores it, and it does not affect production-mode builds.
+- Verified local proxied genres **200/17**, mobile film catalogue **2/2** against real read-only API data, and the full Create List fixture suite **7/7** on an auth-disabled fixture server. List create/update requests were intercepted by Playwright; no production rows were written.
+- `npm run verify:build` passed TypeScript and Vite production build (428 modules) using the same Auth/API environment variables as the deployment workflow. Split shared modules into cacheable React, Supabase and general vendor chunks; the entry chunk is **186.71 kB** (52.83 kB gzip), React vendor **141.85 kB**, and the build no longer emits Vite's >500 kB chunk advisory. No deploy or Supabase configuration change was made.
+- Served that exact production-mode bundle through Vite Preview on the already-allowed local origin and ran `release-responsive-matrix.spec.ts`: **1/1** passed, covering 14 public UK/EN routes across seven widths (320/360/393/720/768/1024/1440px). All 98 route/width combinations kept one main landmark, correct headings and footer state, zero horizontal overflow, and no browser page errors. Only public GETs were made; no production rows changed.
+- Against the restored auth-enabled local development server, `profile-email-change.spec.ts` passed **2/2** (UK/EN) using intercepted Supabase Auth/API responses. It verified confirmation-required, retry and pending/confirmed UI states without sending email or mutating an account.
+
+## Public default-language routing — 29 November 2026
+
+- Added a public config endpoint with only `defaultLocale`, a dedicated `rewind_edge_app` RLS policy limited to that row, and frontend routing from the saved setting for nonlocalized URLs. API failure falls back to Ukrainian.
+- Passed: Deno Edge API suite **210/210**; locale routing E2E **3/3**; frontend typecheck and production Vite build; disposable PostgreSQL 17 integration exercising the migration and verifying that the application role sees only one setting row.
+- No production database, Edge Function, or Pages deployment was changed. The migration and code require the normal PR/release path before users receive this behavior.
+
+## Figma mobile email editor frame separation — 29 November 2026
+
+- Figma's READY mobile email editor `1043:2233` had been covered by a nested DRAFT social-links frame. Reparented the DRAFT frame as a separate top-level canvas frame at x=-9990/y=7023, without changing either frame's contents or dimensions. Reopened READY `1043:2233` and verified its full 393×852 screenshot is clear.
+- The existing UK/EN email-change E2E passed **2/2** with Auth/API fixtures. This verifies request/retry/pending/confirmed UI states and Figma frame geometry without sending a real email or changing a hosted account.
+- The Figma matrix and handoff now distinguish the two frames. Live confirmation-email delivery remains unverified; no production configuration or database was changed.
+
+## Admin deletion authorization recheck — local hardening — 29 November 2026
+
+- Root cause: the security-definer deletion function checked the caller's admin role before locking the active-admin rows. A concurrent deactivation could make that check stale while the function waited for a row lock.
+- Added a direct administrator-row read immediately after the active-admin lock and before target lookup. It avoids the shared `STABLE` helper, whose snapshot could predate the lock wait. A focused source-level Deno regression failed against the prior migration and passed against the hardened migration. Full Edge suite: **211/211**; `deno check index.ts` passed.
+- Added a post-migration SQL assertion to the disposable CI replay so it checks the installed function has the post-lock role check before exercising deletion, audit, and Auth-cleanup behavior. The new migration and CI change are local/unpublished; no production database, user, or Auth identity was changed.
+
+## Public route responsive and accessibility regression — local — 29 November 2026
+
+- `release-responsive-matrix.spec.ts` passed **1/1** against the current local Vite build: 14 public UK/EN routes × seven viewport widths (320, 360, 393, 720, 768, 1024, 1440px). It checked one `main`, `header`, `footer` and `h1`, zero horizontal overflow, expected mobile footer behavior, and no uncaught browser errors.
+- `accessibility.spec.ts` passed **4/4** locally with its static security-header case excluded. It checked accessible names and horizontal overflow for 18 public screens at 320/768/1280px, keyboard access on three key routes, headings/landmarks/image alternatives, and WCAG 2 A/AA axe results for all 18.
+- These checks exercised public read-only routes and local frontend code. They do not establish live signed-in behavior or full Figma source parity. Production header acceptance remains the separately recorded Cloudflare check; no production content or configuration was changed.
+
+## Site settings RLS consolidation and clean migration replay — 30 November 2026
+
+- A clean replay of all **73** local migrations completed on PostgreSQL 17 in a separate disposable Supabase Docker stack. The already-running local stack was left untouched.
+- The initial `verify-rls-policy-consolidation.sql` correctly failed: `rewind.site_settings` had five permissive Edge `SELECT` policies (one administrator-wide policy plus four public-setting policies). Added migration `20261129230646_consolidate_public_site_settings_read_policy.sql`; it replaces them with one policy that allows admins all settings and other Edge requests only `default_locale`, `journal_enabled`, `maintenance_mode`, and `site_name`.
+- All six CI SQL verifiers then passed against the clean replay: RLS initplan, policy consolidation, public setting row visibility, admin announcement schema, admin profile actions, and admin deletion/audit/Auth-cleanup behavior. The public-setting verifier was reduced to one `DO` statement because Supabase CLI v3 `db query --file` rejects multiple top-level commands in a prepared statement.
+- This was local disposable-database verification only. No production/hosted Supabase schema, data, user, Auth setting, GitHub branch, or Pages deployment changed. GitHub CI has not yet run against this unpushed migration and verifier update.

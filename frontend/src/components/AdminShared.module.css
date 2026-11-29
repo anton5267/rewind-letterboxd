@@ -919,6 +919,84 @@
   margin: 0;
 }
 
+.adminProfileForm { margin-top: 18px; }
+.adminProfileColumns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.adminProfileColumn {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 18px;
+}
+.adminProfileField {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  color: var(--rewind-paper);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.adminProfileField > label { color: inherit; font: inherit; }
+.adminProfileValue,
+.adminProfileValueRow > .control,
+.adminProfileValueRow > button {
+  min-width: 0;
+  min-height: 41px;
+  box-sizing: border-box;
+  align-items: center;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 38px;
+  padding: 8px 13px;
+  background: rgba(255,255,255,.05);
+  color: var(--rewind-paper);
+  font-size: 15px;
+  font-weight: 500;
+}
+.adminProfileValue { display: flex; overflow-wrap: anywhere; }
+.adminProfileValueRow { display: flex; min-width: 0; gap: 8px; }
+.adminProfileValueRow > .control { flex: 1 1 auto; width: 100%; }
+.adminProfileValueRow > button { flex: 0 0 auto; cursor: pointer; }
+.adminProfileStatusValues { display: flex; min-width: 0; flex-wrap: wrap; gap: 8px; }
+.adminProfileStatusValues > button { min-height: 41px; border: 1px solid var(--rewind-line); border-radius: 38px; padding: 8px 13px; background: #904b4b; color: #fff; }
+.adminProfileAvatarRow { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: 14px; }
+.adminProfileAvatarEdit { min-width: 0; }
+.adminProfileAvatarEdit summary { min-height: 41px; cursor: pointer; color: var(--rewind-muted); }
+.adminProfileAvatarEdit[open] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.adminProfileAvatarEdit[open] > summary { grid-column: 1 / -1; }
+.adminProfileAvatarEdit[open] > .control { width: min(360px, 100%); }
+.adminProfileAvatarEdit[open] > button { min-height: 41px; border-radius: 38px; padding: 8px 13px; }
+.adminProfileActions { display: grid; min-width: 0; gap: 9px; }
+.adminProfileActions h4 { margin: 0; color: var(--rewind-paper); font-size: 17px; }
+.adminProfileActions > div { display: grid; justify-items: start; gap: 8px; }
+.adminProfileActions button,
+.adminProfileActions a,
+.adminProfileSecondaryActions > button,
+.adminProfileSecondaryActions > a {
+  display: inline-flex;
+  min-height: 41px;
+  box-sizing: border-box;
+  align-items: center;
+  border: 1px solid var(--rewind-line);
+  border-radius: 38px;
+  padding: 8px 13px;
+  background: rgba(255,255,255,.05);
+  color: var(--rewind-paper);
+  font-size: 14px;
+  text-decoration: none;
+}
+.adminProfileActions button:hover,
+.adminProfileActions a:hover,
+.adminProfileSecondaryActions > button:hover,
+.adminProfileSecondaryActions > a:hover { border-color: var(--rewind-gold); }
+.adminProfileDangerActions { display: flex; flex-wrap: wrap; }
+.adminProfileDangerActions > button { background: #904b4b; color: #fff; }
+.adminProfileSecondaryActions { display: flex; min-width: 0; flex-wrap: wrap; gap: 8px; }
+.adminProfileSrOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 .detailActions {
   display: flex;
   flex-wrap: wrap;
@@ -973,6 +1051,9 @@
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
+.detailStatPair { display: flex; justify-content: center; gap: 28px; }
+.detailStatPair > div { display: grid; justify-items: center; gap: 7px; }
+.detailStatPair strong { padding: 4px 10px; border: 1px solid var(--rewind-line); border-radius: 999px; color: var(--rewind-paper); font-size: 21px; font-weight: 500; line-height: 1.2; }
 
 .detailOverviewGrid {
   display: grid;
@@ -1043,6 +1124,27 @@
   margin-top: 7px;
   color: var(--rewind-muted);
   font-size: 12px;
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .userProfileSection .detailPanel { padding-inline: 28px; }
+  .userProfileSection .adminProfileColumns { grid-template-columns: 1fr 1fr; gap: 24px; }
+  .userProfileSection .adminProfileColumn { gap: 24px; }
+  .userProfileSection .adminProfileColumn:nth-child(2) > .adminProfileField:first-child { margin-bottom: 0; }
+  .userProfileSection .adminProfileField { font-size: 19px; }
+}
+
+@media (max-width: 767px) {
+  .userProfileSection .adminProfileColumns { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .userProfileSection .adminProfileColumn { gap: 16px; }
+  .userProfileSection .adminProfileColumn:nth-child(2) > .adminProfileField:first-child { margin-bottom: 0; }
+  .userProfileSection .adminProfileField { font-size: 16px; }
+  .userProfileSection .adminProfileValueRow { flex-wrap: wrap; }
+  .userProfileSection .adminProfileValueRow > button { width: 100%; }
+  .userProfileSection .adminProfileActions > div { justify-items: stretch; }
+  .userProfileSection .adminProfileActions button,
+  .userProfileSection .adminProfileActions a,
+  .userProfileSection .adminProfileSecondaryActions > * { width: 100%; }
 }
 
 @media (max-width: 520px) {
@@ -1250,7 +1352,7 @@
   .usersSection .detailPanel {
     min-height: 829px;
     box-sizing: border-box;
-    padding: 36px 84px;
+    padding: 22px 84px 26px;
     border-radius: 38px;
   }
 
@@ -1264,6 +1366,11 @@
     position: absolute;
     top: 0;
     right: 0;
+    min-height: 41px;
+    box-sizing: border-box;
+    padding: 8px 14px;
+    border: 1px solid var(--rewind-line);
+    border-radius: 38px;
   }
 
   .usersSection .detailHeader > div {
@@ -1298,6 +1405,27 @@
     background: rgba(255, 255, 255, .05);
     backdrop-filter: blur(4px);
   }
+
+  /* Keep the live admin controls but map them into the source's two-column card. */
+  .userProfileSection .detailTitle { font-size: 24px; line-height: 1.2; }
+  .userProfileSection .detailAvatar,
+  .userProfileSection .detailAvatarFallback { width: 68px; height: 68px; flex-basis: 68px; }
+  .userProfileSection .adminProfileForm { margin-top: 36px; }
+  .userProfileSection .adminProfileColumns { grid-template-columns: 46% minmax(0, 1fr); gap: 126px; }
+  .userProfileSection .adminProfileColumn { gap: 38px; }
+  .userProfileSection .adminProfileColumn:nth-child(2) > .adminProfileField:first-child { margin-bottom: -27px; }
+  .userProfileSection .adminProfileField { gap: 15px; font-size: 24px; line-height: 1.2; }
+  .userProfileSection .adminProfileColumn:first-child > .adminProfileField:nth-child(2) > .adminProfileValue { width: 100%; }
+  .userProfileSection .adminProfileColumn:first-child > .adminProfileField:nth-child(3) > .adminProfileValue { width: 100%; }
+  .userProfileSection .adminProfileColumn:first-child > .adminProfileField:nth-child(4) > .adminProfileValue { width: 100%; }
+  .userProfileSection .adminProfileColumn:nth-child(2) > .adminProfileField:not(:first-child) > .adminProfileValue { width: fit-content; max-width: 100%; }
+  .userProfileSection .adminProfileValue,
+  .userProfileSection .adminProfileValueRow > .control,
+  .userProfileSection .adminProfileValueRow > button { font-size: 17px; }
+  .userProfileSection .adminProfileActions button,
+  .userProfileSection .adminProfileActions a { font-size: 16px; }
+  .userProfileSection .adminProfileDangerActions > button { background: #904b4b; color: #fff; font-size: 16px; }
+  .userProfileSection .adminProfileActions h4 { font-size: 24px; }
 
   .userProfileSection .detailOverviewGrid {
     gap: clamp(24px, 11.6667vw, 168px);

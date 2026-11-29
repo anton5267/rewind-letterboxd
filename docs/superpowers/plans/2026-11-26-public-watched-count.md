@@ -42,9 +42,9 @@
 - Produces `GET /api/stats/watched-films -> { count: number }`.
 
 - [x] **Step 1: Write tests** for the aggregate query predicates and for `GET /api/stats/watched-films` success/zero/unavailable-repository behavior.
-- [ ] **Step 2: Run** `deno test --allow-env supabase/functions/rewind-api/public_stats_test.ts`; Deno is not installed in this environment, so the Edge tests remain unverified.
+- [x] **Step 2: Run** the focused Edge test with Deno 2.9.6 (`npx --yes deno@2.9.6 test --allow-env public_stats_test.ts`); all 4 tests passed.
 - [x] **Step 3: Implement** a single aggregate query and route. Parse the SQL text count with the existing safe-count parser; return 503 when a test/alternate repository does not provide the optional method.
-- [ ] **Step 4: Run** the focused Deno test and confirm all cases pass; pending Deno availability.
+- [x] **Step 4: Run** the focused Deno test; all 4 aggregate-query and route cases passed.
 
 ### Task 2: Desktop metric in Films Discovery
 
@@ -72,6 +72,6 @@
 - Modify: `docs/project/PROGRESS.md`
 - Modify: `docs/superpowers/plans/2026-11-23-figma-parity.md`
 
-- [x] **Step 1:** Record the API-backed aggregate semantics, desktop-only source match, mobile omission, focused test evidence, and the local Deno limitation.
-- [ ] **Step 2:** Run `git diff --check` and parse the Figma matrix CSV; confirm 574 data rows and equal column counts.
-- [ ] **Step 3:** Confirm no migration or production state changed.
+- [x] **Step 1:** Record the API-backed aggregate semantics, desktop-only source match, mobile omission, and focused test evidence. Deno 2.9.6 is available through `npx` for local verification.
+- [x] **Step 2:** `git diff --check` passed (only existing CRLF normalization notices); CSV parsing confirmed 574 data rows, 16 columns, and no malformed rows.
+- [x] **Step 3:** This feature adds no migration. Verification used only local tests; no production data or configuration was changed.

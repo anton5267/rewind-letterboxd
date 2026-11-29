@@ -956,6 +956,10 @@ SELECT
     $adminSettingInvalid = Invoke-Edge 'PUT' '/api/admin/settings/maintenance_mode' 'admin-token' @{ value = 'sometimes' }
     $adminSettingUpdate = Invoke-Edge 'PUT' '/api/admin/settings/default_locale' 'admin-token' @{ value = 'en' }
     $adminSettingAfter = Invoke-Edge 'GET' '/api/admin/settings' 'admin-token'
+    $publicSiteConfig = Invoke-Edge 'GET' '/api/site/config' ''
+    $publicSiteConfigBody = $publicSiteConfig.Content | ConvertFrom-Json
+    $publicSettingRowsOutput = Invoke-Postgres "BEGIN; SET LOCAL ROLE rewind_edge_test; SELECT COUNT(*) FROM rewind.site_settings; ROLLBACK;" 'public site settings row policy'
+    $publicSettingRows = @($publicSettingRowsOutput -split "`r?`n" | Where-Object { $_ -match '^\d+$' } | Select-Object -Last 1)[0]
     $adminSettingsForbidden = Invoke-Edge 'GET' '/api/admin/settings' 'owner-token'
     $adminSettingsUnauthenticated = Invoke-Edge 'GET' '/api/admin/settings' ''
     $adminAuditResponse = Invoke-Edge 'GET' '/api/admin/audit-logs?page=0&size=10' 'admin-token'
@@ -964,11 +968,12 @@ SELECT
     if ($dashboardAdmin.StatusCode -ne 200 -or $dashboardObserved -ne $dashboardExpected -or $dashboardRegular.StatusCode -ne 403 -or $dashboardUnauthenticated.StatusCode -ne 401 -or
         $adminSettingsInitial.StatusCode -ne 200 -or $adminSettingsList.Count -ne 4 -or $adminSettingsList[0].key -ne 'default_locale' -or
         $adminSettingInvalid.StatusCode -ne 400 -or $adminSettingUpdate.StatusCode -ne 200 -or ($adminSettingUpdate.Content | ConvertFrom-Json).updatedBy -ne 3 -or
+        $publicSiteConfig.StatusCode -ne 200 -or $publicSiteConfigBody.defaultLocale -ne 'en' -or $publicSettingRows -ne '1' -or
         $adminSettingsForbidden.StatusCode -ne 403 -or $adminSettingsUnauthenticated.StatusCode -ne 401 -or
         $adminAuditResponse.StatusCode -ne 200 -or $adminAuditPage.content[0].metadata -ne 'default_locale' -or $adminSettingAudit -ne '1' -or
         -not ($adminSettingAfter.Content | ConvertFrom-Json | Where-Object { $_.key -eq 'default_locale' -and $_.value -eq 'en' })) {
         $edgeFailureLog = docker logs $functionName 2>&1
-        throw "Admin dashboard/settings/audit flow failed: dashboard=$dashboardObserved/$dashboardExpected; auth=$($dashboardUnauthenticated.StatusCode)/$($dashboardRegular.StatusCode); settings=$($adminSettingsInitial.Content); invalid=$($adminSettingInvalid.StatusCode); update=$($adminSettingUpdate.Content); settingsAuth=$($adminSettingsUnauthenticated.StatusCode)/$($adminSettingsForbidden.StatusCode); audit=$($adminAuditResponse.Content); auditRows=$adminSettingAudit`n$($edgeFailureLog -join "`n")"
+        throw "Admin dashboard/settings/audit/public site config flow failed: dashboard=$dashboardObserved/$dashboardExpected; auth=$($dashboardUnauthenticated.StatusCode)/$($dashboardRegular.StatusCode); settings=$($adminSettingsInitial.Content); invalid=$($adminSettingInvalid.StatusCode); update=$($adminSettingUpdate.Content); publicConfig=$($publicSiteConfig.Content); publicRows=$publicSettingRows; settingsAuth=$($adminSettingsUnauthenticated.StatusCode)/$($adminSettingsForbidden.StatusCode); audit=$($adminAuditResponse.Content); auditRows=$adminSettingAudit`n$($edgeFailureLog -join "`n")"
     }
     Invoke-Postgres "UPDATE rewind.site_settings SET setting_value='uk', updated_by=NULL WHERE setting_key='default_locale';" 'reset test locale setting' | Out-Null
 
@@ -1053,6 +1058,59 @@ SELECT (SELECT COUNT(*) FROM rewind.announcement_campaigns WHERE id=$($announcem
         throw "Admin announcement isolated flow failed: audience=$($announcementAudience.Content)/$($announcementActiveAudience.Content); forbidden=$($announcementAudienceForbidden.StatusCode)/$($announcementSendForbidden.StatusCode); send=$($announcementSentResponse.Content); retry=$($announcementRetryResponse.Content); conflict=$($announcementConflict.StatusCode); inbox=$($announcementInboxResponse.Content); persisted=$announcementDeliveryState`n$($edgeFailureLog -join "`n")"
     }
     Write-Output 'Isolated admin announcement audience, active-user targeting, role denial, transactional delivery, idempotent retry, conflict protection, localized inbox, and audit checks passed.'
+
+    $targetedNoticeKey = [guid]::NewGuid().ToString()
+    $targetedNoticeBody = @{
+        reason = 'COMPLAINT'; idempotencyKey = $targetedNoticeKey;
+        titleUk = 'Зауваження'; bodyUk = 'Перевір текст у відгуку.';
+        titleEn = 'A note'; bodyEn = 'Please review your entry.'
+    }
+    $targetedNoticeDenied = Invoke-Edge 'POST' '/api/admin/users/1/notice' 'owner-token' $targetedNoticeBody
+    $targetedNoticeResponse = Invoke-Edge 'POST' '/api/admin/users/1/notice' 'admin-token' $targetedNoticeBody
+    $targetedNotice = $targetedNoticeResponse.Content | ConvertFrom-Json
+    $targetedNoticeRetryResponse = Invoke-Edge 'POST' '/api/admin/users/1/notice' 'admin-token' $targetedNoticeBody
+    $targetedNoticeRetry = $targetedNoticeRetryResponse.Content | ConvertFrom-Json
+    $targetedNoticeConflictBody = $targetedNoticeBody.Clone()
+    $targetedNoticeConflictBody.bodyEn = 'Changed copy'
+    $targetedNoticeConflict = Invoke-Edge 'POST' '/api/admin/users/1/notice' 'admin-token' $targetedNoticeConflictBody
+    Invoke-Postgres "UPDATE rewind.users SET is_active=FALSE WHERE id=2;" 'deactivate isolated targeted-notice recipient' | Out-Null
+    try {
+        $inactiveTargetedNotice = Invoke-Edge 'POST' '/api/admin/users/2/notice' 'admin-token' @{
+            reason = 'BLOCKING'; idempotencyKey = [guid]::NewGuid().ToString();
+            titleUk = 'Доступ обмежено'; bodyUk = 'Звернись до підтримки.';
+            titleEn = 'Access limited'; bodyEn = 'Contact support.'
+        }
+    } finally {
+        Invoke-Postgres "UPDATE rewind.users SET is_active=TRUE WHERE id=2;" 'restore isolated targeted-notice recipient' | Out-Null
+    }
+    $targetedNoticeState = Invoke-Postgres @"
+SELECT (SELECT COUNT(*) FROM rewind.announcement_campaigns WHERE created_by=3 AND idempotency_key='$targetedNoticeKey'::uuid AND campaign_kind='COMPLAINT')::text
+ || '|' || (SELECT COUNT(*) FROM rewind.notifications n JOIN rewind.announcement_campaigns c ON c.id=n.campaign_id WHERE c.idempotency_key='$targetedNoticeKey'::uuid AND n.recipient_id=1 AND n.notification_type='ANNOUNCEMENT')::text
+ || '|' || (SELECT COUNT(*) FROM rewind.admin_audit_logs WHERE admin_id=3 AND action='USER_NOTICE_SENT' AND target_type='USER' AND target_id=1)::text;
+"@ 'targeted notice idempotency, recipient scope, and audit persistence'
+    if ($targetedNoticeDenied.StatusCode -ne 403 -or $targetedNoticeResponse.StatusCode -ne 200 -or
+        $targetedNoticeRetryResponse.StatusCode -ne 200 -or $targetedNotice.notificationId -ne $targetedNoticeRetry.notificationId -or
+        $targetedNotice.recipientId -ne 1 -or $targetedNoticeConflict.StatusCode -ne 409 -or
+        $inactiveTargetedNotice.StatusCode -ne 409 -or $targetedNoticeState -ne '1|1|1') {
+        $edgeFailureLog = docker logs $functionName 2>&1
+        throw "Admin targeted notice flow failed: denied=$($targetedNoticeDenied.StatusCode); send=$($targetedNoticeResponse.Content); retry=$($targetedNoticeRetryResponse.Content); conflict=$($targetedNoticeConflict.StatusCode); inactive=$($inactiveTargetedNotice.StatusCode); persisted=$targetedNoticeState`n$($edgeFailureLog -join "`n")"
+    }
+    Write-Output 'Admin targeted bilingual notice, admin-only authorization, active-recipient guard, exact single-recipient delivery, idempotent retry, conflict protection, and audit checks passed.'
+
+    $adminSelfDelete = Invoke-Edge 'DELETE' '/api/admin/users/3' 'admin-token'
+    $adminDeleteMissing = Invoke-Edge 'DELETE' '/api/admin/users/999' 'admin-token'
+    $adminDeleteTarget = Invoke-Edge 'DELETE' '/api/admin/users/2' 'admin-token'
+    $adminDeleteState = Invoke-Postgres @'
+SELECT (SELECT COUNT(*) FROM rewind.users WHERE id=2)::text
+ || '|' || (SELECT COUNT(*) FROM rewind.supabase_identity_deletion_outbox WHERE supabase_user_id='22222222-2222-4222-8222-222222222222')::text
+ || '|' || (SELECT COUNT(*) FROM rewind.admin_audit_logs WHERE admin_id=3 AND action='USER_DELETED' AND target_type='USER' AND target_id=2)::text;
+'@ 'admin profile deletion, durable Auth cleanup queue, and audit persistence'
+    if ($adminSelfDelete.StatusCode -ne 400 -or $adminDeleteMissing.StatusCode -ne 404 -or
+        $adminDeleteTarget.StatusCode -ne 204 -or $adminDeleteState -ne '0|1|1') {
+        $edgeFailureLog = docker logs $functionName 2>&1
+        throw "Admin user deletion flow failed: self=$($adminSelfDelete.StatusCode)/$($adminSelfDelete.Content); missing=$($adminDeleteMissing.StatusCode); target=$($adminDeleteTarget.StatusCode); persisted=$adminDeleteState`n$($edgeFailureLog -join "`n")"
+    }
+    Write-Output 'Admin user deletion self-protection, missing-user response, profile cascade, queued hosted Auth cleanup, and audit checks passed.'
 
     Write-Output 'Local Deno Edge API completed global search, confirmed-password account deletion/outbox cleanup, inactive-account rejection, admin dashboard/settings/audit/lists/users/movies/TMDB sync-import-discovery, announcements, communication and review/comment moderation, admin journal, public journal, newsletter, review, social profile, notifications, conversations, messages, follow/block, activity, likes/comments, ownership, and public-user HTTP flows against PostgreSQL 17 with local Auth/TMDB mocks.'
 

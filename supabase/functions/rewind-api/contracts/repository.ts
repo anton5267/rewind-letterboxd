@@ -7,9 +7,10 @@ import type { ActivityResponse, BlockStatusResponse, ConversationResponse, Follo
 import type { AdminJournalArticleRequest, JournalArchiveEntry, JournalArticleResponse, NewsletterDeliveryStatusResponse, NewsletterQueueResponse, NewsletterSubscriptionResponse } from "./journal.ts";
 import type { CommentPageResponse, CommentResponse, CreateCommentResult, ReviewDetailsResponse, ReviewFeedResponse, ReviewMutationRequest, ReviewPageResponse, ReviewReportReason, ReviewReportResponse, ReviewReportStatusResponse, ReviewResponse } from "./reviews.ts";
 import type { CreateMyListRequest, ListLikeStatusResponse, MyListItemResponse, MyListPageResponse, MyListResponse, PopularTagResponse, PublicListDetailsResponse, PublicListPageResponse, UpdateMyListRequest } from "./lists.ts";
-import type { AdminActivityOverviewResponse, AdminAnnouncementRequest, AdminAnnouncementResult, AdminAuditLogResponse, AdminCommentResponse, AdminConversationResponse, AdminCreateNotificationRequest, AdminDashboardResponse, AdminListDetailsResponse, AdminListResponse, AdminListTextUpdateRequest, AdminModerationQueueItem, AdminModerationTarget, AdminMovieCatalogResponse, AdminMovieResponse, AdminMovieWriteRequest, AdminNotificationResponse, AdminReportedCommentResponse, AdminReportedListResponse, AdminReportedReviewResponse, AdminReviewResponse, AdminSettingResponse, AdminTmdbBatchResponse, AdminTmdbDiscoveryInput, AdminTmdbDiscoveryResponse, AdminTmdbMovieCandidate, AdminTmdbQualityReport, AdminTmdbSyncInput, AdminTmdbSyncResponse, AdminUserOverviewResponse, AdminUserResponse, AdminUserUpdateRequest } from "./admin.ts";
+import type { AdminActivityOverviewResponse, AdminAnnouncementRequest, AdminAnnouncementResult, AdminAuditLogResponse, AdminCommentResponse, AdminConversationResponse, AdminCreateNotificationRequest, AdminDashboardResponse, AdminListDetailsResponse, AdminListResponse, AdminListTextUpdateRequest, AdminModerationQueueItem, AdminModerationTarget, AdminMovieCatalogResponse, AdminMovieResponse, AdminMovieWriteRequest, AdminNotificationResponse, AdminReportedCommentResponse, AdminReportedListResponse, AdminReportedReviewResponse, AdminReviewResponse, AdminSettingResponse, AdminTmdbBatchResponse, AdminTmdbDiscoveryInput, AdminTmdbDiscoveryResponse, AdminTmdbMovieCandidate, AdminTmdbQualityReport, AdminTmdbSyncInput, AdminTmdbSyncResponse, AdminUserNoticeRequest, AdminUserNoticeResult, AdminUserOverviewResponse, AdminUserResponse, AdminUserUpdateRequest } from "./admin.ts";
 
 export interface RewindApiRepository {
+  getPublicSiteConfig?(): Promise<{ defaultLocale: "uk" | "en"; journalEnabled: boolean; maintenanceMode: boolean; siteName: string }>;
   searchTmdbCatalog?(query: string, year: number | null, page: number, language: "uk" | "en"): Promise<TmdbMovieSearchResponse>;
   discoverTmdbCatalog?(input: TmdbMovieDiscoveryInput): Promise<TmdbMovieSearchResponse>;
   importTmdbCatalogMovie?(authUser: HostedAuthUser, tmdbId: number, addToWatchlist?: boolean): Promise<{ movieId: number; title: string }>;
@@ -146,6 +147,8 @@ export interface RewindApiRepository {
   getAdminUsers?(authUser: HostedAuthUser, query: string | null, page: number, size: number): Promise<{ content: AdminUserResponse[]; totalPages: number; totalElements: number; number: number }>;
   getAdminUser?(authUser: HostedAuthUser, id: number): Promise<AdminUserResponse | null>;
   getAdminUserOverview?(authUser: HostedAuthUser, id: number): Promise<AdminUserOverviewResponse | null>;
+  deleteAdminUser?(authUser: HostedAuthUser, id: number): Promise<boolean>;
+  createAdminUserNotice?(authUser: HostedAuthUser, id: number, body: AdminUserNoticeRequest): Promise<AdminUserNoticeResult>;
   updateAdminUser?(authUser: HostedAuthUser, id: number, update: AdminUserUpdateRequest): Promise<AdminUserResponse | null>;
   setAdminUserActive?(authUser: HostedAuthUser, id: number, active: boolean): Promise<boolean>;
   setAdminUserHq?(authUser: HostedAuthUser, id: number, hq: boolean): Promise<AdminUserResponse | null>;

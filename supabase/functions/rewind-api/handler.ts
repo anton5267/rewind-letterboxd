@@ -22,6 +22,7 @@ import { handleMovieRatingRoutes, handleMovieStatusRoutes } from "./http/routes/
 import { handleCatalogRoutes } from "./http/routes/catalog.ts";
 import { handlePublicStatsRoutes } from "./http/routes/public_stats.ts";
 import { handleTmdbCatalogRoutes } from "./http/routes/tmdb_catalog.ts";
+import { handleSiteConfigRoute } from "./http/routes/site_config.ts";
 
 export type * from "./contracts/catalog.ts";
 export type * from "./contracts/auth.ts";
@@ -36,6 +37,7 @@ export { RewindApiError } from "./http/errors.ts";
 export { parseSafeCount } from "./http/parsers/query.ts";
 
 const routeHandlers = [
+  handleSiteConfigRoute,
   handleAdminReviewRoutes,
   handleAdminListRoutes,
   handleAdminMovieRoutes,

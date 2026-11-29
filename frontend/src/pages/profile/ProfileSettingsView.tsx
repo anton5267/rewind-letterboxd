@@ -146,7 +146,7 @@ export default function ProfileSettingsView({ settingsTab, identity, account, co
   const [editingSocialPlatform, setEditingSocialPlatform] = useState<string | null>(null);
   const [otherLinksOpen, setOtherLinksOpen] = useState(false);
   const socialCardPlatforms = ["x", "instagram"] as const;
-  const socialCardLabels = { x: "socialX", instagram: "socialInstagram" } as const;
+  const socialCardLabels = { x: "socialXFormerlyTwitter", instagram: "socialInstagram" } as const;
   const socialCardIcons = { x: "fa-brands fa-x-twitter", instagram: "fa-brands fa-instagram" } as const;
 
   return <ProfileSettingsShell
@@ -218,8 +218,8 @@ export default function ProfileSettingsView({ settingsTab, identity, account, co
       {socialLinksLoading && <p className={settingsTab === "profile" ? settingsStyles.mobileOnly : undefined} role="status">{t("loading")}</p>}
       {socialLinksError && <RetryNotice className={`${settingsStyles.error} ${settingsStyles.socialLinksRetry} ${settingsTab === "profile" ? settingsStyles.mobileOnly : ""}`} message={t("loadSocialLinksError")} messageClassName={settingsStyles.socialLinksRetryMessage} retryLabel={t("retry")} onRetry={() => { pendingSocialLinksFocus.current = { origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, attempt: socialLinksAttempt + 1, scope: currentSocialLinksFocusScope.current, request: socialLinksRequest.current + 1 }; setSocialLinksLoading(true); setSocialLinksError(false); setSocialLinksAttempt(value => value + 1); }} />}
       {!socialLinksLoading && !socialLinksError && <form id={settingsTab === "connections" ? "settings-form-connections" : undefined} className={settingsTab === "profile" ? settingsStyles.mobileOnly : undefined} aria-labelledby="social-links-settings" aria-busy={socialLinksBusy} onSubmit={saveSocialLinks}>
-        <h2 id="social-links-settings" tabIndex={-1} className={settingsStyles.retryFocusHeading}>{settingsTab === "connections" ? t("socialPlatforms") : t("socialLinks")}</h2>
-        {settingsTab === "connections" ? <>
+        <h2 id="social-links-settings" tabIndex={-1} className={settingsStyles.retryFocusHeading}>{t("profileConnections")}</h2>
+        <>
           <div className={settingsStyles.connectionCards}>
             {socialCardPlatforms.map(platform => {
               const isConnected = Boolean(socialLinkValues[platform].trim());
@@ -234,19 +234,16 @@ export default function ProfileSettingsView({ settingsTab, identity, account, co
                     <input id={`social-link-${platform}`} type="url" disabled={socialLinksBusy} value={socialLinkValues[platform]} placeholder="https://…" maxLength={255} autoFocus onChange={event => setSocialLinkValues(values => ({ ...values, [platform]: event.target.value }))} />
                   </label>}
                 </div>
-                <button className={isConnected ? settingsStyles.connectedButton : settingsStyles.connectButton} type="button" disabled={socialLinksBusy} aria-expanded={isEditing} aria-label={isConnected ? `${label} — ${t("editSocialLink")}` : `${t("connectSocial")} ${label}`} onClick={() => setEditingSocialPlatform(isEditing ? null : platform)}>{isConnected ? t("connectedSocial") : t("connectSocial")}</button>
+                <button className={isConnected ? settingsStyles.connectedButton : settingsStyles.connectButton} type="button" disabled={socialLinksBusy} aria-expanded={isEditing} aria-label={isConnected ? `${label} — ${t("editSocialLink")}` : `${t("addSocialLink")} ${label}`} onClick={() => setEditingSocialPlatform(isEditing ? null : platform)}>{isConnected ? t("editSocialLink") : t("addSocialLink")}</button>
               </article>;
             })}
           </div>
-          <details className={settingsStyles.otherSocialLinks} open={otherLinksOpen} onToggle={event => setOtherLinksOpen(event.currentTarget.open)}>
+          {settingsTab === "connections" && <details className={settingsStyles.otherSocialLinks} data-other-social-links open={otherLinksOpen} onToggle={event => setOtherLinksOpen(event.currentTarget.open)}>
             <summary>{t("otherSocialLinks")}</summary>
             {socialLinkPlatforms.filter(platform => platform !== "x" && platform !== "instagram").map(platform => <div key={platform} data-social-platform={platform}><label htmlFor={`social-link-${platform}`}>{t(socialLinkLabelKeys[platform])}</label><input id={`social-link-${platform}`} type="url" disabled={socialLinksBusy} value={socialLinkValues[platform]} placeholder="https://…" maxLength={255} onChange={event => setSocialLinkValues(values => ({ ...values, [platform]: event.target.value }))} /></div>)}
-          </details>
-          {(editingSocialPlatform !== null || otherLinksOpen) && <button type="submit" disabled={socialLinksBusy}>{socialLinksBusy ? t("saving") : t("save")}</button>}
-        </> : <>
-          {socialLinkPlatforms.filter(platform => platform !== "x").map(platform => <div key={platform} data-social-platform={platform}><label htmlFor={`social-link-${platform}`}>{t(socialLinkLabelKeys[platform])} <input id={`social-link-${platform}`} type="url" disabled={socialLinksBusy} value={socialLinkValues[platform]} placeholder="https://…" maxLength={255} onChange={event => setSocialLinkValues(values => ({ ...values, [platform]: event.target.value }))} /></label></div>)}
-          <button type="submit" disabled={socialLinksBusy}>{socialLinksBusy ? t("saving") : t("save")}</button>
-        </>}
+          </details>}
+          {(editingSocialPlatform !== null || (settingsTab === "connections" && otherLinksOpen)) && <button type="submit" disabled={socialLinksBusy}>{socialLinksBusy ? t("saving") : t("save")}</button>}
+        </>
         {socialLinkFeedback && message && <p className={`${settingsStyles.socialLinkFeedback} ${settingsStyles.message}`} data-settings-feedback="social-links" tabIndex={-1} role="status">{message}</p>}
         {socialLinkFeedback && error && <p className={`${settingsStyles.socialLinkFeedback} ${settingsStyles.error}`} data-settings-feedback="social-links" tabIndex={-1} role="alert">{error}</p>}
       </form>}

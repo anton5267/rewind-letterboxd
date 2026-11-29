@@ -24,8 +24,14 @@ jobs:
         run: supabase db query --file scripts/verify-rls-initplan.sql
       - name: Verify Edge policy consolidation
         run: supabase db query --file scripts/verify-rls-policy-consolidation.sql
+      - name: Verify public site config row visibility
+        run: supabase db query --file scripts/verify-public-site-config-rls.sql
       - name: Verify announcement schema and access
         run: supabase db query --file scripts/verify-admin-announcement-schema.sql
+      - name: Verify admin user profile action schema and grants
+        run: supabase db query --file scripts/verify-admin-user-profile-actions.sql
+      - name: Verify admin deletion authorization, audit, and Auth cleanup outbox
+        run: supabase db query --file scripts/test-admin-user-delete.sql
       - name: Verify migration history and PostgreSQL runtime
         run: |
           supabase migration list
@@ -81,7 +87,7 @@ jobs:
         working-directory: supabase/functions/rewind-api
         run: |
           deno check index.ts
-          deno test
+          deno test --allow-read=../../migrations/20261129181822_admin_user_delete_and_activity.sql
       - name: Verify Supabase Edge flows against isolated PostgreSQL
         run: pwsh -NoProfile -File scripts/verify-supabase-review-rls.ps1
       - name: Verify curated TMDB crosswalk structure

@@ -1,0 +1,19 @@
+.page { position: relative; display: grid; min-height: 100vh; min-height: 100svh; overflow: hidden; place-items: center; box-sizing: border-box; padding: 36px 24px; background: radial-gradient(ellipse at 50% 18%, #19383b 0%, #10191a 32%, #080909 72%); color: #fff; }
+.backdrop { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; gap: 12px; overflow: hidden; opacity: .17; transform: rotate(-15deg) scale(1.2); pointer-events: none; }
+.backdrop span { flex: 0 0 95px; height: 150vh; border-inline: 2px solid #b4d6d2; background: repeating-linear-gradient(to bottom, transparent 0 36px, #b4d6d2 36px 47px, transparent 47px 75px); }
+.panel { position: relative; z-index: 1; width: min(660px, 100%); box-sizing: border-box; border: 1px solid rgb(255 255 255 / 14%); border-radius: 28px; padding: clamp(30px, 7vw, 64px); background: rgb(9 13 14 / 84%); box-shadow: 0 30px 100px rgb(0 0 0 / 52%); backdrop-filter: blur(18px); }
+.wordmark { display: inline-block; color: #f4f2e8; font-size: 18px; font-weight: 850; letter-spacing: .18em; text-decoration: none; }
+.wordmark span { color: #71d7ca; }
+.eyebrow { margin: 54px 0 13px; color: #8ad8cf; font-size: 12px; font-weight: 750; letter-spacing: .2em; text-transform: uppercase; }
+.panel h1 { max-width: 500px; margin: 0; font-size: clamp(38px, 8vw, 66px); font-weight: 650; letter-spacing: -.045em; line-height: 1.04; }
+.message { max-width: 510px; margin: 20px 0 0; color: #c0c9c7; font-size: 18px; line-height: 1.65; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin-top: 34px; }
+.actions button, .actions a { min-height: 48px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; padding: 0 22px; font: inherit; font-size: 14px; font-weight: 650; text-decoration: none; cursor: pointer; }
+.actions button { border: 0; background: #9de6dc; color: #07100f; }
+.actions a { border: 1px solid rgb(255 255 255 / 28%); color: #f4f2e8; }
+.actions button:hover { background: #c5fff4; }
+.actions a:hover { border-color: #9de6dc; color: #9de6dc; }
+.actions :focus-visible { outline: 3px solid #f2c66d; outline-offset: 4px; }
+.note { margin: 28px 0 0; color: #8e9997; font-size: 12px; line-height: 1.5; }
+@media (max-width: 520px) { .page { padding: 18px; } .panel { border-radius: 22px; } .eyebrow { margin-top: 42px; } .message { font-size: 16px; } .actions { align-items: stretch; flex-direction: column; } .actions button, .actions a { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .backdrop { transform: none; } }

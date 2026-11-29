@@ -11,6 +11,7 @@ import {
   pageResult,
   safeId,
 } from "./shared/results.ts";
+import { supabaseSecretKey, supabaseUrl } from "../runtime/config.ts";
 
 function toAdminUser(row: {
   id: string; username: string; display_name: string | null; email: string; role: string;
@@ -28,6 +29,7 @@ export const adminUsersRepository: Pick<RewindApiRepository,
   | "getAdminUsers"
   | "getAdminUser"
   | "getAdminUserOverview"
+  | "deleteAdminUser"
   | "updateAdminUser"
   | "setAdminUserActive"
   | "setAdminUserHq"
@@ -91,7 +93,7 @@ export const adminUsersRepository: Pick<RewindApiRepository,
     try {
       const user = await connection.queryObject({ text: "SELECT id FROM rewind.users WHERE id=$1", args: [id] });
       if (!user.rows.length) { await connection.queryObject("COMMIT"); return null; }
-      const [stats, history] = await Promise.all([
+      const [stats, history, activity] = await Promise.all([
         connection.queryObject<{
           watched: string; reviews: string; ratings: string; watchlist: string; favorites: string;
           comments: string; likes_received: string; followers: string; custom_lists: string;
@@ -120,10 +122,15 @@ export const adminUsersRepository: Pick<RewindApiRepository,
                  FROM rewind.admin_audit_logs WHERE target_type='USER' AND target_id=$1
                  ORDER BY created_at DESC, id DESC LIMIT 12`, args: [id],
         }),
+        connection.queryObject<{ last_activity_at: string | null }>({
+          text: "SELECT MAX(created_at)::text AS last_activity_at FROM rewind.user_activities WHERE user_id=$1",
+          args: [id],
+        }),
       ]);
       await connection.queryObject("COMMIT");
       const row = stats.rows[0];
       return {
+        lastActivityAt: activity.rows[0]?.last_activity_at ?? null,
         stats: {
           watched: Number(row?.watched ?? 0), reviews: Number(row?.reviews ?? 0), ratings: Number(row?.ratings ?? 0),
           watchlist: Number(row?.watchlist ?? 0), favorites: Number(row?.favorites ?? 0), comments: Number(row?.comments ?? 0),
@@ -136,6 +143,38 @@ export const adminUsersRepository: Pick<RewindApiRepository,
           metadata: item.metadata, createdAt: item.created_at,
         })),
       };
+    } catch (error) {
+      try { await connection.queryObject("ROLLBACK"); } catch { /* transaction may already be closed */ }
+      throw error;
+    } finally { connection.release(); }
+  },
+
+  async deleteAdminUser(authUser, id) {
+    if (!supabaseUrl || !supabaseSecretKey) {
+      throw new RewindApiError(503, "Account deletion is not configured");
+    }
+    const { connection, userId } = await beginAdminTransaction(authUser);
+    try {
+      if (id === userId) throw new RewindApiError(400, "Administrators cannot delete their own account");
+      const target = await connection.queryObject<{ role: string; is_active: boolean }>({
+        text: "SELECT role, is_active FROM rewind.users WHERE id=$1",
+        args: [id],
+      });
+      if (!target.rows[0]) { await connection.queryObject("COMMIT"); return false; }
+      if (target.rows[0].role === "ADMIN" && target.rows[0].is_active) {
+        const admins = await connection.queryObject<{ total: string }>({
+          text: "SELECT COUNT(*)::text AS total FROM rewind.users WHERE role='ADMIN' AND is_active",
+        });
+        if (Number(admins.rows[0]?.total ?? "0") <= 1) {
+          throw new RewindApiError(400, "At least one active administrator is required");
+        }
+      }
+      const result = await connection.queryObject<{ deleted: boolean }>({
+        text: "SELECT rewind.delete_supabase_profile_by_admin($1) AS deleted",
+        args: [id],
+      });
+      await connection.queryObject("COMMIT");
+      return result.rows[0]?.deleted === true;
     } catch (error) {
       try { await connection.queryObject("ROLLBACK"); } catch { /* transaction may already be closed */ }
       throw error;
