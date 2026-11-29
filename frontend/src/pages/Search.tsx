@@ -415,6 +415,14 @@ export default function Search() {
             <span>{t("genre")}</span>
           </div>
         </div>
+        <p className={styles.heroIntro}>{t("searchIntro")}</p>
+        <form className={styles.searchForm} onSubmit={applyFilters} aria-busy={loading}>
+          <label className={styles.queryField} htmlFor="film-search-query">{t("searchFilms")}
+            <input ref={queryInputRef} id="film-search-query" aria-label={t("searchFilms")} placeholder={results ? `${t("resultsCount")}: ${results.totalElements}` : t("searchFilms")} value={query} onChange={event => setQuery(event.target.value)} />
+          </label>
+          <button className={styles.submit} type="submit" aria-label={t("search")} aria-busy={loading}><i className="fa-solid fa-magnifying-glass" aria-hidden="true" /><span className={styles.submitLabel}>{t("search")}</span></button>
+          {results && <p className={styles.catalogCount} role="status">{lang === "uk" ? "У каталозі" : "There are"} {formatMovieCount(results.totalElements, lang)}.</p>}
+        </form>
         {(searchParams.get("q")?.trim().length ?? 0) < 2 && <button
           id="tmdb-discovery-toggle"
           ref={tmdbDiscoveryToggleRef}
@@ -429,14 +437,6 @@ export default function Search() {
             setTmdbDiscoveryOpen(nextOpen);
           }}
         >{tmdbDiscoveryOpen ? t("tmdbDiscoverClose") : t("tmdbDiscoverOpen")}</button>}
-        <p className={styles.heroIntro}>{t("searchIntro")}</p>
-        <form className={styles.searchForm} onSubmit={applyFilters} aria-busy={loading}>
-          <label className={styles.queryField} htmlFor="film-search-query">{t("searchFilms")}
-            <input ref={queryInputRef} id="film-search-query" aria-label={t("searchFilms")} placeholder={results ? `${t("resultsCount")}: ${results.totalElements}` : t("searchFilms")} value={query} onChange={event => setQuery(event.target.value)} />
-          </label>
-          <button className={styles.submit} type="submit" aria-label={t("search")} aria-busy={loading}><i className="fa-solid fa-magnifying-glass" aria-hidden="true" /><span className={styles.submitLabel}>{t("search")}</span></button>
-          {results && <p className={styles.catalogCount} role="status">{lang === "uk" ? "У каталозі" : "There are"} {formatMovieCount(results.totalElements, lang)}.</p>}
-        </form>
       </section>
 
       <form ref={filtersFormRef} id="film-filter-controls" className={`${styles.filters} ${mobileFiltersOpen ? styles.filtersOpen : ""}`} onSubmit={applyFilters} onChange={applyDesktopFilterChange} aria-label={t("filters")} aria-busy={genresLoading || loading}>
