@@ -154,6 +154,9 @@ async function installEmailChangeVerification(page: import("@playwright/test").P
   }, async route => {
     const path = new URL(route.request().url()).pathname;
     if (complete && path === "/api/users/me") return route.fulfill({ json: { id: 7, username: "fixture-member", role: "USER" } });
+    if (path === "/api/notifications/unread-count" || path === "/api/conversations/unread-count") {
+      return route.fulfill({ json: { count: 0 } });
+    }
     return route.fulfill({ status: 401, json: { message: "Unauthenticated fixture request" } });
   });
 }
