@@ -1,4 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { getSupabaseClient, isSupabaseAuthConfigured, usesHostedSupabaseAuth } from "./supabaseClient";
 
 const apiBaseURL = import.meta.env.VITE_API_BASE_URL || "/api";
@@ -39,6 +40,14 @@ async function ensureCsrf() {
   return cookie("XSRF-TOKEN") || responseToken;
 }
 
+function isCurrentUserProfileRequest(url?: string) {
+  return typeof url === "string" && /(?:^|\/)users\/me\/?$/.test(url.split("?")[0]);
+}
+
+async function clearHostedSessionLocally() {
+  await getSupabaseClient().auth.signOut({ scope: "local" });
+}
+
 api.interceptors.request.use(async config => {
   if (usesHostedSupabaseAuth) {
     if (isSupabaseAuthConfigured) {
@@ -59,14 +68,24 @@ api.interceptors.request.use(async config => {
 
 api.interceptors.response.use(response => response, async (error: AxiosError) => {
   const request = error.config as (InternalAxiosRequestConfig & { retried?: boolean }) | undefined;
-  if (error.response?.status !== 401 || !request || request.retried || request.url?.startsWith("/auth/")) {
+  if (error.response?.status !== 401 || !request || request.url?.startsWith("/auth/")) {
+    return Promise.reject(error);
+  }
+  if (request.retried) {
+    if (usesHostedSupabaseAuth && isCurrentUserProfileRequest(request.url)) {
+      try { await clearHostedSessionLocally(); } catch { /* Preserve the original profile error. */ }
+    }
     return Promise.reject(error);
   }
   request.retried = true;
   try {
     if (usesHostedSupabaseAuth) {
       const { data, error: refreshError } = await getSupabaseClient().auth.refreshSession();
-      if (refreshError || !data.session) throw refreshError ?? error;
+      if (refreshError) {
+        if (!isAuthRetryableFetchError(refreshError)) await clearHostedSessionLocally();
+        throw refreshError;
+      }
+      if (!data.session) throw error;
       request.headers.set("Authorization", `Bearer ${data.session.access_token}`);
       return api(request);
     }
