@@ -1,7 +1,15 @@
 import { expect, test } from "@playwright/test";
 import { resolve } from "node:path";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
-test("admin all reported comments matches the three-card Figma page and pagination", async ({ page }) => {
+function appApiPath(pathname: string) {
+  const apiStart = pathname.indexOf("/api/");
+  return apiStart < 0 ? "" : pathname.slice(apiStart);
+}
+
+test("admin all reported comments matches the three-card Figma page and pagination", async ({ context, page }) => {
+  await installHostedAuthFixture(context);
+  await seedHostedAuthSession(context);
   const adminAvatar = "https://fixtures.example.test/admin-review-receipt-avatar.png";
   const admin = { id: 960101, username: "lola-james", displayName: "Lola James", role: "ADMIN", avatarUrl: adminAvatar };
   const sourceComments = [
@@ -18,8 +26,8 @@ test("admin all reported comments matches the three-card Figma page and paginati
     reportCreatedAt: "2025-12-12T00:00:00Z", relatedTitle: sourceComments[index]?.relatedTitle ?? "Past Lives",
     parentLikesCount: 22, parentRepliesCount: 7,
   }));
-  await page.route(url => url.pathname.startsWith("/api/"), async route => {
-    const { pathname } = new URL(route.request().url());
+  await page.route(url => appApiPath(url.pathname) !== "", async route => {
+    const pathname = appApiPath(new URL(route.request().url()).pathname);
     if (pathname === "/api/users/me") return route.fulfill({ json: admin });
     if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "reported-comments-e2e" } });
     if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
