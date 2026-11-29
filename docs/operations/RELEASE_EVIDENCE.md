@@ -44,6 +44,11 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - The earlier blank preview observation for READY frames `1480:6383` and expanded tags `1480:6501` was a partial Figma image render. The current loaded source shows overlapping poster stacks in all three cards.
 - The recorded `public-profile-crew-lists-figma.spec.ts` run passed **1/1** with all 15 exact source exports, image-load checks, order, desktop/phone geometry, and responsive overflow. The fixture images are local test evidence; actual lists and membership remain API-backed. This resolves the stale blank-art blocker, but does not claim parity for every expanded-state detail.
 
+## Films Discover source recheck — 29 November 2026
+
+- Reopened READY desktop `1480:6235` (1440×2722) and phone `1480:7843` (393×1235). The rendered source nodes and their loaded-source handoff record confirm poster rails and review artwork; the earlier blank/numeric phone capture was premature.
+- The recorded local anchor/public-stats fallback suite passed **2/2**. `/stats/watched-films` supplies the aggregate where available; it is omitted on mobile and when unavailable. Exact runtime artwork/order stays API-driven, and no production content was added.
+
 ## Hosted Auth callback configuration — 29 November 2026
 
 - Supabase Dashboard read-only inspection confirms Site URL remains `https://anton5267.github.io/rewind-letterboxd/`; the 12 redirect URLs include the four GitHub Pages login/recovery routes, four URLs for `codex-cloudflare-pages-secur.rewind-site-preview.pages.dev`, and four for `rewind-site-preview.pages.dev`.
