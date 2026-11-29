@@ -108,7 +108,7 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 
 - Reopened READY desktop `1480:6235` (1440×2722) and phone `1480:7843` (393×1235). The rendered source nodes and their loaded-source handoff record confirm poster rails and review artwork; the earlier blank/numeric phone capture was premature.
 - The recorded local anchor/public-stats fallback suite passed **2/2**. `/stats/watched-films` supplies the aggregate where available; it is omitted on mobile and when unavailable. Exact runtime artwork/order stays API-driven, and no production content was added.
-- Live preview review found the singular English aggregate rendered as “1 films watched.” Shared formatting now produces English singular/plural and Ukrainian one/few/many forms on both Films Discovery and guest Home. Regression E2E passed **1/1** across 0/1/2 English and Ukrainian 1/2/5/11/21; the full Films Discovery file passed **3/3**, including Figma anchors and API-failure fallback. `npm run verify:build` passed. This is local candidate evidence only; no production deployment or data change occurred.
+- Live preview review found the singular English aggregate rendered as “1 films watched.” Shared formatting now produces English singular/plural and Ukrainian one/few/many forms on both Films Discovery and guest Home. Regression E2E passed **1/1** across 0/1/2 English and Ukrainian 1/2/5/11/21 locally and again **1/1** against the hosted branch preview for deployed SHA `155849c`; the full local Films Discovery file passed **3/3**, including Figma anchors and API-failure fallback. `npm run verify:build` passed. PR preview only; no production deployment or data change occurred.
 
 ## Public list detail artwork recheck — 29 November 2026
 
