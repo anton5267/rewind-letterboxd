@@ -1,7 +1,7 @@
 import api from "./axios";
 import type { Page } from "./types";
 
-export type NotificationType = "FOLLOW" | "REVIEW_LIKED";
+export type NotificationType = "FOLLOW" | "REVIEW_LIKED" | "ANNOUNCEMENT";
 
 export interface NotificationActor {
   id: number;
@@ -18,6 +18,7 @@ export interface NotificationItem {
   actor: NotificationActor | null;
   relatedUserId: number | null;
   reviewId: number | null;
+  announcement: { kind: "FEATURES" | "UPDATES"; titleUk: string; bodyUk: string; titleEn: string; bodyEn: string } | null;
 }
 
 export type NotificationPage = Page<NotificationItem>;

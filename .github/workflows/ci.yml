@@ -24,6 +24,8 @@ jobs:
         run: supabase db query --file scripts/verify-rls-initplan.sql
       - name: Verify Edge policy consolidation
         run: supabase db query --file scripts/verify-rls-policy-consolidation.sql
+      - name: Verify announcement schema and access
+        run: supabase db query --file scripts/verify-admin-announcement-schema.sql
       - name: Verify migration history and PostgreSQL runtime
         run: |
           supabase migration list

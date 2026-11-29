@@ -160,6 +160,8 @@
 .item a:hover { text-decoration: underline; }
 .item a:focus-visible { outline: 2px solid var(--rewind-gold); outline-offset: 3px; }
 .itemBody { line-height: 1.45; }
+.announcementBody { display: grid; grid-template-columns: 1fr; gap: 5px; }
+.announcementBody p { margin: 0; color: var(--rewind-muted); white-space: pre-wrap; }
 .meta { display: block; margin-top: 8px; color: var(--rewind-muted); font-size: 12px; }
 .markButton {
   min-height: 44px;
@@ -261,6 +263,7 @@
   .item { min-height: 74px; box-sizing: border-box; border-radius: 4px; padding: 14px; }
   .itemUnread { min-height: 133px; }
   .itemBody { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; column-gap: 10px; font-size: 14px; line-height: 20px; }
+  .announcementBody { grid-template-columns: minmax(0, 1fr); align-items: start; row-gap: 5px; }
   .itemBodyEnRead { column-gap: 4px; }
   .itemBodyEnUnread { column-gap: 8px; }
   .itemBodyEnRead [data-notification-actor],

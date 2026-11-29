@@ -9,9 +9,10 @@ export interface BlockStatusResponse { blocked: boolean }
 export interface SocialLinkResponse { platform: string; url: string }
 
 export interface NotificationResponse {
-  id: number; type: "FOLLOW" | "REVIEW_LIKED"; createdAt: string; readAt: string | null;
+  id: number; type: "FOLLOW" | "REVIEW_LIKED" | "ANNOUNCEMENT"; createdAt: string; readAt: string | null;
   actor: { id: number; username: string; displayName: string | null; avatarUrl: string | null } | null;
   relatedUserId: number | null; reviewId: number | null;
+  announcement: { kind: "FEATURES" | "UPDATES"; titleUk: string; bodyUk: string; titleEn: string; bodyEn: string } | null;
 }
 
 export interface NotificationPreferencesResponse { followsEnabled: boolean; reviewLikesEnabled: boolean }

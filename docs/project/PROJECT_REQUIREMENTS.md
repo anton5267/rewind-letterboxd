@@ -122,3 +122,7 @@
 | UK/EN і доступність | Локалізовані маршрути, responsive UI, keyboard/focus/retry, reduced-motion і цільові browser scenarios | Решта states/layouts за Figma, фізичні OS keyboard/zoom/Share перевірки. |
 | Безпека й дані | Приватна rewind schema, RLS/обмежені grants, UUID mapping, guest/owner/Admin guards, ізольований PG rehearsal | Encrypted backup/restore, local/hosted row reconciliation, збереження обох Spring migration histories, capacity/recovery review. Free-plan leaked-password limitation зафіксована. |
 | Передача | Повний Pages frontend + Supabase API, англійський README, схеми, модульна структура, операційні runbooks | Підсумкове приймання всіх вимог і відтворюваний recovery. |
+
+### Додаток, 29.11.2026 — адміністративні оголошення
+
+Два макетні елементи «повідомити про функції/оновлення» у Admin Activity тепер мають конкретну реалізацію-кандидат: активний ADMIN складає українську й англійську версії, бачить актуальну кількість активних акаунтів і підтверджує надсилання. Оголошення створює одну кампанію та внутрішні сповіщення для активних користувачів транзакційно; inbox показує текст мовою поточного інтерфейсу. Email/push не надсилаються. Міграція та код ще потребують isolated CI replay і перевірки PR preview; production не змінювався.

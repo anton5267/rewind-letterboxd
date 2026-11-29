@@ -1443,7 +1443,7 @@ Deno.test("profile social links require confirmation and validate allowlisted UR
 
 Deno.test("notification reads, preferences, and mark-read actions preserve recipient ownership", async () => {
   const calls: unknown[] = [];
-  const item = { id: 5, type: "FOLLOW" as const, createdAt: "2026-11-09T12:00:00Z", readAt: null,
+  const item = { id: 5, type: "FOLLOW" as const, createdAt: "2026-11-09T12:00:00Z", readAt: null, announcement: null,
     actor: { id: 7, username: "filmfan", displayName: null, avatarUrl: null }, relatedUserId: 7, reviewId: null };
   const handler = authHandler({
     async getNotifications(_user, page, size) { calls.push(["page", page, size]); return { content: [item], totalPages: 1, totalElements: 1, number: page }; },
@@ -1947,5 +1947,37 @@ Deno.test("admin TMDB candidate lookup preserves provider unavailable status", a
   const body = await response.json();
   if (response.status !== 503 || body.message !== "TMDB integration is disabled") {
     throw new Error(`TMDB unavailable status was not preserved: ${JSON.stringify({ status: response.status, body })}`);
+  }
+});
+
+Deno.test("admin announcement API validates bilingual copy and sends one idempotent campaign", async () => {
+  const calls: unknown[] = [];
+  const campaign = { campaignId: 73, deliveredCount: 4 };
+  const repository = {
+    async getAdminAnnouncementAudienceCount() { calls.push(["audience"]); return 4; },
+    async createAdminAnnouncement(_user: unknown, body: unknown) { calls.push(["send", body]); return campaign; },
+  } as unknown as Partial<RewindApiRepository>;
+  const handler = authHandler(repository);
+  const headers = { Authorization: "Bearer valid-token", "Content-Type": "application/json" };
+  const audience = await handler(new Request("https://project.supabase.co/api/admin/announcements/audience-count", { headers }));
+  const blank = await handler(new Request("https://project.supabase.co/api/admin/announcements", {
+    method: "POST", headers, body: JSON.stringify({ kind: "FEATURES", idempotencyKey: "2b7c60b7-5a99-4e81-b462-6be20a2f0387", titleUk: "  ", bodyUk: "текст", titleEn: "Title", bodyEn: "Body" }),
+  }));
+  const oversized = await handler(new Request("https://project.supabase.co/api/admin/announcements", {
+    method: "POST", headers, body: JSON.stringify({ kind: "FEATURES", idempotencyKey: "2b7c60b7-5a99-4e81-b462-6be20a2f0387", titleUk: "Заголовок", bodyUk: "x".repeat(1001), titleEn: "Title", bodyEn: "Body" }),
+  }));
+  const sent = await handler(new Request("https://project.supabase.co/api/admin/announcements", {
+    method: "POST", headers, body: JSON.stringify({ kind: "UPDATES", idempotencyKey: "2b7c60b7-5a99-4e81-b462-6be20a2f0387", titleUk: " Оновлення ", bodyUk: " Нові можливості ", titleEn: " Updates ", bodyEn: " New features " }),
+  }));
+  const unauthenticated = await authHandler({})(new Request("https://project.supabase.co/api/admin/announcements/audience-count"));
+  if (audience.status !== 200 || JSON.stringify(await audience.json()) !== JSON.stringify({ count: 4 })
+    || blank.status !== 400 || oversized.status !== 400
+    || sent.status !== 200 || JSON.stringify(await sent.json()) !== JSON.stringify(campaign)
+    || unauthenticated.status !== 401
+    || JSON.stringify(calls) !== JSON.stringify([
+      ["audience"],
+      ["send", { kind: "UPDATES", idempotencyKey: "2b7c60b7-5a99-4e81-b462-6be20a2f0387", titleUk: "Оновлення", bodyUk: "Нові можливості", titleEn: "Updates", bodyEn: "New features" }],
+    ])) {
+    throw new Error(`Admin announcement contract failed: ${JSON.stringify({ calls, statuses: [audience.status, blank.status, oversized.status, sent.status, unauthenticated.status] })}`);
   }
 });

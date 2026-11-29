@@ -1,7 +1,7 @@
 import type { HttpRouteContext } from "../context.ts";
 import type { AdminNotificationResponse } from "../../contracts/admin.ts";
 import { INVALID_QUERY, parseAdminPage, parseOptionalBoolean, parseOptionalLong, parseRouteId } from "../parsers/query.ts";
-import { parseAdminCreateNotification } from "../parsers/admin.ts";
+import { parseAdminAnnouncement, parseAdminCreateNotification } from "../parsers/admin.ts";
 import { confirmedAuthUser, json, repositoryFailure } from "../response.ts";
 
 const ADMIN_CONVERSATIONS_PATH = "/api/admin/conversations";
@@ -9,11 +9,37 @@ const ADMIN_CONVERSATION_PATTERN = /^\/api\/admin\/conversations\/(\d+)$/;
 const ADMIN_NOTIFICATIONS_PATH = "/api/admin/notifications";
 const ADMIN_NOTIFICATION_PATTERN = /^\/api\/admin\/notifications\/(\d+)(?:\/(read|unread))?$/;
 const ADMIN_NOTIFICATION_READ_ALL_PATH = "/api/admin/notifications/read-all";
+const ADMIN_ANNOUNCEMENTS_PATH = "/api/admin/announcements";
+const ADMIN_ANNOUNCEMENT_AUDIENCE_PATH = `${ADMIN_ANNOUNCEMENTS_PATH}/audience-count`;
 
 export async function handleAdminCommunicationRoutes(context: HttpRouteContext): Promise<Response | null> {
   const { request, path, query, corsHeaders, repository, authVerifier } = context;
 
   const adminConversationMatch = path.match(ADMIN_CONVERSATION_PATTERN);
+
+  if (path === ADMIN_ANNOUNCEMENTS_PATH || path === ADMIN_ANNOUNCEMENT_AUDIENCE_PATH) {
+    const allowed = path === ADMIN_ANNOUNCEMENTS_PATH ? ["POST"] : ["GET"];
+    if (!allowed.includes(request.method)) {
+      corsHeaders.set("Allow", `${allowed.join(", ")}, OPTIONS`);
+      return json({ message: "Method not allowed" }, 405, corsHeaders);
+    }
+    const authUser = await confirmedAuthUser(request, authVerifier);
+    if (!authUser) return json({ message: "Authentication required" }, 401, corsHeaders);
+    try {
+      if (path === ADMIN_ANNOUNCEMENT_AUDIENCE_PATH) {
+        if (!repository.getAdminAnnouncementAudienceCount) return json({ message: "Not found" }, 404, corsHeaders);
+        return json({ count: await repository.getAdminAnnouncementAudienceCount(authUser) }, 200, corsHeaders);
+      }
+      let body: unknown;
+      try { body = await request.json(); } catch { return json({ message: "Invalid request body" }, 400, corsHeaders); }
+      const parsed = parseAdminAnnouncement(body);
+      if (!parsed) return json({ message: "Invalid announcement" }, 400, corsHeaders);
+      if (!repository.createAdminAnnouncement) return json({ message: "Not found" }, 404, corsHeaders);
+      return json(await repository.createAdminAnnouncement(authUser, parsed), 200, corsHeaders);
+    } catch (error) {
+      return repositoryFailure(error, "Unable to manage announcement", corsHeaders);
+    }
+  }
 
   if (path === ADMIN_CONVERSATIONS_PATH || adminConversationMatch) {
     const allowed = adminConversationMatch ? ["DELETE"] : ["GET"];
@@ -56,7 +82,7 @@ export async function handleAdminCommunicationRoutes(context: HttpRouteContext):
     if (!authUser) return json({ message: "Authentication required" }, 401, corsHeaders);
     try {
       const typeValue = query.get("type");
-      if (typeValue !== null && typeValue !== "" && typeValue !== "FOLLOW" && typeValue !== "REVIEW_LIKED") return json({ message: "Invalid notification type" }, 400, corsHeaders);
+      if (typeValue !== null && typeValue !== "" && typeValue !== "FOLLOW" && typeValue !== "REVIEW_LIKED" && typeValue !== "ANNOUNCEMENT") return json({ message: "Invalid notification type" }, 400, corsHeaders);
       const type: AdminNotificationResponse["type"] | null = typeValue === null || typeValue === "" ? null : typeValue as AdminNotificationResponse["type"];
       const read = parseOptionalBoolean(query.get("read"));
       const recipientId = parseOptionalLong(query.get("recipientId"));

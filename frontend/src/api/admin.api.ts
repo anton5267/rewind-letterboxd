@@ -59,9 +59,10 @@ export interface AdminListDetails extends AdminList {
   history: AuditLog[];
 }
 export interface AdminConversation { id: number; userOneId: number; userTwoId: number; messageCount: number; createdAt: string; updatedAt: string; lastMessageAt: string | null }
-export interface AdminNotification { id: number; recipientId: number; actorId: number | null; type: string; reviewId: number | null; createdAt: string; readAt: string | null }
+export interface AdminNotification { id: number; recipientId: number; actorId: number | null; type: "FOLLOW" | "REVIEW_LIKED" | "ANNOUNCEMENT"; reviewId: number | null; createdAt: string; readAt: string | null }
 export interface AdminNotificationWrite { recipientId: number; type: "FOLLOW" | "REVIEW_LIKED"; actorId?: number | null; relatedUserId?: number | null; reviewId?: number | null }
-export interface AdminNotificationFilters { type?: AdminNotificationWrite["type"]; read?: boolean; recipientId?: number }
+export interface AdminNotificationFilters { type?: AdminNotification["type"]; read?: boolean; recipientId?: number }
+export interface AdminAnnouncementWrite { kind: "FEATURES" | "UPDATES"; idempotencyKey: string; titleUk: string; bodyUk: string; titleEn: string; bodyEn: string }
 export interface AdminModerationQueueItem { type: "REVIEW" | "COMMENT"; id: number; parentId: number | null; movieId: number | null; subject: string; userId: number; username: string; content: string; createdAt: string }
 export interface AdminModerationFilters { type?: AdminModerationQueueItem["type"]; query?: string }
 export interface AdminSetting { key: string; value: string; updatedBy: number | null; updatedAt: string }
@@ -119,6 +120,8 @@ export const moveAdminListFeatured = (id: number, direction: "up" | "down") =>
 export const deleteAdminList = (id: number) => api.delete<void>(`/admin/lists/${id}`);
 export const getAdminConversations = (page = 0) => api.get<Page<AdminConversation>>("/admin/conversations", { params: { size: 50, page } });
 export const getAdminNotifications = (filters: AdminNotificationFilters = {}, page = 0) => api.get<Page<AdminNotification>>("/admin/notifications", { params: { size: 50, page, ...filters } });
+export const getAdminAnnouncementAudienceCount = () => api.get<{ count: number }>("/admin/announcements/audience-count");
+export const sendAdminAnnouncement = (announcement: AdminAnnouncementWrite) => api.post<{ campaignId: number; deliveredCount: number }>("/admin/announcements", announcement);
 export const createAdminNotification = (notification: AdminNotificationWrite) => api.post<AdminNotification>("/admin/notifications", notification);
 export const deleteAdminConversation = (id: number) => api.delete<void>(`/admin/conversations/${id}`);
 export const deleteAdminNotification = (id: number) => api.delete<void>(`/admin/notifications/${id}`);

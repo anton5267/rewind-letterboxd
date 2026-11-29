@@ -32,9 +32,16 @@ export interface AdminModerationQueueItem {
 export interface AdminModerationTarget { type: string; id: number }
 
 export interface AdminNotificationResponse {
-  id: number; recipientId: number; actorId: number | null; type: "FOLLOW" | "REVIEW_LIKED";
+  id: number; recipientId: number; actorId: number | null; type: "FOLLOW" | "REVIEW_LIKED" | "ANNOUNCEMENT";
   reviewId: number | null; createdAt: string; readAt: string | null;
 }
+
+export interface AdminAnnouncementRequest {
+  kind: "FEATURES" | "UPDATES";
+  idempotencyKey: string;
+  titleUk: string; bodyUk: string; titleEn: string; bodyEn: string;
+}
+export interface AdminAnnouncementResult { campaignId: number; deliveredCount: number }
 
 export interface AdminConversationResponse {
   id: number; userOneId: number; userTwoId: number; messageCount: number;

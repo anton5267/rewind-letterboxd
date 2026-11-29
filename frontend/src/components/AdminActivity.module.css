@@ -86,6 +86,14 @@
 .campaignActions button { min-height: 40px; border-radius: 999px; }
 .campaignActions button:disabled { opacity: .65; cursor: not-allowed; }
 .campaignHint { max-width: 420px; margin: 10px 0 0; color: var(--rewind-muted); font-size: 13px; line-height: 1.4; }
+.announcementForm { display: grid; gap: 10px; max-width: 520px; }
+.announcementForm label { display: grid; gap: 5px; color: var(--rewind-muted); font-size: 13px; }
+.announcementForm input,
+.announcementForm textarea,
+.announcementForm select { width: 100%; padding: 10px 12px; border: 1px solid var(--rewind-line); border-radius: 12px; color: #fff; background: rgba(255,255,255,.06); font: inherit; box-sizing: border-box; }
+.announcementForm textarea { resize: vertical; }
+.announcementForm button { justify-self: start; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 999px; color: #151515; background: var(--rewind-gold); font: inherit; font-weight: 700; cursor: pointer; }
+.announcementForm button:disabled { opacity: .55; cursor: not-allowed; }
 
 .metricsPanel {
   display: grid;

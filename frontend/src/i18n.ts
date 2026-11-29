@@ -673,6 +673,7 @@ export function localizeJournalCategory(value: string | null | undefined, t: Tra
 export function localizeNotificationType(value: string, t: Translator): string {
   if (value === "FOLLOW") return t("notificationFollowType");
   if (value === "REVIEW_LIKED") return t("notificationReviewLikedType");
+  if (value === "ANNOUNCEMENT") return t("adminActivityNotifications");
   return t("unknownNotificationType");
 }
 
