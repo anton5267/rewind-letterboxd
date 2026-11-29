@@ -13,10 +13,77 @@ import ListReorderHandle from "../components/ListReorderHandle";
 import ListRankingField from "../components/ListRankingField";
 import MobileListSettings from "../components/MobileListSettings";
 import ListEntrySearch from "../components/ListEntrySearch";
+import { getUserRating, setRating as saveUserRating } from "../api/ratings.api";
 import { useAuth } from "../context/AuthContext";
 import { editorialText, formatMovieYear, useLocale } from "../i18n";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import styles from "./UserLists.module.css";
+
+function MobileListEntryRating({ movieId, movieTitle }: { movieId: number; movieTitle: string }) {
+  const { t } = useLocale();
+  const ratingRef = useRef<HTMLDivElement>(null);
+  const [rating, setRating] = useState(0);
+  const [visible, setVisible] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const element = ratingRef.current;
+    if (!element) return;
+    if (typeof IntersectionObserver === "undefined") { setVisible(true); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      setVisible(true);
+      observer.disconnect();
+    }, { rootMargin: "120px 0px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    let current = true;
+    setLoading(true);
+    setLoadError(false);
+    getUserRating(movieId)
+      .then(({ data }) => { if (current) setRating(data?.rating ?? 0); })
+      .catch(() => { if (current) setLoadError(true); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [movieId, attempt, visible]);
+
+  const chooseRating = async (value: number) => {
+    if (busy || loading || loadError) return;
+    setBusy(true);
+    setSaveError(false);
+    try {
+      await saveUserRating(movieId, value);
+      setRating(value);
+    } catch {
+      setSaveError(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <div ref={ratingRef} className={styles.entryRating} role="group" aria-label={`${t("rateFilm")} ${movieTitle}`} aria-busy={loading || busy}>
+    <div className={styles.entryRatingStars}>
+      {[1, 2, 3, 4, 5].map(value => <button
+        key={value}
+        type="button"
+        disabled={loading || loadError || busy}
+        aria-label={`${t("rateAs")} ${value}`}
+        aria-pressed={rating === value}
+        onClick={() => void chooseRating(value)}
+      >★</button>)}
+    </div>
+    {loadError && <span className={styles.entryRatingError} role="alert">{t("loadRatingsError")} <button type="button" onClick={() => setAttempt(value => value + 1)}>{t("retry")}</button></span>}
+    {saveError && <span className={styles.entryRatingError} role="alert">{t("saveRatingError")}</span>}
+  </div>;
+}
 
 export default function UserLists() {
   const { isAuth, ready, user } = useAuth();
@@ -759,7 +826,7 @@ export default function UserLists() {
           <div className={styles.itemInfo}>
             <Link className={styles.itemTitle} to={path(`/films/${item.movie.id}`)}>{movieTitle}</Link>
           <span className={styles.itemMeta}><span className={styles.itemYear}>{formatMovieYear(item.movie.releaseDate, t("unknownYear"))}</span>{!phoneCustomEditor && item.movie.rating !== null && <span className={styles.itemRating}> · ★ {item.movie.rating}</span>}</span>
-          {phoneCustomEditor && <span className={styles.entryStars} role="img" aria-label={t("rating")}>★★★★★</span>}
+          {phoneCustomEditor && <MobileListEntryRating movieId={item.movie.id} movieTitle={movieTitle} />}
           </div>
           {!detailMode && <div className={styles.itemActions}>
             <button className={styles.itemRemoveButton} type="button" aria-busy={itemsBusy} disabled={itemsBusy || saveBusy || deleting || (selectedList.listType === "CUSTOM" && items.length === 1)} onClick={() => void remove(item.movie.id)}>

@@ -42,6 +42,7 @@ for (const lang of ["uk", "en"] as const) {
         const currentPage = Number(url.searchParams.get("page") ?? 0);
         return route.fulfill({ json: { content: candidates.slice(currentPage * 8, currentPage * 8 + 8), number: currentPage, size: 8, totalPages: 2, totalElements: 9 } });
       }
+      if (url.pathname === "/api/tmdb/movies/search") return route.fulfill({ json: { content: [], totalPages: 0, totalResults: 0 } });
       if (url.pathname === "/api/lists/98021/movies" && request.method() === "POST") {
         const movieId = Number(request.postDataJSON().movieId);
         additions.push(movieId);
