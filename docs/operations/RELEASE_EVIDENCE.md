@@ -28,6 +28,7 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 
 - Read-only guest inspection of `/en/films/discover/` rendered API-backed REWIND Films Discovery content; six visible film posters loaded from TMDB image URLs. The live database supplied empty “Just reviewed”, “Popular reviews”, and “Crew picks” states, which rendered their localized empty copy rather than sample data.
 - On `/en/films/`, the live REWIND catalog reported 51 results. TMDB Popular discovery rendered eight guest-browsable candidates with TMDB detail links and Login actions; page 2 changed all eight visible titles, retained eight loaded posters, and updated the URL to `?tmdbPage=2`. Guest cards exposed no Add-to-Watchlist action. No import, Watchlist write, or Supabase mutation occurred.
+- Follow-up read-only check selected the `Action` genre. The control remained selected, the URL updated to `?tmdbGenreId=28`, the TMDB cards and posters finished loading, and there were no browser-visible alerts or stuck loading state.
 - This confirms live on-demand TMDB browsing and pagination on the branch preview. It is not a full TMDB catalog import; adding a film to a personal Watchlist requires authentication and an explicit action. Candidate import code remains in PR #48 and is not deployed to production.
 - PR head during the smoke was `4fffbf794a848aff1b4bb03510dc2772ccf461ac`; the intervening commits after CI head `38b464c` were documentation-only, so the tested frontend/Edge code is the CI-verified code head.
 
