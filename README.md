@@ -1,6 +1,6 @@
 # REWIND
 
-A bilingual Ukrainian/English platform for discovering films, rating and reviewing them, creating lists, and connecting with other members. The public application uses React, TypeScript, Vite, GitHub Pages, and Supabase. [Open REWIND](https://anton5267.github.io/rewind-letterboxd/).
+A bilingual Ukrainian/English platform for discovering films, rating and reviewing them, creating lists, and connecting with other members. The application uses React, TypeScript, Vite, GitHub for source/CI, and Supabase Free for Auth/API/PostgreSQL. [Open the current public REWIND site on GitHub Pages](https://anton5267.github.io/rewind-letterboxd/); the free [Cloudflare Pages candidate](https://rewind-site-preview.pages.dev/) is connected to this repository and is under release acceptance.
 
 Current status, feature gaps, and acceptance criteria are tracked in [PLAN](PLAN.md), [PROGRESS](docs/project/PROGRESS.md), and the [project requirements](docs/project/PROJECT_REQUIREMENTS.md). Verification results are recorded in [RELEASE_EVIDENCE](docs/operations/RELEASE_EVIDENCE.md).
 
@@ -10,7 +10,10 @@ Current status, feature gaps, and acceptance criteria are tracked in [PLAN](PLAN
 
 ```mermaid
 flowchart LR
-    Pages["GitHub Pages"] -->|"HTML · JS · CSS"| Browser["Browser · React · UK/EN"]
+    GitHub["GitHub · source and CI"] --> Cloudflare["Cloudflare Pages · free release candidate"]
+    GitHub --> Pages["GitHub Pages · current public fallback"]
+    Cloudflare -->|"HTML · JS · CSS"| Browser["Browser · React · UK/EN"]
+    Pages --> Browser
     Browser -->|"Sign-in and session"| Auth["Supabase Auth"]
     Browser -->|"HTTPS API"| Edge["Supabase Edge · rewind-api"]
     Edge -->|"Identity verification"| Auth
@@ -56,7 +59,7 @@ flowchart LR
     Flyway["Flyway migrations"] --> MySQL
 ```
 
-The recommended local frontend flow mirrors the public GitHub Pages + Supabase deployment and does not need Docker, Spring Boot, or a local database. The optional legacy stack is retained for backend development; its MySQL data is separate from hosted PostgreSQL.
+The recommended local frontend flow mirrors the hosted React + Supabase application and does not need Docker, Spring Boot, or a local database. GitHub Pages remains the current public fallback while Cloudflare Pages completes Auth/CORS and release acceptance. The optional legacy stack is retained for backend development; its MySQL data is separate from hosted PostgreSQL.
 
 ## Local development
 
