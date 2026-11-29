@@ -61,7 +61,7 @@ test("reported list queue shows the Figma likes column for each report", async (
   await page.setViewportSize({ width: 393, height: 852 });
   await page.reload();
   const mobileLists = page.getByRole("region", { name: "All Lists" });
-  await mobileLists.getByRole("button", { name: "Reported only", exact: true }).click();
+  await expect(mobileLists.getByRole("button")).toHaveAttribute("aria-pressed", "true");
   await expect(mobileLists.getByRole("listitem")).toHaveCount(3);
   await expect(mobileLists.getByRole("listitem").first().getByTestId("reported-list-like-count")).toHaveText("0");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
