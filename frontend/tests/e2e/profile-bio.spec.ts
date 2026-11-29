@@ -139,6 +139,13 @@ for (const { lang, label, saveLabel, successLabel } of [
     await expect(bioEditor).toBeFocused();
     await expect(bioEditor).toHaveValue(updatedBio);
     await expect(bioEditor).toHaveAttribute("maxlength", "500");
+    await expect(bioDialog).toHaveCSS("background-color", "rgb(25, 25, 25)");
+    const bioDialogBounds = await bioDialog.boundingBox();
+    const sourceTitleBounds = await bioDialog.getByRole("heading", { name: label, exact: true }).boundingBox();
+    const bioEditorBounds = await bioEditor.boundingBox();
+    expect(bioDialogBounds).toMatchObject({ x: 0, y: 0, width: 393, height: 852 });
+    expect(sourceTitleBounds!.y).toBe(70);
+    expect(bioEditorBounds).toMatchObject({ x: 34, y: 159, width: 324 });
     await bioDialog.getByRole("heading", { name: label, exact: true }).click();
     await bioDialog.screenshot({ path: testInfo.outputPath("bio-editor.png") });
     await page.setViewportSize({ width: 320, height: 568 });
