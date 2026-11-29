@@ -110,10 +110,11 @@ async function fixture(context: BrowserContext) {
     });
   });
   await context.route(
-    (url) => url.pathname.startsWith("/api/"),
+    (url) => url.pathname.includes("/api/"),
     async (route) => {
       const url = new URL(route.request().url());
-      if (url.pathname === "/api/users/me") {
+      const apiPath = url.pathname.slice(url.pathname.indexOf("/api/"));
+      if (apiPath === "/api/users/me") {
         return route.fulfill({
           json: {
             id: state.actor,
@@ -122,12 +123,12 @@ async function fixture(context: BrowserContext) {
           },
         });
       }
-      if (url.pathname === "/api/notifications/preferences") {
+      if (apiPath === "/api/notifications/preferences") {
         return route.fulfill({
           json: { followsEnabled: true, reviewLikesEnabled: true },
         });
       }
-      if (url.pathname === "/api/notifications/unread-count") {
+      if (apiPath === "/api/notifications/unread-count") {
         state.countRequests += 1;
         const count = state.actor === 7 ? state.unread : 0;
         if (state.hold) await gate;
@@ -135,12 +136,12 @@ async function fixture(context: BrowserContext) {
           ? route.fulfill({ status: 503, json: {} })
           : route.fulfill({ json: { count } });
       }
-      if (url.pathname.endsWith("unread-count")) {
+      if (apiPath.endsWith("unread-count")) {
         return route.fulfill({
           json: { count: 0 },
         });
       }
-      if (url.pathname === "/api/notifications") {
+      if (apiPath === "/api/notifications") {
         state.feedRequests += 1;
         const content = structuredClone(state.actor === 7 ? state.items : []);
         if (state.hold) await gate;
@@ -155,7 +156,7 @@ async function fixture(context: BrowserContext) {
             },
           });
       }
-      if (url.pathname === "/api/notifications/read-all") {
+      if (apiPath === "/api/notifications/read-all") {
         if (state.holdMark) await markGate;
         state.items = state.items.map((item) => ({
           ...item,
@@ -164,7 +165,7 @@ async function fixture(context: BrowserContext) {
         state.unread = 0;
         return route.fulfill({ status: 204, body: "" });
       }
-      if (/^\/api\/notifications\/\d+\/read$/.test(url.pathname)) {
+      if (/^\/api\/notifications\/\d+\/read$/.test(apiPath)) {
         return state.failMark
           ? route.fulfill({ status: 503, json: {} })
           : route.fulfill({ status: 204, body: "" });

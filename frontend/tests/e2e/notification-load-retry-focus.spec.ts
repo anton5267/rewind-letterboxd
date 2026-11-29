@@ -14,14 +14,15 @@ async function installFixture(context: import("@playwright/test").BrowserContext
   let failThroughAttempt = target === "unread" ? Number.MAX_SAFE_INTEGER : 2;
   await installHostedAuthFixture(context);
   await page.route("**/api/notifications/stream", route => route.abort());
-  await page.route(/^https?:\/\/[^/]+\/api\//, async (route: Route) => {
+  await page.route(url => url.pathname.includes("/api/"), async (route: Route) => {
     const url = new URL(route.request().url());
-    if (url.pathname === "/api/notifications/stream") return route.abort();
-    if (url.pathname === "/api/users/me") return route.fulfill({ json: user });
-    if (url.pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "notification-load-focus" } });
-    if (url.pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
+    const apiPath = url.pathname.slice(url.pathname.indexOf("/api/"));
+    if (apiPath === "/api/notifications/stream") return route.abort();
+    if (apiPath === "/api/users/me") return route.fulfill({ json: user });
+    if (apiPath === "/api/auth/csrf") return route.fulfill({ json: { token: "notification-load-focus" } });
+    if (apiPath === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
     const targetPath = target === "unread" ? "/api/notifications/unread-count" : target === "preferences" ? "/api/notifications/preferences" : "/api/notifications";
-    if (url.pathname === targetPath && (target !== "feed" || route.request().method() === "GET")) {
+    if (apiPath === targetPath && (target !== "feed" || route.request().method() === "GET")) {
       attempts++;
       if (attempts <= failThroughAttempt) return route.fulfill({ status: 503, json: {} });
       if (delayedSuccess) await new Promise(resolve => setTimeout(resolve, 300));
@@ -29,9 +30,9 @@ async function installFixture(context: import("@playwright/test").BrowserContext
       if (target === "preferences") return route.fulfill({ json: { followsEnabled: true, reviewLikesEnabled: true } });
       return route.fulfill({ json: emptyFeed });
     }
-    if (url.pathname === "/api/notifications/unread-count") return route.fulfill({ json: { count: 0 } });
-    if (url.pathname === "/api/notifications/preferences") return route.fulfill({ json: { followsEnabled: true, reviewLikesEnabled: true } });
-    if (url.pathname === "/api/notifications") return route.fulfill({ json: emptyFeed });
+    if (apiPath === "/api/notifications/unread-count") return route.fulfill({ json: { count: 0 } });
+    if (apiPath === "/api/notifications/preferences") return route.fulfill({ json: { followsEnabled: true, reviewLikesEnabled: true } });
+    if (apiPath === "/api/notifications") return route.fulfill({ json: emptyFeed });
     return route.fulfill({ json: [] });
   });
   return {

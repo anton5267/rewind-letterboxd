@@ -15,17 +15,18 @@ for (const lang of ["uk", "en"] as const) {
       access_token: "fixture-access-token", refresh_token: "fixture-refresh-token", token_type: "bearer", expires_in: 3600,
       user: { id: "b1f5872a-148b-4878-8581-06b809b2992f", email: oldEmail, aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" }, user_metadata: {}, created_at: new Date().toISOString() },
     } }));
-    await page.route(url => url.pathname.startsWith("/api/"), async route => {
-      const { pathname } = new URL(route.request().url());
-      if (pathname === "/api/users/me") return route.fulfill({ json: user });
-      if (pathname === "/api/profile/me/email") {
+    await page.route(url => url.pathname.includes("/api/"), async route => {
+      const pathname = new URL(route.request().url()).pathname;
+      const apiPath = pathname.slice(pathname.indexOf("/api/"));
+      if (apiPath === "/api/users/me") return route.fulfill({ json: user });
+      if (apiPath === "/api/profile/me/email") {
         requests++;
         expect(route.request().postDataJSON()).toEqual({ email: newEmail, language: lang, expectedUserId: user.id });
         expect(route.request().headers().authorization).toBe("Bearer fixture-access-token");
         if (requests === 1) return route.fulfill({ status: 429, json: { message: "Rate limit" } });
         return route.fulfill({ status: 202, json: { confirmationRequired: true } });
       }
-      if (pathname === "/api/profile/me") {
+      if (apiPath === "/api/profile/me") {
         if (route.request().method() === "PATCH") patches++;
         return route.fulfill({ json: {
           ...user, displayName: "Saved name", email: confirmed ? newEmail : oldEmail, avatarUrl: null, bio: null,
@@ -33,8 +34,8 @@ for (const lang of ["uk", "en"] as const) {
           stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 }, lists: [], recentRatings: [], recentReviews: [],
         } });
       }
-      if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
-      if (/\/(watched|watchlist|favorites|ratings|reviews|following|followers|activity)$/.test(pathname)) {
+      if (apiPath.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
+      if (/\/(watched|watchlist|favorites|ratings|reviews|following|followers|activity)$/.test(apiPath)) {
         return route.fulfill({ json: { content: [], number: 0, totalPages: 0, totalElements: 0 } });
       }
       return route.fulfill({ json: [] });

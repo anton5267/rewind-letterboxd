@@ -6,14 +6,15 @@ const owner = { id: 97410, username: "notification-owner", role: "USER", display
 async function openFeedState(context: import("@playwright/test").BrowserContext, page: Page, lang: "uk" | "en", state: "error" | "loading" | "empty") {
   await installHostedAuthFixture(context);
   await page.route("**/api/notifications/stream", route => route.abort());
-  await page.route(/^https?:\/\/[^/]+\/api\//, async (route: Route) => {
+  await page.route(url => url.pathname.includes("/api/"), async (route: Route) => {
     const url = new URL(route.request().url());
-    if (url.pathname === "/api/users/me") return route.fulfill({ json: owner });
-    if (url.pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "notification-feed-figma" } });
-    if (url.pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
-    if (url.pathname === "/api/notifications/unread-count") return route.fulfill({ json: { count: 0 } });
-    if (url.pathname === "/api/notifications/preferences") return route.fulfill({ json: { followsEnabled: true, reviewLikesEnabled: true } });
-    if (url.pathname === "/api/notifications") {
+    const apiPath = url.pathname.slice(url.pathname.indexOf("/api/"));
+    if (apiPath === "/api/users/me") return route.fulfill({ json: owner });
+    if (apiPath === "/api/auth/csrf") return route.fulfill({ json: { token: "notification-feed-figma" } });
+    if (apiPath === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
+    if (apiPath === "/api/notifications/unread-count") return route.fulfill({ json: { count: 0 } });
+    if (apiPath === "/api/notifications/preferences") return route.fulfill({ json: { followsEnabled: true, reviewLikesEnabled: true } });
+    if (apiPath === "/api/notifications") {
       if (state === "loading") await new Promise(resolve => setTimeout(resolve, 10000));
       if (state === "error") return route.fulfill({ status: 503, json: {} });
       return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 } });

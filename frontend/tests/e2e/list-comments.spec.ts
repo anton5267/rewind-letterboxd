@@ -18,10 +18,11 @@ async function fixture(context: BrowserContext, options: { holdCommentWrite?: bo
   await context.route("**/auth/v1/**", route => route.fulfill({ status: 404, json: {} }));
   await context.route("**/auth/v1/token**", route => route.fulfill({ json: session(7) }));
   await context.route("**/auth/v1/verify**", route => route.fulfill({ json: session(6) }));
-  await context.route(url => url.pathname.startsWith("/api/"), async route => {
+  await context.route(url => url.pathname.includes("/api/"), async route => {
     const request = route.request();
     const url = new URL(request.url());
-    const path = url.pathname;
+    const apiIndex = url.pathname.indexOf("/api/");
+    const path = url.pathname.slice(apiIndex);
     const method = request.method();
     const actor = request.headers().authorization?.endsWith("6") ? 6 : 7;
     if (method === "OPTIONS") return route.fulfill({ status: 204 });

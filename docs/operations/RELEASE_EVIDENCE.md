@@ -1020,3 +1020,10 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 
 - Latest documentation-only commit `a880f5d` deployed successfully to the Cloudflare branch preview. Re-ran `tests/e2e/accessibility.spec.ts` against that exact preview: **5/5 passed** (18 UK/EN public routes, named controls/mobile layout, security headers, keyboard, landmarks/image alternatives, WCAG 2 A/AA axe audit).
 - GitHub Actions run `46230676033` passed the full `verify` job and isolated Supabase migration replay. Supabase Preview remains skipped because no separate database branch is configured. Private E2E isolation findings are recorded in the section immediately above; this guest accessibility acceptance does not cover signed-in data flows or real email callbacks. Production remains unchanged.
+
+## Hosted preview private-UI fixture acceptance — 29 November 2026
+
+- After the preview isolation diagnosis, corrected the Playwright fixtures to recognize the app API path inside both root-relative `/api/...` and Supabase Edge-prefixed `.../functions/v1/rewind-api/api/...` URLs. Auth and API calls, including every write request, are intercepted by test fixtures; this validates the deployed frontend build and routes without exercising production data.
+- Against `https://codex-motion-system.rewind-site-preview.pages.dev/`, the focused profile/email, list comments, messages, notifications, and Auth callback UI suites passed **57/57**. The suite covers synthetic email confirmation/recovery, synthetic account switching, upload/comment/message/notification writes, retries, and focus behavior. No hosted account email was sent and no production write occurred.
+- Local `npm run verify:build` passed TypeScript and Vite production build. The test-harness changes are committed on PR #48; production Pages, Supabase Edge, and database were not deployed or modified.
+- This is hosted static-frontend plus mocked Auth/API acceptance, not real hosted Auth/email delivery or live two-account persistence. Those acceptance checks remain distinct.
