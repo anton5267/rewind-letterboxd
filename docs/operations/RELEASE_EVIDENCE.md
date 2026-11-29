@@ -24,6 +24,13 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - Set PowerShell `$env:E2E_BASE_URL=https://codex-motion-system.rewind-site-preview.pages.dev` and ran `npm exec playwright test tests/e2e/accessibility.spec.ts -- --reporter=line` from `frontend/`: **5/5 passed** in 58.1s, covering public route controls/responsiveness, headers, keyboard reachability, landmarks/image alternatives, and WCAG 2 A/AA axe audit.
 - PR head during the check was `9513ab0af1ba7196f01612855968888f112a3229`, a documentation-only commit; the deployed code equivalence is the previously CI-verified `38b464c` code head. This remains guest/public acceptance and does not test real Auth callbacks, private two-account isolation, or production deployment.
 
+## Current Cloudflare branch-preview TMDB and Films Discovery smoke — 29 November 2026
+
+- Read-only guest inspection of `/en/films/discover/` rendered API-backed REWIND Films Discovery content; six visible film posters loaded from TMDB image URLs. The live database supplied empty “Just reviewed”, “Popular reviews”, and “Crew picks” states, which rendered their localized empty copy rather than sample data.
+- On `/en/films/`, the live REWIND catalog reported 51 results. TMDB Popular discovery rendered eight guest-browsable candidates with TMDB detail links and Login actions; page 2 changed all eight visible titles, retained eight loaded posters, and updated the URL to `?tmdbPage=2`. Guest cards exposed no Add-to-Watchlist action. No import, Watchlist write, or Supabase mutation occurred.
+- This confirms live on-demand TMDB browsing and pagination on the branch preview. It is not a full TMDB catalog import; adding a film to a personal Watchlist requires authentication and an explicit action. Candidate import code remains in PR #48 and is not deployed to production.
+- PR head during the smoke was `4fffbf794a848aff1b4bb03510dc2772ccf461ac`; the intervening commits after CI head `38b464c` were documentation-only, so the tested frontend/Edge code is the CI-verified code head.
+
 ## PR #48 earlier CI and preview smoke — 29 November 2026
 
 - GitHub Actions run [46216886299](https://github.com/anton5267/rewind-letterboxd/actions/runs/46216886299) for head `09204c28ed34d630553aa080a599923a6960d750` completed successfully: `verify` and `supabase-migration-replay` both passed. The run covered MySQL backend tests, Edge API and isolated PostgreSQL flows, TMDB crosswalk, frontend build/typecheck, HTTPS proxy validation, and a clean 66-migration replay with announcement schema/access assertions.
