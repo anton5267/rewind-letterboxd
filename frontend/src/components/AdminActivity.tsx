@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAdminActivityOverview, getAdminNotifications, type AdminActivityOverview, type AdminNotification } from "../api/admin.api";
 import AdminLoading from "./AdminLoading";
-import AdminAnnouncementComposer from "./AdminAnnouncementComposer";
+import AdminAnnouncementComposer, { type PendingAnnouncementRequest } from "./AdminAnnouncementComposer";
 import RetryNotice from "./RetryNotice";
 import { formatDateTime, localizeNotificationType, useLocale } from "../i18n";
 import { getUserName } from "../utils/userIdentity";
 import { useAuth } from "../context/AuthContext";
 import styles from "./AdminActivity.module.css";
+
+type AnnouncementKind = "FEATURES" | "UPDATES";
 
 export default function AdminActivity() {
   const { user } = useAuth();
@@ -18,6 +20,19 @@ export default function AdminActivity() {
   const [notificationsError, setNotificationsError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
+  const [announcementKind, setAnnouncementKind] = useState<AnnouncementKind | null>(null);
+  const announcementTrigger = useRef<HTMLButtonElement | null>(null);
+  const pendingAnnouncementRequest = useRef<PendingAnnouncementRequest | null>(null);
+
+  const openAnnouncement = (kind: AnnouncementKind, trigger: HTMLButtonElement) => {
+    announcementTrigger.current = trigger;
+    setAnnouncementKind(kind);
+  };
+
+  const closeAnnouncement = () => {
+    setAnnouncementKind(null);
+    window.requestAnimationFrame(() => announcementTrigger.current?.focus());
+  };
 
   useEffect(() => {
     let current = true;
@@ -87,7 +102,16 @@ export default function AdminActivity() {
       <div className={styles.campaignColumn}>
         <h3>{t("adminActivityNotifications")}</h3>
         <Link className={styles.manageNotifications} to={`${adminPath}?view=notifications`}>{t("adminActivityOpenNotifications")}</Link>
-        <AdminAnnouncementComposer />
+        <div className={styles.campaignActions} role="group" aria-label={t("adminActivityNotifications")} hidden={announcementKind !== null}>
+          <button type="button" onClick={event => openAnnouncement("FEATURES", event.currentTarget)}>{t("adminActivityNotifyFeatures")}</button>
+          <button type="button" onClick={event => openAnnouncement("UPDATES", event.currentTarget)}>{t("adminActivityNotifyUpdates")}</button>
+        </div>
+        {announcementKind && <AdminAnnouncementComposer
+          key={announcementKind}
+          initialKind={announcementKind}
+          onClose={closeAnnouncement}
+          pendingRequest={pendingAnnouncementRequest}
+        />}
       </div>
     </section>
 
