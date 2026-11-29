@@ -623,6 +623,10 @@ export function formatMovieCount(count: number, lang: Language): string {
   return `${formattedCount} ${word}`;
 }
 
+export function formatWatchedFilmCount(count: number, lang: Language): string {
+  return `${formatMovieCount(count, lang)} ${lang === "uk" ? "переглянуто" : "watched"}`;
+}
+
 export function formatReviewCount(count: number, lang: Language): string {
   if (lang === "en") return `${count.toLocaleString(lang)} ${Math.abs(count) === 1 ? "review" : "reviews"}`;
   const mod10 = Math.abs(count) % 10;

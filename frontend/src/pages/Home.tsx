@@ -12,7 +12,7 @@ import { getPublicWatchedFilmCount } from "../api/stats.api";
 import RetryButton from "../components/RetryButton";
 import RetryNotice from "../components/RetryNotice";
 import { useAuth } from "../context/AuthContext";
-import { editorialText, formatCompactCount, formatDateTime, formatMovieCount, formatMovieYear, formatReviewCount, formatReviewDate, localizeActivityType, localizeJournalCategory, useLocale } from "../i18n";
+import { editorialText, formatCompactCount, formatDateTime, formatMovieCount, formatMovieYear, formatReviewCount, formatReviewDate, formatWatchedFilmCount, localizeActivityType, localizeJournalCategory, useLocale } from "../i18n";
 import { getUserInitial, getUserName } from "../utils/userIdentity";
 import styles from "./Home.module.css";
 
@@ -279,7 +279,7 @@ function HomeContent() {
       {!isAuth && showHomeSection("recentReviews", recentReviews.length) && <section id="home-guest-reviews" tabIndex={-1} className={styles.guestRecentReviews} aria-busy={sectionLoading.recentReviews}>
         <div className={`${styles.sectionHeading} ${styles.guestRecentHeading}`}>
           <h2 tabIndex={-1}>{t("homeJustReviewed")}</h2>
-          {publicWatchedFilmCount !== null && <span className={styles.guestRecentCount}>{publicWatchedFilmCount.toLocaleString(lang === "uk" ? "uk-UA" : "en-US")} {t("filmsWatched")}</span>}
+          {publicWatchedFilmCount !== null && <span className={styles.guestRecentCount}>{formatWatchedFilmCount(publicWatchedFilmCount, lang)}</span>}
         </div>
         {sectionLoading.recentReviews ? <HomeLoading kind="recentReviews" /> : sectionErrors.recentReviews ? <RetryNotice className={styles.sectionStatus} message={t("loadHomeError")} retryLabel={t("retry")} role={null} onRetry={() => retrySection("recentReviews", "home-guest-reviews")} /> : recentReviews.length === 0 ? <p>{t("noRecentReviews")}</p> : <div className={styles.guestReviewPosters} role="group" aria-label={t("homeJustReviewed")}>{recentReviews.map(review => {
           const movieTitle = editorialText(review.movieTitle, t("untitledFilm"));

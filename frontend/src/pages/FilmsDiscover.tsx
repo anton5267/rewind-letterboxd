@@ -6,7 +6,7 @@ import { getPublicListFeed, type MoviePreview, type PublicList } from "../api/li
 import { getPublicWatchedFilmCount } from "../api/stats.api";
 import ResilientImage from "../components/ResilientImage";
 import RetryNotice from "../components/RetryNotice";
-import { editorialText, formatReviewDate, formatMovieYear, localizeGenreName, useLocale } from "../i18n";
+import { editorialText, formatReviewDate, formatMovieYear, formatWatchedFilmCount, localizeGenreName, useLocale } from "../i18n";
 import { getUserInitial, getUserName } from "../utils/userIdentity";
 import styles from "./FilmsDiscover.module.css";
 
@@ -299,7 +299,7 @@ export default function FilmsDiscover() {
       </section>
 
       <section className={styles.section} data-films-feed="recent" data-empty-feed={!loading.recent && !errors.recent && recent.length === 0 ? "true" : undefined} aria-labelledby="recent-films-title" aria-busy={loading.recent}>
-        <div className={`${styles.heading} ${styles.recentHeading}`}><h2 id="recent-films-title" tabIndex={-1}>{t("homeJustReviewed")}</h2>{watchedFilmCount !== null && <span className={styles.watchedFilmCount} data-testid="films-watched-count">{watchedFilmCount.toLocaleString(lang === "uk" ? "uk-UA" : "en-US")} {t("filmsWatched")}</span>}</div>
+        <div className={`${styles.heading} ${styles.recentHeading}`}><h2 id="recent-films-title" tabIndex={-1}>{t("homeJustReviewed")}</h2>{watchedFilmCount !== null && <span className={styles.watchedFilmCount} data-testid="films-watched-count">{formatWatchedFilmCount(watchedFilmCount, lang)}</span>}</div>
         {loading.recent && <><p className="srOnly" role="status">{t("loading")}</p><div className={styles.posterRail} aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map(item => <div className={`${styles.railPoster} ${styles.skeleton}`} key={item} />)}</div></>}
         {errors.recent && <RetryNotice className={styles.status} message={reviewErrorMessage} retryLabel={t("retry")} busy={loading.recent} onRetry={() => retryFeed("recent")} />}
         {!loading.recent && !errors.recent && recent.length === 0 && <p className={styles.empty}>{t("noRecentReviews")}</p>}
