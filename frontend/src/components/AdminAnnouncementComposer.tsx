@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getAdminAnnouncementAudienceCount, sendAdminAnnouncement } from "../api/admin.api";
 import { useLocale } from "../i18n";
 import styles from "./AdminActivity.module.css";
@@ -16,6 +16,7 @@ export default function AdminAnnouncementComposer() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
+  const pendingRequest = useRef<{ fingerprint: string; key: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -34,7 +35,12 @@ export default function AdminAnnouncementComposer() {
     if (!window.confirm(prompt)) return;
     setBusy(true); setError(false); setMessage("");
     try {
-      const { data } = await sendAdminAnnouncement({ kind, idempotencyKey: crypto.randomUUID(), ...draft });
+      const fingerprint = JSON.stringify({ kind, ...draft });
+      if (!pendingRequest.current || pendingRequest.current.fingerprint !== fingerprint) {
+        pendingRequest.current = { fingerprint, key: crypto.randomUUID() };
+      }
+      const { data } = await sendAdminAnnouncement({ kind, idempotencyKey: pendingRequest.current.key, ...draft });
+      pendingRequest.current = null;
       setDraft(emptyDraft);
       setMessage(en ? `Sent to ${data.deliveredCount} users.` : `Надіслано користувачам: ${data.deliveredCount}.`);
     } catch {

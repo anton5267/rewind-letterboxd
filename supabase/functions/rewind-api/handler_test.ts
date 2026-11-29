@@ -1950,7 +1950,7 @@ Deno.test("admin TMDB candidate lookup preserves provider unavailable status", a
   }
 });
 
-Deno.test("admin announcement API validates bilingual copy and sends one idempotent campaign", async () => {
+Deno.test("admin announcement API validates bilingual copy and returns a delivery receipt", async () => {
   const calls: unknown[] = [];
   const campaign = { campaignId: 73, deliveredCount: 4 };
   const repository = {
