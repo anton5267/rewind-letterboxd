@@ -1142,3 +1142,8 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - The stable Site URL is Cloudflare Pages, and the 16-entry Auth allowlist still includes all four exact UK/EN login/reset-password callbacks for `codex-motion-system.rewind-site-preview.pages.dev`. Those four were already present; no setting was changed.
 - Custom SMTP is enabled via `smtp.gmail.com:587`. Supabase displays **30 emails/hour** and a **60-second minimum interval per user**, and warns the configured personal SMTP provider may affect transactional deliverability. Sender address, SMTP username, and password were not recorded or exposed; no credentials were viewed.
 - This confirms template/config alignment only. No email was sent, no Auth user or setting changed, and real mailbox delivery, confirmation/recovery callback round trips, and two-account acceptance remain open.
+
+## Stable Cloudflare public accessibility recheck — 29 November 2026
+
+- Re-ran `frontend/tests/e2e/accessibility.spec.ts` against `https://rewind-site-preview.pages.dev` after PR #63 merged. All **5/5** tests passed: 18 public UK/EN routes at 320, 768, and 1280px; named controls and horizontal-overflow checks; keyboard reachability; one main/header/footer and one h1 per route; image alternatives and valid links; five HTTP security headers; and WCAG 2 A/AA axe checks.
+- This is read-only public-site acceptance. It did not sign in, create accounts, send email, write production content, or exercise private routes. Real hosted email confirmation/recovery, two-account privacy scenarios, and authenticated admin acceptance remain open.
