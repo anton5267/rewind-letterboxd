@@ -19,6 +19,16 @@ Reviewed 29 November 2026. This page summarizes recorded production state and ac
 - Reopened current READY node `1480:7445`; the rendered desktop frame is 1440×1024 with 13 chips on two rows.
 - Focused local Playwright passed **1/1**, asserting chip count, source-order labels, exact two-row positions and widths/heights within system-font tolerance, and no horizontal overflow. API content remains dynamic; fixture labels are test-only.
 
+## Hidden Figma Search Reviews frame disposition — 29 November 2026
+
+- Current metadata for node `1480:7311` confirms a hidden 1440×2176 frame; the isolated screenshot endpoint returns only 1×1, so this pass makes no visual-parity claim. Prior live prototype-link inspection identifies it as the Reviews-only Search state linked from the shared category menu, rather than a Home composition.
+- The local `/search?tab=reviews` implementation remains the route for that category. Focused desktop Playwright passed **1/1** for four API-fixture review cards at the recorded source anchors. No code or production data changed.
+
+## Figma tagged-list source/runtime recheck — 29 November 2026
+
+- Reopened desktop `1480:6898` (1440×2388) and phone `1480:8527` through Figma. Both loaded frames visibly contain five-poster collages; the old blank-preview reading came from incomplete image rendering.
+- Local `tagged-lists-ready-layout.spec.ts` passed **3/3**, checking source anchors, poster stacks, UK/EN and intermediate-width containment. Runtime content remains API-driven; Figma list names/posters are test-only. No product or production data changed.
+
 ## Hosted Auth callback configuration — 29 November 2026
 
 - Supabase Dashboard read-only inspection confirms Site URL remains `https://anton5267.github.io/rewind-letterboxd/`; the 12 redirect URLs include the four GitHub Pages login/recovery routes, four URLs for `codex-cloudflare-pages-secur.rewind-site-preview.pages.dev`, and four for `rewind-site-preview.pages.dev`.
