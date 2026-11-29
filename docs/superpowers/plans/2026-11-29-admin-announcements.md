@@ -39,7 +39,7 @@
 - [x] Add nullable `notifications.campaign_id`, FK, index, and consistency check tying `ANNOUNCEMENT` rows to a campaign and ordinary notification rows to a null campaign.
 - [x] Grant least-privilege access to `rewind_edge_app`; add active-admin campaign write/read policy and recipient-through-own-notification campaign read policy.
 - [x] Add replay assertions for constraints, RLS, grants, and FK behavior.
-- [ ] Run the focused migration replay before repository implementation.
+- [x] Run the isolated migration replay after implementation; full CI migration replay passed on code-equivalent head `ed51a65` (run `46214135028`). This validates the migration, RLS/grants and clean replay; no production campaign rows were created.
 
 ### Task 2: Edge API and transactional repository
 
@@ -95,4 +95,4 @@
 - [x] Run the complete relevant CI checks and isolated migration replay.
 - [x] Verify branch preview routes and response headers; no campaign was sent.
 - [ ] Verify authenticated admin/inbox flows against isolated Edge + PostgreSQL fixtures; do not target production.
-- [ ] Push the candidate and keep PR #48 in draft while the wider release gates remain open.
+- [x] Push the candidate on `codex/motion-system` and keep PR #48 in draft while the wider release gates remain open.
