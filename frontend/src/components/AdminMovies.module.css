@@ -593,27 +593,29 @@
   margin-top: 16px;
 }
 
-:global(main[data-admin-movie-page=true]) .sectionHeader {
-  position: relative;
-  display: flex;
-  min-height: 121px;
-  align-items: flex-start;
-  justify-content: center;
-  margin-bottom: 24px;
-  left: -9px;
+@media (min-width: 1200px) {
+  :global(main[data-admin-movie-page=true]) .sectionHeader {
+    position: relative;
+    display: flex;
+    min-height: 121px;
+    align-items: flex-start;
+    justify-content: center;
+    margin-bottom: 24px;
+    left: -9px;
+  }
+  :global(main[data-admin-movie-page=true]) .sectionHeader .editor { position: absolute; top: 0; right: 0; width: auto; }
+  :global(main[data-admin-movie-page=true]) .catalogSearch { position: relative; left: -9px; width: min(402px, 100%); flex-wrap: nowrap; align-items: center; gap: 0; margin: 0 auto 85px; }
+  :global(main[data-admin-movie-page=true]) .catalogSearchField { display: block; min-width: 0; flex: 1 1 auto; }
+  :global(main[data-admin-movie-page=true]) .catalogSearchField input { height: 41px; min-height: 41px; border-radius: 21px 0 0 21px; }
+  :global(main[data-admin-movie-page=true]) .catalogSearch > button[type="submit"] { display: grid; width: 41px; height: 41px; min-height: 41px; flex: 0 0 41px; place-items: center; padding: 0; border-radius: 0 21px 21px 0; }
+  :global(main[data-admin-movie-page=true]) .movieRow { gap: 36px; }
+  :global(main[data-admin-movie-page=true]) .movieCardContent { justify-content: flex-start; }
+  :global(main[data-admin-movie-page=true]) .movieCardHeading h3 { margin: 0; }
+  :global(main[data-admin-movie-page=true]) .movieMetadata { gap: 8px; font-size: 13px; }
+  :global(main[data-admin-movie-page=true]) .movieCardActions { justify-content: flex-end; margin-top: auto; }
+  :global(main[data-admin-movie-page=true]) .pagination { position: relative; left: -11px; width: 194px; max-width: 100%; box-sizing: border-box; justify-content: center; margin: 108px auto 0; }
+  :global(main[data-admin-movie-page=true]) .pagination > button { min-width: 32px; min-height: 29px; padding: 4px 7px; border-radius: 8px; }
 }
-:global(main[data-admin-movie-page=true]) .sectionHeader .editor { position: absolute; top: 0; right: 0; width: auto; }
-:global(main[data-admin-movie-page=true]) .catalogSearch { position: relative; left: -9px; width: min(402px, 100%); flex-wrap: nowrap; align-items: center; gap: 0; margin: 0 auto 85px; }
-:global(main[data-admin-movie-page=true]) .catalogSearchField { display: block; min-width: 0; flex: 1 1 auto; }
-:global(main[data-admin-movie-page=true]) .catalogSearchField input { height: 41px; min-height: 41px; border-radius: 21px 0 0 21px; }
-:global(main[data-admin-movie-page=true]) .catalogSearch > button[type="submit"] { display: grid; width: 41px; height: 41px; min-height: 41px; flex: 0 0 41px; place-items: center; padding: 0; border-radius: 0 21px 21px 0; }
-:global(main[data-admin-movie-page=true]) .movieRow { gap: 36px; }
-:global(main[data-admin-movie-page=true]) .movieCardContent { justify-content: flex-start; }
-:global(main[data-admin-movie-page=true]) .movieCardHeading h3 { margin: 0; }
-:global(main[data-admin-movie-page=true]) .movieMetadata { gap: 8px; font-size: 13px; }
-:global(main[data-admin-movie-page=true]) .movieCardActions { justify-content: flex-end; margin-top: auto; }
-:global(main[data-admin-movie-page=true]) .pagination { position: relative; left: -11px; width: 194px; max-width: 100%; box-sizing: border-box; justify-content: center; margin: 108px auto 0; }
-:global(main[data-admin-movie-page=true]) .pagination > button { min-width: 32px; min-height: 29px; padding: 4px 7px; border-radius: 8px; }
 
 @media (max-width: 560px) {
   .syncControls {

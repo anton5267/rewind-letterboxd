@@ -177,6 +177,16 @@ test("Admin films Figma catalog and editor render with API-backed fixture", asyn
     const titleInput = database.getByLabel("Film title");
     await expect(titleInput).toBeVisible();
     await expect(titleInput.locator("xpath=ancestor::form").locator("button[type='submit']")).toBeVisible();
+    if (width >= 768) {
+      const editorFlow = await page.evaluate(() => {
+        const panel = document.querySelector<HTMLElement>("main[data-admin-movie-page='true'] details > div")!;
+        const footer = document.querySelector<HTMLElement>("footer")!;
+        const panelRect = panel.getBoundingClientRect();
+        const footerRect = footer.getBoundingClientRect();
+        return { panelBottom: Math.round(panelRect.bottom + window.scrollY), footerTop: Math.round(footerRect.top + window.scrollY) };
+      });
+      expect(editorFlow.footerTop, `Footer overlaps the open editor at ${width}px`).toBeGreaterThanOrEqual(editorFlow.panelBottom);
+    }
     if (width < 768) {
       const mobileFlow = await page.evaluate(() => {
         const panel = document.querySelector<HTMLElement>("[class*='editorContent']")!;
