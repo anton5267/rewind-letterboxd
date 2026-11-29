@@ -191,6 +191,36 @@ test("clearing a movie title search restores the default TMDB feed", async ({ pa
   await expect.poll(() => discoveryRequests).toBe(1);
 });
 
+test("browser back from a movie title search restores the default TMDB feed", async ({ page }) => {
+  let discoveryRequests = 0;
+  await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
+  await page.route("**/api/auth/csrf", route => route.fulfill({ json: { token: "tmdb-back-search-fixture" } }));
+  await page.route("**/api/auth/refresh", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
+  await page.route("**/api/*/unread-count", route => route.fulfill({ json: { count: 0 } }));
+  await page.route("**/api/genres", route => route.fulfill({ json: [{ id: 1, tmdbId: 18, name: "Drama" }] }));
+  await page.route("**/api/movies/search**", route => route.fulfill({ json: catalog }));
+  await page.route("**/api/tmdb/movies/discover**", route => {
+    discoveryRequests += 1;
+    return route.fulfill({ json: tmdbPage });
+  });
+  await page.route("**/api/tmdb/movies/search**", route => route.fulfill({ json: tmdbPage }));
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/en/films");
+  await expect(page.locator("#tmdb-discovery-toggle")).toHaveAttribute("aria-expanded", "true");
+  await expect.poll(() => discoveryRequests).toBe(1);
+  await page.locator('button[aria-controls="film-filter-controls"]').click();
+  await page.locator("#film-search-query").fill("alien");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page).toHaveURL(/q=alien/);
+  await expect(page.locator("#tmdb-discovery-toggle")).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/en\/films\/?$/);
+  await expect(page.locator("#tmdb-discovery-toggle")).toHaveAttribute("aria-expanded", "true");
+  await expect.poll(() => discoveryRequests).toBe(2);
+});
+
 test("closing TMDB stays closed when REWIND catalogue pagination changes", async ({ page }) => {
   let discoveryRequests = 0;
   await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
