@@ -7,22 +7,30 @@ type Kind = "FEATURES" | "UPDATES";
 type Draft = { titleUk: string; bodyUk: string; titleEn: string; bodyEn: string };
 const emptyDraft: Draft = { titleUk: "", bodyUk: "", titleEn: "", bodyEn: "" };
 
-export default function AdminAnnouncementComposer() {
-  const { lang } = useLocale();
+export default function AdminAnnouncementComposer({
+  initialKind,
+  onClose,
+}: {
+  initialKind: Kind;
+  onClose: () => void;
+}) {
+  const { lang, t } = useLocale();
   const en = lang === "en";
-  const [kind, setKind] = useState<Kind>("FEATURES");
+  const [kind, setKind] = useState<Kind>(initialKind);
   const [draft, setDraft] = useState(emptyDraft);
   const [audience, setAudience] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
   const pendingRequest = useRef<{ fingerprint: string; key: string } | null>(null);
+  const campaignSelect = useRef<HTMLSelectElement>(null);
 
   useEffect(() => {
     let active = true;
     getAdminAnnouncementAudienceCount().then(({ data }) => { if (active) setAudience(data.count); })
       .catch(() => { if (active) setAudience(null); });
-    return () => { active = false; };
+    const frame = window.requestAnimationFrame(() => campaignSelect.current?.focus());
+    return () => { active = false; window.cancelAnimationFrame(frame); };
   }, []);
 
   const update = (key: keyof Draft, value: string) => setDraft(current => ({ ...current, [key]: value }));
@@ -52,7 +60,8 @@ export default function AdminAnnouncementComposer() {
   const title = (key: keyof Draft) => key.startsWith("title");
   const maxLength = (key: keyof Draft) => title(key) ? 120 : 1000;
   return <form className={styles.announcementForm} onSubmit={event => { void submit(event); }} aria-busy={busy}>
-    <label>{en ? "Campaign" : "Тип оголошення"}<select value={kind} disabled={busy} onChange={event => setKind(event.target.value as Kind)}>
+    <button className={styles.announcementCancel} type="button" disabled={busy} onClick={onClose}>{t("cancel")}</button>
+    <label>{en ? "Campaign" : "Тип оголошення"}<select ref={campaignSelect} value={kind} disabled={busy} onChange={event => setKind(event.target.value as Kind)}>
       <option value="FEATURES">{en ? "New features" : "Нові функції"}</option><option value="UPDATES">{en ? "Updates" : "Оновлення"}</option>
     </select></label>
     {(["titleUk", "bodyUk", "titleEn", "bodyEn"] as const).map(key => {

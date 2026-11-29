@@ -346,9 +346,14 @@ test("READY About Us desktop geometry matches its Figma editorial frame", async 
   const bodies = await Promise.all(Array.from({ length: 8 }, (_, index) => sections.nth(index).locator("p").boundingBox()));
   for (const [index, y] of [713, 912, 1133, 1332, 1548, 1747, 1946, 2145].entries()) expect(Math.abs((headings[index]?.y ?? 0) - y)).toBeLessThan(2);
   for (const [index, y] of [763, 962, 1183, 1382, 1598, 1797, 1996, 2195].entries()) expect(Math.abs((bodies[index]?.y ?? 0) - y)).toBeLessThan(2);
-  expect(Math.abs(((await page.locator("footer").boundingBox())?.y ?? 0) - 2422)).toBeLessThan(2);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(2687);
-  await page.screenshot({ path: resolve(process.cwd(), "../artifacts/visual-audit-20261124/service-pages/rewind-about-en-desktop-1440x2687.png"), fullPage: true });
+  const credits = page.locator("main > article > section[class*='credits']");
+  await expect(credits.getByRole("heading", { name: "Film data and images" })).toBeVisible();
+  await expect(credits.getByRole("img", { name: "The Movie Database (TMDB)" })).toBeVisible();
+  await expect(credits).toContainText("This product uses the TMDB API but is not endorsed or certified by TMDB.");
+  expect((await credits.boundingBox())?.y).toBeCloseTo(2337, 0);
+  expect(Math.abs(((await page.locator("footer").boundingBox())?.y ?? 0) - 2648)).toBeLessThan(2);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(2913);
+  await page.screenshot({ path: resolve(process.cwd(), "../artifacts/visual-audit-20261124/service-pages/rewind-about-en-desktop-1440x2913-tmdb-credits.png"), fullPage: true });
   await page.setViewportSize({ width: 393, height: 852 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
 });

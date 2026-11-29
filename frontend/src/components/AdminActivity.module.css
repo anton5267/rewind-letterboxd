@@ -83,10 +83,17 @@
 .historyCard p { color: var(--rewind-muted); }
 .manageNotifications { margin: 0 0 14px; }
 .campaignActions { display: grid; justify-items: start; gap: 10px; }
-.campaignActions button { min-height: 40px; border-radius: 999px; }
+.campaignActions[hidden] { display: none; }
+.campaignActions button,
+.announcementCancel { min-height: 40px; padding: 8px 14px; border: 1px solid var(--rewind-line); border-radius: 999px; color: var(--rewind-paper); background: rgba(255, 255, 255, .05); font: inherit; cursor: pointer; }
+.campaignActions button:hover,
+.announcementCancel:hover { background: rgba(255, 255, 255, .12); }
+.campaignActions button:focus-visible,
+.announcementCancel:focus-visible { outline: 2px solid var(--rewind-gold); outline-offset: 2px; }
 .campaignActions button:disabled { opacity: .65; cursor: not-allowed; }
 .campaignHint { max-width: 420px; margin: 10px 0 0; color: var(--rewind-muted); font-size: 13px; line-height: 1.4; }
 .announcementForm { display: grid; gap: 10px; max-width: 520px; }
+.announcementCancel { justify-self: start; }
 .announcementForm label { display: grid; gap: 5px; color: var(--rewind-muted); font-size: 13px; }
 .announcementForm input,
 .announcementForm textarea,

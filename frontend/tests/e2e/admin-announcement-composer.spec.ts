@@ -37,7 +37,17 @@ test("admin announcement requires confirmation and records the bilingual copy", 
 
   await signInHostedFixture(page, "uk");
   await page.goto("/uk/admin?view=logs");
+  await expect(page.getByRole("button", { name: "Повідомити про нові функції" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Повідомити про оновлення" })).toBeVisible();
+  await expect(page.getByLabel("Тип оголошення")).toHaveCount(0);
+  const openFeatures = page.getByRole("button", { name: "Повідомити про нові функції" });
+  await openFeatures.click();
+  await expect(page.getByLabel("Тип оголошення")).toBeFocused();
+  await page.getByRole("button", { name: "Скасувати" }).click();
+  await expect(openFeatures).toBeFocused();
+  await openFeatures.click();
   const form = page.locator("form").filter({ has: page.getByLabel("Тип оголошення") });
+  await expect(form.getByLabel("Тип оголошення")).toHaveValue("FEATURES");
   await expect(form.getByText("Отримувачі: 2 активних користувачів.", { exact: false })).toBeVisible();
   await form.getByLabel("Заголовок · Українською").fill("Нова функція");
   await form.getByLabel("Текст повідомлення · Українською").fill("Тепер можна зберігати добірки.");
@@ -123,7 +133,9 @@ test("English admin can send an Updates campaign at the copy length limits", asy
 
   await signInHostedFixture(page, "en");
   await page.goto("/en/admin?view=logs");
+  await page.getByRole("button", { name: "Notify Users About New Updates" }).click();
   const form = page.locator("form").filter({ has: page.getByLabel("Campaign") });
+  await expect(form.getByLabel("Campaign")).toHaveValue("UPDATES");
   await expect(form.getByText("Recipients: 2 active users.", { exact: false })).toBeVisible();
   await form.getByLabel("Campaign").selectOption("UPDATES");
   const titleUk = "У".repeat(120);
@@ -165,6 +177,7 @@ test("announcement cancellation sends nothing and a failed delivery retries once
 
   await signInHostedFixture(page, "uk");
   await page.goto("/uk/admin?view=logs");
+  await page.getByRole("button", { name: "Повідомити про оновлення" }).click();
   const form = page.locator("form").filter({ has: page.getByLabel("Тип оголошення") });
   await form.getByLabel("Заголовок · Українською").fill("   ");
   await expect(form.getByRole("button", { name: "Перевірити й надіслати" })).toBeDisabled();
