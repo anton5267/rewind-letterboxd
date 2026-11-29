@@ -968,7 +968,7 @@ SELECT
     if ($dashboardAdmin.StatusCode -ne 200 -or $dashboardObserved -ne $dashboardExpected -or $dashboardRegular.StatusCode -ne 403 -or $dashboardUnauthenticated.StatusCode -ne 401 -or
         $adminSettingsInitial.StatusCode -ne 200 -or $adminSettingsList.Count -ne 4 -or $adminSettingsList[0].key -ne 'default_locale' -or
         $adminSettingInvalid.StatusCode -ne 400 -or $adminSettingUpdate.StatusCode -ne 200 -or ($adminSettingUpdate.Content | ConvertFrom-Json).updatedBy -ne 3 -or
-        $publicSiteConfig.StatusCode -ne 200 -or $publicSiteConfigBody.defaultLocale -ne 'en' -or $publicSettingRows -ne '1' -or
+        $publicSiteConfig.StatusCode -ne 200 -or $publicSiteConfigBody.defaultLocale -ne 'en' -or $publicSettingRows -ne '4' -or
         $adminSettingsForbidden.StatusCode -ne 403 -or $adminSettingsUnauthenticated.StatusCode -ne 401 -or
         $adminAuditResponse.StatusCode -ne 200 -or $adminAuditPage.content[0].metadata -ne 'default_locale' -or $adminSettingAudit -ne '1' -or
         -not ($adminSettingAfter.Content | ConvertFrom-Json | Where-Object { $_.key -eq 'default_locale' -and $_.value -eq 'en' })) {
