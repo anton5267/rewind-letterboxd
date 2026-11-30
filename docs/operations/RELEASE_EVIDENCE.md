@@ -1414,14 +1414,20 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - A clean replay of all **73** local migrations completed on PostgreSQL 17 in a separate disposable Supabase Docker stack. The already-running local stack was left untouched.
 - The initial `verify-rls-policy-consolidation.sql` correctly failed: `rewind.site_settings` had five permissive Edge `SELECT` policies (one administrator-wide policy plus four public-setting policies). Added migration `20261129230646_consolidate_public_site_settings_read_policy.sql`; it replaces them with one policy that allows admins all settings and other Edge requests only `default_locale`, `journal_enabled`, `maintenance_mode`, and `site_name`.
 - All six CI SQL verifiers then passed against the clean replay: RLS initplan, policy consolidation, public setting row visibility, admin announcement schema, admin profile actions, and admin deletion/audit/Auth-cleanup behavior. The public-setting verifier was reduced to one `DO` statement because Supabase CLI v3 `db query --file` rejects multiple top-level commands in a prepared statement.
-- This was local disposable-database verification only. No production/hosted Supabase schema, data, user, Auth setting, GitHub branch, or Pages deployment changed. GitHub CI has not yet run against this unpushed migration and verifier update.
+- This was local disposable-database verification only; no production/hosted Supabase schema, data, user, Auth setting, or Pages deployment changed. The migration and verifier update were subsequently pushed to PR #78 and passed GitHub CI; see the current-head verification below.
 
-## PR #78 latest documentation revision and Figma Following clarification — 30 November 2026
+## PR #78 earlier Figma Following source clarification — 30 November 2026
 
-- The documentation revision `cd6aa00` is the current PR #78 head. GitHub CI run `46330248091` completed successfully, including backend/frontend verification and clean migration replay with the SQL policy verifiers. PR #78 remains open and mergeable; no merge or production deployment was performed.
+- At the time of this earlier check, documentation revision `cd6aa00` was the PR #78 head. GitHub CI run `46330248091` completed successfully, including backend/frontend verification and clean migration replay with SQL policy verifiers. A later PR head supersedes that revision; PR #78 remains open and mergeable.
 - Fresh Figma design-context export and rendered screenshot of READY Following frame `445:455` confirm a populated owner-following view with profile header, 16 user rows, metrics, pagination, and footer. Exported root markup applies `opacity-20` to the full 1440×3863 frame; sampled children are individually at 100%. The visible whole-screen dimming is therefore inherited from the root, not child-level disabled styling. `get_comments` returned no comments on the frame; whether the 20% root opacity is intentional remains unconfirmed.
 - The Figma canvas reports the team's AI credits are exhausted and reset on 1 December 2026. The Figma Agent cannot clarify the intended opacity until credits reset. No Figma content was edited.
-- No database, Auth settings, production data, or deployed site changed during this read-only check.
+- No database, Auth settings, production data, or deployed site changed during that read-only check.
+
+## PR #78 current head CI and Auth redirect status — 30 November 2026
+
+- Current PR head `40a5ff795c89849e14e9222b7ad9afabd07b8fa6` passed GitHub Actions run `46350150508`: backend tests with MySQL, Deno Edge/API and isolated PostgreSQL flows, frontend build/typecheck, HTTPS proxy validation, and clean replay of all Supabase migrations. The parallel check run `46350157315` also passed `verify` and migration replay. Cloudflare Pages deployed the current PR preview at [immutable preview](https://5ed05c28.rewind-site-preview.pages.dev/) and [branch preview](https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/).
+- The four exact `/uk/login/`, `/en/login/`, `/uk/reset-password/`, and `/en/reset-password/` Auth redirect URLs are already present for both the older `codex-motion-system.rewind-site-preview.pages.dev` host and the current `codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev` host. No Auth setting was saved.
+- PR #78 remains open and unmerged. Real hosted confirmation/recovery email callbacks and controlled two-account persistence/isolation are still unverified; no production deployment or data change was made.
 
 ## Journal Community/Podcast source-cover fixture parity — local — 30 November 2026
 
