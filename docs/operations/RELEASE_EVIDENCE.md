@@ -1,6 +1,20 @@
 # REWIND — release evidence
 
-Reviewed 29 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
+Reviewed 30 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
+
+## PR #78 current-code preview accessibility acceptance — 30 November 2026
+
+- On the Cloudflare branch preview `https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/`, ran `frontend/tests/e2e/accessibility.spec.ts` against application commit `f981b02` (the later `0977bab` changes only the verifier/docs): **5/5 passed**.
+- The suite checked 18 public UK/EN routes at 320, 768, and 1280px for named controls and horizontal overflow; all five configured security headers; keyboard reachability; one main/header/footer/h1, heading order, image alternatives, valid links; and axe WCAG 2 A/AA.
+- Browser checks were public/read-only. This does not verify real hosted signup, email confirmation/recovery delivery, or private two-account flows. No production changes or user-data writes occurred.
+
+## PR #78 isolated Edge flow and green CI — 30 November 2026
+
+- GitHub Actions run [46325324515](https://github.com/anton5267/rewind-letterboxd/actions/runs/46325324515) for PR #78 head `0977bab367845309911af6476bfbb950d5cdcc58` completed successfully: both `verify` and `supabase-migration-replay` passed. The clean replay applied all 73 candidate migrations on disposable PostgreSQL 17; all six schema/security SQL checks passed.
+- The preceding CI attempt exposed a stale assertion in `scripts/verify-supabase-review-rls.ps1`: it expected one publicly visible `site_settings` row even though the supported public configuration consists of four rows. Updated the verifier to expect four. The full local isolated Edge/PostgreSQL flow then passed, including user deletion/outbox cleanup, admin settings, notifications and announcement flows. The follow-up GitHub CI run also passed.
+- Read-only preview verification loaded the catalog and TMDB discovery cards and confirmed the Action genre selector accepts keyboard input. Preview: `https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/en/films/`.
+- This commit only changes the integration verifier and documentation. It did not deploy frontend code, apply migrations to hosted Supabase, change Auth settings, or write production data. Four exact preview login/reset callback URLs were already present in Auth's 24-entry allowlist.
+- Open release gates remain full route-by-route Figma parity and real hosted signup/confirmation/recovery plus private two-account scenarios. The local integration flow and guest preview do not prove those hosted paths.
 
 ## Admin User Profile actions and disposable PostgreSQL replay — 29 November 2026
 
