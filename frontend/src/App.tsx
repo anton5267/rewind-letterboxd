@@ -90,6 +90,17 @@ function LocalizedApp() {
     return <Navigate to={`/uk${location.pathname}${location.search}${location.hash}`} replace />;
   }
   const routeWithinLocale = location.pathname.replace(/^\/(uk|en)(?=\/|$)/, "").replace(/\/+$/, "") || "/";
+  const emailActionParams = new URLSearchParams(location.hash.slice(1));
+  const action = emailActionParams.get("rewind_action");
+  const type = emailActionParams.get("type");
+  const tokenHash = emailActionParams.get("token_hash");
+  const redirectRoute = (routeWithinLocale === "/login" && (
+    (action === "signup" && type === "email")
+    || (action === "email_change" && type === "email_change")
+  )) || (routeWithinLocale === "/reset-password" && action === "recovery" && type === "recovery");
+  if (redirectRoute && tokenHash) {
+    return <Navigate to={`/${lang}/email-action${location.search}${location.hash}`} replace />;
+  }
   const authRecoveryRoutes = new Set(["/auth", "/login", "/forgot-password", "/reset-password", "/email-action"]);
   const administrator = authReady && user?.role === "ADMIN";
   if (siteConfigLoaded && config?.maintenanceMode && !administrator && !authRecoveryRoutes.has(routeWithinLocale)) {
