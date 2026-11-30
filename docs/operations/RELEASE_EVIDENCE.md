@@ -1411,7 +1411,7 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 
 ## Oppenheimer Similar Films exact source-art recheck — local — 30 November 2026
 
-- Reopened READY Oppenheimer frame `39:2` and exported the six poster nodes individually: `39:203`–`39:208` (Tenet, Dune: Part Two, Top Gun: Maverick, Barbie, Gladiator, Se7en).
-- Compared each Figma export SHA-1 with the existing local Playwright fixture under `frontend/tests/e2e/fixtures/figma/movie-similar/`; all six are byte-identical. The earlier handoff note calling these placeholders is superseded. No fixture asset needed replacement.
-- `npm exec -- playwright test tests/e2e/movie-oppenheimer-ready-figma.spec.ts --reporter=line` passed **2/2**, including the 1440px source composition, all six titles, loaded 174×260 poster images, UK/EN responsive widths, and overflow.
-- This closes the exact Similar Films artwork check only. The Oppenheimer backdrop and cast portraits were not individually compared with Figma image exports in this recheck. No production content, Supabase state, Figma source, or deployment changed.
+- Reopened READY Oppenheimer frame `39:2` and exported the cover (`39:43`), backdrop (`39:42`), seven cast portraits, and six similar-film posters (`39:203`–`39:208`). All **15** local files under `frontend/tests/e2e/fixtures/figma/movie-similar/` match their individual Figma exports byte-for-byte; exact mapping and SHA-1 values are in the [fixture README](../../frontend/tests/e2e/fixtures/figma/movie-similar/README.md).
+- A test-first image-size assertion failed on the former low-resolution 79×116 Oppenheimer cover. Replaced only the E2E asset with the exact 275×411 Figma export and now assert those dimensions.
+- `npm exec -- playwright test tests/e2e/movie-oppenheimer-ready-figma.spec.ts --reporter=line` passed **2/2**, including the 1440px source composition, all six titles and loaded 174×260 images, UK/EN responsive widths, and overflow.
+- This is local source-art verification; the fixtures do not feed production or replace API-driven images. No other app code, production content, Supabase state, Figma source, or deployment changed.

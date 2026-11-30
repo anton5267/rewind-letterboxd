@@ -17,7 +17,7 @@ const similarTitles = ["Tenet", "Dune: Part Two", "Top Gun: Maverick", "Barbie",
 
 async function installOppenheimerFixture(context: BrowserContext) {
   await installHostedAuthFixture(context);
-  const sourcePoster = await readFile(resolve(import.meta.dirname, "fixtures/figma/public-list/oppenheimer.png"));
+  const sourcePoster = await readFile(resolve(import.meta.dirname, "fixtures/figma/movie-similar/oppenheimer-cover.png"));
   const sourceBackdrop = await readFile(resolve(import.meta.dirname, "fixtures/figma/movie-similar/oppenheimer-backdrop.png"));
   const sourceSimilarPosters = await Promise.all([
     "tenet.png",
@@ -99,7 +99,7 @@ test("READY Oppenheimer public film details match desktop Figma composition", as
   await expect(page.getByRole("heading", { level: 1, name: "Oppenheimer" })).toBeVisible();
   const posterImage = page.locator("main [class*=posterFrame] img");
   await expect(posterImage).toBeVisible();
-  await expect.poll(() => posterImage.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect.poll(() => posterImage.evaluate(image => ({ width: (image as HTMLImageElement).naturalWidth, height: (image as HTMLImageElement).naturalHeight }))).toEqual({ width: 275, height: 411 });
   const backdropImage = page.locator("main [class*=heroBackdrop]");
   await expect.poll(() => backdropImage.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(1440);
   const geometry = await page.evaluate(() => {
