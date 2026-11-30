@@ -150,6 +150,27 @@ test("guest home hero matches the Figma headline and call to action", async ({ p
   expect(headingBox?.y).toBeCloseTo(706, 0);
   await expect(startLink).toBeVisible();
   expect(await startLink.boundingBox()).toMatchObject({ y: 929, width: 150, height: 59 });
+
+  await page.goto("uk/home");
+  const ukHero = page.locator('main > [class*="hero"]');
+  const ukHeading = ukHero.locator("h1");
+  const ukStartLink = ukHero.getByRole("link", { name: "Почати", exact: true });
+  for (const width of [320, 393, 768, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(ukStartLink).toBeVisible();
+    const ukHeadingBox = await ukHeading.boundingBox();
+    const ukActionBox = await ukStartLink.boundingBox();
+    const ukHeroBox = await ukHero.boundingBox();
+    expect(ukHeadingBox, `UK hero title at ${width}px`).not.toBeNull();
+    expect(ukActionBox, `UK hero CTA at ${width}px`).not.toBeNull();
+    expect(ukHeroBox, `UK hero section at ${width}px`).not.toBeNull();
+    expect(ukHeadingBox!.y + ukHeadingBox!.height, `UK hero title overlaps CTA at ${width}px`).toBeLessThanOrEqual(ukActionBox!.y - 8);
+    expect(ukActionBox!.y + ukActionBox!.height, `UK hero CTA escapes section at ${width}px`).toBeLessThanOrEqual(ukHeroBox!.height);
+  }
+
+  await page.setViewportSize({ width: 1440, height: 4934 });
+  await page.goto("en/home");
+  await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
   const newest = await box("#home-newest [class*='movieCard']");
   expect(newest?.x).toBeCloseTo(116, 0);
   expect(newest?.y).toBeCloseTo(1073, 0);

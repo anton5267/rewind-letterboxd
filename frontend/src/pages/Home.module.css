@@ -1812,6 +1812,30 @@
   .page:has(.hero:not(.memberHero)) .leadingSection { margin-top: 224px; }
 }
 
+@media (min-width: 768px) {
+  :global(html[lang="uk"]) .page:has(.hero:not(.memberHero)) > .hero {
+    height: auto;
+    min-height: 844px;
+    justify-content: flex-start;
+    padding: 500px 24px 24px;
+  }
+
+  :global(html[lang="uk"]) .page:has(.hero:not(.memberHero)) .hero h1 {
+    position: static;
+    width: min(900px, 100%);
+    max-width: 900px;
+    transform: none;
+    font-size: clamp(32px, 3.9vw, 50px);
+    line-height: 1.12;
+  }
+
+  :global(html[lang="uk"]) .page:has(.hero:not(.memberHero)) .hero .actions {
+    position: static;
+    margin: 28px auto 0;
+    transform: none;
+  }
+}
+
 @media (min-width: 1218px) {
   .page:has(.hero:not(.memberHero)) .grid > :nth-child(3) { width: 385px; margin-top: 22px; margin-left: 1px; border: 0; padding: 0; }
   .page:has(.hero:not(.memberHero)) .journalSection .sectionHeading h2 { font-size: 22px; line-height: 1.12; }
