@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
 
 const ownerId = 95161;
 const reviewId = 95280;
@@ -18,6 +19,7 @@ const review = {
 const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 12 };
 
 test("READY own-profile review detail matches mobile and desktop frames", async ({ page }) => {
+  await installHostedAuthFixture(page.context());
   page.on("pageerror", error => console.log("OWN_REVIEW_PAGE_ERROR", error.stack ?? error.message));
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
     const pathname = new URL(route.request().url()).pathname;
@@ -41,6 +43,7 @@ test("READY own-profile review detail matches mobile and desktop frames", async 
     path: "tests/e2e/fixtures/own-profile-overview-figma/profile-avatar.png",
     contentType: "image/png",
   }));
+  await signInHostedFixture(page, "en");
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto(`/en/profile?view=reviews&review=${reviewId}`);
   await expect(page.locator('[class*="reviewDetailToolbar"] h2')).toHaveText("Review");
