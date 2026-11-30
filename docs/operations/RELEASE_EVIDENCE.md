@@ -2,6 +2,43 @@
 
 Reviewed 30 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## Hosted-target E2E write isolation audit — 30 November 2026
+
+- The local Vite environment currently enables hosted Supabase Auth and proxies `/api` to the hosted `rewind-api` Edge Function. Several historical `*-live-flow` Playwright tests register accounts and create reviews, lists, messages, follows, or subscriptions while assuming a disposable local Spring backend. Running those tests against this environment could attempt writes to hosted production; the full legacy suite was not run.
+- `movie-action-sheet-mobile-flow.spec.ts` and `newsletter-subscription-flow.spec.ts` now use deterministic hosted-auth and API fixtures. Their app requests are intercepted locally; they do not create hosted accounts or records. The newsletter test verifies enable, persisted reload state, and disable in UK/EN (**2/2 passed**); the ActionSheet flow plus related Admin scenarios pass **4/4**.
+- The other live-flow files still require review or a verified disposable backend target before they can run safely. Supabase and GitHub MCP transports were unavailable in this session, so PR state could not be queried through those connectors. I checked Supabase Authentication → Users read-only in the owner's already-authenticated dashboard: the exact synthetic address from the failed signup was absent from all five Auth users. This verifies the attempt created no account. No Edge content mutation, schema change, or deployment occurred in this audit.
+
+## Movie ActionSheet hosted-auth E2E isolation — 30 November 2026
+
+- The existing mobile ActionSheet flow test attempted to create a disposable account through hosted Supabase and waited for the obsolete Spring endpoint `/api/auth/register`. The app returned its localized signup error before the test reached movie actions. This exposed both stale test assumptions and an avoidable external Auth request.
+- Reworked the E2E to seed the existing hosted-auth fixture and intercept the app API, including list creation and movie addition. It now exercises review focus, share/cancel/copy behavior, Escape/focus restoration, list expansion/addition, and UK/EN responsive layout at 320–1440px without creating an account or writing hosted data. Focused Playwright passed **1/1**; rerun with Admin Dashboard and Admin Users row-state coverage passed **4/4**.
+- The Supabase MCP transport was unavailable on two attempts, so I checked Auth users read-only in the owner's open dashboard. The exact synthetic address from the failed attempt was absent from the five listed Auth users. The rewritten test is fully fixture-isolated. No production API/list mutation was reached by the failed run; no deployment or schema change occurred.
+
+## Focused READY route E2E recheck — 30 November 2026
+
+- Re-ran seven local Playwright spec files against the local Vite app at `127.0.0.1:3000`: own-profile Overview, signed-in Home, mobile movie action sheet, Dune movie detail, Admin Dashboard, Admin Users, and Admin Films. Result: **11/11 passed** in 58.5 seconds.
+- These checks use deterministic browser/API fixtures and cover representative desktop/mobile geometry and route interactions. They do not verify live Supabase user data, real Auth/email, exact source artwork across all frames, or production deployment.
+- No source, Supabase, account, Figma, or deployment state changed in this run. The previously recorded full route-by-route Figma acceptance and live hosted account gates remain open.
+
+## WCAG 2.2 mobile footer target-size repair — 30 November 2026
+
+- An axe 4.14 `target-size` audit on the current Cloudflare preview at 393×852 reproduced a serious WCAG 2.2 failure on `/en/help`: the compact footer’s Contacts link measured 70.6×14.3px, with only 22.2px safe spacing from Credits.
+- Updated the shared compact mobile service footer to give navigation links a 24px minimum target and let the footer height follow its content. This applies to Help, Contact, Rules, Terms, Privacy, Film Data, and related service routes.
+- Local Playwright on Vite passed the target-size rule across all 18 public routes (**1/1 test**), the other public accessibility checks (**5/5**, excluding Cloudflare-only headers), the service-page/Figma suite (**14/14**), and `npm run verify:build`. The Admin case needed its hosted Supabase Auth fixture refreshed; it now passes under the current Auth mode.
+- Cloudflare preview and production were not changed. The accessibility repair is local until the broader design/release gates are complete. No Supabase settings, data, or user accounts changed.
+
+## Cloudflare branch-preview public accessibility audit — 30 November 2026
+
+- Ran `E2E_BASE_URL=https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev npm exec -- playwright test tests/e2e/accessibility.spec.ts --reporter=line` against the current Cloudflare branch preview. Result: **5/5 passed in 1 minute**.
+- The suite covers 18 UK/EN public routes: named visible controls and no horizontal overflow at 320/768/1280px; landmark and image-alt checks; WCAG 2 A/AA axe checks; keyboard reachability on Home, Films, and Help; plus baseline response security headers.
+- This verifies public preview routes only. It does not cover logged-in flows, real email delivery, private-data isolation, or production release. The run was read-only and did not alter Supabase, accounts, or deployment.
+
+## Cloudflare branch-preview guest Home mobile smoke — 30 November 2026
+
+- Read-only Playwright smoke on `https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/uk/home/` at a 394×852 mobile viewport loaded the localized guest Home. The hero/register CTA, popular-film strip, watched-film explanation, popular/recent sections and mobile navigation rendered; TMDB poster images in the initial content loaded successfully.
+- All nine observed public API requests returned HTTP 200: site config, watched-film aggregate, movie search (popular/newest), popular/recent reviews, popular lists, popular reviewers, popular tags, recent watched activity, and Journal articles. Browser console reported zero errors; document width did not exceed the viewport.
+- This is preview-only public/guest evidence. It does not verify signup/email delivery, authenticated writes, private-data isolation, or production release. No database, Auth setting, account, or deployment was changed.
+
 ## Admin Retry E2E fixture alignment — 30 November 2026
 
 - The retry-focus E2E file was written for legacy cookie auth, while this checkout enables hosted Supabase Auth. Without seeding a hosted session, the app correctly redirected the test to Home; its retry controls never rendered. Updated all four cases to install the hosted-auth route fixture and seed the admin session. Updated the key-metrics region and heading selectors to the current Ukrainian label.
@@ -1618,3 +1655,9 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - Cloudflare Pages was returning the application shell with HTTP 404 for direct frontend routes because the build script copied the root `index.html` to root `404.html`. Removed that copy step only from the Cloudflare build. Cloudflare's documented SPA fallback then returned HTTP 200 for `/uk/films/tmdb/550`, with the localized title and poster loaded; an unknown route returned HTTP 200 and the app's own branded 404 view. Branch preview: [codex-mobile-bio-editor-figm](https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/uk/films/tmdb/550). The stable Pages host is still on the older frontend and continues to return 404 for this new route until PR #78 is released.
 - PR #78 code head `70f3384` passed GitHub `verify` and isolated PostgreSQL migration replay in [run 46409789041](https://github.com/anton5267/rewind-letterboxd/actions/runs/46409789041); Cloudflare Pages preview deployment for the same commit succeeded. The Supabase Preview check is skipped because the Free project has no branch database.
 - The four previously approved `codex-motion-system` UK/EN login/reset callbacks were already present; Auth settings were not changed. Hosted email confirmation/recovery round trips, private two-account acceptance, full route-by-route Figma parity, and production frontend merge/deploy remain open.
+## Local fixture and responsive regression recheck — 30 November 2026
+
+- Запустив змінені Playwright-файли на окремому Vite-сервері `127.0.0.1:43212`: `accessibility.spec.ts`, `movie-action-sheet-mobile-flow.spec.ts`, `newsletter-subscription-flow.spec.ts` і `service-pages-responsive.spec.ts`.
+- **22/23 пройшли.** Єдиний збій — `static app sends baseline browser security headers`: локальний Vite не віддає Cloudflare Pages `_headers`, тому `X-Content-Type-Options` відсутній. Заголовки на Pages окремо перевірялися в live smoke; цей локальний збій не є підставою послаблювати production assertion.
+- WCAG 2.2 target-size аудит пройшов на 18 маршрутах; ActionSheet пройшов UK/EN на ширинах 320–1440px без горизонтального переповнення; newsletter save/reload/disable пройшов UK/EN; усі responsive/Figma сценарії Service pages пройшли. `npm run verify:build` і `git diff --check` пройшли.
+- Fixture-backed write-запити були перехоплені. Vite показав тимчасові TLS reset-и на read-only API proxy запитах під час публічної перевірки маршрутів; тести не створювали production контенту чи акаунтів. Це локальний UI/build доказ, а не hosted Auth чи release acceptance.
