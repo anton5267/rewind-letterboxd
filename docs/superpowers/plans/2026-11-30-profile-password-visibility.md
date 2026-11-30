@@ -41,4 +41,4 @@
 - [x] **Step 3: Add separate visibility state and `type="button"` controls to all three fields, matching the existing eye SVG and control style.**
 - [x] **Step 4: Run the focused visibility tests and existing `profile-password-feedback.spec.ts`; confirm both locales pass.**
 - [x] **Step 5: Run `npm run verify:build` and `git diff --check`.**
-- [ ] **Step 6: Commit and push the focused change to PR #78; verify GitHub CI.**
+- [x] **Step 6: Commit and push the focused change to PR #78; verify GitHub CI and Cloudflare Pages preview deployment.**
