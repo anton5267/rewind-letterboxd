@@ -818,7 +818,7 @@ Focused runtime result for Members, Home and Dune (26 November): `community-figm
 
 ### Desktop Home and Dune source recheck — 26 November 2026
 
-Live READY desktop frames confirmed visible: signed-in Home `473:492` at x=-2481/y=-4368, 1440×5020; guest Home `472:492` at -942/-4368, 1440×4934; Dune `61:244` at -2481/y=2048, 1440×3506. Signed-in Home desktop/mobile composition and guest hero checks passed in the focused Home run; the desktop guest evidence also confirms the heading and registration CTA at 1440×900. The Dune test run verifies the phone composition only; desktop runtime geometry/art remains an explicit open task. No production/Supabase changes.
+Live READY desktop frames confirmed visible: signed-in Home `473:492` at x=-2481/y=-4368, 1440×5020; guest Home `472:492` at -942/-4368, 1440×4934; Dune `61:244` at -2481/y=2048, 1440×3506. Signed-in Home desktop/mobile composition and guest hero checks passed in the focused Home run; the desktop guest evidence also confirms the heading and registration CTA at 1440×900. At this 26 November checkpoint, the Dune test covered phone composition only, so desktop geometry/art was open. **Superseded by the 27 November desktop follow-ups below:** READY Dune desktop geometry, all six similar-film titles/posters, and guest/member flows were then verified locally; see “Dune film page — desktop guest/member geometry” and its exact-artwork correction. Runtime production artwork remains API-driven and separate from fixture parity.
 
 ### Admin desktop source recheck — 26 November 2026
 
