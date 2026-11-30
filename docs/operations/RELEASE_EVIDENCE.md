@@ -1367,6 +1367,12 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - Reported Lists initially exposed a test-only strict-locator error: `getByRole("button")` matched the `All` filter plus four pagination controls on the mobile report page. Narrowed the assertion to the exact `All` filter button; the focused test then passed **1/1**. No application behavior changed for this correction.
 - All these checks used local fixtures; no hosted Admin action, production data, or deployment was touched.
 
+## Service pages responsive Figma regression — local — 30 November 2026
+
+- The 14-test `service-pages-responsive.spec.ts` sweep exposed one Privacy Policy mismatch after the data-protection copy was updated to describe the actual Supabase Auth session/password behavior. The longer paragraph moved the final section down by one line; the last section also retained a 22px top inset that the READY frame does not have.
+- Scoped `.privacyContent .editorialSection:last-child` to zero top padding at desktop widths. The focused Privacy Policy geometry test then passed, followed by the full responsive service-page file **14/14** and `npm run verify:build` (TypeScript + 432-module Vite build).
+- This was local UI/CSS verification; no hosted content, Auth settings, or production deployment changed.
+
 ## Site settings RLS consolidation and clean migration replay — 30 November 2026
 
 - A clean replay of all **73** local migrations completed on PostgreSQL 17 in a separate disposable Supabase Docker stack. The already-running local stack was left untouched.

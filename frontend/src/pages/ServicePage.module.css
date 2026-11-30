@@ -247,6 +247,7 @@
   .privacyContent .editorialIntro { padding-bottom: 21.2px; }
   .privacyContent .editorialBody a { display: inline; min-height: 0; }
   .privacyContent .editorialSection { padding: 22px 0 19px; }
+  .privacyContent .editorialSection:last-child { padding-top: 0; }
   .privacyContent .editorialSection h3 { margin-bottom: 8px; }
   .privacyContent .editorialSection ul { padding-left: 20px; list-style: disc; }
   .privacyContent .editorialSection li { display: list-item; }
