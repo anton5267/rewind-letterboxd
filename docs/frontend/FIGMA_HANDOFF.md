@@ -14,7 +14,7 @@ Re-ran the READY desktop Tags screen `1480:7445` at 1440×1024 and the mobile Ta
 
 ### Current inventory and acceptance boundary — 29 November 2026
 
-The current matrix contains 574 ordered rows with 574 unique IDs. Read-only comparison with the live Figma tree reconciles all IDs: 528 rows are visible, 46 hidden; 573 are direct children and one (`5623:6152`) is nested inside `1043:2233`. All rows have current metadata and visibility classification. This closes inventory bookkeeping only; exact READY/DRAFT screen-to-route mapping, screen-by-screen visual parity, and runtime checks remain open. Historical entries below retain their original dates and should not override this current status.
+The current matrix contains 574 ordered rows with 574 unique IDs. A fresh read-only metadata export of Page 1 reconciles all 574 IDs as direct children; frame `5623:6152` is now a top-level frame after its earlier reparenting from `1043:2233`. The source export contains 35,898 unique node IDs across the page tree. Inventory bookkeeping is reconciled; exact READY/DRAFT screen-to-route mapping, screen-by-screen visual parity, and runtime checks remain open. Historical entries below retain their original dates and should not override this current status.
 
 ### Auth registration desktop/mobile source and runtime recheck — 29 November 2026
 
