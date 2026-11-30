@@ -151,6 +151,8 @@ for (const [lang, showLabel, hideLabel] of [
     await expect(toggles.nth(0)).toHaveAttribute("aria-pressed", "false");
     await expect(toggles.nth(1)).toHaveAttribute("aria-pressed", "false");
 
+    await password.fill("Valid-password-123!");
+    await confirm.fill("Valid-password-123!");
     await page.locator("form").evaluate(form => {
       form.addEventListener("submit", () => { document.documentElement.dataset.resetSubmit = "submitted"; });
     });
