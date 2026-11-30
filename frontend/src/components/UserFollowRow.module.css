@@ -75,6 +75,11 @@
 .silhouetteFallback::before { top: 6px; left: 12px; width: 16px; height: 16px; border-radius: 50%; }
 .silhouetteFallback::after { top: 27px; left: -10px; width: 60px; height: 60px; border-radius: 50%; }
 
+@media (min-width: 768px) {
+  .profileNetwork .silhouetteFallback::before { top: 13px; left: 24px; width: 32px; height: 32px; }
+  .profileNetwork .silhouetteFallback::after { top: 53px; left: -20px; width: 120px; height: 120px; }
+}
+
 .userCopy {
   display: grid;
   min-width: 0;

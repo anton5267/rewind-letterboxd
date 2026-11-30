@@ -1344,6 +1344,13 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - `accessibility.spec.ts` passed **4/4** locally with its static security-header case excluded. It checked accessible names and horizontal overflow for 18 public screens at 320/768/1280px, keyboard access on three key routes, headings/landmarks/image alternatives, and WCAG 2 A/AA axe results for all 18.
 - These checks exercised public read-only routes and local frontend code. They do not establish live signed-in behavior or full Figma source parity. Production header acceptance remains the separately recorded Cloudflare check; no production content or configuration was changed.
 
+## Own profile Following/Followers READY frame parity — local — 30 November 2026
+
+- Added a source-backed 16-row Followers fixture from READY desktop frame `363:411`: names, subtitles, watched/list/like metrics, and 14 checked-in avatar images. Missing-avatar rows use the Figma white-circle silhouette; Following and Followers render this fallback consistently.
+- Focused Playwright comparison passed **1/1** against this worktree's Vite server on port 3001. Both Following and Followers had the source row positions (first y=1529.5, 110px pitch, last y=3179.5), pagination y=3370.5, footer y=3598.5, all 16 rows and metric labels, and no horizontal overflow at 1440px.
+- The existing READY mobile Following/Followers suite passed **2/2** at 393×852, including the 40px fallback avatar geometry, filters, pagination-related content bounds, and fixed mobile navigation.
+- `npm run verify:build` passed TypeScript and the Vite production build (432 modules). An initial test attempt hit a Vite server from another worktree on port 3000 and surfaced stale initials; rerunning against the current worktree verified the fix. No production data, Auth configuration, or deployment changed.
+
 ## Site settings RLS consolidation and clean migration replay — 30 November 2026
 
 - A clean replay of all **73** local migrations completed on PostgreSQL 17 in a separate disposable Supabase Docker stack. The already-running local stack was left untouched.
