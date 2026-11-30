@@ -324,7 +324,8 @@ Reviewed 30 November 2026. This page summarizes recorded production state and ac
 
 - Extended the existing movie-review response mapping to render optional `userAvatarUrl`; the initials fallback remains for users without a working avatar URL. The existing Edge/Spring DTO already supplied this field, so no backend, migration, or Supabase update was needed.
 - Added exact Figma exports `48:225` and `48:253` as test-only assets. All 17 Oppenheimer READY artwork fixtures match their source nodes byte-for-byte. Focused Playwright passes **2/2**: 60×60 avatar sources/positions, 315px cards, 3579px page height, and UK/EN responsive widths.
-- This is local UI acceptance only. Oppenheimer is absent from hosted data; production media parity, signup/recovery email callbacks, and cross-account private-flow acceptance remain open. No production deployment or data change occurred.
+- GitHub Actions run [46345647819](https://github.com/anton5267/rewind-letterboxd/actions/runs/46345647819) passed both `verify` and isolated migration replay for head `2f55e14`. Cloudflare Pages deployed the PR preview successfully at [branch preview](https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/).
+- This is preview/local UI acceptance only. Oppenheimer is absent from hosted data; production media parity, signup/recovery email callbacks, and cross-account private-flow acceptance remain open. No production deployment or data change occurred.
 
 ## Scoped Figma Inter typography — 28 November 2026
 
