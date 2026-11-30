@@ -1353,7 +1353,7 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 
 ## PR #78 latest documentation revision and Figma Following clarification — 30 November 2026
 
-- The documentation revision `a02928b` is the current PR #78 head. GitHub PR CI run `46329453109` completed successfully. PR #78 remains open and mergeable; no merge or production deployment was performed.
-- Fresh Figma inspection of READY Following frame `445:455` confirms a populated owner-following view with profile header, 16 user rows, metrics, pagination, and footer. The root frame has opacity **20%**, while children are individually at 100%; the visual treatment is ambiguous. `get_comments` returned no comments on the frame.
-- The Figma canvas currently reports the team's AI credits are exhausted and reset on 1 December 2026. The Figma Agent cannot clarify the intended opacity until credits reset. No Figma content was edited.
+- The documentation revision `b4ae2fe` is the current PR #78 head. GitHub PR CI run `46329970190` is still in progress; previous head `a02928b` passed PR CI run `46329453109`. PR #78 remains open and mergeable; no merge or production deployment was performed.
+- Fresh Figma design-context export and rendered screenshot of READY Following frame `445:455` confirm a populated owner-following view with profile header, 16 user rows, metrics, pagination, and footer. Exported root markup applies `opacity-20` to the full 1440×3863 frame; sampled children are individually at 100%. The visible whole-screen dimming is therefore inherited from the root, not child-level disabled styling. `get_comments` returned no comments on the frame; whether the 20% root opacity is intentional remains unconfirmed.
+- The Figma canvas reports the team's AI credits are exhausted and reset on 1 December 2026. The Figma Agent cannot clarify the intended opacity until credits reset. No Figma content was edited.
 - No database, Auth settings, production data, or deployed site changed during this read-only check.
