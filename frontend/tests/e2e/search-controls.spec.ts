@@ -11,6 +11,12 @@ const emptyGlobalResults = {
   journal: { content: [], totalElements: 0 },
 };
 const catalogMovie = { id: 980_101, title: "A Film to Browse", photoUrl: null, releaseDate: "2024-01-01", rating: 7.5 };
+const tmdbSearchPage = {
+  content: [{ tmdbId: 872585, title: "The Godfather", releaseDate: "1972-03-24", posterUrl: null, overview: "A crime drama." }],
+  page: 1,
+  totalPages: 1,
+  totalResults: 1,
+};
 
 async function mockFilmCatalog(page: import("@playwright/test").Page) {
   await page.route("**/api/genres", route => route.fulfill({ json: [{ id: 18, name: "Drama" }] }));
@@ -26,6 +32,106 @@ async function mockFilmCatalog(page: import("@playwright/test").Page) {
     } });
   });
 }
+
+test("an empty global Films search continues to TMDB without importing a movie", async ({ page }) => {
+  let importRequests = 0;
+  await page.route("**/api/search/global?**", route => route.fulfill({ json: emptyGlobalResults }));
+  await page.route("**/api/genres", route => route.fulfill({ json: [] }));
+  await page.route("**/api/movies/search**", route => route.fulfill({ json: emptyMoviePage }));
+  await page.route("**/api/tmdb/movies/search**", route => route.fulfill({ json: tmdbSearchPage }));
+  await page.route("**/api/tmdb/movies/discover**", route => route.fulfill({ json: {
+    content: [], totalPages: 0, totalResults: 0, page: 1,
+  } }));
+  page.on("request", request => {
+    if (request.method() === "POST" && request.url().includes("/api/tmdb/movies/import")) importRequests += 1;
+  });
+
+  await page.goto("/en/search?q=The%20Godfather&tab=films");
+
+  await expect(page).toHaveURL("/en/films?q=The%20Godfather");
+  await expect(page.getByRole("heading", { name: "Search all TMDB films" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The Godfather" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "The Godfather · TMDB", exact: true })).toHaveAttribute("href", "/en/films/tmdb/872585");
+  expect(importRequests).toBe(0);
+});
+
+test("a local Films match stays in global search", async ({ page }) => {
+  await page.route("**/api/search/global?**", route => route.fulfill({ json: {
+    ...emptyGlobalResults,
+    films: { content: [{ id: 42, title: "Dune", releaseDate: "2021-10-22", rating: 8, photoUrl: null }], number: 0, totalElements: 1, totalPages: 1, size: 6 },
+  } }));
+
+  await page.goto("/uk/search?q=Dune&tab=films");
+
+  await expect(page).toHaveURL("/uk/search?q=Dune&tab=films");
+  await expect(page.getByRole("link", { name: "Dune Постер", exact: true })).toBeVisible();
+});
+
+test("a non-film category with results stays in global search", async ({ page }) => {
+  await page.route("**/api/search/global?**", route => route.fulfill({ json: {
+    ...emptyGlobalResults,
+    users: { content: [{ id: 42, username: "filmfan", displayName: "Film Fan", avatarUrl: null, followerCount: 0, followingCount: 0 }], totalElements: 1 },
+  } }));
+
+  await page.goto("/en/search?q=filmfan&tab=users");
+
+  await expect(page).toHaveURL("/en/search?q=filmfan&tab=users");
+  await expect(page.getByRole("link", { name: "Film Fan" })).toBeVisible();
+});
+
+test("a short empty Films search stays in global search", async ({ page }) => {
+  await page.route("**/api/search/global?**", route => route.fulfill({ json: emptyGlobalResults }));
+
+  await page.goto("/uk/search?q=x&tab=films");
+
+  await expect(page).toHaveURL("/uk/search?q=x&tab=films");
+  await expect(page.getByRole("heading", { name: "За вашим запитом нічого не знайдено" })).toBeVisible();
+});
+
+test("a failed Films search stays in global search", async ({ page }) => {
+  await page.route("**/api/search/global?**", route => route.fulfill({ status: 503, json: {} }));
+
+  await page.goto("/en/search?q=unavailable-film&tab=films");
+
+  await expect(page).toHaveURL("/en/search?q=unavailable-film&tab=films");
+  await expect(page.getByRole("tabpanel", { name: "Films", exact: true }).getByRole("alert")).toContainText("Could not complete the search.");
+});
+
+test("a stale empty Films response cannot redirect a newer search", async ({ page }) => {
+  let releaseOldResponse = () => {};
+  let signalOldRequest = () => {};
+  const oldResponseReady = new Promise<void>(resolve => { releaseOldResponse = resolve; });
+  const oldRequestSeen = new Promise<void>(resolve => { signalOldRequest = resolve; });
+  await page.route("**/api/search/global?**", async route => {
+    const requestQuery = new URL(route.request().url()).searchParams.get("q");
+    if (requestQuery === "Old film") {
+      signalOldRequest();
+      await oldResponseReady;
+      return route.fulfill({ json: emptyGlobalResults });
+    }
+    return route.fulfill({ json: {
+      ...emptyGlobalResults,
+      films: { content: [{ id: 42, title: "Dune", releaseDate: "2021-10-22", rating: 8, photoUrl: null }], number: 0, totalElements: 1, totalPages: 1, size: 6 },
+    } });
+  });
+
+  try {
+    await page.goto("/uk/search?q=Old%20film&tab=films");
+    await oldRequestSeen;
+    await page.locator("#global-search-query").fill("Dune");
+    await page.locator("#global-search-query").press("Enter");
+    await expect(page).toHaveURL("/uk/search?q=Dune");
+    await page.locator("#global-search-tab-films").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("link", { name: "Dune Постер", exact: true })).toBeVisible();
+
+    releaseOldResponse();
+    await expect(page).toHaveURL("/uk/search?q=Dune&tab=films");
+    await expect(page.getByRole("link", { name: "Dune Постер", exact: true })).toBeVisible();
+  } finally {
+    releaseOldResponse();
+  }
+});
 
 test("global search opens the full TMDB catalog from its result category picker", async ({ page }) => {
   await page.route("**/api/search/global?**", route => route.fulfill({ json: {

@@ -42,6 +42,7 @@ export default function GlobalSearch() {
   const visibleSearchTabs: SearchTab[] = journalEnabled ? [...searchTabs] : searchTabs.filter(item => item !== "journal");
   const [input, setInput] = useState(query);
   const [results, setResults] = useState<GlobalSearchResponse | null>(null);
+  const [resultsRequestKey, setResultsRequestKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(Boolean(query));
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -57,6 +58,7 @@ export default function GlobalSearch() {
   const resultsPanelRef = useRef<HTMLDivElement>(null);
   const retryFocus = useRef<{ query: string; lang: string; origin: Element | null } | null>(null);
   const expandedResults = expandedQuery === query;
+  const searchRequestKey = JSON.stringify([query, lang, retry]);
 
   const addToWatchlist = async (movieId: number) => {
     if (!authReady) return;
@@ -89,15 +91,20 @@ export default function GlobalSearch() {
     setInput(query);
     if (!query) {
       setResults(null);
+      setResultsRequestKey(null);
       setLoading(false);
       setError(false);
       return;
     }
     let active = true;
+    setResultsRequestKey(null);
     setLoading(true);
     setError(false);
     searchGlobal(query, lang, 6).then(({ data }) => {
-      if (active) setResults(data);
+      if (active) {
+        setResults(data);
+        setResultsRequestKey(searchRequestKey);
+      }
     }).catch(() => {
       if (active) {
         setResults(null);
@@ -107,7 +114,7 @@ export default function GlobalSearch() {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [query, lang, retry]);
+  }, [query, lang, retry, searchRequestKey]);
 
   useEffect(() => {
     if (loading || !expansionFocusPending) return;
@@ -161,6 +168,13 @@ export default function GlobalSearch() {
     || results.lists.content.length > 0 || results.tags.length > 0 || results.people.length > 0
     || results.reviews.content.length > 0 || (journalEnabled && results.journal.content.length > 0));
   const hasVisibleResults = tab === "all" ? Boolean(hasResults) : resultAvailability[tab];
+  const shouldFallbackToTmdb = resultsRequestKey === searchRequestKey && !loading && !error && results !== null
+    && Array.from(query).length >= 2 && tab === "films" && results.films.totalElements === 0;
+
+  useEffect(() => {
+    if (!shouldFallbackToTmdb) return;
+    navigate(path(`/films?q=${encodeURIComponent(query)}`), { replace: true });
+  }, [navigate, path, query, shouldFallbackToTmdb]);
 
   const selectTab = (nextTab: SearchTab) => {
     const next = new URLSearchParams(searchParams);
@@ -196,7 +210,7 @@ export default function GlobalSearch() {
     reviews: results.reviews.totalElements,
     journal: results.journal.totalElements,
   } : null;
-  const isEmptyState = !loading && !error && Boolean(query) && !hasVisibleResults;
+  const isEmptyState = !loading && !shouldFallbackToTmdb && !error && Boolean(query) && !hasVisibleResults;
   const hasMoreAllResults = Boolean(results && (
     results.films.totalElements > 6
     || results.reviews.totalElements > (compactPhone ? 2 : 3)
@@ -213,7 +227,7 @@ export default function GlobalSearch() {
     {visibleSearchTabs.map(item => <option value={item} key={item}>{tabLabel(item)}{item !== "all" && resultCounts ? ` (${resultCounts[item]})` : ""}</option>)}
   </select>;
 
-  return <main className={`${styles.page} ${tab === "films" ? styles.filmsOnly : ""} ${tab === "reviews" ? styles.reviewsOnly : ""} ${tab === "lists" ? styles.listsOnly : ""}`} data-global-search-empty={isEmptyState ? "true" : undefined} aria-labelledby="global-search-title" aria-busy={loading}>
+  return <main className={`${styles.page} ${tab === "films" ? styles.filmsOnly : ""} ${tab === "reviews" ? styles.reviewsOnly : ""} ${tab === "lists" ? styles.listsOnly : ""}`} data-global-search-empty={isEmptyState ? "true" : undefined} aria-labelledby="global-search-title" aria-busy={loading || shouldFallbackToTmdb}>
     <div className={styles.shell}>
       <section className={styles.hero}>
         <div className={styles.heroHeading}>
@@ -269,7 +283,7 @@ export default function GlobalSearch() {
           </Link>)}
         </nav>
       </>}
-      {query && <div ref={resultsPanelRef} id="global-search-results" className={`${styles.results} ${collapsedAllPreview ? styles.allPreview : ""} ${tab === "all" && expandedResults ? styles.allExpanded : ""}`} role="tabpanel" tabIndex={0} aria-busy={loading} aria-labelledby={`global-search-tab-${tab}`}>
+      {query && <div ref={resultsPanelRef} id="global-search-results" className={`${styles.results} ${collapsedAllPreview ? styles.allPreview : ""} ${tab === "all" && expandedResults ? styles.allExpanded : ""}`} role="tabpanel" tabIndex={0} aria-busy={loading || shouldFallbackToTmdb} aria-labelledby={`global-search-tab-${tab}`}>
       {loading && <>
         <p className="srOnly" role="status">{t("loadingSearch")}</p>
         <div className={`${styles.loadingResults} ${tab === "all" ? styles.allPreview : ""}`} aria-hidden="true">
@@ -288,7 +302,7 @@ export default function GlobalSearch() {
         setError(false);
         setRetry(value => value + 1);
       }} />}
-      {!loading && !error && query && !hasVisibleResults && <section className={styles.noMatches}>
+      {!loading && !shouldFallbackToTmdb && !error && query && !hasVisibleResults && <section className={styles.noMatches}>
         <p className={styles.sectionKicker}>{t("emptyEyebrow")}</p>
         <h2>{t("noGlobalResults")}</h2>
         <p>{t("noGlobalResultsHint")}</p>
