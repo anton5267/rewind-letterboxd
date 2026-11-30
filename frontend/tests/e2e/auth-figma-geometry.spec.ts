@@ -114,6 +114,13 @@ test("auth shells and implementation-created desktop registration match their de
       expect(loginStyles.submitShadow).toContain("27px 40px");
       expect(loginStyles.promptFontSize).toBe("24px");
       await expect(page.locator('footer nav[aria-label*="information" i]')).toBeHidden();
+      const password = page.getByRole("textbox", { name: "Password", exact: true });
+      await password.fill("correct-horse-battery");
+      await page.getByRole("button", { name: "Show password", exact: true }).click();
+      await expect(password).toHaveAttribute("type", "text");
+      await expect(page.getByRole("button", { name: "Hide password", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await page.getByRole("button", { name: "Hide password", exact: true }).click();
+      await expect(password).toHaveAttribute("type", "password");
     }
     await page.screenshot({ path: `../artifacts/visual-audit-20261127/auth-register-implementation/rewind-${route}-en-desktop-1440.png`, fullPage: true });
   }
