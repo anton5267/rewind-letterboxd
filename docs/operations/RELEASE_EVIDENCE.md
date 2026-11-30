@@ -26,7 +26,7 @@ Reviewed 30 November 2026. This page summarizes recorded production state and ac
 ## Journal Community/Podcast source and live-feed recheck — 30 November 2026
 
 - Re-rendered live READY frames `604:1172` (Community, 1440×3562) and `604:1275` (Podcast, 1440×3565) via Figma. All five article cards now show their cover images and poster stacks; the question marks in the 27 Nov capture were from a partial image render. The source layout itself is clear.
-- Read-only GETs to production `/api/journal/articles?language=en&category=COMMUNITY&size=10&page=0` and the matching `PODCAST` endpoint returned `totalElements: 0` for both. No current production article/image records exist for comparing media or populated-feed geometry; the live app should retain its API-backed empty state.
+- Read-only production GETs to `/api/journal/articles?language={uk,en}&category={COMMUNITY,PODCAST}&size=1&page=0` returned `totalElements: 0` for all four language/category combinations. No current production article/image records exist for comparing media or populated-feed geometry; the live app should retain its API-backed empty state.
 - Current local fixtures use one generic cover image across each sample feed and do not reproduce the newly confirmed source artwork. This remains a local visual-fixture gap. Figma editorial examples were not copied into production content, and no database, Auth, deployment, or user data was changed.
 
 ## Admin User Profile actions and disposable PostgreSQL replay — 29 November 2026
