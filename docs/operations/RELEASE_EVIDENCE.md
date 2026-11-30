@@ -1544,3 +1544,47 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - The aggregate now runs in an explicit transaction with `SET LOCAL ROLE rewind_edge_app`; it commits on success and rolls back on failure. Added tests verify role scope, visibility filters, safe counts, and rollback behavior.
 - Local verification passed: Deno Edge suite **212/212**, `deno check index.ts`, frontend typecheck/build, and admin retry E2E **4/4**. GitHub Actions [run 46375577844](https://github.com/anton5267/rewind-letterboxd/actions/runs/46375577844) passed both `verify` and clean migration replay jobs on PR #78 head `838be6947bde9ee283800a16ca6d4f90ba4c7b45`.
 - This only changes the PR branch. No production deploy, database migration, Auth setting, or data was changed. Production runtime confirmation of the fix requires a later approved deploy; hosted signup/recovery and two-account checks and route-by-route Figma acceptance remain release gates.
+
+## Auth recovery Figma regression suite — local — 30 November 2026
+
+- Ran `auth-recovery-figma.spec.ts` against a Vite server launched from this worktree. The initial port-3000 run had connected to a different worktree and produced a misleading 8px offset; the source worktree was isolated on port 43211 for reliable verification.
+- Fixed the test's style-readiness race by waiting for the global CSS reset before measuring desktop geometry. Updated the recovery fixtures to mock Supabase's hosted `/auth/v1/recover` endpoint (including its redirect query) and removed an expired-link test click on a disabled button; the latter now asserts the async invalid-session state directly.
+- The focused UK/EN recovery and Figma suite passed **13/13**. These are local mocked UI/client checks only; no real email was sent and no hosted Auth settings, account, production data, or deployment changed.
+
+## Hosted Supabase recovery-token expiry — local regression — 30 November 2026
+
+- A new fixture reproduced the live client path where Supabase Auth returns HTTP 401 with `session_expired` while `updateUser` is saving a new password. Before the fix, the page showed the generic network-failure message instead of identifying the expired recovery link; the regression failed with that exact mismatch.
+- `ResetPassword` now uses the Supabase Auth error type guard and maps Auth session/token expiry errors (401/403, `bad_jwt`, `otp_expired`, `session_expired`, `session_not_found`, or missing Auth session) to the localized invalid-link state. Network/server errors continue to use the retryable generic message; legacy API HTTP 400 behavior is unchanged.
+- Verification: the recovery/Figma suite passed **14/14**, `supabase-auth-redirects.spec.ts` passed **11/11**, and `npm run verify:build` passed (TypeScript plus Vite production build). All Auth requests were intercepted by local fixtures; this does not substitute for the still-open real hosted email/callback test. No hosted account, Supabase setting/data, or production deployment changed.
+
+## Public-profile desktop Figma shell — local recheck — 30 November 2026
+
+- Re-ran `public-profile-desktop-figma.spec.ts` against a Vite server started from this worktree: **1/1 passed** for READY public profile frame `238:596`. The fixture verified the 1440px hero width/1020px height, 265px avatar fallback, 1200×79 profile rail, 12 watched-film posters at 174×260, and zero horizontal overflow.
+- This closes a fresh local shell-geometry check only. It uses synthetic content and does not prove live profile records or Figma sample identity/artwork parity; production data was not modified.
+
+## Auth callback allowlist and release verification — local/hosted settings check — 30 November 2026
+
+- In the Supabase Dashboard, verified all four exact `codex-motion-system.rewind-site-preview.pages.dev` callbacks are already saved: UK/EN `/login/` and UK/EN `/reset-password/`. The Site URL remains `https://rewind-site-preview.pages.dev/`; no Auth setting was changed.
+- Re-ran the current worktree checks on dedicated Vite ports: recovery/Figma **14/14**, Auth redirect/callback UI **11/11**, and `npm run verify:build` (TypeScript + Vite build) passed. An initial test invocation used the default port 3000, which belonged to a different worktree and produced misleading failures; the current worktree run passed on its own port.
+- Repaired the stale migration paths and missing catalogue-schema fixtures in `scripts/verify-supabase-edge-local.ps1`, including the publication flag, original language, crew credits, producer tables, and the deny-by-default admin helper. Added the environment-read permissions required by Deno's explicit allowlist. The disposable PostgreSQL harness then passed end to end: **83 Edge handler tests**, `deno check`, RLS on all **18 fixture tables** with **12 catalogue SELECT policies**, cross-user access/admin-escalation denials, and restricted-role HTTP reads for genres, search, movie details, actor search/filmography, and director search/filmography. Temporary Docker resources were removed by the harness.
+- The hosted recovery request had already been delivered to the mailbox and verified in Inbox. The one-time recovery link has not been opened, so callback/session behavior on the hosted site remains unverified pending the owner's separate confirmation; no password was changed. No production deployment or database/data change was made.
+
+## Stable Cloudflare production public smoke — 30 November 2026
+
+- Fresh read-only GETs to the stable Cloudflare Pages host returned **200** on 18 UK/EN routes: home, film discovery, login, registration, forgot/reset password, community, journal, and about. Every response included `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and CSP `frame-ancestors 'none'`.
+- The hosted Supabase Edge `GET /api/genres` returned **200** with 17 genres. The public TMDB discovery endpoint returned **200** for pages 1 and 1250, eight items each, with TMDB's reported `totalResults` capped at 10,000. This verifies API-backed browsing and page bounds, not a full TMDB mirror or automatic bulk import; individual movie imports remain an explicit authenticated flow with a per-user quota.
+- All requests were read-only. No user/account data, production content, Supabase settings, or deployments were changed.
+
+## Search and popular-list regression follow-up — local — 30 November 2026
+
+- Fixed the authenticated quick-add fixture in `global-search-responsive.spec.ts`: the scenario now seeds the same hosted Supabase session used by the rest of the E2E suite and returns the matching profile from its single API mock. This removes an overlapping route-handler race and ensures the test exercises the authenticated failure/retry flow.
+- Verification on a dedicated Vite port: the targeted quick-add scenario passed, then `films-discovery-search-figma.spec.ts`, `global-search-responsive.spec.ts`, and `public-lists-popular-figma.spec.ts` passed **27/27** together. `npm run verify:build` passed TypeScript and the production Vite build; `git diff --check` passed.
+- This is local test-fixture maintenance only. No product behavior, hosted Auth setting, Supabase data, or deployment changed.
+
+## Hosted-auth admin and self-deletion UI regression — local — 30 November 2026
+
+- The `.env.development.local` default enables Supabase Auth. Four Admin E2E files were still relying on `/api/users/me` alone, so in the current production auth mode they rendered the guest route. Updated them to seed the standard hosted Supabase test session before exercising their existing API fixtures.
+- Added a hosted account-deletion UI flow with intercepted test requests: cancel sends no request, an incorrect password preserves the signed-in page, and successful confirmation signs out and returns home. No live account is deleted.
+- On a Vite server with `VITE_SUPABASE_AUTH_ENABLED=true`, the four Admin suites plus the account-deletion UI scenario passed **6/6**. `npm run verify:build` passed TypeScript and Vite build. Existing Edge handler tests cover password verification, deletion RPC ordering and unconfigured credentials; this browser fixture does not verify live email, Supabase Auth cleanup or production database cascades.
+- A broad 913-test run was stopped after the first 24 exposed environment mismatches: Cloudflare headers are not emitted by Vite dev, legacy API integration tests require the local Spring service on port 8081, and some older fixture suites lacked hosted sessions. It was not a full-suite pass. Production security headers were verified separately by the stable-host public smoke above.
+- No production setting, Auth account, database data or deployment changed.

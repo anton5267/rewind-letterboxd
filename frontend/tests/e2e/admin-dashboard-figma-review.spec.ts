@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
-test("Admin dashboard Figma review uses only API-backed profile metrics", async ({ page }) => {
+test("Admin dashboard Figma review uses only API-backed profile metrics", async ({ context, page }) => {
+  await installHostedAuthFixture(context);
+  await seedHostedAuthSession(context);
   await page.route("**/api/users/me", route => route.fulfill({ json: {
     id: 44010, username: "Lola James", role: "ADMIN", displayName: "Lola James",
     email: "lola@example.invalid", avatarUrl: null, isActive: true, isHq: false,

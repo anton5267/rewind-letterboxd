@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 const comments = [
   {
@@ -20,7 +21,9 @@ const comments = [
   },
 ];
 
-test("Admin Comments matches the desktop Figma layout and stays usable at responsive widths", async ({ page }) => {
+test("Admin Comments matches the desktop Figma layout and stays usable at responsive widths", async ({ context, page }) => {
+  await installHostedAuthFixture(context);
+  await seedHostedAuthSession(context);
   const requestedPages: number[] = [];
   await page.route("**/api/users/me", route => route.fulfill({ json: {
     id: 960001, username: "Lola James", role: "ADMIN", displayName: "Lola James",

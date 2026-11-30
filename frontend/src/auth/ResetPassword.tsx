@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
+import { isAuthApiError, isAuthSessionMissingError } from "@supabase/supabase-js";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { resetPassword } from "../api/auth.api";
 import { getSupabaseClient, isSupabaseAuthConfigured, usesHostedSupabaseAuth } from "../api/supabaseClient";
@@ -59,6 +60,16 @@ function ResetPasswordForm({ token, authSessionReady }: { token: string; authSes
   const busy = useRef(false);
   const focusIntent = useRef<{ origin: HTMLElement | null } | null>(null);
 
+  const isInvalidRecoveryError = (cause: unknown) => {
+    if (isAxiosError(cause)) return cause.response?.status === 400;
+    if (isAuthSessionMissingError(cause)) return true;
+    return isAuthApiError(cause) && (
+      cause.status === 401
+      || cause.status === 403
+      || ["bad_jwt", "otp_expired", "session_expired", "session_not_found"].includes(cause.code ?? "")
+    );
+  };
+
   useEffect(() => {
     if (!usesHostedSupabaseAuth || !authSessionReady) return;
     if (!isSupabaseAuthConfigured) { setError("resetInvalid"); return; }
@@ -113,7 +124,7 @@ function ResetPasswordForm({ token, authSessionReady }: { token: string; authSes
       await resetPassword(token, password);
       if (isCurrent()) setDone(true);
     } catch (cause) {
-      if (isCurrent()) setError(isAxiosError(cause) && cause.response?.status === 400 ? "resetInvalid" : "resetRequestError");
+      if (isCurrent()) setError(isInvalidRecoveryError(cause) ? "resetInvalid" : "resetRequestError");
     }
     finally {
       if (isCurrent()) {

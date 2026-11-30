@@ -37,6 +37,7 @@ test("desktop Forgot Password follows READY frame 605:2174 geometry", async ({ p
   await page.setViewportSize({ width: 1440, height: 1614 });
   await page.goto("/en/forgot-password");
   await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
+  await page.waitForFunction(() => getComputedStyle(document.body).margin === "0px");
   const geometry = await page.evaluate(() => {
     const box = (selector: string) => {
       const rect = document.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
@@ -73,14 +74,8 @@ test("desktop Forgot Password follows READY frame 605:2174 geometry", async ({ p
 test("desktop expired recovery-link state matches the Figma frame", async ({ page }) => {
   await installHostedAuthFixture(page.context());
   await installApi(page);
-  await page.route(url => url.pathname === "/api/auth/reset-password", route => route.fulfill({ status: 400, json: { message: "Expired recovery token fixture" } }));
   await page.setViewportSize({ width: 1440, height: 1614 });
   await page.goto("/en/reset-password?token=expired-fixture-token");
-  if (!(await page.getByRole("alert").count())) {
-    await page.getByRole("textbox", { name: "New password" }).fill("valid-fixture-password");
-    await page.getByRole("textbox", { name: "Confirm password" }).fill("valid-fixture-password");
-    await page.getByRole("button", { name: "Change password" }).click();
-  }
   await expect(page.getByRole("alert")).toHaveText("The link is invalid or has expired.");
   const geometry = await page.evaluate(() => {
     const rect = (selector: string) => document.querySelector<HTMLElement>(selector)?.getBoundingClientRect().toJSON() ?? null;
@@ -155,6 +150,20 @@ test("desktop recovery success state matches the Figma frame", async ({ page }) 
   await page.screenshot({ path: resolve(evidenceDir, "rewind-reset-password-en-desktop-success-1440.png"), fullPage: true });
 });
 
+test("hosted recovery session expiry shows an invalid-link message", async ({ page }) => {
+  await installHostedAuthFixture(page.context());
+  await installApi(page, true);
+  await page.route("**/auth/v1/user**", route => route.request().method() === "PUT"
+    ? route.fulfill({ status: 401, json: { code: "session_expired", message: "Session expired" } })
+    : route.fulfill({ json: { id: "fixture-user" } }));
+  await signInHostedFixture(page, "en");
+  await page.goto("/en/reset-password?token=fixture-access-7");
+  await page.locator("#reset-password").fill("Valid-password-123!");
+  await page.locator("#reset-password-confirm").fill("Valid-password-123!");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByRole("alert")).toHaveText("The link is invalid or has expired.");
+});
+
 test("desktop password-mismatch state matches the Figma frame", async ({ page }) => {
   await installHostedAuthFixture(page.context());
   await installApi(page, true);
@@ -215,14 +224,8 @@ for (const lang of ["uk", "en"] as const) {
   test(`reset-password expired-link draft is visible before submission (${lang})`, async ({ page }) => {
     await installHostedAuthFixture(page.context());
     await installApi(page);
-    await page.route(url => url.pathname === "/api/auth/reset-password", route => route.fulfill({ status: 400, json: { message: "Expired recovery token fixture" } }));
     await page.setViewportSize({ width: 393, height: lang === "uk" ? 914 : 852 });
     await page.goto(`/${lang}/reset-password?token=expired-fixture-token`);
-      if (!(await page.getByRole("alert").count())) {
-        await page.getByRole("textbox", { name: lang === "uk" ? "Новий пароль" : "New password" }).fill("valid-fixture-password");
-        await page.getByRole("textbox", { name: lang === "uk" ? "Повторіть пароль" : "Confirm password" }).fill("valid-fixture-password");
-        await page.getByRole("button", { name: lang === "uk" ? "Змінити пароль" : "Change password" }).click();
-      }
     await expect(page.getByRole("alert")).toHaveText(lang === "uk"
       ? "Посилання недійсне або його час минув."
       : "The link is invalid or has expired.");
@@ -247,11 +250,11 @@ for (const lang of ["uk", "en"] as const) {
 
   test(`forgot-password sent and request-error states fit the Figma phone frame (${lang})`, async ({ page }) => {
     await installHostedAuthFixture(page.context());
-    await installApi(page);
     let recoverStatus = 503;
-    await page.route(url => url.pathname === "/api/auth/forgot-password", route => route.fulfill({
-      status: recoverStatus >= 400 ? recoverStatus : 202,
-      json: recoverStatus >= 400 ? { message: "Fixture request failed" } : { message: "Request accepted" },
+    await installApi(page);
+    await page.route("**/auth/v1/recover**", route => route.fulfill({
+      status: recoverStatus,
+      json: recoverStatus >= 400 ? { message: "Fixture request failed" } : {},
     }));
     await page.setViewportSize({ width: 393, height: lang === "uk" ? 954 : 934 });
     await page.goto(`/${lang}/forgot-password`);

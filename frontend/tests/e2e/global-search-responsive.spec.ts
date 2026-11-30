@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { GlobalSearchResponse } from "../../src/api/search.api";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 const widths = [320, 393, 600, 720, 768, 1024, 1100, 1101, 1440] as const;
 const desktopWidths = [1024, 1100, 1101, 1440] as const;
@@ -43,7 +44,7 @@ function response(locale: typeof locales[number], empty: boolean, compact = fals
   };
 }
 
-async function mockSearch(page: Page, sourceDesktop = false, sourceMobile = false, sourceMobileUsers = false, sourceDesktopUsers = false) {
+async function mockSearch(page: Page, sourceDesktop = false, sourceMobile = false, sourceMobileUsers = false, sourceDesktopUsers = false, authenticated = false) {
   const mutations: string[] = [];
   const sourceAssets = {
     posters: Array.from({ length: 6 }, (_, index) => `https://search-figma.invalid/poster-${String(index + 1).padStart(2, "0")}.png`),
@@ -67,7 +68,9 @@ async function mockSearch(page: Page, sourceDesktop = false, sourceMobile = fals
       mutations.push(`${request.method()} ${url.pathname}`);
       return route.abort();
     }
-    if (url.pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (url.pathname === "/api/users/me") return route.fulfill(authenticated
+      ? { json: { id: 987900, username: "fixture-reader", role: "USER" } }
+      : { status: 401, json: {} });
     if (url.pathname === "/api/search/global") {
       const query = url.searchParams.get("q");
       const locale = url.searchParams.get("language") === "uk" ? "uk" : "en";
@@ -223,18 +226,14 @@ test("desktop film quick-add is available only above the desktop breakpoint and 
   await expect(page.locator("button[class*=quickWatchlist]").first()).toBeHidden();
 });
 
-test("authenticated quick-add reports failure and can be retried", async ({ page }) => {
-  await mockSearch(page);
+test("authenticated quick-add reports failure and can be retried", async ({ context, page }) => {
+  await installHostedAuthFixture(context);
+  await seedHostedAuthSession(context);
+  await mockSearch(page, false, false, false, false, true);
   let attempts = 0;
   await page.route(/^https?:\/\/[^/]+\/api\//, route => {
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
-    if (pathname === "/api/users/me" && request.method() === "GET") {
-      return route.fulfill({ json: { id: 987900, username: "fixture-reader", role: "USER" } });
-    }
-    if (pathname === "/api/auth/csrf" && request.method() === "GET") {
-      return route.fulfill({ json: { token: "fixture-csrf-token" } });
-    }
     if (pathname === "/api/movies/987100/watchlist" && request.method() === "POST") {
       attempts += 1;
       return attempts === 1
