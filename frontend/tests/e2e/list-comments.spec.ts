@@ -18,7 +18,7 @@ async function fixture(context: BrowserContext, options: { holdCommentWrite?: bo
   await context.route("**/auth/v1/**", route => route.fulfill({ status: 404, json: {} }));
   await context.route("**/auth/v1/token**", route => route.fulfill({ json: session(7) }));
   await context.route("**/auth/v1/verify**", route => route.fulfill({ json: session(6) }));
-  await context.route(url => url.pathname.includes("/api/"), async route => {
+  await context.route(url => url.pathname.startsWith("/api/") || url.pathname.includes("/functions/v1/rewind-api/api/"), async route => {
     const request = route.request();
     const url = new URL(request.url());
     const apiIndex = url.pathname.indexOf("/api/");
