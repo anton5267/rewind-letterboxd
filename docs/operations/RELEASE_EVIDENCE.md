@@ -14,6 +14,12 @@ Reviewed 30 November 2026. This page summarizes recorded production state and ac
 - Supabase documents HaveIBeenPwned leaked-password protection as Pro Plan and above ([password security](https://supabase.com/docs/guides/auth/password-security)). REWIND is intentionally kept on Supabase Free, so this dashboard warning cannot be cleared under the selected plan. Treat this as a recorded Free-plan security limitation, not as a passed security check.
 - No Auth setting, schema, data, or production deployment changed during this audit.
 
+## Production public-runtime smoke — 30 November 2026
+
+- Read-only `HEAD https://rewind-site-preview.pages.dev/` returned **200** with `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and CSP `frame-ancestors 'none'`.
+- Read-only `GET /api/genres` through the production `rewind-api` Edge Function returned **200** with **17** genres using the project's publishable key. No user authorization or database writes were used.
+- This confirms the public site and one public API path are reachable now; it does not prove private account flows or route-wide availability. No production setting or deployment changed.
+
 ## READY mobile Search Films source/runtime recheck — 30 November 2026
 
 - Reopened Figma node `1480:8594` and confirmed six visible Dune posters, in a four-plus-two grid, below the matching-results heading; the source also shows the “Show results for” selector and fixed bottom navigation. This confirms the earlier blank source capture was a rendering/loading artifact.
