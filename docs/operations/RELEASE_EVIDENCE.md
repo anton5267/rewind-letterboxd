@@ -23,6 +23,12 @@ Reviewed 30 November 2026. This page summarizes recorded production state and ac
 - The approved preview login and reset callbacks already exist in the 24-entry Supabase Auth allowlist. No Supabase Auth, database, or production user data changed for this copy correction.
 - This closes only the scoped desktop copy difference. Full profile typography/visual parity, the remaining route-by-route Figma audit, and real hosted Auth email and two-account acceptance remain open.
 
+## Journal Community/Podcast source and live-feed recheck — 30 November 2026
+
+- Re-rendered live READY frames `604:1172` (Community, 1440×3562) and `604:1275` (Podcast, 1440×3565) via Figma. All five article cards now show their cover images and poster stacks; the question marks in the 27 Nov capture were from a partial image render. The source layout itself is clear.
+- Read-only GETs to production `/api/journal/articles?language=en&category=COMMUNITY&size=10&page=0` and the matching `PODCAST` endpoint returned `totalElements: 0` for both. No current production article/image records exist for comparing media or populated-feed geometry; the live app should retain its API-backed empty state.
+- Current local fixtures use one generic cover image across each sample feed and do not reproduce the newly confirmed source artwork. This remains a local visual-fixture gap. Figma editorial examples were not copied into production content, and no database, Auth, deployment, or user data was changed.
+
 ## Admin User Profile actions and disposable PostgreSQL replay — 29 November 2026
 
 - A fresh local run of `admin-user-profile-figma.spec.ts` first rendered the guest page because the worktree uses hosted Supabase Auth and this older fixture supplied only the legacy `/api/users/me` mock. Added the existing hosted-auth fixture and a seeded test session; the profile geometry test and a new notice/delete interaction test then passed **2/2** against local Vite. The interaction fixture verifies the localized recipient-only complaint notice payload, explicit send confirmation, success receipt/focus return, and a separately confirmed DELETE for the selected user. No live account was touched.
