@@ -8,6 +8,11 @@ Reviewed 30 November 2026. This page summarizes recorded production state and ac
 - Treat the root-level 20% opacity as a source artifact and do not dim the working application. This is an explicit interpretation from the frame structure and page purpose; it is not a Figma-owner confirmation. The existing implementation remains at normal opacity and its recorded layout/content checks still apply.
 - This resolves the isolated opacity ambiguity for implementation review. Full route-by-route Figma acceptance remains open; no Figma, app, hosted data, Auth setting, or deployment was changed.
 
+## Auth callback fixture isolation — 30 November 2026
+
+- The combined hosted-Auth UI fixture run exposed two test-harness issues. `supabase-email-action.spec.ts` used a broad `/api/` matcher that intercepted Vite `/src/api/` modules; narrowed it to app API and Edge API paths. The password-recovery case inherited a deliberate `401` user-profile mock, triggering the application's correct refresh/logout behavior; the case now returns a confirmed fixture profile.
+- Focused UK/EN profile email-change, Supabase Auth redirect, and email-action Playwright suites pass **21/21** against the local worktree server. `npm run verify:build` passes (TypeScript plus 432-module production build). Auth and API calls were intercepted; no email, production account, Supabase row, or deployment was changed by these checks.
+
 ## Production TMDB refresh and discovery state — 30 November 2026
 
 - Read-only Supabase checks confirm the daily `rewind-tmdb-refresh-daily` job is active (`0 3 * * *`) and its latest five runs succeeded, including 30 Nov 2026. The worker recorded 50 successful TMDB refreshes in the prior seven days, with no failed or pending attempts; its latest success was 30 Nov at 03:00:53 UTC.

@@ -53,7 +53,7 @@ async function mockSupabaseVerification(page: Page) {
       },
     } });
   });
-  await page.route(url => url.pathname.includes("/api/"), async route => {
+  await page.route(url => url.pathname.startsWith("/api/") || url.pathname.startsWith("/functions/v1/rewind-api/api/"), async route => {
     const pathname = new URL(route.request().url()).pathname;
     const apiPath = pathname.slice(pathname.indexOf("/api/"));
     if (apiPath === "/api/users/me") {
