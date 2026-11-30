@@ -1,6 +1,6 @@
 Deno.test("admin deletion rechecks the caller role after locking active admins", async () => {
   const migration = await Deno.readTextFile(
-    new URL("../../migrations/20261129181822_admin_user_delete_and_activity.sql", import.meta.url),
+    new URL("../../migrations/20261130111613_admin_user_delete_and_activity.sql", import.meta.url),
   );
   const functionStart = migration.indexOf("CREATE OR REPLACE FUNCTION rewind.delete_supabase_profile_by_admin");
   const functionEnd = migration.indexOf("\n$$;", functionStart);
