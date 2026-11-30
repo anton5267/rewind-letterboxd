@@ -651,7 +651,7 @@ export default function MovieDetails() {
     return <article className={styles.review} key={item.id}>
       <h3 className={styles.desktopReviewTitle}><Link to={path(`/reviews/${item.id}`)}>{reviewerName} · {item.rating ?? "—"}/5</Link></h3>
       <div className={styles.mobileReviewHeading}>
-        <span className={styles.mobileReviewAvatar} aria-hidden="true">{reviewerName.slice(0, 1).toLocaleUpperCase(lang === "uk" ? "uk-UA" : "en-US")}</span>
+        <ResilientImage className={styles.mobileReviewAvatar} src={item.userAvatarUrl} alt="" aria-hidden="true" fallback={<span className={styles.mobileReviewAvatar} aria-hidden="true">{reviewerName.slice(0, 1).toLocaleUpperCase(lang === "uk" ? "uk-UA" : "en-US")}</span>} />
         <span className={styles.mobileReviewByline}><Link to={path(`/reviews/${item.id}`)}>{reviewerName}</Link><time dateTime={item.createdAt}>{reviewDate}</time></span>
         <strong className={styles.mobileReviewRating}>{item.rating == null ? "—" : <><img src="/images/movie-star.png" width={8} height={8} alt="" aria-hidden="true" />{item.rating}</>}</strong>
       </div>

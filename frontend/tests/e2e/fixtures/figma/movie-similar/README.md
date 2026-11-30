@@ -1,6 +1,6 @@
 # Oppenheimer READY artwork fixtures
 
-All files in this directory are test-only exports from the READY Oppenheimer frame `39:2` in Figma file `BDO9GO1oscOeUTcu4VXVKA`. Each local file was compared with the export for its exact source node using SHA-1; all comparisons matched byte-for-byte. The browser fixture serves these files only in `movie-oppenheimer-ready-figma.spec.ts`. Production pages continue to use API-provided media.
+All files in this directory are test-only exports from the READY Oppenheimer frame `39:2` in Figma file `BDO9GO1oscOeUTcu4VXVKA`. Each local file was compared with the export for its exact source node using SHA-1; all 17 comparisons matched byte-for-byte. The browser fixture serves these files only in `movie-oppenheimer-ready-figma.spec.ts`. Production pages continue to use API-provided media.
 
 | Source node | Figma artwork | Local fixture | SHA-1 |
 | --- | --- | --- | --- |
@@ -13,6 +13,8 @@ All files in this directory are test-only exports from the READY Oppenheimer fra
 | `39:148` | Matt Damon portrait | `matt-damon.png` | `472b11ee59c11027b57ead80ea7472e84ab147a8` |
 | `39:152` | Scott Grimes portrait | `scott-grimes.png` | `dd5e2e2d27c4bf806676ef93253e0d57ad6077ab` |
 | `39:156` | Jason Clarke portrait | `jason-clarke.png` | `c8e9f37103f0450c9803a1544b2e1815f5b384ad` |
+| `48:225` | Thespotxxx review avatar, 60×60 | `review-avatar-0.png` | `39898b653a11cc6d801bcd3a423897355b808779` |
+| `48:253` | Carlotta review avatar, 60×60 | `review-avatar-1.png` | `9f1f22655017292624855c58318475f24ffa62fc` |
 | `39:203` | Tenet | `tenet.png` | `9d79f82285aed4db3ff8f1c3760b7b6b4e051b95` |
 | `39:204` | Dune: Part Two | `dune-part-two.png` | `6f4813b46544fbbf2788a6d5eb1ba172bea8f6ed` |
 | `39:205` | Top Gun: Maverick | `top-gun-maverick.png` | `d9bade37f8179982102f9909786ee6728be0377e` |

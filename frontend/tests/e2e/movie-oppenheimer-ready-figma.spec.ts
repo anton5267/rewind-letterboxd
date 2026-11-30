@@ -7,8 +7,8 @@ const poster = "https://images.example.invalid/oppenheimer-poster.svg";
 const backdrop = "https://images.example.invalid/oppenheimer-backdrop.png";
 const reviews = {
   content: [
-    { id: 610, userId: 52, username: "Thespotxxx", content: "A ridiculous achievement in filmmaking. An absolutely immersive and heart-pounding experience. Cillian Murphy is a fucking stud and RDJ will be a front-runner for Best Supporting Actor. Ludwig Göransson put his entire musical intro into a story, coupled with a sound design that made me feel like I took a bomb to the chest.", rating: 4.5, createdAt: "2025-12-09T12:00:00Z" },
-    { id: 611, userId: 53, username: "Carlotta", content: "Wow, wow, wow. Oppenheimer is the best movie I have seen this year. Christopher Nolan turns a real historical event into a compelling story that feels like a fictional journey. A remarkable achievement.", rating: 5, createdAt: "2025-12-08T12:00:00Z" },
+    { id: 610, userId: 52, username: "Thespotxxx", userAvatarUrl: "https://images.example.invalid/review-avatar-0.png", content: "A ridiculous achievement in filmmaking. An absolutely immersive and heart-pounding experience. Cillian Murphy is a fucking stud and RDJ will be a front-runner for Best Supporting Actor. Ludwig Göransson put his entire musical intro into a story, coupled with a sound design that made me feel like I took a bomb to the chest.", rating: 4.5, createdAt: "2025-12-09T12:00:00Z" },
+    { id: 611, userId: 53, username: "Carlotta", userAvatarUrl: "https://images.example.invalid/review-avatar-1.png", content: "Wow, wow, wow. Oppenheimer is the best movie I have seen this year. Christopher Nolan turns a real historical event into a compelling story that feels like a fictional journey. A remarkable achievement.", rating: 5, createdAt: "2025-12-08T12:00:00Z" },
   ],
   number: 0, size: 10, totalElements: 2, totalPages: 1,
 };
@@ -36,6 +36,10 @@ async function installOppenheimerFixture(context: BrowserContext) {
     "scott-grimes.png",
     "jason-clarke.png",
   ].map(name => readFile(resolve(import.meta.dirname, `fixtures/figma/movie-similar/${name}`))));
+  const sourceReviewAvatars = await Promise.all([
+    "review-avatar-0.png",
+    "review-avatar-1.png",
+  ].map(name => readFile(resolve(import.meta.dirname, `fixtures/figma/movie-similar/${name}`))));
   await context.route("https://images.example.invalid/**", route => {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname.includes("oppenheimer-poster")) return route.fulfill({ contentType: "image/png", body: sourcePoster });
@@ -48,6 +52,11 @@ async function installOppenheimerFixture(context: BrowserContext) {
     const crewMatch = pathname.match(/crew-(\d+)\.png$/);
     if (crewMatch) {
       const image = sourceCrewPortraits[Number(crewMatch[1])];
+      if (image) return route.fulfill({ contentType: "image/png", body: image });
+    }
+    const reviewAvatarMatch = pathname.match(/review-avatar-(\d+)\.png$/);
+    if (reviewAvatarMatch) {
+      const image = sourceReviewAvatars[Number(reviewAvatarMatch[1])];
       if (image) return route.fulfill({ contentType: "image/png", body: image });
     }
     const isBackdrop = pathname.includes("backdrop");
@@ -94,7 +103,13 @@ async function installOppenheimerFixture(context: BrowserContext) {
 test("READY Oppenheimer public film details match desktop Figma composition", async ({ context, page }) => {
   await installOppenheimerFixture(context);
   await page.setViewportSize({ width: 1440, height: 1000 });
+  const reviewsResponse = page.waitForResponse(response => new URL(response.url()).pathname === "/api/movies/85/reviews");
   await page.goto("/uk/films/85");
+  const reviewPayload = await (await reviewsResponse).json() as typeof reviews;
+  expect(reviewPayload.content.map(review => review.userAvatarUrl)).toEqual([
+    "https://images.example.invalid/review-avatar-0.png",
+    "https://images.example.invalid/review-avatar-1.png",
+  ]);
   await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
   await expect(page.getByRole("heading", { level: 1, name: "Oppenheimer" })).toBeVisible();
   const posterImage = page.locator("main [class*=posterFrame] img");
@@ -128,6 +143,10 @@ test("READY Oppenheimer public film details match desktop Figma composition", as
         const { x, y, width, height } = item.getBoundingClientRect();
         return { x, y, width, height };
       }),
+      reviewAvatarRects: Array.from(document.querySelectorAll<HTMLElement>('section[aria-labelledby="reviews-title"] article [class*=mobileReviewAvatar]')).map(item => {
+        const { x, y, width, height } = item.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
       similar: rect('section[aria-labelledby="similar-title"]'),
       similarGrid: rect("main [class*=similarGrid]"),
       storyline: rect('section[aria-labelledby="storyline-title"]'),
@@ -137,6 +156,11 @@ test("READY Oppenheimer public film details match desktop Figma composition", as
     };
   });
   await expect(page.locator('section[aria-labelledby="similar-title"] [class*=similarTitle]')).toHaveText(similarTitles);
+  const reviewAvatars = page.locator('section[aria-labelledby="reviews-title"] article [class*=mobileReviewAvatar]');
+  await expect(reviewAvatars).toHaveCount(2);
+  await expect.poll(() => reviewAvatars.evaluateAll(images =>
+    images.map(image => ({ width: (image as HTMLImageElement).naturalWidth, height: (image as HTMLImageElement).naturalHeight })),
+  )).toEqual([{ width: 60, height: 60 }, { width: 60, height: 60 }]);
   const similarPosterDimensions = await page.locator('section[aria-labelledby="similar-title"] img').evaluateAll(images =>
     images.map(image => ({ width: (image as HTMLImageElement).naturalWidth, height: (image as HTMLImageElement).naturalHeight })),
   );
@@ -151,6 +175,13 @@ test("READY Oppenheimer public film details match desktop Figma composition", as
     expect(card.y).toBeCloseTo(1853, 0);
     expect(card.width).toBe(584);
     expect(card.height).toBe(315);
+  }
+  expect(geometry.reviewAvatarRects).toHaveLength(2);
+  for (const [index, avatar] of geometry.reviewAvatarRects.entries()) {
+    expect(avatar.x).toBe(index === 0 ? 148 : 764);
+    expect(avatar.y).toBeCloseTo(1879, 0);
+    expect(avatar.width).toBe(60);
+    expect(avatar.height).toBe(60);
   }
   expect(geometry.similarGrid?.x).toBe(120);
   expect(geometry.similarGrid?.y).toBeCloseTo(2353, 0);

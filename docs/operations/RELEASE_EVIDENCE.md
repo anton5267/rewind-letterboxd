@@ -320,6 +320,12 @@ Reviewed 30 November 2026. This page summarizes recorded production state and ac
 - Corrected the desktop READY-frame E2E to render the public guest state and use exact Figma exports for the backdrop, six related-film posters, and seven cast/crew portraits. The focused suite passes **2/2**, covering UK/EN desktop geometry and responsive widths from 320px through 1440px.
 - Assets live only in the local E2E fixture directory. Production has no Oppenheimer row, so this does not prove live artwork parity or add runtime data. No Supabase, production content, Figma file, or deployment changed.
 
+## Oppenheimer reviewer avatars match READY frame — 30 November 2026
+
+- Extended the existing movie-review response mapping to render optional `userAvatarUrl`; the initials fallback remains for users without a working avatar URL. The existing Edge/Spring DTO already supplied this field, so no backend, migration, or Supabase update was needed.
+- Added exact Figma exports `48:225` and `48:253` as test-only assets. All 17 Oppenheimer READY artwork fixtures match their source nodes byte-for-byte. Focused Playwright passes **2/2**: 60×60 avatar sources/positions, 315px cards, 3579px page height, and UK/EN responsive widths.
+- This is local UI acceptance only. Oppenheimer is absent from hosted data; production media parity, signup/recovery email callbacks, and cross-account private-flow acceptance remain open. No production deployment or data change occurred.
+
 ## Scoped Figma Inter typography — 28 November 2026
 
 - Figma reference `5321:9094` specifies Inter for updated screens. Applied it to the full Admin dashboard, mobile movie-detail routes and the mobile Create List form while preserving the legacy SF-first stack elsewhere and on desktop film details.

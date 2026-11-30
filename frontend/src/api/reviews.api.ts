@@ -7,6 +7,7 @@ export interface MovieReview {
   id: number;
   userId: number;
   username: string;
+  userAvatarUrl?: string | null;
   content: string;
   rating: number | null;
   createdAt: string;
