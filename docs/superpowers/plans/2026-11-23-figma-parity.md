@@ -246,8 +246,7 @@ iew=reported-review&reportId=..., linked from Content Reports. Rating, film, dat
 
 ## Global Search / mobile film results — 26 November 2026
 
-- Current Figma frame `1480:8594` (393×852) is visible but blank beneath the “dune” match heading. Local `/search?tab=films` renders six results in a 4×2 poster grid using API-backed content. The focused fixture test covers grid geometry and image load; it does not prove current source artwork parity. Treat as an incomplete/ambiguous READY source and keep the grid as our inferred functional fallback.
-- The English Dune response remains a deterministic test fixture; live search responses are unchanged. No production data or Supabase changes.
+- Reopened current Figma node `1480:8594` on 30 Nov: the frame is populated with six visible Dune posters in a 4+2 grid, “Showing matches for dune,” a “Show results for” selector, and fixed bottom navigation. The earlier blank capture was taken before Figma finished loading and is withdrawn. The local 393×852 `/en/search?q=dune&tab=films` screenshot shows the same six source posters, order and grid coordinates; focused Playwright passes 1/1 and confirms all six images load, 79×116 geometry, no horizontal overflow, and the TMDB selector. Figma's query field is visually empty while local runtime keeps the typed query; this is a state difference, not a poster/grid discrepancy. Runtime results remain API-driven, and deterministic English response fixtures are not production data. Fresh source/runtime comparison: `artifacts/visual-audit-20261126/search-results-mobile/rewind-search-films-dune-en-mobile-393x852.png`. No production data or Supabase changes.
 
 ## Global Search / mobile lists and journal — 26 November 2026
 
