@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
+import { appApiPath, installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 const movie = {
   tmdbId: 550, imdbId: "tt0137523", originalLanguage: "en", title: "Fight Club", runtime: 139,
@@ -56,15 +56,16 @@ test("signed-in user explicitly imports TMDB film and lands on the REWIND film p
   const writes: unknown[] = [];
   await page.route(/^https?:\/\/[^/]+\/api\//, async route => {
     const url = new URL(route.request().url());
-    if (url.pathname === "/api/users/me") return route.fulfill({ json: { id: 11, username: "member", role: "USER", displayName: "Member", isActive: true } });
-    if (url.pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "tmdb-import-csrf" } });
-    if (url.pathname.includes("unread-count")) return route.fulfill({ json: { count: 0 } });
-    if (url.pathname === "/api/tmdb/movies/550") return route.fulfill({ json: movie });
-    if (url.pathname === "/api/tmdb/movies/import") {
+    const pathname = appApiPath(url.pathname);
+    if (pathname === "/api/users/me") return route.fulfill({ json: { id: 11, username: "member", role: "USER", displayName: "Member", isActive: true } });
+    if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "tmdb-import-csrf" } });
+    if (pathname.includes("unread-count")) return route.fulfill({ json: { count: 0 } });
+    if (pathname === "/api/tmdb/movies/550") return route.fulfill({ json: movie });
+    if (pathname === "/api/tmdb/movies/import") {
       writes.push(route.request().postDataJSON());
       return route.fulfill({ json: { movieId: 77, title: movie.title } });
     }
-    return route.fulfill({ status: 404, json: { message: "Fixture not found" } });
+    return route.fulfill({ status: 404, json: { message: `Fixture not found: ${pathname}` } });
   });
 
   await page.goto("/en/films/tmdb/550");
