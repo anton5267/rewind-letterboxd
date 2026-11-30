@@ -4,7 +4,7 @@ Reviewed 30 November 2026. This page summarizes recorded production state and ac
 
 ## PR #78 latest docs-head CI and TMDB navigation regression coverage — 30 November 2026
 
-- PR #78 remains open and mergeable at docs-head `bbb0ec190fc788723af417409dc9ddc4fcae8b73`. GitHub Actions run [46335973198](https://github.com/anton5267/rewind-letterboxd/actions/runs/46335973198) completed successfully; the latest product-code commit remains `06b8ad9` with its passing CI run recorded below.
+- PR #78 remains open and mergeable. Documentation commit `19a1ddc9ebc309351e2ed49c5a53ef62baf00510` passed GitHub Actions run [46337345829](https://github.com/anton5267/rewind-letterboxd/actions/runs/46337345829); the latest product-code commit remains `06b8ad9` with its passing CI run recorded below.
 - Local `frontend/tests/e2e/films-tmdb-disclosure.spec.ts` passed **5/5** in 14.7 seconds. It exercises automatic TMDB discovery, guest login vs. import controls, discovery deep links, title search and clearing, browser Back/Forward, explicit close across REWIND pagination, mobile sizing, and authenticated single-film Watchlist import.
 - Supabase Auth URL Configuration was checked read-only. The four exact `codex-motion-system.rewind-site-preview.pages.dev` login/reset callback URLs were already present among 24 allowlist entries. Site URL remained `https://rewind-site-preview.pages.dev/`; no Auth setting was saved or changed.
 - The remaining full Figma route-by-route acceptance and live hosted signup/recovery email plus private two-account flows remain open. Production schema/data and deployment were not changed.
