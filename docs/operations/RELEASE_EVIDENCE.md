@@ -17,6 +17,7 @@ Reviewed 30 November 2026. This page summarizes recorded production state and ac
 
 - Read-only Supabase checks confirm the daily `rewind-tmdb-refresh-daily` job is active (`0 3 * * *`) and its latest five runs succeeded, including 30 Nov 2026. The worker recorded 50 successful TMDB refreshes in the prior seven days, with no failed or pending attempts; its latest success was 30 Nov at 03:00:53 UTC.
 - The hosted catalog currently has 51 published films, 50 linked to TMDB. This is metadata refresh for the existing REWIND catalog; it does not bulk-import TMDB's entire catalogue. Separate TMDB discovery pages are fetched on demand, and a signed-in user explicitly chooses a title to add to their Watchlist.
+- Read-only live UI acceptance on the stable Cloudflare Pages site: searching `Oppenheimer` in the default REWIND results showed the expected empty state; selecting “Search all TMDB films” returned eight English results including the 2023 film. The Ukrainian route returned eight localized TMDB results, and a guest saw the localized Login action. The Edge API search returned HTTP 200 (page 1 of 4). No result was imported, and no Auth or catalogue state changed.
 - The read-only counts show zero public custom lists and zero featured curation rows, so Featured Lists correctly has empty categories until real lists are published and curated. No example lists or films were inserted, and no hosted database rows, Auth settings, or production deployment were changed.
 
 ## Local TMDB, admin composer, and Dune detail recheck — 30 November 2026
