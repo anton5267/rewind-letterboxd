@@ -751,6 +751,7 @@ export default function UserLists() {
       {!phoneCustomEditor && !detailMode && selectedList.listType === "CUSTOM" && <div className={styles.desktopEditorHeader} data-figma-list-editor-header>
         <Link className={styles.desktopEditorBack} to={path("/profile?view=lists")} aria-label={t("backToProfile")}><img src="/images/list-entry-back.png" width="30" height="30" alt="" /></Link>
         <h2>{t("profileSettings")}</h2>
+        {usesHostedSupabaseAuth && <details className={styles.desktopReplySettings}><summary>{t("moreProfileSettings")}</summary><ReplyPreferenceField className={styles.replyPreferenceField} value={editReplyPreference} disabled={listControlsBusy} onChange={setEditReplyPreference} onReset={() => setEditReplyPreference(null)} hint={t("listRepliesHint")} /></details>}
       </div>}
       {phoneCustomEditor && itemsFeedback}
       {phoneCustomEditor && !mobileEntriesOpen && <MobileListSettings
@@ -849,7 +850,6 @@ export default function UserLists() {
         </li>;
         })}</ul>
       </>}
-      {!phoneCustomEditor && !detailMode && selectedList.listType === "CUSTOM" && usesHostedSupabaseAuth && <details className={styles.desktopReplySettings}><summary>{t("moreProfileSettings")}</summary><ReplyPreferenceField className={styles.replyPreferenceField} value={editReplyPreference} disabled={listControlsBusy} onChange={setEditReplyPreference} onReset={() => setEditReplyPreference(null)} hint={t("listRepliesHint")} /></details>}
     </section>}
     <section className={`${styles.section} ${styles.listPicker}`} aria-labelledby="my-lists-heading" aria-busy={listsLoading}>
       <h2 ref={listsHeadingRef} id="my-lists-heading" tabIndex={-1} className={styles.retryFocusHeading}>{t("lists")}</h2>

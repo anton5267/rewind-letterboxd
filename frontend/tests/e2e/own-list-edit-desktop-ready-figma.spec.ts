@@ -32,6 +32,7 @@ for (const ranked of [false, true]) test(`READY desktop own list editor ${ranked
     if (pathname === "/api/lists/my/page") return route.fulfill({ json: { content: [list], number: 0, size: 12, totalPages: 1, totalElements: 1 } });
     if (pathname === "/api/lists/98021/items") return route.fulfill({ json: items });
     if (pathname === "/api/movies/search") return route.fulfill({ json: { content: [{ id: 98999, title: "Spirited Away", releaseDate: "2001-07-20", rating: 8.6, photoUrl: null }], number: 0, size: 8, totalPages: 1, totalElements: 1 } });
+    if (pathname === "/api/tmdb/movies/search") return route.fulfill({ json: { content: [], page: 1, totalPages: 0, totalResults: 0 } });
     if (pathname === "/api/lists/98021/movies" && route.request().method() === "POST") {
       addedMovieIds.push((route.request().postDataJSON() as { movieId: number }).movieId);
       return route.fulfill({ status: 204 });
@@ -43,6 +44,13 @@ for (const ranked of [false, true]) test(`READY desktop own list editor ${ranked
   await signInHostedFixture(page, "en");
   await page.goto("/en/lists?list=98021&mode=edit");
   const settings = page.locator("form").filter({ has: page.locator("[data-list-field='name']") });
+  const replySettings = page.locator("details[class*='desktopReplySettings']");
+  const editorHeader = page.locator("[data-figma-list-editor-header]");
+  await expect(editorHeader.locator("details[class*='desktopReplySettings']")).toHaveCount(1);
+  await expect(replySettings.locator("summary")).toHaveText("More profile settings");
+  await replySettings.locator("summary").click();
+  await expect(replySettings.getByRole("combobox")).toBeVisible();
+  await replySettings.locator("summary").click();
   await expect(settings.locator("[data-list-field='name']")).toHaveValue("My Top");
   await expect(page.locator("[data-list-item-id]")).toHaveCount(8);
   const geometry = await page.evaluate(() => {
