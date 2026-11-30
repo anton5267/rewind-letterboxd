@@ -4,6 +4,7 @@ import { getPublicListFeed, type FeaturedListCategory, type PublicList } from ".
 import { getPopularTags, type PopularTag } from "../api/tags.api";
 import ListPosterStack from "../components/ListPosterStack";
 import ResilientImage from "../components/ResilientImage";
+import TmdbFeaturedFallback from "../components/TmdbFeaturedFallback";
 import Pagination from "../components/Pagination";
 import RetryNotice from "../components/RetryNotice";
 import { editorialText, formatCompactCount, formatMovieCount, useLocale } from "../i18n";
@@ -104,6 +105,7 @@ export default function PublicLists() {
   const renderedFeaturedGroups = featuredCategoryGroups
     .map(group => ({ ...group, lists: lists.filter(list => list.featuredCategory === group.value) }))
     .filter(group => loading || error || group.lists.length > 0);
+  const showTmdbFeaturedFallback = !loading && !error && loadedFeedRequestKey === currentFeedRequestKey && lists.length === 0;
   const [landingLists, setLandingLists] = useState<Record<LandingFeed, PublicList[]>>(createLandingLists);
   const [landingErrors, setLandingErrors] = useState<Record<LandingFeed, boolean>>(createLandingErrors);
   const [landingLoading, setLandingLoading] = useState<Record<LandingFeed, boolean>>(createLandingLoading);
@@ -402,7 +404,7 @@ export default function PublicLists() {
         {showLandingEmpty && <div className={styles.landingEmpty}><p>{t("noPublicLists")}</p></div>}
       </section> : <>
         {feed === "featured" ? <div className={styles.featuredCategorySections} aria-busy={loading}>
-          {!loading && !error && loadedFeedRequestKey === currentFeedRequestKey && renderedFeaturedGroups.length === 0 && <div className={styles.empty} role="status">{t("noFeaturedLists")}</div>}
+          {showTmdbFeaturedFallback && <TmdbFeaturedFallback />}
           {renderedFeaturedGroups.map((group, index) => {
             return <section className={styles.featuredCategorySection} key={group.value} aria-labelledby={`featured-${group.value}-heading`}>
               <div className={styles.sectionHeading}><h2 id={`featured-${group.value}-heading`}>{t(group.labelKey)}</h2></div>
