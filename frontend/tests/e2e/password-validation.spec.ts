@@ -140,7 +140,7 @@ for (const lang of ["uk", "en"] as const) {
     await page.goto(`/${lang}/profile?settings=authentication`);
     await expect(page.locator("#profile-current-password")).toBeVisible();
     await page.locator("#profile-current-password").fill("legacy");
-    await checkWritingBoundary(page, page.locator("#profile-new-password"), page.locator('button[form="settings-form-authentication"]'), messages[lang], mutations, "/api/profile/me/password", "newPassword", page.locator("#profile-confirm-new-password"));
+    await checkWritingBoundary(page, page.locator("#profile-new-password"), page.locator('#settings-form-authentication button[type="submit"]'), messages[lang], mutations, "/api/profile/me/password", "newPassword", page.locator("#profile-confirm-new-password"));
   });
 }
 
