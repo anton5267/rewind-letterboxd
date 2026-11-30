@@ -8,6 +8,12 @@ Reviewed 30 November 2026. This page summarizes recorded production state and ac
 - `E2E_BASE_URL=http://127.0.0.1:3011 npm exec -- playwright test tests/e2e/admin-catalog-retry-focus.spec.ts --reporter=line` passed **4/4** against a fresh Vite process. `npm run verify:build` passed TypeScript and production build (434 modules).
 - A broader local run was interrupted at 17/912: Vite does not apply Cloudflare Pages `_headers`, the account-deletion scenario requires the local backend on port 8081, and the run was stopped before the rest of the suite. This is not a full E2E pass. The Supabase Auth dashboard already contained the four approved `codex-motion-system` preview callbacks; no Auth settings, production data, or deployment changed.
 
+## Supabase advisor audit — 30 November 2026
+
+- Read-only Security, Performance, and Health advisor checks ran against production project `cuirmicbzspomijgkkwo` at 07:26 UTC. Health returned no findings. Security returned one warning: leaked-password protection is disabled, plus three informational RLS-without-policy findings on `rewind.password_reset_tokens`, `rewind.refresh_sessions`, and `rewind.review_archive`. These tables are in the private `rewind` schema; `supabase/config.toml` exposes only `public` and `graphql_public`, so no public policies were added. Performance returned 23 unused-index information findings; no indexes were removed because current usage may be low and these indexes may serve rare/production queries.
+- Supabase documents HaveIBeenPwned leaked-password protection as Pro Plan and above ([password security](https://supabase.com/docs/guides/auth/password-security)). REWIND is intentionally kept on Supabase Free, so this dashboard warning cannot be cleared under the selected plan. Treat this as a recorded Free-plan security limitation, not as a passed security check.
+- No Auth setting, schema, data, or production deployment changed during this audit.
+
 ## READY mobile Search Films source/runtime recheck — 30 November 2026
 
 - Reopened Figma node `1480:8594` and confirmed six visible Dune posters, in a four-plus-two grid, below the matching-results heading; the source also shows the “Show results for” selector and fixed bottom navigation. This confirms the earlier blank source capture was a rendering/loading artifact.
