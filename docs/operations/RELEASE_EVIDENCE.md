@@ -1677,3 +1677,9 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - Added a regression to `home-guest-hero-figma.spec.ts` asserting an 8px minimum separation and that the CTA remains inside the hero at 320, 393, 768, 1024, 1280, and 1440px. Focused local fixture E2E passed **1/1**; `npm run verify:build` and `git diff --check` passed.
 - Cloudflare preview for `5bafbc9815d85a7261221f17c37bc9076c823ed3` deployed successfully. Live browser measurements confirmed a 22px gap at 320/393px and 28px at 768–1440px, CTA within the hero at every width, and zero browser console errors. GitHub `verify` and isolated PostgreSQL migration replay succeeded in [run 46433963494](https://github.com/anton5267/rewind-letterboxd/actions/runs/46433963494).
 - This is preview-only frontend behavior. No stable production deploy, database/Auth change, account creation, or production-content write was made.
+
+## Hosted signup confirmation and recovery request — 30 November 2026
+
+- Completed a real Supabase signup confirmation from the PR #78 Cloudflare preview. The confirmation screen's explicit action returned to the localized Films route; a read-only aggregate check confirmed the test account is marked confirmed. No password or account profile was changed.
+- Submitted the hosted forgot-password form for the controlled test account. The UI returned the generic success state. I could not verify arrival/opening of the recovery email in this browser session, so the recovery callback and password-change round trip remain unverified; no password was changed.
+- Auth settings/templates, production frontend, database schema, and user/content rows were not changed. The signup confirmation changed only the controlled test account's email-confirmed state. The PR remains open and unmerged.
