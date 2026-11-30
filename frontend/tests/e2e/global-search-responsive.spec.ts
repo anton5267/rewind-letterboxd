@@ -857,7 +857,12 @@ test("READY expanded search desktop follows the Figma Dune result composition", 
   expect(anchors.firstArticle?.y).toBeCloseTo(3416, 0);
   expect(anchors.footer?.y).toBe(3923);
   expect(anchors.pageHeight).toBe(4188);
-  await page.evaluate(() => window.scrollTo(0, 0));
+  const firstExpandedSection = page.locator("#users");
+  await expect(firstExpandedSection).toBeFocused();
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
   await page.screenshot({ path: path.join(evidenceDir, "rewind-search-expanded-dune-en-desktop-1440x4188.png"), fullPage: true });
 });
 

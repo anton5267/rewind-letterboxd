@@ -8,6 +8,12 @@ Reviewed 30 November 2026. This page summarizes recorded production state and ac
 - Local `npm exec -- playwright test tests/e2e/global-search-responsive.spec.ts --grep "mobile Search film results" --reporter=line` passed **1/1** at 393×852. The refreshed capture at `artifacts/visual-audit-20261126/search-results-mobile/rewind-search-films-dune-en-mobile-393x852.png` has the same poster sequence and grid geometry; all six images loaded and there is no horizontal overflow. Local input retains the typed query while the Figma example leaves its query field visually empty; the grid and results match.
 - The response is deterministic test data for visual acceptance; runtime search remains API-driven. No product data, Supabase, Figma content, or production deployment changed.
 
+## READY desktop expanded Search source/runtime recheck — 30 November 2026
+
+- Re-read Figma node `1480:7083` (1440×4188) and compared it with the refreshed local capture. The six source posters, four review cards, three reviewer portraits, seven tag chips, two five-poster list previews, three Journal covers, section order/anchors, and footer match the READY composition. All source images are loaded from local E2E fixtures, not runtime or production assets.
+- The focused `READY expanded search desktop follows the Figma Dune result composition` Playwright case passed **1/1**. It checks section counts, loaded artwork, Figma anchors, total height, and that expansion moves keyboard focus to the first revealed section. It blurs focus only after that assertion so the source-comparison capture does not show the intentional focus ring. Capture: `artifacts/visual-audit-20261124/search-expanded-desktop/rewind-search-expanded-dune-en-desktop-1440x4188.png`.
+- Live identities, counts, and search results remain API-driven and can differ from the source examples. This is deterministic visual-fixture acceptance, not hosted user-data parity. No product data, Supabase, Figma content, or production deployment changed.
+
 ## PR #78 Featured Lists TMDB fallback and current CI — 30 November 2026
 
 - PR #78 head `faa7b476ed880fd09c53027fe314548ce313cc8f` adds a guest-visible TMDB discovery section when the featured public-list API succeeds with no records. A local Ukrainian mobile browser inspection returned live TMDB candidates with poster, title, release year/rating where available, TMDB attribution, external TMDB links, and a REWIND search action. Import remains a separate, signed-in user action; the fallback does not write to the database.

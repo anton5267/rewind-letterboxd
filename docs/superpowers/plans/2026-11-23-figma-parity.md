@@ -237,7 +237,7 @@ iew=reported-review&reportId=..., linked from Content Reports. Rating, film, dat
 ## Global Search / expanded mobile — 26 November 2026
 
 - READY frame `1480:8934` (393×2801) now has deterministic local source-art fixtures and geometry checks. Matched poster rail, four review titles/artworks, three DunaX rows with 38/15 network counts, seven tags, both five-poster collages, three journal cards, section anchors and total page height. Full `global-search-responsive.spec.ts` passes 22/22. Evidence: `artifacts/visual-audit-20261126/search-expanded-mobile/rewind-search-expanded-dune-en-mobile-393x2801.png`.
-- Fixture is English sample content; user names/counts and localized live responses remain runtime/API-driven. Desktop expanded visual source artwork and the remaining search states/audit are still open. No production data or Supabase changes.
+- Fixture is English sample content; user names/counts and localized live responses remain runtime/API-driven. Desktop expanded source artwork/composition is now accepted at 1440×4188 with exact source fixtures and a clean, unfocused capture; the test also asserts keyboard focus moves to the first revealed section after expansion. The remaining Search states and full route audit are still open. No production data or Supabase changes.
 
 ## Global Search / mobile review results — 26 November 2026
 
