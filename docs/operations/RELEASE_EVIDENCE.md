@@ -1361,6 +1361,12 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - Reran `own-profile-collections-figma.spec.ts` against the current worktree: **2/2 passed**. It checked the READY own Likes and Watchlist mobile/desktop layouts and the 24-poster own Films desktop grid. The measured Watchlist first poster is `(120,1387.4)` at `174.2×260.2`; the footer begins at y=3217 and total height is 3482px. The test also asserted the 393px mobile layout without horizontal overflow.
 - This verifies fixture-backed layout and poster rendering only. It does not prove current hosted collection membership or images for the owner's live account, and it does not replace the outstanding full route-by-route Figma audit. No production data changed.
 
+## Admin Figma focused local regression — 30 November 2026
+
+- On the current local Vite build, Moderator Logs mobile passed **1/1** (UK/EN); Admin Users shell/row variants passed **3/3**; Dashboard and Settings mobile layout/loading/error states passed **5/5**; Admin Comments passed **1/1**.
+- Reported Lists initially exposed a test-only strict-locator error: `getByRole("button")` matched the `All` filter plus four pagination controls on the mobile report page. Narrowed the assertion to the exact `All` filter button; the focused test then passed **1/1**. No application behavior changed for this correction.
+- All these checks used local fixtures; no hosted Admin action, production data, or deployment was touched.
+
 ## Site settings RLS consolidation and clean migration replay — 30 November 2026
 
 - A clean replay of all **73** local migrations completed on PostgreSQL 17 in a separate disposable Supabase Docker stack. The already-running local stack was left untouched.
