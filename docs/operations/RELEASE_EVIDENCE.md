@@ -2,6 +2,12 @@
 
 Reviewed 30 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## Admin Retry E2E fixture alignment — 30 November 2026
+
+- The retry-focus E2E file was written for legacy cookie auth, while this checkout enables hosted Supabase Auth. Without seeding a hosted session, the app correctly redirected the test to Home; its retry controls never rendered. Updated all four cases to install the hosted-auth route fixture and seed the admin session. Updated the key-metrics region and heading selectors to the current Ukrainian label.
+- `E2E_BASE_URL=http://127.0.0.1:3011 npm exec -- playwright test tests/e2e/admin-catalog-retry-focus.spec.ts --reporter=line` passed **4/4** against a fresh Vite process. `npm run verify:build` passed TypeScript and production build (434 modules).
+- A broader local run was interrupted at 17/912: Vite does not apply Cloudflare Pages `_headers`, the account-deletion scenario requires the local backend on port 8081, and the run was stopped before the rest of the suite. This is not a full E2E pass. The Supabase Auth dashboard already contained the four approved `codex-motion-system` preview callbacks; no Auth settings, production data, or deployment changed.
+
 ## READY mobile Search Films source/runtime recheck — 30 November 2026
 
 - Reopened Figma node `1480:8594` and confirmed six visible Dune posters, in a four-plus-two grid, below the matching-results heading; the source also shows the “Show results for” selector and fixed bottom navigation. This confirms the earlier blank source capture was a rendering/loading artifact.
