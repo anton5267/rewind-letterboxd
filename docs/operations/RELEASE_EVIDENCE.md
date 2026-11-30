@@ -1356,6 +1356,11 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - Pushed the verified desktop fallback and test fixtures in commit `fda5a108a4b959955e5e67293a87d875b4642fab`. GitHub Actions [run 46332866865](https://github.com/anton5267/rewind-letterboxd/actions/runs/46332866865) completed successfully: backend tests, Edge/API and isolated PostgreSQL flows, clean replay of 73 migrations with six SQL verifiers, TMDB crosswalk, frontend typecheck/build, and HTTPS proxy validation all passed.
 - The branch Cloudflare preview redirects unauthenticated browser tests to its login screen, so the new visual tests were verified on the current local build rather than claiming preview parity. Existing Auth protection was left unchanged. PR #78 remains open; no production deploy or Supabase mutation occurred.
 
+## Own profile collections/Films visual regression — local — 30 November 2026
+
+- Reran `own-profile-collections-figma.spec.ts` against the current worktree: **2/2 passed**. It checked the READY own Likes and Watchlist mobile/desktop layouts and the 24-poster own Films desktop grid. The measured Watchlist first poster is `(120,1387.4)` at `174.2×260.2`; the footer begins at y=3217 and total height is 3482px. The test also asserted the 393px mobile layout without horizontal overflow.
+- This verifies fixture-backed layout and poster rendering only. It does not prove current hosted collection membership or images for the owner's live account, and it does not replace the outstanding full route-by-route Figma audit. No production data changed.
+
 ## Site settings RLS consolidation and clean migration replay — 30 November 2026
 
 - A clean replay of all **73** local migrations completed on PostgreSQL 17 in a separate disposable Supabase Docker stack. The already-running local stack was left untouched.
