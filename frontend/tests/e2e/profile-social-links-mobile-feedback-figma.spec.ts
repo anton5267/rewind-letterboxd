@@ -35,12 +35,13 @@ test("mobile social-link save feedback stays beside its form and follows Figma s
 
   await page.setViewportSize({ width: 393, height: 1950 });
   await signInHostedFixture(page, "uk");
-  await page.goto("/uk/profile?settings=profile");
+  await page.goto("/uk/profile?settings=connections");
   await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
   const form = page.locator('form[aria-labelledby="social-links-settings"]');
   await expect(form).toBeVisible();
+  await form.getByRole("button", { name: "Instagram — Змінити посилання" }).click();
   await form.locator("#social-link-instagram").fill("https://instagram.com/new-account");
-  await form.locator("button[type=submit]").click();
+  await page.getByRole("button", { name: "Зберегти", exact: true }).click();
   const success = form.getByRole("status");
   await expect(success).toHaveText("Соціальні посилання збережено.");
   await expect(success).toBeFocused();
@@ -51,7 +52,7 @@ test("mobile social-link save feedback stays beside its form and follows Figma s
 
   failSave = true;
   await form.locator("#social-link-instagram").fill("https://instagram.com/failing-account");
-  await form.locator("button[type=submit]").click();
+  await page.getByRole("button", { name: "Зберегти", exact: true }).click();
   const failure = form.getByRole("alert");
   await expect(failure).toHaveText("Не вдалося зберегти соціальні посилання.");
   await expect(failure).toBeFocused();

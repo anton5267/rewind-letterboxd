@@ -26,7 +26,7 @@ async function fixture(context: BrowserContext, options: { hold?: boolean; failF
     const file = files.get(route.request().url());
     return route.fulfill(file ? { status: 200, ...file } : { status: 404 });
   });
-  await context.route(url => url.pathname.includes("/api/"), async route => {
+  await context.route(url => url.pathname.startsWith("/api/") || url.pathname.includes("/functions/v1/rewind-api/api/"), async route => {
     const request = route.request();
     const url = new URL(request.url());
     const apiPath = url.pathname.slice(url.pathname.indexOf("/api/"));

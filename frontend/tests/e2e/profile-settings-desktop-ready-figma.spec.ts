@@ -69,7 +69,7 @@ for (const tab of ["connections", "avatar", "authentication", "profile"] as cons
       accountLinks: document.querySelector("main nav[aria-label]:last-child")?.getBoundingClientRect().toJSON(),
       accountPadding: getComputedStyle(document.querySelector("main")!).paddingBottom,
       passwordForm: document.querySelector("#settings-form-authentication")?.getBoundingClientRect().toJSON(),
-      passwordButton: document.querySelector("#settings-form-authentication button")?.getBoundingClientRect().toJSON(),
+      passwordButton: document.querySelector("#settings-form-authentication button[type='submit']")?.getBoundingClientRect().toJSON(),
       linkState: document.querySelector("[aria-labelledby='supabase-link-title']")?.getBoundingClientRect().toJSON(),
       profileDisplayName: document.querySelector("#profile-display-name")?.getBoundingClientRect().toJSON(),
       profileUsername: document.querySelector("#settings-username")?.getBoundingClientRect().toJSON(),

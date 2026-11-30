@@ -110,7 +110,7 @@ async function fixture(context: BrowserContext) {
     });
   });
   await context.route(
-    (url) => url.pathname.includes("/api/"),
+    (url) => url.pathname.startsWith("/api/") || url.pathname.includes("/functions/v1/rewind-api/api/"),
     async (route) => {
       const url = new URL(route.request().url());
       const apiPath = url.pathname.slice(url.pathname.indexOf("/api/"));

@@ -12,14 +12,12 @@ const socialLinks = [
 const emptyPage = { content: [], number: 0, size: 12, totalElements: 0, totalPages: 0 };
 
 for (const { lang, label, saveLabel, successLabel } of [
-  { lang: "uk", label: "Про себе", saveLabel: "Зберегти", successLabel: "Профіль оновлено." },
-  { lang: "en", label: "About me", saveLabel: "Save", successLabel: "Profile updated." },
+  { lang: "uk", label: "Про себе", saveLabel: "Зберегти зміни", successLabel: "Профіль оновлено." },
+  { lang: "en", label: "About me", saveLabel: "Save changes", successLabel: "Profile updated." },
 ] as const) {
   test(`profile bio can be edited and appears publicly in ${lang}`, async ({ context, page }, testInfo) => {
-    if (process.env.E2E_BASE_URL?.startsWith("https://")) {
-      await installHostedAuthFixture(context);
-      await seedHostedAuthSession(context);
-    }
+    await installHostedAuthFixture(context);
+    await seedHostedAuthSession(context);
     let bio: string | null = originalBio;
     let location: string | null = null;
     let pronoun: string | null = null;

@@ -251,12 +251,12 @@
   }
   .page[data-list-ranked="true"] .movieGrid { row-gap: 19px; }
   .page[data-list-ranked="false"] .hero,
-  .page[data-list-ranked="false"] .heroInner { min-height: 381.5px; }
+  .page[data-list-ranked="false"] .heroInner { min-height: 502px; }
   .page[data-list-ranked="false"] .heroInner { padding-bottom: 30px; }
 
   /* Figma unranked mobile detail layouts; empty and populated states share the same hero. */
   .page[data-list-ranked="false"] .hero,
-  .page[data-list-ranked="false"] .heroInner { height: 381.5px; min-height: 381.5px; }
+  .page[data-list-ranked="false"] .heroInner { height: 502px; min-height: 502px; }
   .page[data-list-ranked="false"] .hero { background: #000; }
   .page[data-list-ranked="false"] .hero::after {
     display: block;
