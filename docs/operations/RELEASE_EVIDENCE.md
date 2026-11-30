@@ -1408,3 +1408,10 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - The full `frontend/tests/e2e/journal-design-flow.spec.ts` passed **9/9**, preserving its route/content, source geometry, footer-height, collage, and empty-feed assertions. Captures: `artifacts/visual-audit-20261124/journal/rewind-community-feed-en-desktop-1440x3561.png` and `rewind-podcast-feed-en-desktop-1440x3561.png`.
 - This closes source-artwork fixture mapping for the READY Community and Podcast feed frames. It does not establish published editorial content or live article/media parity.
 - Production `/api/journal/articles` remains empty for UK/EN Community and Podcast. No Supabase records, production data, or deployments changed; the fixtures are test-only and do not seed articles. See [fixture/source mapping](../frontend/FIGMA_HANDOFF.md#journal-communitypodcast-source-cover-fixtures--local-follow-up--30-november-2026) and [fixture README](../../frontend/tests/e2e/fixtures/journal-figma/README.md).
+
+## Oppenheimer Similar Films exact source-art recheck — local — 30 November 2026
+
+- Reopened READY Oppenheimer frame `39:2` and exported the six poster nodes individually: `39:203`–`39:208` (Tenet, Dune: Part Two, Top Gun: Maverick, Barbie, Gladiator, Se7en).
+- Compared each Figma export SHA-1 with the existing local Playwright fixture under `frontend/tests/e2e/fixtures/figma/movie-similar/`; all six are byte-identical. The earlier handoff note calling these placeholders is superseded. No fixture asset needed replacement.
+- `npm exec -- playwright test tests/e2e/movie-oppenheimer-ready-figma.spec.ts --reporter=line` passed **2/2**, including the 1440px source composition, all six titles, loaded 174×260 poster images, UK/EN responsive widths, and overflow.
+- This closes the exact Similar Films artwork check only. The Oppenheimer backdrop and cast portraits were not individually compared with Figma image exports in this recheck. No production content, Supabase state, Figma source, or deployment changed.
