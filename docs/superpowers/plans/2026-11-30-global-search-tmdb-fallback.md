@@ -42,6 +42,6 @@
 - [x] **Step 1: Write a failing Playwright test** asserting that a successful empty Films result redirects to localized `/films?q=…`, a TMDB result is displayed there, and no import POST occurs.
 - [x] **Step 2: Run the new test and confirm it fails** because the browser remains on `/search` with the empty state.
 - [x] **Step 3: Add the minimal guarded redirect** in `GlobalSearch.tsx`, keyed to the current query/language/retry response so stale data cannot trigger it. Restrict it to selected Films, query length ≥ 2, successful search, and zero film matches.
-- [x] **Step 4: Run focused E2E coverage** for empty fallback, local film match, another category, query/locale preservation, and no automatic import; confirm green (15/15).
+- [x] **Step 4: Run focused E2E coverage** for empty fallback, local film match, another category, query/locale preservation, and no automatic import; confirm green (18/18).
 - [x] **Step 5: Run `npm run verify:build`** from `frontend/` and `git diff --check`.
-- [ ] **Step 6: Record observed behavior and preview/CI evidence** in the release evidence and plan; commit the change.
+- [x] **Step 6: Record observed behavior and preview/CI evidence** in the release evidence and plan; commit the change (`291afd8`, docs follow-up `a963699`).
