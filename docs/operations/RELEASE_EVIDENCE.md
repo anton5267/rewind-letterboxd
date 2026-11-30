@@ -13,6 +13,12 @@ Reviewed 30 November 2026. This page summarizes recorded production state and ac
 - The combined hosted-Auth UI fixture run exposed two test-harness issues. `supabase-email-action.spec.ts` used a broad `/api/` matcher that intercepted Vite `/src/api/` modules; narrowed it to app API and Edge API paths. The password-recovery case inherited a deliberate `401` user-profile mock, triggering the application's correct refresh/logout behavior; the case now returns a confirmed fixture profile.
 - Focused UK/EN profile email-change, Supabase Auth redirect, and email-action Playwright suites pass **21/21** against the local worktree server. `npm run verify:build` passes (TypeScript plus 432-module production build). Auth and API calls were intercepted; no email, production account, Supabase row, or deployment was changed by these checks.
 
+## Watchlist privacy and clear — production recheck — 30 November 2026
+
+- Read-only Supabase migration history confirms hosted migration `20261127174738_watchlist_visibility_and_clear` is applied. The active `rewind-api` Edge Function is version 77.
+- Read-only inspection of hosted `rewind.lists` and `rewind.list_items` RLS policies confirms consolidated select policies allow public profile access to a Watchlist only when `is_public` is true, and owner-scoped delete/update policies remain in place. No user rows were queried.
+- This supersedes the older handoff note that said the Watchlist migration was source-only. No setting, schema, user data, or production deployment changed during this verification.
+
 ## Production TMDB refresh and discovery state — 30 November 2026
 
 - Read-only Supabase checks confirm the daily `rewind-tmdb-refresh-daily` job is active (`0 3 * * *`) and its latest five runs succeeded, including 30 Nov 2026. The worker recorded 50 successful TMDB refreshes in the prior seven days, with no failed or pending attempts; its latest success was 30 Nov at 03:00:53 UTC.
