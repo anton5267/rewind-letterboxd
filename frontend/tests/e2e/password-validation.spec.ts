@@ -15,7 +15,7 @@ async function isolateFormApi(page: Page) {
     const path = new URL(request.url()).pathname;
     if (request.method() !== "GET") {
       mutations.push({ path, body: request.postDataJSON() as Record<string, string> });
-      await route.fulfill({ status: 400, json: { message: "Form boundary test: mutation intercepted" } });
+      await route.fulfill({ status: path === "/api/auth/reset-password" ? 503 : 400, json: { message: "Form boundary test: mutation intercepted" } });
     } else if (path === "/api/auth/csrf") {
       await route.fulfill({ json: { token: "form-test-csrf" } });
     } else if (path === "/api/users/me") {
@@ -70,7 +70,7 @@ async function checkWritingBoundary(
     const previousCount = mutations.length;
     const response = page.waitForResponse(result => new URL(result.url()).pathname === endpoint && result.request().method() !== "GET");
     await submit.click();
-    expect((await response).status(), "A controlled response stops this valid boundary request before any account write").toBe(400);
+    expect((await response).status(), "A controlled response stops this valid boundary request before any account write").toBe(endpoint === "/api/auth/reset-password" ? 503 : 400);
     await expect(submit).toBeEnabled();
     expect(mutations).toHaveLength(previousCount + 1);
     expect(mutations.at(-1)).toEqual({ path: endpoint, body: expect.objectContaining({ [property]: value }) });

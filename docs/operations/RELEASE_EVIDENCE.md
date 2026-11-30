@@ -1681,5 +1681,12 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 ## Hosted signup confirmation and recovery request — 30 November 2026
 
 - Completed a real Supabase signup confirmation from the PR #78 Cloudflare preview. The confirmation screen's explicit action returned to the localized Films route; a read-only aggregate check confirmed the test account is marked confirmed. No password or account profile was changed.
-- Submitted the hosted forgot-password form for the controlled test account. The UI returned the generic success state. I could not verify arrival/opening of the recovery email in this browser session, so the recovery callback and password-change round trip remain unverified; no password was changed.
+- Submitted the hosted forgot-password form for the controlled test account. The UI returned the generic success state; the owner then tested the recovery email and reported that the message arrived and the flow worked. The callback/password-change result is owner-confirmed, not independently captured in this session.
 - Auth settings/templates, production frontend, database schema, and user/content rows were not changed. The signup confirmation changed only the controlled test account's email-confirmed state. The PR remains open and unmerged.
+
+## Reset password visibility control — 30 November 2026
+
+- The owner confirmed the hosted recovery flow worked and reported that the reset form lacked a show-password control. Added separate reveal/hide buttons for the new-password and confirmation fields, reusing the existing localized labels, 44px shared control styling, and `aria-pressed`; each field's visibility state is independent.
+- Added UK/EN E2E assertions for concealed defaults, accessible labels/states, independent toggling, and no accidental form submit. The test first failed because the controls were absent; after implementation, the full recovery/Figma file passed **16/16**. The reset UTF-8 boundary scenarios passed **2/2** after correcting their API fixture to use 503 for retryable server failure (400 intentionally means invalid recovery link). `npm run verify:build` and `git diff --check` passed.
+- A broader `password-validation.spec.ts` run exposed two profile-form selector timeouts; that suite is not fully green. An initial run with hosted Auth enabled also invalidated local API fixtures; focused reset tests passed after running against a dedicated local-auth Vite instance.
+- No production deployment, Auth configuration, database, or account data was changed by this UI fix. The feature remains in the open PR #78.
