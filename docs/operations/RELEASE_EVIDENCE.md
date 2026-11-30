@@ -1735,3 +1735,9 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - The recovery form exposes two labeled show/hide buttons. Clicking the first changes `#reset-password` from `type=password` to `type=text` while `#reset-password-confirm` stays concealed; the second control is independently available. No password was entered and no form was submitted.
 - Read-only comparison against the stable Cloudflare production URL `https://rewind-site-preview.pages.dev/uk/reset-password/` confirms its current form still has no visibility buttons. This explains why the owner does not see the change on the public site: the fix is in the open PR, not yet deployed to production.
 - The immutable build preview `33bad9ec.rewind-site-preview.pages.dev` is not in the exact-origin CORS allowlist and its API request is rejected. It can render static UI but is not the correct link for full preview review. Use the branch preview URL above. No production service or data changed.
+
+## TMDB catalogue and direct movie page — branch preview — 30 November 2026
+
+- On the current PR branch preview, `/uk/films/` loaded the REWIND catalogue and an automatic TMDB popular-movies feed. The feed showed eight film cards with all eight poster images decoded; details links route to localized `/films/tmdb/:id` pages. Guest actions ask the visitor to sign in before adding a film.
+- Opened TMDB movie `872585` (Oppenheimer) directly at `/uk/films/tmdb/872585/`, without a corresponding REWIND film record. The page loaded the Ukrainian title, 2023 metadata, description, genres, cast, director/crew, rating, TMDB attribution, and poster (`naturalWidth=500`). This is read-only TMDB retrieval; no movie import or database write occurred.
+- This confirms direct discovery/detail coverage on the branch preview, not production release or completeness of the TMDB catalogue. The production frontend remains unchanged until the approved design/release gates are complete.
