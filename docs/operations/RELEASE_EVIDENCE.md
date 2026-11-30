@@ -2,6 +2,12 @@
 
 Reviewed 30 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## Production TMDB refresh and discovery state — 30 November 2026
+
+- Read-only Supabase checks confirm the daily `rewind-tmdb-refresh-daily` job is active (`0 3 * * *`) and its latest five runs succeeded, including 30 Nov 2026. The worker recorded 50 successful TMDB refreshes in the prior seven days, with no failed or pending attempts; its latest success was 30 Nov at 03:00:53 UTC.
+- The hosted catalog currently has 51 published films, 50 linked to TMDB. This is metadata refresh for the existing REWIND catalog; it does not bulk-import TMDB's entire catalogue. Separate TMDB discovery pages are fetched on demand, and a signed-in user explicitly chooses a title to add to their Watchlist.
+- The read-only counts show zero public custom lists and zero featured curation rows, so Featured Lists correctly has empty categories until real lists are published and curated. No example lists or films were inserted, and no hosted database rows, Auth settings, or production deployment were changed.
+
 ## Local TMDB, admin composer, and Dune detail recheck — 30 November 2026
 
 - `films-tmdb-disclosure.spec.ts` and `films-tmdb-continuous-pagination.spec.ts` passed **6/6** against the current worktree. Coverage includes automatically loaded TMDB discovery, guest Login with no import control, clear/Back returning to discovery, close behavior across REWIND pagination, shareable REWIND result pages through its 1,250-page ceiling, and an explicit authenticated Add-to-Watchlist action. REWIND pages contain eight titles; its Edge adapter composes those from TMDB's 20-title provider pages, capped at provider page 500.
