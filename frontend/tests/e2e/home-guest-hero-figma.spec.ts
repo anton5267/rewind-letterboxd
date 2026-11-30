@@ -171,6 +171,9 @@ test("guest home hero matches the Figma headline and call to action", async ({ p
   await page.setViewportSize({ width: 1440, height: 4934 });
   await page.goto("en/home");
   await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByRole("heading", { level: 2, name: "New on Rewind" })).toBeAttached();
+  const headingOrderAudit = await new AxeBuilder({ page }).withRules(["heading-order"]).analyze();
+  expect(headingOrderAudit.violations, "guest Home headings must follow a logical order").toEqual([]);
   const newest = await box("#home-newest [class*='movieCard']");
   expect(newest?.x).toBeCloseTo(116, 0);
   expect(newest?.y).toBeCloseTo(1073, 0);

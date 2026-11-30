@@ -249,7 +249,7 @@ function HomeContent() {
     {Object.keys(sectionErrors).length > 0 && <p id="home-retry-summary" className={styles.status} role="alert" tabIndex={-1}>{t("loadHomeError")} <RetryButton label={t("retry")} onClick={() => retrySection(null)} /></p>}
     <>
       {showHomeSection("newest", newest.length) && <section id="home-newest" tabIndex={-1} aria-labelledby="home-newest-heading" className={`${styles.section} ${styles.leadingSection}`} aria-busy={sectionLoading.newest}>
-        <div className={styles.sectionHeading}><h2 id="home-newest-heading" tabIndex={-1}>{t(isAuth ? "homeNewOnRewind" : "homeGuestReleases")}</h2><Link to={path("/films")}>{t(isAuth ? "homeYourActivity" : "viewAll")}</Link></div>
+        <div className={`${styles.sectionHeading} ${!isAuth ? styles.guestLeadingSectionHeading : ""}`}><h2 id="home-newest-heading" className={!isAuth ? "srOnly" : undefined} tabIndex={-1}>{t("homeNewOnRewind")}</h2><Link to={path("/films")}>{t(isAuth ? "homeYourActivity" : "viewAll")}</Link></div>
         {sectionLoading.newest ? <HomeLoading kind="newest" /> : sectionErrors.newest ? <RetryNotice className={styles.sectionStatus} message={t("loadHomeError")} retryLabel={t("retry")} role={null} onRetry={() => retrySection("newest", "home-newest")} /> : newest.length === 0 ? <p>{t("noFilms")}</p> : <MovieRow movies={newest} />}
       </section>}
       {isAuth && showHomeSection("followingActivity", followingActivity.length) && <section id="home-following-activity" tabIndex={-1} className={styles.section} aria-labelledby="home-following-activity-heading" aria-busy={sectionLoading.followingActivity}>

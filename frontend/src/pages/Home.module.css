@@ -52,7 +52,16 @@
 
 /* The guest Figma frame has an artwork-only release row below the hero. */
 .page:has(.hero:not(.memberHero)) .leadingSection { margin-top: 85px; }
-.page:has(.hero:not(.memberHero)) .leadingSection .sectionHeading { display: none; }
+.page:has(.hero:not(.memberHero)) .leadingSection .guestLeadingSectionHeading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+.page:has(.hero:not(.memberHero)) .leadingSection .guestLeadingSectionHeading > a { display: none; }
 
 .hero > * {
   max-width: 760px;
@@ -800,7 +809,6 @@
 
   .page:has(.hero:not(.memberHero)) { padding-top: 0; }
   .page:has(.hero:not(.memberHero)) .leadingSection { margin-top: 48px; border-top: 0; padding-top: 0; }
-  .page:has(.hero:not(.memberHero)) .leadingSection .sectionHeading { display: none; }
   .page:has(.hero:not(.memberHero)) .leadingSection .sectionHeading { margin-bottom: 12px; }
   .page:has(.hero:not(.memberHero)) .leadingSection .sectionHeading h2 { font-size: 14px; }
   .page:has(.hero:not(.memberHero)) .leadingSection .sectionHeading a { display: none; }
