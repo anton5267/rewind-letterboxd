@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
 
 const owner = { id: 94110, username: "emma-cerys", displayName: "Emma Cerys", role: "USER", email: "emma@example.invalid" };
 const profile = {
@@ -53,6 +54,7 @@ const expectedFollowers = sourceRows.map(([name, username, followers, following,
 }));
 
 test("READY own Following and Followers desktop frames show sixteen metric-backed rows", async ({ page }) => {
+  await installHostedAuthFixture(page.context());
   await page.route("https://figma-fixture.invalid/**", route => {
     const fileName = new URL(route.request().url()).pathname.slice(1);
     return route.fulfill({ contentType: "image/png", body: readFileSync(new URL(`./fixtures/own-profile-followers-figma/${fileName}`, import.meta.url)) });
@@ -76,6 +78,7 @@ test("READY own Following and Followers desktop frames show sixteen metric-backe
     return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0, size: 16 } });
   });
 
+  await signInHostedFixture(page, "en");
   await page.setViewportSize({ width: 1440, height: 1000 });
   for (const view of ["following", "followers"] as const) {
     await page.goto(`/en/profile?view=${view}`);
@@ -138,9 +141,7 @@ test("READY own Following and Followers desktop frames show sixteen metric-backe
       };
     }, view);
     expect(geometry.width).toBe(1440);
-    if (view === "followers") {
-      geometry.rows.forEach((top, index) => expect(top).toBeCloseTo(1529.5 + index * 110, 0));
-    }
+    geometry.rows.forEach((top, index) => expect(top).toBeCloseTo(1529.5 + index * 110, 0));
     console.log(`OWN_PROFILE_${view.toUpperCase()}_FIGMA_GEOMETRY`, JSON.stringify(geometry));
     await page.screenshot({ path: `../artifacts/visual-audit-20261124/profile/rewind-own-${view}-en-desktop-1440.png`, fullPage: true });
   }
