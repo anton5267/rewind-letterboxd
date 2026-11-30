@@ -19,6 +19,12 @@ Reviewed 30 November 2026. This page summarizes recorded production state and ac
 - Read-only inspection of hosted `rewind.lists` and `rewind.list_items` RLS policies confirms consolidated select policies allow public profile access to a Watchlist only when `is_public` is true, and owner-scoped delete/update policies remain in place. No user rows were queried.
 - This supersedes the older handoff note that said the Watchlist migration was source-only. No setting, schema, user data, or production deployment changed during this verification.
 
+## Own Watchlist mobile navigation — Figma parity fix — 30 November 2026
+
+- Compared the live READY Watchlist phone frame `1015:3356` with the local 393px render. The mobile CSS hid the active Watchlist tab, leaving no visible navigation state for that screen.
+- Changed the phone tab row to hide the Watched/Films tab and keep the Watchlist tab visible, matching the source's Profile / Watchlist / Likes / Lists navigation. Added an E2E assertion that the active collection link is visible. Fixed the desktop Films test's missing hosted-Auth fixture, which had sent the check to the guest login screen.
+- `own-profile-collections-figma.spec.ts` passes **2/2** against the current worktree Vite server on port 4175; the refreshed screenshot shows Watchlist selected at 393×1564. No Supabase, hosted users, production data, or deployment changed.
+
 ## Production TMDB refresh and discovery state — 30 November 2026
 
 - Read-only Supabase checks confirm the daily `rewind-tmdb-refresh-daily` job is active (`0 3 * * *`) and its latest five runs succeeded, including 30 Nov 2026. The worker recorded 50 successful TMDB refreshes in the prior seven days, with no failed or pending attempts; its latest success was 30 Nov at 03:00:53 UTC.

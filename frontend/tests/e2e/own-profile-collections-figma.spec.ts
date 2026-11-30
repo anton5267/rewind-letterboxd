@@ -89,7 +89,9 @@ test("READY own Likes and Watchlist collection frames render at mobile and deskt
       expect(loadedFigmaPosters).toBe(true);
       await expect(page.locator("#profile-collections-title")).toHaveText("Wants to See");
     }
-    await expect(page.locator("nav[aria-label='Profile'] a[aria-current='location']")).toContainText(kind === "favorites" ? "Likes" : "Watchlist");
+    const activeCollectionTab = page.locator("nav[aria-label='Profile'] a[aria-current='location']");
+    await expect(activeCollectionTab).toBeVisible();
+    await expect(activeCollectionTab).toContainText(kind === "favorites" ? "Likes" : "Watchlist");
     const mobileCards = await grid.locator("[class*='collectionPosterLink']").evaluateAll(elements => elements.slice(0, 5).map(element => {
       const box = element.getBoundingClientRect(); return { x: box.x, y: box.y, width: box.width, height: box.height };
     }));
@@ -204,6 +206,7 @@ test("READY own Films desktop frame matches the 24-poster rated grid", async ({ 
     bannerUrl: "https://fixture.invalid/own-films/banner.png",
   };
 
+  await installHostedAuthFixture(page.context());
   await page.route("https://fixture.invalid/own-films/**", async route => {
     const file = new URL(route.request().url()).pathname.split("/").at(-1)!;
     const body = await readFile(join(testDir, "fixtures", "own-profile-films-figma", file));
@@ -222,6 +225,7 @@ test("READY own Films desktop frame matches the 24-poster rated grid", async ({ 
     return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0, size: 12 } });
   });
 
+  await signInHostedFixture(page, "en");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en/profile?view=collection&collection=watched");
   await expect(page.locator("#profile-collections")).toHaveAttribute("aria-busy", "false");

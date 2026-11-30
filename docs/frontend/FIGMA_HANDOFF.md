@@ -770,7 +770,7 @@ Rechecked READY Figma frame `1015:4508` at x=-4092.2617/y=7023, 393×1666. It sh
 
 ### Owner profile Watchlist — live mobile source recheck — 26 November 2026
 
-Rechecked READY Figma frame `1015:3356` at x=-4538.2617/y=7023, 393×1564. It shows the owner identity, Wants to See heading, four-column poster grid, and fixed bottom navigation. The existing focused test now verifies the phone anchors for Watchlist and Likes together: hero height 496px, avatar y=202, tabs y=531, collection heading y=607 and first poster y=647/79×116. Mobile/desktop UK/EN collection test passes 1/1; desktop Watchlist footer y=3217 and page height 3482. Matrix updated; no live data services changed.
+Rechecked READY Figma frame `1015:3356` at x=-4538.2617/y=7023, 393×1564. It shows the owner identity, Wants to See heading, four-column poster grid, and fixed bottom navigation. A fresh source/runtime comparison found the mobile profile nav hid its active Watchlist link. The phone source presents Profile, Watchlist, Likes, and Lists; changed the responsive nav to hide the Watched/Films tab instead and added an assertion that the active collection link is visible. The focused test also now installs hosted-Auth fixtures for the desktop Films case so it exercises the signed-in UI in the current app mode. The focused UK/EN Playwright test passes **2/2**, verifying phone anchors for Watchlist and Likes together (hero 496px, avatar y=202, tabs y=531, collection heading y=607 and first poster y=647/79×116); desktop Watchlist footer y=3217 and page height 3482. Matrix updated; no live data services changed.
 
 ### Owner profile Reviews — live mobile source recheck and metric-hit-area fix — 26 November 2026
 
