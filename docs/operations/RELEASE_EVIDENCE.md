@@ -4,10 +4,16 @@ Reviewed 30 November 2026. This page summarizes recorded production state and ac
 
 ## PR #78 latest docs-head CI and TMDB navigation regression coverage — 30 November 2026
 
-- PR #78 remains open and mergeable at docs-head `e34926338c5e0f090e9e87bdeaa664a30b2fa1b9`. GitHub Actions run [46335286333](https://github.com/anton5267/rewind-letterboxd/actions/runs/46335286333) completed successfully; the latest product-code commit remains `06b8ad9` with its passing CI run recorded below.
+- PR #78 remains open and mergeable at docs-head `bbb0ec190fc788723af417409dc9ddc4fcae8b73`. GitHub Actions run [46335973198](https://github.com/anton5267/rewind-letterboxd/actions/runs/46335973198) completed successfully; the latest product-code commit remains `06b8ad9` with its passing CI run recorded below.
 - Local `frontend/tests/e2e/films-tmdb-disclosure.spec.ts` passed **5/5** in 14.7 seconds. It exercises automatic TMDB discovery, guest login vs. import controls, discovery deep links, title search and clearing, browser Back/Forward, explicit close across REWIND pagination, mobile sizing, and authenticated single-film Watchlist import.
 - Supabase Auth URL Configuration was checked read-only. The four exact `codex-motion-system.rewind-site-preview.pages.dev` login/reset callback URLs were already present among 24 allowlist entries. Site URL remained `https://rewind-site-preview.pages.dev/`; no Auth setting was saved or changed.
 - The remaining full Figma route-by-route acceptance and live hosted signup/recovery email plus private two-account flows remain open. Production schema/data and deployment were not changed.
+
+## PR #78 branch-preview route smoke and E2E environment boundary — 30 November 2026
+
+- Using the existing Cloudflare Access browser session, read-only smoke-checked `/home`, `/films`, `/lists/discover`, `/community`, and `/journal` in both UK and EN on the PR preview. All ten routes reached their localized main heading without an application error. Films Discovery returned six live REWIND films; reviews, articles, and crew-list sections showed their real empty states rather than sample records. No form or data mutation was performed.
+- A full local frontend E2E run is not safe in this checkout's current runtime configuration: the local Vite app uses hosted Supabase Auth, while legacy mutation specs expect the retired `/api/auth/register` backend. The first attempted account-deletion scenario received the generic signup error before it reached its legacy endpoint assertion. A read-only exact-address check found no matching `auth.users` row. The suite was stopped; it did not complete and must not be reported as passing. The separate local Vite response-header test also fails by design because Vite dev does not emit Cloudflare's production headers.
+- Run those account/data mutation E2Es only against a disposable test backend and controlled test identities. Keep the Cloudflare Access gate enabled; authenticated browser smoke is not anonymous-preview acceptance.
 
 ## PR #78 current-code preview accessibility acceptance — 30 November 2026
 
