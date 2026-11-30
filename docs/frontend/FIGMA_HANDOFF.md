@@ -18,7 +18,7 @@ The current matrix contains 574 ordered rows with 574 unique IDs. A fresh read-o
 
 ### Auth registration desktop/mobile source and runtime recheck — 29 November 2026
 
-Reopened current Copy-file desktop Create Account frame `605:2176`; it visibly renders the expected English username/email/password form and maps to `/register`. The local desktop layout is still an implementation proposal based on the verified mobile signup and shared Auth shell, rather than a claim of exact desktop source parity. Updated the superseded desktop state checks to verify current in-card behavior across both legacy and hosted Supabase transport fixtures; reduced motion makes the 480ms entrance animation deterministic during geometry capture. Focused Playwright passed **11/11 desktop** and **6/6 mobile** cases for UK/EN geometry, password byte-limit, request failure, and confirmation-required success. These are fixture-backed UI checks, not hosted email delivery or callback acceptance.
+Reopened the READY Copy-file desktop Create Account frame `605:2176`; it renders the English username/email/password form and maps to `/register`. Exact local geometry is verified at 1440×1752: card x121/y316 at 1198×1011, title y410, fields y508/616/724, and submit x406.5/y895 at 627×89. The UK/EN error, password-byte-limit, and confirmation-required success states use fixture-backed API behavior. Rechecked 30 Nov with both desktop registration suites: **11/11 passed**, including the design source anchors and content containment. Mobile tests passed **6/6** in the earlier paired review. This accepts the local screen layout; it does not prove hosted email delivery or callback completion.
 
 ### All Films — direct Figma MCP source recheck — 28 November 2026
 

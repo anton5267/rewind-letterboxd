@@ -214,9 +214,15 @@ Reviewed 30 November 2026. This page summarizes recorded production state and ac
 
 ## Auth registration desktop and mobile acceptance — 29 November 2026
 
-- Reopened Figma desktop Create Account frame `605:2176` in the current Copy file; it renders the expected English registration form and maps to `/register`. The desktop layout remains an implementation proposal built from the verified phone form and the shared Figma Auth shell because the desktop source does not provide a matching registration state.
+- Reopened Figma desktop Create Account frame `605:2176` in the current Copy file; it renders the expected English registration form and maps to `/register`. This READY frame is the current desktop source and supersedes the earlier transient capture that looked like password recovery.
 - Updated the old desktop state checks to match the current layout rather than superseded coordinates, and to intercept both legacy and hosted Supabase signup transports. Geometry checks wait for styles/fonts and use reduced motion so the 480ms card entrance animation cannot shift measurements mid-capture.
-- Focused local Playwright passed **11/11 desktop** scenarios (`register-desktop-design-proposal.spec.ts` plus `register-desktop-figma-states.spec.ts`) and **6/6 mobile** scenarios (`register-mobile-figma-states.spec.ts`), covering UK/EN geometry, password byte-limit, request failure, and email-confirmation-required success. These use local UI fixtures; they do not send hosted Auth emails or verify production callbacks.
+- Focused local Playwright passed **11/11 desktop** scenarios (`register-desktop-figma-parity.spec.ts` plus `register-desktop-figma-states.spec.ts`) and **6/6 mobile** scenarios (`register-mobile-figma-states.spec.ts`), covering UK/EN geometry, password byte-limit, request failure, and email-confirmation-required success. These use local UI fixtures; they do not send hosted Auth emails or verify production callbacks.
+
+## READY desktop registration source parity — 30 November 2026
+
+- Captured Figma READY frame `605:2176` directly via the Figma connector and compared its 1440×1752 Create Account composition with the local `/en/register` rendering. The card and fields, heading, submit control, header artwork, and footer align with the source; no product-code layout change was needed.
+- Renamed the old “design proposal” geometry test to `register-desktop-figma-parity.spec.ts`, since the frame is designer-authored READY source rather than a proposed screen. Both desktop registration suites passed **11/11** with reduced motion and UK/EN error/success fixtures.
+- This closes local desktop layout parity for the READY registration frame. Hosted email delivery and Auth callback completion remain separate release gates; no Supabase, account, or production setting was changed.
 
 ## Current Cloudflare branch-preview accessibility recheck — 29 November 2026
 
