@@ -20,6 +20,7 @@ const FilmsDiscover = lazy(() => import("./pages/FilmsDiscover"));
 const GlobalSearch = lazy(() => import("./pages/GlobalSearch"));
 const Home = lazy(() => import("./pages/Home"));
 const MovieDetails = lazy(() => import("./pages/MovieDetails"));
+const TmdbMoviePreview = lazy(() => import("./pages/TmdbMoviePreview"));
 const ReviewDetails = lazy(() => import("./pages/ReviewDetails"));
 const PopularReviews = lazy(() => import("./pages/PopularReviews"));
 const Profile = lazy(() => import("./pages/Profile"));
@@ -99,6 +100,7 @@ function LocalizedApp() {
     <Route index element={<Navigate to="home" replace />} />
     <Route path="home" element={<Layout><Home /></Layout>} />
     <Route path="films/discover" element={<Layout><FilmsDiscover /></Layout>} />
+    <Route path="films/tmdb/:tmdbId" element={<Layout><TmdbMoviePreview /></Layout>} />
     <Route path="films" element={<Layout><Search /></Layout>} />
     <Route path="search" element={<Layout><GlobalSearch /></Layout>} />
     <Route path="films/:id" element={<Layout><MovieDetails /></Layout>} />

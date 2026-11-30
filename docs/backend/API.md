@@ -28,6 +28,7 @@
 | P | `GET /api/search/global`, `GET /api/genres`, `GET /api/tags/popular` | Global Search categories, genres і популярні list tags |
 | P | `GET /api/tmdb/movies/search?q=...&page=1&language=uk|en` | Пошук каталогу TMDB без імпорту; максимум 8 карток у відповіді, сторінки до 500, коротке публічне кешування |
 | P | `GET /api/tmdb/movies/discover?page=1&genreId=...&year=...&minRating=...&language=uk|en` | Популярні відкриття TMDB; усі фільтри необов’язкові, лише валідний TMDB genre ID, максимум 8 карток і 500 сторінок, коротке публічне кешування. Read-only: записів у REWIND не створює. |
+| P | `GET /api/tmdb/movies/{tmdbId}?language=uk|en` | Повна нормалізована картка TMDB для локалізованого preview, кеш 5 хвилин у пам’яті та `stale-while-revalidate=600`; read-only, не створює фільм або записи списку. Додавання виконується тільки окремим авторизованим `POST /api/tmdb/movies/import`. |
 | U | `POST /api/tmdb/movies/import` `{ "tmdbId": 123 }` | Після підтвердженого входу додає вибраний фільм до REWIND; серверний денний ліміт — 5 імпортів на профіль. Наявний опублікований запис повертається без перезапису метаданих; прихований або неоднозначний запис не розкривається/не дублюється. |
 
 ## Profile

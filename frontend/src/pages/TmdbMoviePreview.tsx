@@ -1,0 +1,116 @@
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { getTmdbMoviePreview, importTmdbMovie, type TmdbMoviePreview as TmdbMoviePreviewData } from "../api/movies.api";
+import ResilientImage from "../components/ResilientImage";
+import RetryButton from "../components/RetryButton";
+import { useAuth } from "../context/AuthContext";
+import { formatMovieDuration, formatMovieYear, localizeGenreName, useLocale } from "../i18n";
+import { safeHttpUrl } from "../utils/externalUrl";
+import styles from "./TmdbMoviePreview.module.css";
+
+export default function TmdbMoviePreview() {
+  const { tmdbId: rawId } = useParams();
+  const tmdbId = Number(rawId);
+  const validId = Number.isSafeInteger(tmdbId) && tmdbId > 0;
+  const { lang, path, t } = useLocale();
+  const { isAuth, ready } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [movie, setMovie] = useState<TmdbMoviePreviewData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    setMovie(null);
+    setLoading(true);
+    setError(false);
+    if (!validId) {
+      setError(true);
+      setLoading(false);
+      return () => { current = false; };
+    }
+    getTmdbMoviePreview(tmdbId, lang)
+      .then(({ data }) => { if (current) setMovie(data); })
+      .catch(() => { if (current) setError(true); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [tmdbId, validId, lang, attempt]);
+
+  const addToWatchlist = async () => {
+    if (!movie || !isAuth || importing) return;
+    setImporting(true);
+    setImportError(false);
+    try {
+      const { data } = await importTmdbMovie(movie.tmdbId, { addToWatchlist: true });
+      navigate(path(`/films/${data.movieId}`), { replace: true });
+    } catch {
+      setImportError(true);
+      setImporting(false);
+    }
+  };
+
+  if (loading) return <main className={styles.state} aria-busy="true"><p role="status">{t("loading")}</p></main>;
+  if (error || !movie) return <main className={styles.state}><div className={styles.stateCard} role="alert">
+    <p>{t("tmdbPreviewError")}</p><RetryButton label={t("retry")} onClick={() => setAttempt(value => value + 1)} />
+    <Link to={path("/films")}>{t("backToFilms")}</Link>
+  </div></main>;
+
+  const title = movie.title.trim() || t("untitledFilm");
+  const backdrop = safeHttpUrl(movie.backdropUrl);
+  const poster = safeHttpUrl(movie.posterUrl);
+  const trailer = safeHttpUrl(movie.trailerUrl);
+  const returnTo = `${location.pathname}${location.search}${location.hash}`;
+
+  return <main className={styles.page}>
+    <div className={styles.shell}>
+      <Link className={styles.back} to={path("/films")}>← {t("backToFilms")}</Link>
+      <article className={styles.hero}>
+        {backdrop && <div className={styles.backdrop} style={{ backgroundImage: `linear-gradient(90deg, #171717 3%, rgb(23 23 23 / 88%) 48%, rgb(23 23 23 / 35%)), linear-gradient(0deg, #171717, transparent 45%), url("${backdrop}")` }} aria-hidden="true" />}
+        <div className={styles.content}>
+          <div className={styles.posterWrap}>
+            <ResilientImage className={styles.poster} src={poster} alt={`${t("poster")}: ${title}`} fallback={<span className={styles.posterFallback}>{title.slice(0, 1)}</span>} />
+          </div>
+          <div className={styles.details}>
+            <p className={styles.eyebrow}>TMDB · {t("tmdbPreviewLabel")}</p>
+            <h1>{title}</h1>
+            <p className={styles.meta}>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.runtime ? ` · ${formatMovieDuration(movie.runtime, lang)}` : ""}{movie.voteAverage && movie.voteAverage > 0 ? ` · ★ ${movie.voteAverage.toFixed(1)}` : ""}</p>
+            {movie.genres.length > 0 && <ul className={styles.genres}>{movie.genres.map(genre => <li key={genre.tmdbId}>{localizeGenreName(genre.name, lang)}</li>)}</ul>}
+            {movie.overview?.trim() && <p className={styles.overview}>{movie.overview}</p>}
+            <div className={styles.actions}>
+              {isAuth
+                ? <button className={styles.primary} type="button" disabled={!ready || importing} aria-busy={importing} onClick={() => void addToWatchlist()}>{importing ? t("loading") : t("tmdbAddToWatchlist")}</button>
+                : <Link className={styles.primary} to={path("/login")} state={{ returnTo }}>{t("loginToAddFilm")}</Link>}
+              {trailer && <a className={styles.secondary} href={trailer} target="_blank" rel="noreferrer">{t("watchTrailer")}</a>}
+              <a className={styles.secondary} href={`https://www.themoviedb.org/movie/${movie.tmdbId}`} target="_blank" rel="noreferrer">TMDB ↗</a>
+            </div>
+            {importError && <p className={styles.error} role="alert">{t("tmdbImportMovieError")}</p>}
+          </div>
+        </div>
+      </article>
+
+      <div className={styles.lower}>
+        <section aria-labelledby="tmdb-cast-title" className={styles.castSection}>
+          <h2 id="tmdb-cast-title">{t("tmdbPreviewCast")}</h2>
+          {movie.cast.length > 0 ? <ul className={styles.cast}>{movie.cast.slice(0, 12).map(person => <li key={`${person.tmdbId}-${person.castOrder}`}>
+            <ResilientImage className={styles.castPhoto} src={safeHttpUrl(person.photoUrl)} alt="" fallback={<span className={styles.castFallback}>{person.name.slice(0, 1)}</span>} />
+            <span className={styles.personName}>{person.name}</span>
+            {person.characterName && <span className={styles.character}>{person.characterName}</span>}
+          </li>)}</ul> : <p className={styles.muted}>{t("tmdbPreviewNoCast")}</p>}
+        </section>
+        <aside className={styles.credits}>
+          <h2>{t("tmdbPreviewCredits")}</h2>
+          <dl>{movie.directors.length > 0 && <><dt>{t("directors")}</dt><dd>{movie.directors.map(person => person.name).join(", ")}</dd></>}
+            {movie.producers.length > 0 && <><dt>{t("producers")}</dt><dd>{movie.producers.map(person => person.name).join(", ")}</dd></>}
+            <dt>{t("tmdbPreviewOriginalLanguage")}</dt><dd>{movie.originalLanguage?.toUpperCase() || "—"}</dd>
+            <dt>{t("tmdbPreviewVotes")}</dt><dd>{movie.voteCount?.toLocaleString(lang === "uk" ? "uk-UA" : "en-US") ?? "—"}</dd>
+          </dl>
+          <p className={styles.attribution}>{t("tmdbAttribution")}</p>
+        </aside>
+      </div>
+    </div>
+  </main>;
+}

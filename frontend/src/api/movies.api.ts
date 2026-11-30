@@ -35,6 +35,20 @@ export interface TmdbMovieCandidate {
   voteAverage?: number | null;
 }
 
+export interface TmdbMoviePreview extends TmdbMovieCandidate {
+  imdbId: string | null;
+  originalLanguage: string | null;
+  runtime: number | null;
+  backdropUrl: string | null;
+  trailerUrl: string | null;
+  voteCount: number | null;
+  genres: { tmdbId: number; name: string }[];
+  cast: { tmdbId: number; name: string; photoUrl: string | null; characterName: string | null; castOrder: number | null }[];
+  directors: { tmdbId: number; name: string; photoUrl: string | null }[];
+  producers: { tmdbId: number; name: string; photoUrl: string | null }[];
+  similarTmdbIds: number[];
+}
+
 export interface TmdbMovieSearchPage {
   content: TmdbMovieCandidate[];
   page: number;
@@ -55,6 +69,9 @@ export const searchTmdbMovies = (query: string, year: string | undefined, page: 
 
 export const discoverTmdbMovies = (params: TmdbMovieDiscoveryParams) =>
   api.get<TmdbMovieSearchPage>("/tmdb/movies/discover", { params });
+
+export const getTmdbMoviePreview = (tmdbId: number, language: "uk" | "en") =>
+  api.get<TmdbMoviePreview>(`/tmdb/movies/${tmdbId}`, { params: { language } });
 
 export const importTmdbMovie = (tmdbId: number, options: { addToWatchlist?: boolean } = {}) =>
   api.post<{ movieId: number; title: string }>("/tmdb/movies/import", { tmdbId, ...options });

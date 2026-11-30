@@ -115,9 +115,15 @@ export async function apiGet(path: string, params: Record<string, string>, apiKe
   } catch { throw new TmdbError(502, "TMDB returned invalid data"); }
 }
 
-export async function fetchTmdbMovie(id: number, apiKey: string | undefined, fetcher: typeof fetch = fetch, baseUrl = API_URL): Promise<TmdbMovie> {
+export async function fetchTmdbMovie(
+  id: number,
+  apiKey: string | undefined,
+  fetcher: typeof fetch = fetch,
+  baseUrl = API_URL,
+  language: "uk" | "en" = "en",
+): Promise<TmdbMovie> {
   if (!apiKey?.trim()) throw new TmdbError(503, "TMDB integration is disabled");
-  const body = await apiGet(`/movie/${id}`, { language: "en-US", append_to_response: "credits,videos,similar,external_ids" }, apiKey, fetcher, baseUrl);
+  const body = await apiGet(`/movie/${id}`, { language: language === "uk" ? "uk-UA" : "en-US", append_to_response: "credits,videos,similar,external_ids" }, apiKey, fetcher, baseUrl);
   return mapTmdbMovie(body, id);
 }
 export async function searchTmdbMoviePage(

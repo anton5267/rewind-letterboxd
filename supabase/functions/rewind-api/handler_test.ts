@@ -1,5 +1,6 @@
 import { createRewindApiHandler, parseSafeCount, RewindApiError, type AdminJournalArticleRequest, type InternalWorkerHandler, type RewindApiRepository, type RewindAuthVerifier } from "./handler.ts";
 import type { AdminListResponse } from "./contracts/admin.ts";
+import type { TmdbMovie } from "./tmdb.ts";
 
 const pagesOrigin = "https://anton5267.github.io";
 
@@ -68,6 +69,48 @@ Deno.test("public TMDB discovery validates filters, returns cached-public data, 
     if (invalid.status !== 400) throw new Error(`Invalid discovery filter ${query} returned ${invalid.status}`);
   }
   if (discoveryCalls.length !== 1 || imports !== 0) throw new Error("Invalid or read-only discovery called a provider import");
+});
+
+Deno.test("public TMDB movie preview validates inputs, returns localized cached data, and never imports", async () => {
+  const calls: unknown[] = [];
+  let imports = 0;
+  const movie: TmdbMovie = {
+    tmdbId: 55, imdbId: "tt55", originalLanguage: "uk", title: "Фільм", runtime: 120, releaseDate: "2025-01-02",
+    overview: "Опис", posterUrl: "https://image.tmdb.org/t/p/w500/poster.jpg", backdropUrl: null,
+    trailerUrl: null, voteAverage: 8.4, voteCount: 900, genres: [{ tmdbId: 18, name: "Drama" }],
+    cast: [], directors: [], producers: [], similarTmdbIds: [],
+  };
+  const handler = handlerWith({
+    getTmdbMoviePreview: async (tmdbId, language) => { calls.push([tmdbId, language]); return movie; },
+    importTmdbCatalogMovie: async () => { imports++; return { movieId: 5, title: "Фільм" }; },
+  });
+  const response = await handler(new Request("https://project.supabase.co/api/tmdb/movies/55?language=uk", {
+    headers: { Origin: pagesOrigin },
+  }));
+  const body = await response.json();
+  if (response.status !== 200 || body.tmdbId !== 55 || body.title !== "Фільм"
+    || response.headers.get("Cache-Control") !== "public, max-age=300, stale-while-revalidate=600"
+    || response.headers.get("Access-Control-Allow-Origin") !== pagesOrigin
+    || JSON.stringify(calls) !== JSON.stringify([[55, "uk"]]) || imports !== 0) {
+    throw new Error(`TMDB preview contract failed: ${JSON.stringify({ status: response.status, body, cache: response.headers.get("Cache-Control"), calls, imports })}`);
+  }
+  for (const path of ["/api/tmdb/movies/0", "/api/tmdb/movies/not-a-number", "/api/tmdb/movies/9007199254740992", "/api/tmdb/movies/55?language=fr"]) {
+    const invalid = await handler(new Request(`https://project.supabase.co${path}`));
+    if (invalid.status !== 400) throw new Error(`Invalid preview request ${path} returned ${invalid.status}`);
+  }
+  const wrongMethod = await handler(new Request("https://project.supabase.co/api/tmdb/movies/55", { method: "POST" }));
+  if (wrongMethod.status !== 405 || calls.length !== 1 || imports !== 0) throw new Error("Invalid preview request reached the provider or import path");
+});
+
+Deno.test("TMDB preview maps provider not-found to a sanitized 404", async () => {
+  const handler = handlerWith({
+    getTmdbMoviePreview: async () => { throw new RewindApiError(404, "TMDB movie not found"); },
+  });
+  const response = await handler(new Request("https://project.supabase.co/api/tmdb/movies/55"));
+  const body = await response.json();
+  if (response.status !== 404 || body.message !== "TMDB movie not found" || JSON.stringify(body).includes("api_key")) {
+    throw new Error(`TMDB preview 404 was not sanitized: ${JSON.stringify({ status: response.status, body })}`);
+  }
 });
 
 Deno.test("public TMDB routes accept app page 1250 and forward it unchanged", async () => {

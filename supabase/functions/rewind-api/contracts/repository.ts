@@ -1,6 +1,7 @@
 import type { ProfileMediaKind, ProfileMediaResponse, ProfileMediaUpload } from "./profile_media.ts";
 import type { GenreResponse, GlobalSearchResponse, MovieDetailsResponse, MovieFlagType, MovieSearchParams, MovieSearchResult, MovieStatusResponse, PersonFilmographyResponse, PersonSearchParams, PersonSearchResult, TmdbMovieDiscoveryInput, TmdbMovieSearchResponse } from "./catalog.ts";
 import type { CurrentUserResponse, HostedAuthUser } from "./auth.ts";
+import type { TmdbMovie } from "../tmdb.ts";
 import type { FeaturedListCategory } from "./lists.ts";
 import type { FavoriteMoveRequest, ProfileCollectionResult, ProfileResponse, ProfileUpdateRequest, PublicProfileResponse } from "./profile.ts";
 import type { ActivityResponse, BlockStatusResponse, ConversationResponse, FollowStatusResponse, MessageResponse, NotificationPreferencesResponse, NotificationResponse, PopularReviewerPageResponse, PopularReviewerResponse, PublicSocialUser, CommunityUserResponse, SocialLinkResponse } from "./social.ts";
@@ -13,6 +14,7 @@ export interface RewindApiRepository {
   getPublicSiteConfig?(): Promise<{ defaultLocale: "uk" | "en"; journalEnabled: boolean; maintenanceMode: boolean; siteName: string }>;
   searchTmdbCatalog?(query: string, year: number | null, page: number, language: "uk" | "en"): Promise<TmdbMovieSearchResponse>;
   discoverTmdbCatalog?(input: TmdbMovieDiscoveryInput): Promise<TmdbMovieSearchResponse>;
+  getTmdbMoviePreview?(tmdbId: number, language: "uk" | "en"): Promise<TmdbMovie>;
   importTmdbCatalogMovie?(authUser: HostedAuthUser, tmdbId: number, addToWatchlist?: boolean): Promise<{ movieId: number; title: string }>;
   getPublicWatchedFilmCount?(): Promise<number>;
   listGenres(): Promise<GenreResponse[]>;

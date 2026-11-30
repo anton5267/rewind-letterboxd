@@ -87,6 +87,20 @@ Deno.test("TMDB movie fetch requires a server key and maps provider errors", asy
   assertEquals(movie.title, "Fetched");
 });
 
+Deno.test("TMDB detail fetch uses the requested app locale and keeps English as the import default", async () => {
+  const languages: (string | null)[] = [];
+  const fetcher = (input: RequestInfo | URL) => {
+    languages.push(new URL(String(input)).searchParams.get("language"));
+    return jsonResponse({ id: 55, title: languages.at(-1) === "uk-UA" ? "Українська назва" : "English title", overview: "Localized plot" });
+  };
+  const ukrainian = await fetchTmdbMovie(55, "fixture", fetcher, undefined, "uk");
+  const english = await fetchTmdbMovie(55, "fixture", fetcher);
+  assertEquals(languages, ["uk-UA", "en-US"]);
+  assertEquals(ukrainian.title, "Українська назва");
+  assertEquals(ukrainian.overview, "Localized plot");
+  assertEquals(english.title, "English title");
+});
+
 Deno.test("TMDB discovery preserves supported filters and caps unique IDs", async () => {
   const discovery = await discoverTmdbMovies({ page: 2, year: 2020, genreId: 18, minRating: 7.5, limit: 2 }, "fixture", (input) => {
     const url = new URL(String(input));

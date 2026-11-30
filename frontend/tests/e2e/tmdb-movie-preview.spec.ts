@@ -1,0 +1,75 @@
+import { expect, test } from "@playwright/test";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
+
+const movie = {
+  tmdbId: 550, imdbId: "tt0137523", originalLanguage: "en", title: "Fight Club", runtime: 139,
+  releaseDate: "1999-10-15", overview: "An insomniac office worker meets a soap salesman.",
+  posterUrl: "https://image.tmdb.org/t/p/w500/poster.jpg", backdropUrl: "https://image.tmdb.org/t/p/original/backdrop.jpg",
+  trailerUrl: "https://www.youtube.com/watch?v=SUXWAEX2jlg", voteAverage: 8.4, voteCount: 28000,
+  genres: [{ tmdbId: 18, name: "Drama" }], cast: [{ tmdbId: 819, name: "Edward Norton", photoUrl: null, characterName: "The Narrator", castOrder: 0 }],
+  directors: [{ tmdbId: 7467, name: "David Fincher", photoUrl: null }], producers: [], similarTmdbIds: [],
+};
+
+test("TMDB preview is localized, readable without account and imports only after explicit action", async ({ page }) => {
+  const writes: string[] = [];
+  await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
+  await page.route("**/api/auth/csrf", route => route.fulfill({ json: { token: "preview-csrf" } }));
+  await page.route("**/api/*/unread-count", route => route.fulfill({ json: { count: 0 } }));
+  await page.route("**/api/tmdb/movies/550?**", route => route.fulfill({ json: movie }));
+  await page.route("**/api/tmdb/movies/import", route => { writes.push(route.request().method()); return route.fulfill({ json: { movieId: 77, title: movie.title } }); });
+
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto("/uk/films/tmdb/550");
+  await expect(page.getByRole("heading", { name: "Fight Club", exact: true })).toBeVisible();
+  await expect(page.getByText("An insomniac office worker meets a soap salesman.")).toBeVisible();
+  const signIn = page.getByRole("link", { name: "Увійти, щоб додати фільм", exact: true });
+  await expect(signIn).toHaveAttribute("href", "/uk/login");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await signIn.click();
+  await expect(page).toHaveURL(/\/uk\/login$/);
+  expect(await page.evaluate(() => window.history.state?.usr?.returnTo)).toBe("/uk/films/tmdb/550");
+  expect(writes).toEqual([]);
+});
+
+test("TMDB preview recovers from a missing film after an accessible retry", async ({ page }) => {
+  let attempts = 0;
+  await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
+  await page.route("**/api/*/unread-count", route => route.fulfill({ json: { count: 0 } }));
+  await page.route("**/api/tmdb/movies/550?**", route => {
+    attempts += 1;
+    return attempts === 1
+      ? route.fulfill({ status: 404, json: { message: "TMDB movie not found" } })
+      : route.fulfill({ json: movie });
+  });
+  await page.goto("/en/films/tmdb/550");
+  const retry = page.getByRole("button", { name: "Retry", exact: true });
+  await expect(retry).toBeVisible();
+  await retry.focus();
+  await retry.press("Enter");
+  await expect(page.getByRole("heading", { name: "Fight Club", exact: true })).toBeVisible();
+  expect(attempts).toBe(2);
+});
+
+test("signed-in user explicitly imports TMDB film and lands on the REWIND film page", async ({ page }) => {
+  await installHostedAuthFixture(page.context());
+  await seedHostedAuthSession(page.context());
+  const writes: unknown[] = [];
+  await page.route(/^https?:\/\/[^/]+\/api\//, async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/users/me") return route.fulfill({ json: { id: 11, username: "member", role: "USER", displayName: "Member", isActive: true } });
+    if (url.pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "tmdb-import-csrf" } });
+    if (url.pathname.includes("unread-count")) return route.fulfill({ json: { count: 0 } });
+    if (url.pathname === "/api/tmdb/movies/550") return route.fulfill({ json: movie });
+    if (url.pathname === "/api/tmdb/movies/import") {
+      writes.push(route.request().postDataJSON());
+      return route.fulfill({ json: { movieId: 77, title: movie.title } });
+    }
+    return route.fulfill({ status: 404, json: { message: "Fixture not found" } });
+  });
+
+  await page.goto("/en/films/tmdb/550");
+  await expect(page.getByRole("heading", { name: "Fight Club", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Add to my Watchlist", exact: true }).click();
+  await expect(page).toHaveURL(/\/en\/films\/77$/);
+  expect(writes).toEqual([{ tmdbId: 550, addToWatchlist: true }]);
+});

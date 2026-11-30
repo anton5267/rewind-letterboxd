@@ -67,14 +67,14 @@ export default function TmdbFeaturedFallback() {
     {!isLoading && !hasError && movies.length > 0 && <ul className={styles.grid}>
       {movies.map(movie => {
         const title = movie.title.trim() || t("untitledFilm");
-        const searchHref = path(`/films?q=${encodeURIComponent(title)}`);
+        const previewHref = path(`/films/tmdb/${movie.tmdbId}`);
         return <li className={styles.movie} key={movie.tmdbId}>
-          <a className={styles.posterLink} href={`https://www.themoviedb.org/movie/${movie.tmdbId}`} target="_blank" rel="noreferrer" aria-label={`${title} · TMDB`}>
+          <Link className={styles.posterLink} to={previewHref} aria-label={`${title} · TMDB`}>
             <ResilientImage className={styles.poster} src={movie.posterUrl} alt="" fallback={<span className={styles.posterFallback} aria-hidden="true">{title.slice(0, 1)}</span>} />
-          </a>
-          <h3><Link to={searchHref}>{title}</Link></h3>
+          </Link>
+          <h3><Link to={previewHref}>{title}</Link></h3>
           <p className={styles.meta}>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.voteAverage != null && movie.voteAverage > 0 ? ` · ★ ${movie.voteAverage.toFixed(1)}` : ""}</p>
-          <Link className={styles.searchLink} to={searchHref}>{t("tmdbFeaturedSearchFilm")}</Link>
+          <Link className={styles.searchLink} to={previewHref}>{t("tmdbFeaturedSearchFilm")}</Link>
         </li>;
       })}
     </ul>}
