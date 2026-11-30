@@ -2,11 +2,38 @@
 
 Reviewed 29 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## Supabase branch-preview Auth callbacks — 29 November 2026
+
+- With owner confirmation, added the four exact callbacks for `codex-docs-writer-route-prod.rewind-site-preview.pages.dev`: UK/EN `/login/` and `/reset-password/`. Supabase confirmed “Successfully added 4 URLs”; the allowlist count increased from 16 to 20.
+- Read-back showed all four URLs in the allowlist. The existing Site URL remained `https://rewind-site-preview.pages.dev/`; no other URL was removed or edited.
+- This only permits Supabase Auth to redirect to those four paths. It does not verify that a confirmation/recovery email is delivered or consumed, nor does it change Edge API CORS. Hosted Auth round-trip and signed-in acceptance remain open; no email, identity, profile, or application row was created.
+
+## Supabase Auth email templates — read-only review — 29 November 2026
+
+- The production Confirm sign up template has Ukrainian and English copy and links signup confirmation to `{{ .SiteURL }}` plus the locale-specific `/uk/email-action/` or `/en/email-action/` token-hash route. The current `Site URL` is the stable Cloudflare Pages origin. This confirms the configured template path, not that a delivered message was clicked or a token consumed.
+- The Reset password template selects its subject language from `.RedirectTo`, including the `/en/reset-password/` route; the app constructs reset redirect URLs from the current locale and origin. The branch-preview paths have exact allowlist entries after today's change.
+- Read-only inspection only: no template, SMTP setting, Auth user, or email changed. Actual signup/recovery mail delivery and callback round-trip remain open.
+
+## Branch-preview API CORS candidate — 29 November 2026
+
+- A read-only `OPTIONS` request to production `rewind-api/api/genres` with origin `https://codex-docs-writer-route-prod.rewind-site-preview.pages.dev` returned **403 Origin is not allowed**. Read-only Supabase read-back of active Edge v75 confirmed its `runtime/allowed_origins.ts` contains only stable Cloudflare Pages and the older `codex-motion-system` branch preview in the exact-origin list.
+- Compared the full 89-file hosted v75 source read-back with the current worktree after normalizing line endings: **88/89 files match**. The only difference is the intended exact-origin addition in `runtime/allowed_origins.ts`; no unrelated Edge implementation drift was found. The regression test is local-only and is not part of the hosted bundle.
+- Added this branch host as one exact origin in the local `resolveAllowedOrigins` candidate and extended its regression assertions. The regression failed before the source change and passed **2/2** after it; `npx --yes deno check supabase/functions/rewind-api/runtime/config.ts` and `git diff --check` passed.
+- This candidate is local and unpublished. Production CORS has not changed. Adding this origin requires separate owner confirmation and a reviewed/deployed Edge candidate; until then this branch preview can receive Auth redirects but cannot call the production API. No database, user, or Auth identity data changed.
+
 ## Writer filmography — read-only production acceptance — 29 November 2026
 
 - Public GET `https://cuirmicbzspomijgkkwo.supabase.co/functions/v1/rewind-api/api/writers/1293082?sort=newest&language=en` returned HTTP 200 with `type=WRITER`, person ID `1293082`, and two writing-film entries. No Edge deployment, database setting, or production record changed.
 - The UK and EN detail URLs for `/people/writer/1293082/` on both `anton5267.github.io/rewind-letterboxd` and `rewind-site-preview.pages.dev` returned HTTP 200 with the page title `Kim Byung-woo | REWIND`. A read-only browser run on the UK GitHub Pages page rendered two writing films and two directed films with zero JavaScript errors; the EN pages on both hosts rendered the person name and Writing credits heading with zero errors.
 - This checks one real public writer and the existing API/UI path. It does not verify all credit-role variants, filters/sorts, authenticated interactions, or full Figma parity. No user data or email was touched.
+
+## TMDB on-demand film search — public acceptance — 29 November 2026
+
+- A direct read-only browser check of stable `https://rewind-site-preview.pages.dev/uk/films/` confirmed that its initial page load automatically fetches and displays eight popular TMDB films, with TMDB genre/year/rating filters and pagination. Guest cards link to sign-in for adding a selected film; the REWIND catalogue and TMDB discovery remain separate sections. No sign-in or data write occurred.
+- On stable Cloudflare Pages, the public UK and EN `/films?q=Oppenheimer` routes returned zero matches from the REWIND catalogue and loaded eight TMDB cards on page 1 of 4 in the selected language. Search was fetched on demand; no bulk copy of TMDB's catalogue was attempted.
+- The global-search category selector's `Шукати серед фільмів TMDB` option carries the entered query into `/uk/films?q=...`; the returned TMDB cards show the sign-in action. The page explains that adding a chosen film places it in the REWIND catalogue and the user's Watchlist. The browser was signed out; no sign-in, import, or Watchlist write occurred.
+- This confirms automatic public discovery on the stable Cloudflare host and one real TMDB query in both locales. It does not import all TMDB titles into REWIND or the user's Watchlist; adding a title remains explicit so unwanted films are not inserted into a personal list. Authenticated import persistence, rate limits, and all languages remain unverified. No Supabase setting or production content changed.
+
 ## Production Supabase schema and Edge deployment — 29 November 2026
 
 - Applied the additive `admin_announcement_campaigns` schema migration; hosted history records version `20261129075859`. Before applying, read-only counts showed only existing `FOLLOW` notification rows, so the new ANNOUNCEMENT constraint did not invalidate existing data. The migration adds the campaign table and nullable notification FK; no user rows were written.
@@ -1140,7 +1167,8 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 ## Supabase Auth redirect allowlist recheck — 29 November 2026
 
 - Reopened the production URL Configuration page after approval to add four Cloudflare preview callback routes. The exact UK/EN login and reset-password routes for `codex-motion-system.rewind-site-preview.pages.dev` were already present among the 16 redirect URLs.
-- The Site URL remains `https://rewind-site-preview.pages.dev/`; the pre-existing 16-entry list was left unchanged. This is configuration inspection only; no hosted setting, Auth user/session, schema, or production data changed. Real email confirmation and recovery remain unverified.
+- The Site URL remains `https://rewind-site-preview.pages.dev/`. After explicit user approval, added exactly four callback URLs for `codex-docs-writer-route-prod.rewind-site-preview.pages.dev`: UK/EN `/login/` and `/reset-password/`. The URL Configuration page confirmed all four entries and the list increased from 16 to 20; no existing entry or Site URL changed.
+- This allowlist change does not verify real email confirmation or recovery delivery/round trips. No Auth user/session, schema, or production data changed.
 
 ## Supabase hosted Auth email-template and quota recheck — 29 November 2026
 
@@ -1178,3 +1206,13 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - The About READY frame has eight editorial sections and a 2687px source height. Required TMDB branding remains in its About/Credits section after those sections; the local page height is 2913px with credits at y=2337 and footer at y=2648. The focused geometry test now records this deliberate 226px attribution extension and preserves the eight source section anchors. The legal logo/notice requirements are documented in the [TMDB API FAQ](https://developer.themoviedb.org/docs/faq).
 - `npm run verify:build` passed TypeScript and the production Vite build (428 modules). PR #66 was merged as `24084ac`; Cloudflare Pages preview, production GitHub Pages build/deploy, and GitHub CI completed successfully. Read-only GETs to the public GitHub Pages and Cloudflare Pages origins returned HTTP 200. No Supabase production setting, production row, or campaign was changed or sent.
 - The ambiguous-failure regression now closes and reopens the composer before retrying identical bilingual copy; it asserts the same idempotency key is reused, preventing duplicate broadcasts. Admin announcement E2E passed **4/4**; service-page geometry E2E passed **14/14** against the correct local fixture server. The TMDB disclosure suite passed **5/5**, including browser Back from a title search restoring the automatic default feed. A separate Supabase preview branch remains disabled; migration replay is isolated in CI.
+
+## Stable Cloudflare TMDB discovery and genre filter — 29 November 2026
+
+- Read-only browser acceptance on `https://rewind-site-preview.pages.dev/uk/films/` confirmed the catalog loads 51 REWIND films and automatically opens the separate “Популярні фільми TMDB” discovery block with 8 live candidates. Guests see the option to sign in before adding a selected TMDB title; the app does not silently write candidates into a personal Watchlist.
+- Selected the Action genre and applied it: the URL became `?genreId=1` and the visible result count changed from 51 to 28. Returned to the clean `/uk/films/` route afterward. This confirms discovery and the genre filter work on the public stable site; it does not validate signed-in import persistence. No account or production data was changed.
+
+## Mobile 404 DRAFT code-to-source audit — 29 November 2026
+
+- Reviewed exact live Figma frame `5850:8981` (UK, 393×852) and its EN sibling `5850:8934`. Source anchors: background image height 500px; 404 numeral top 140px, 189px font; recovery copy x=16/y=380/w=361; white home action 180×56; shared header 64px; bottom navigation y=760.
+- `frontend/src/pages/NotFound.module.css` encodes the corresponding mobile anchors: 500px background; `clamp(140px, 48vw, 350px)` resolves to 188.64px at 393px width; 16px horizontal inset and 380px hero content start; 180px minimum action width and 56px height. Existing `not-found-figma.spec.ts` checks localized heading/action and no horizontal overflow. Exact mobile rendered geometry was not newly measured, so this is a source-to-code audit, not full pixel-parity acceptance. No product code or Figma source changed.
