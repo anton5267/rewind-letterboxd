@@ -1765,3 +1765,10 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - Recent reviews, popular reviews, and Crew Picks currently return empty live feeds. Their empty-state sections naturally collapse, so later headings appear above their populated Figma positions. This is the expected empty-data layout; no sample content was added.
 - At 1440×900, the main page ends at y=1680 and the footer starts at the same coordinate, after the page's 92px bottom padding. The earlier apparent 1,133px gap came from comparing inside a 2722px-tall viewport matching the populated Figma frame, which makes the page's `min-height: 100vh` stretch to that viewport. It is not a layout defect at a normal browser height. The populated source's later section positions and footer art remain unverified against live data because those feeds are empty.
 - This was a read-only preview check. No code, production, Supabase, or user data changed.
+
+## TMDB direct film details at narrow mobile width — 30 November 2026
+
+- Opened preview `/en/films/tmdb/438631` (Dune) without a corresponding REWIND catalog result, at 1440px and 320px browser widths. The film preview displays poster, title, metadata, genres, synopsis, trailer/TMDB links, cast and production information; all 13 poster/cast images loaded.
+- At 320px, document width is 305px within the 320px viewport (15px browser scrollbar); no horizontal overflow. The page shows localized mobile navigation and keeps its details in normal vertical flow.
+- The page's only non-static network requests were GET `/api/site/config` and GET `/api/tmdb/movies/438631?language=en`, both HTTP 200. Browser console reported 0 errors and 0 warnings. Guest action leads to sign-in; the movie is not imported automatically.
+- Read-only preview check only. No account, catalog, Supabase or production data was changed. This custom TMDB preview route has no corresponding READY Figma frame, so it is not claimed as Figma pixel parity.
