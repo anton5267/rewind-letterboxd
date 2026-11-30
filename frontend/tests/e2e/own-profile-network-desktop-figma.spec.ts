@@ -134,7 +134,14 @@ test("READY own Following and Followers desktop frames show sixteen metric-backe
         heading: rect(section?.querySelector("h2") ?? null),
         firstRow: rect(section?.querySelector("[data-network-member-id]") ?? null),
         lastRow: rect(section?.querySelector("[data-network-member-id]:last-child") ?? null),
+        firstAvatar: rect(section?.querySelector("[data-network-member-id] a img") ?? null),
+        firstIdentity: rect(section?.querySelector("[data-network-member-id] strong") ?? null),
+        lastAvatar: rect(section?.querySelector("[data-network-member-id]:last-child a img") ?? null),
         rows: Array.from(section?.querySelectorAll<HTMLElement>("[data-network-member-id]") ?? []).map(row => row.getBoundingClientRect().y + window.scrollY),
+        avatars: Array.from(section?.querySelectorAll<HTMLElement>("[data-network-member-id]") ?? []).map(row => {
+          const avatar = row.querySelector("a img, a [aria-hidden='true']");
+          return avatar ? avatar.getBoundingClientRect().y + window.scrollY : null;
+        }),
         pagination: rect(section?.querySelector("nav") ?? null),
         footer: rect(document.querySelector("footer")),
         width: document.documentElement.scrollWidth,
@@ -142,6 +149,14 @@ test("READY own Following and Followers desktop frames show sixteen metric-backe
     }, view);
     expect(geometry.width).toBe(1440);
     geometry.rows.forEach((top, index) => expect(top).toBeCloseTo(1529.5 + index * 110, 0));
+    expect(geometry.avatars).toHaveLength(16);
+    geometry.avatars.forEach((top, index) => expect(top).toBeCloseTo(1529.5 + index * 110, 0));
+    if (view === "followers") {
+      expect(geometry.firstAvatar?.y).toBeCloseTo(1529.5, 0);
+      expect(geometry.firstIdentity?.y).toBeGreaterThanOrEqual(1541);
+      expect(geometry.firstIdentity?.y).toBeLessThan(1544);
+      expect(geometry.lastAvatar?.y).toBeCloseTo(3179.5, 0);
+    }
     console.log(`OWN_PROFILE_${view.toUpperCase()}_FIGMA_GEOMETRY`, JSON.stringify(geometry));
     await page.screenshot({ path: `../artifacts/visual-audit-20261124/profile/rewind-own-${view}-en-desktop-1440.png`, fullPage: true });
   }

@@ -1772,3 +1772,10 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - At 320px, document width is 305px within the 320px viewport (15px browser scrollbar); no horizontal overflow. The page shows localized mobile navigation and keeps its details in normal vertical flow.
 - The page's only non-static network requests were GET `/api/site/config` and GET `/api/tmdb/movies/438631?language=en`, both HTTP 200. Browser console reported 0 errors and 0 warnings. Guest action leads to sign-in; the movie is not imported automatically.
 - Read-only preview check only. No account, catalog, Supabase or production data was changed. This custom TMDB preview route has no corresponding READY Figma frame, so it is not claimed as Figma pixel parity.
+
+## Own profile desktop Followers avatar alignment — 30 November 2026
+
+- Compared READY Figma frame `363:411` to the local own-profile Following/Followers implementation. The desktop `reviewerRow` padding override added 15px above every avatar and identity; set its vertical padding to zero and preserved the 73px/69px horizontal insets.
+- The desktop fixture E2E passed **1/1** against this worktree's Vite server on port 3037. Both views render 16 rows at 110px cadence; all 16 avatar tops align with their row tops from y=1529.5 to y=3179.5, the first identity is at y=1543.5 (Figma y=1542), pagination begins at y=3370.5, and the footer at y=3598.5. The avatar fixture covers both source portraits and missing-image silhouettes; the page has no horizontal overflow at 1440px.
+- The focused Followers/Following mobile fixture suite passed **2/2** at 393×852 after adding the hosted-auth fixture setup it lacked; no production auth was used. `npm run verify:build` passed TypeScript and Vite production build (436 modules).
+- An initial run used the unrelated Vite process on port 3000 from `rewind-release-review`; reruns explicitly targeted port 3037 for this worktree. No external Vite process was stopped. No deployment, Supabase, Auth account or production data changed.
