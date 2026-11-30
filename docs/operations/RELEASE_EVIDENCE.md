@@ -1475,6 +1475,12 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 
 - Documentation-only commit `2daf342` passed both CI `verify` and clean Supabase migration replay runs (`46350958617`, `46350965017`). Cloudflare Pages also deployed its preview successfully at [immutable preview](https://3080939d.rewind-site-preview.pages.dev/) and [branch preview](https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/).
 
+## Supabase hosted Auth email configuration — read-only — 30 November 2026
+
+- The four requested callbacks for `codex-motion-system.rewind-site-preview.pages.dev` were already present in the Auth redirect allowlist; no setting change was needed. The reset-password subject is localized for Ukrainian/English and the template editor had no unsaved changes.
+- Custom SMTP is enabled through `smtp.gmail.com:587` with sender name `REWIND`. Supabase displays a warning that this personal-email provider may have reduced transactional deliverability. Credentials and sender address were not exposed or changed.
+- This dashboard inspection does not prove a real signup confirmation or recovery email reaches a mailbox and completes its callback. Those hosted end-to-end flows remain a release gate; no email was sent, account changed, or production setting saved.
+
 ## Journal Community/Podcast source-cover fixture parity — local — 30 November 2026
 
 - Exported source cover nodes from READY Community frame `604:1172` and Podcast frame `604:1275` into `frontend/tests/e2e/fixtures/journal-figma/`; Podcast article three uses the three source images from its portrait collage.
