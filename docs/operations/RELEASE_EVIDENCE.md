@@ -2,6 +2,12 @@
 
 Reviewed 30 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## PR #78 Featured Lists TMDB fallback and current CI — 30 November 2026
+
+- PR #78 head `faa7b476ed880fd09c53027fe314548ce313cc8f` adds a guest-visible TMDB discovery section when the featured public-list API succeeds with no records. A local Ukrainian mobile browser inspection returned live TMDB candidates with poster, title, release year/rating where available, TMDB attribution, external TMDB links, and a REWIND search action. Import remains a separate, signed-in user action; the fallback does not write to the database.
+- GitHub Actions run [46365960530](https://github.com/anton5267/rewind-letterboxd/actions/runs/46365960530) completed successfully: `verify` and `supabase-migration-replay` both passed. Cloudflare deployment of this exact head was not independently verified in this checkpoint; a preview deployment for the prior code head is recorded above.
+- Read-only Supabase Auth dashboard inspection found the four previously approved `codex-motion-system.rewind-site-preview.pages.dev` login/recovery callback URLs already in the allowlist. No Auth setting was changed. No production schema/data or deployment was changed. PR #78 remains open; full route-by-route Figma acceptance and real hosted email/private two-account flows remain open.
+
 ## PR #78 latest head and Figma inventory reconciliation — 30 November 2026
 
 - PR #78 head `addba6d915a26651f7f86a925800bf7b036ca714` passed GitHub Actions run [46361293668](https://github.com/anton5267/rewind-letterboxd/actions/runs/46361293668): MySQL backend tests, Edge/API and isolated PostgreSQL flows, curated TMDB crosswalk, frontend build/typecheck, HTTPS proxy validation, and clean migration replay. Cloudflare Pages deployed the commit successfully to [the preview](https://17874ab6.rewind-site-preview.pages.dev/); the branch preview remains [available here](https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/).
