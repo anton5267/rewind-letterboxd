@@ -1350,3 +1350,10 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - The initial `verify-rls-policy-consolidation.sql` correctly failed: `rewind.site_settings` had five permissive Edge `SELECT` policies (one administrator-wide policy plus four public-setting policies). Added migration `20261129230646_consolidate_public_site_settings_read_policy.sql`; it replaces them with one policy that allows admins all settings and other Edge requests only `default_locale`, `journal_enabled`, `maintenance_mode`, and `site_name`.
 - All six CI SQL verifiers then passed against the clean replay: RLS initplan, policy consolidation, public setting row visibility, admin announcement schema, admin profile actions, and admin deletion/audit/Auth-cleanup behavior. The public-setting verifier was reduced to one `DO` statement because Supabase CLI v3 `db query --file` rejects multiple top-level commands in a prepared statement.
 - This was local disposable-database verification only. No production/hosted Supabase schema, data, user, Auth setting, GitHub branch, or Pages deployment changed. GitHub CI has not yet run against this unpushed migration and verifier update.
+
+## PR #78 latest documentation revision and Figma Following clarification — 30 November 2026
+
+- The documentation revision `a02928b` is the current PR #78 head. GitHub PR CI run `46329453109` completed successfully. PR #78 remains open and mergeable; no merge or production deployment was performed.
+- Fresh Figma inspection of READY Following frame `445:455` confirms a populated owner-following view with profile header, 16 user rows, metrics, pagination, and footer. The root frame has opacity **20%**, while children are individually at 100%; the visual treatment is ambiguous. `get_comments` returned no comments on the frame.
+- The Figma canvas currently reports the team's AI credits are exhausted and reset on 1 December 2026. The Figma Agent cannot clarify the intended opacity until credits reset. No Figma content was edited.
+- No database, Auth settings, production data, or deployed site changed during this read-only check.
