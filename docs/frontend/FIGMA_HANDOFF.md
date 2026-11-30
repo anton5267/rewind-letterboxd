@@ -14,7 +14,7 @@ Re-ran the READY desktop Tags screen `1480:7445` at 1440×1024 and the mobile Ta
 
 ### Current inventory and acceptance boundary — 29 November 2026
 
-The current matrix contains 574 ordered rows with 574 unique IDs. A fresh read-only metadata export of Page 1 reconciles all 574 IDs as direct children; frame `5623:6152` is now a top-level frame after its earlier reparenting from `1043:2233`. The source export contains 35,898 unique node IDs across the page tree. Inventory bookkeeping is reconciled; exact READY/DRAFT screen-to-route mapping, screen-by-screen visual parity, and runtime checks remain open. Historical entries below retain their original dates and should not override this current status.
+The current matrix contains 574 ordered rows with 574 unique IDs. A fresh read-only metadata export of Page 1 reconciles all 574 IDs as direct children; frame `5623:6152` is now a top-level frame after its earlier reparenting from `1043:2233`. The source export contains 35,898 unique node IDs across the page tree. On 30 November, 41 previously tentative route pointers for visible READY frames were clarified against dated route/runtime evidence; all 161 visible READY rows now carry a concrete route/state target. This closes route-pointer mapping for those READY rows only: complete screen-by-screen visual/runtime parity, remaining DRAFT mapping, hosted data parity, and live authenticated acceptance remain open. Historical entries below retain their original dates and should not override this current status.
 
 ### Auth registration desktop/mobile source and runtime recheck — 29 November 2026
 
