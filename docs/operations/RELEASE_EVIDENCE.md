@@ -2,6 +2,12 @@
 
 Reviewed 30 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## All Films exact source artwork and local fixture verification — 30 November 2026
+
+- Rechecked the READY full-catalogue frame `1480:4797`. All 36 local 174×260 poster fixtures match direct Figma node exports byte-for-byte; source node IDs, titles, filenames and SHA-1 hashes are recorded in the fixture README.
+- The existing desktop catalog Figma E2E passes **1/1**, asserting all 36 titles and loaded poster fixtures, source geometry, hover/focus animation behavior and reduced-motion handling. Fixed its hard-coded `127.0.0.1:5173` fixture origin: the page CSP blocked requests when the local test server used another port. Fixtures now use the configured app origin; production CSP is unchanged.
+- These images validate visual fixtures only. The public catalogue continues to render API-driven REWIND/TMDB media; no catalogue data, Supabase state, or production deploy changed.
+
 ## PR #78 latest docs-head CI and TMDB navigation regression coverage — 30 November 2026
 
 - PR #78 remains open and mergeable. Documentation commit `19a1ddc9ebc309351e2ed49c5a53ef62baf00510` passed GitHub Actions run [46337345829](https://github.com/anton5267/rewind-letterboxd/actions/runs/46337345829); the latest product-code commit remains `06b8ad9` with its passing CI run recorded below.
