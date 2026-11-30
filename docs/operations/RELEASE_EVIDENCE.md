@@ -2,6 +2,14 @@
 
 Reviewed 30 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## Local TMDB, admin composer, and Dune detail recheck — 30 November 2026
+
+- `films-tmdb-disclosure.spec.ts` and `films-tmdb-continuous-pagination.spec.ts` passed **6/6** against the current worktree. Coverage includes automatically loaded TMDB discovery, guest Login with no import control, clear/Back returning to discovery, close behavior across REWIND pagination, shareable page filters through TMDB's 1,250-page API ceiling, and an explicit authenticated Add-to-Watchlist action.
+- `admin-announcement-composer.spec.ts` passed **4/4** against the current worktree, including cancellation with no send, visually disabled Cancel while sending, and same-idempotency-key retry after a delivery failure.
+- `movie-details-dune-layout.spec.ts` passed **2/2**, checking UK/EN phone-responsive composition and signed-in desktop film actions with exact local artwork fixtures.
+- All tests used local API/Auth/image fixtures on the worktree's Vite server at port 4175. A first admin run hit port 3000, which is served by a different worktree; no product defect was inferred from that environment mismatch. No hosted account, production API write, Supabase state, or deployment was touched.
+- These checks do not close the full route-by-route Figma audit or live signup/recovery email and two-account persistence/isolation gates.
+
 ## All Films exact source artwork and local fixture verification — 30 November 2026
 
 - Rechecked the READY full-catalogue frame `1480:4797`. All 36 local 174×260 poster fixtures match direct Figma node exports byte-for-byte; source node IDs, titles, filenames and SHA-1 hashes are recorded in the fixture README.
