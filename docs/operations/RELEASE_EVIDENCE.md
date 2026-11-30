@@ -16,6 +16,13 @@ Reviewed 30 November 2026. This page summarizes recorded production state and ac
 - This commit only changes the integration verifier and documentation. It did not deploy frontend code, apply migrations to hosted Supabase, change Auth settings, or write production data. Four exact preview login/reset callback URLs were already present in Auth's 24-entry allowlist.
 - Open release gates remain full route-by-route Figma parity and real hosted signup/confirmation/recovery plus private two-account scenarios. The local integration flow and guest preview do not prove those hosted paths.
 
+## PR #78 profile settings copy and CI — 30 November 2026
+
+- READY Figma frame `251:430` uses the section title “Profile settings” and primary action “Save changes”. Scoped those desktop profile-form labels to `profileSettings` and the new UK/EN `saveChanges` key. Other uses of `profileIdentity` and generic `save` are unchanged.
+- `npm run verify:build` passed TypeScript and Vite production build; `git diff --check` passed. GitHub Actions push run [46327400670](https://github.com/anton5267/rewind-letterboxd/actions/runs/46327400670) and PR run [46327407005](https://github.com/anton5267/rewind-letterboxd/actions/runs/46327407005) both passed on commit `32c496e2dcae6c5678477551f51fd0ce86590182`.
+- The approved preview login and reset callbacks already exist in the 24-entry Supabase Auth allowlist. No Supabase Auth, database, or production user data changed for this copy correction.
+- This closes only the scoped desktop copy difference. Full profile typography/visual parity, the remaining route-by-route Figma audit, and real hosted Auth email and two-account acceptance remain open.
+
 ## Admin User Profile actions and disposable PostgreSQL replay — 29 November 2026
 
 - A fresh local run of `admin-user-profile-figma.spec.ts` first rendered the guest page because the worktree uses hosted Supabase Auth and this older fixture supplied only the legacy `/api/users/me` mock. Added the existing hosted-auth fixture and a seeded test session; the profile geometry test and a new notice/delete interaction test then passed **2/2** against local Vite. The interaction fixture verifies the localized recipient-only complaint notice payload, explicit send confirmation, success receipt/focus return, and a separately confirmed DELETE for the selected user. No live account was touched.
