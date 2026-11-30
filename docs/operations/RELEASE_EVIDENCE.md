@@ -1351,6 +1351,11 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - The existing READY mobile Following/Followers suite passed **2/2** at 393×852, including the 40px fallback avatar geometry, filters, pagination-related content bounds, and fixed mobile navigation.
 - `npm run verify:build` passed TypeScript and the Vite production build (432 modules). An initial test attempt hit a Vite server from another worktree on port 3000 and surfaced stale initials; rerunning against the current worktree verified the fix. No production data, Auth configuration, or deployment changed.
 
+## Own profile network avatar parity — PR #78 CI — 30 November 2026
+
+- Pushed the verified desktop fallback and test fixtures in commit `fda5a108a4b959955e5e67293a87d875b4642fab`. GitHub Actions [run 46332866865](https://github.com/anton5267/rewind-letterboxd/actions/runs/46332866865) completed successfully: backend tests, Edge/API and isolated PostgreSQL flows, clean replay of 73 migrations with six SQL verifiers, TMDB crosswalk, frontend typecheck/build, and HTTPS proxy validation all passed.
+- The branch Cloudflare preview redirects unauthenticated browser tests to its login screen, so the new visual tests were verified on the current local build rather than claiming preview parity. Existing Auth protection was left unchanged. PR #78 remains open; no production deploy or Supabase mutation occurred.
+
 ## Site settings RLS consolidation and clean migration replay — 30 November 2026
 
 - A clean replay of all **73** local migrations completed on PostgreSQL 17 in a separate disposable Supabase Docker stack. The already-running local stack was left untouched.
