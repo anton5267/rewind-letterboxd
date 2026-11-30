@@ -2,6 +2,13 @@
 
 Reviewed 30 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## PR #78 latest docs-head CI and TMDB navigation regression coverage — 30 November 2026
+
+- PR #78 remains open and mergeable at docs-head `e34926338c5e0f090e9e87bdeaa664a30b2fa1b9`. GitHub Actions run [46335286333](https://github.com/anton5267/rewind-letterboxd/actions/runs/46335286333) completed successfully; the latest product-code commit remains `06b8ad9` with its passing CI run recorded below.
+- Local `frontend/tests/e2e/films-tmdb-disclosure.spec.ts` passed **5/5** in 14.7 seconds. It exercises automatic TMDB discovery, guest login vs. import controls, discovery deep links, title search and clearing, browser Back/Forward, explicit close across REWIND pagination, mobile sizing, and authenticated single-film Watchlist import.
+- Supabase Auth URL Configuration was checked read-only. The four exact `codex-motion-system.rewind-site-preview.pages.dev` login/reset callback URLs were already present among 24 allowlist entries. Site URL remained `https://rewind-site-preview.pages.dev/`; no Auth setting was saved or changed.
+- The remaining full Figma route-by-route acceptance and live hosted signup/recovery email plus private two-account flows remain open. Production schema/data and deployment were not changed.
+
 ## PR #78 current-code preview accessibility acceptance — 30 November 2026
 
 - On the Cloudflare branch preview `https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/`, ran `frontend/tests/e2e/accessibility.spec.ts` against application commit `f981b02` (the later `0977bab` changes only the verifier/docs): **5/5 passed**.
