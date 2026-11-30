@@ -2,6 +2,12 @@
 
 Reviewed 30 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## PR #78 latest head and Figma inventory reconciliation — 30 November 2026
+
+- PR #78 head `addba6d915a26651f7f86a925800bf7b036ca714` passed GitHub Actions run [46361293668](https://github.com/anton5267/rewind-letterboxd/actions/runs/46361293668): MySQL backend tests, Edge/API and isolated PostgreSQL flows, curated TMDB crosswalk, frontend build/typecheck, HTTPS proxy validation, and clean migration replay. Cloudflare Pages deployed the commit successfully to [the preview](https://17874ab6.rewind-site-preview.pages.dev/); the branch preview remains [available here](https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/).
+- A fresh read-only Figma Page 1 metadata export confirms 574 unique direct children. The 574-row parity matrix contains exactly 574 unique IDs; frame `5623:6152` is now top-level after reparenting. Historical 27 Nov notes are labeled as snapshot evidence. Journal Community and Podcast fixtures now map the exact source covers and poster stacks; fixture image checks cover 40 images across both feeds.
+- The four approved UK/EN login and recovery callbacks for `codex-motion-system.rewind-site-preview.pages.dev` were already in Supabase Auth's allowlist, so no Auth change was necessary. No production schema/data, Auth setting, or production deployment changed. PR #78 remains open; complete route-by-route Figma acceptance and live hosted email/private two-account acceptance remain open.
+
 ## READY Following frame root-opacity anomaly — 30 November 2026
 
 - Re-read live READY Figma frame `445:455` (1440×3863) through design context, metadata, screenshot, and comments. The exported source sets `opacity-20` on the entire root; visible content is a populated profile with 16 users, metrics, pagination, and footer, and the frame has no comments explaining a disabled or dimmed state.
