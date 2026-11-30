@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
@@ -43,6 +43,32 @@ const podcastCoverFiles = [
   "podcast/podcast-soundscapes.png",
   "podcast/podcast-year-wrap.png",
 ] as const;
+
+const communityPosterFilesByArticle = [
+  ["community/posters/community-first-lawrence.png", "community/posters/community-first-casablanca.png"],
+  ["community/posters/community-tis-elf.png", "community/posters/community-tis-love-actually.png", "community/posters/community-tis-home-alone.png"],
+  ["community/posters/community-unconditional-1.png", "community/posters/community-unconditional-2.png", "community/posters/community-unconditional-3.png"],
+  ["community/posters/community-cruise-jerry-maguire.png", "community/posters/community-cruise-mission-impossible.png", "community/posters/community-cruise-top-gun.png"],
+  ["community/posters/community-diane-somethings-gotta-give.png", "community/posters/community-diane-manhattan.png", "community/posters/community-diane-annie-hall.png"],
+] as const;
+
+const podcastPosterFilesByArticle = [
+  ["podcast/posters/podcast-feature-intouchables.png", "podcast/posters/podcast-feature-perfect-days.png"],
+  ["podcast/posters/podcast-sundance-florida-project.png", "podcast/posters/podcast-sundance-didi.png", "podcast/posters/podcast-sundance-kneecap.png"],
+  ["podcast/posters/podcast-oscars-storyboards.png", "podcast/posters/podcast-oscars-toy-story.png", "podcast/posters/podcast-oscars-spider-verse.png"],
+  ["podcast/posters/podcast-soundscapes-zone-of-interest.png", "podcast/posters/podcast-soundscapes-society-of-snow.png", "podcast/posters/podcast-soundscapes-poor-things.png"],
+  ["podcast/posters/podcast-wrap-spider-verse.png", "podcast/posters/podcast-wrap-barbie.png", "podcast/posters/podcast-wrap-oppenheimer.png"],
+] as const;
+
+function journalFixtureUrl(file: string): string {
+  return `https://cdn.example.invalid/journal-figma/${file}`;
+}
+
+async function routeJournalFixtureAssets(page: Page, files: readonly string[]): Promise<void> {
+  await Promise.all(files.map(file => page.route(journalFixtureUrl(file), route => route.fulfill({
+    path: resolve(process.cwd(), "tests/e2e/fixtures/journal-figma", file),
+  }))));
+}
 
 const otherEditorialFeeds = [
   { name: "platform", category: "Platform", titles: ["Richard Linklater Curates (December 2025)", "Physical Media Isn’t Going Anywhere", "Lost and Found", "Unreleased Gems", "There’s a List for That!"] },
@@ -134,17 +160,14 @@ test("journal renders the dark editorial feed with cover art", async ({ page }) 
 
 test("READY Journal podcast feed matches the desktop Figma frame", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const podcastCoverUrls = await Promise.all(podcastCoverFiles.map(async file => {
-    const url = `https://cdn.example.invalid/journal-figma/${file}`;
-    await page.route(url, route => route.fulfill({ path: resolve(process.cwd(), "tests/e2e/fixtures/journal-figma", file) }));
-    return url;
-  }));
+  await routeJournalFixtureAssets(page, [...podcastCoverFiles, ...podcastPosterFilesByArticle.flat()]);
   await page.route("**/api/journal/articles?*", route => route.fulfill({ json: {
     content: podcastFeed.map(([title, excerpt, authorName, publishedAt], index) => ({
       id: 920001 + index, slug: `podcast-figma-${index + 1}`, language: "en", category: "PODCAST",
       title, excerpt, content: excerpt,
-      coverUrl: podcastCoverUrls[index === 2 ? 2 : index < 2 ? index : index + 2],
-      coverImages: index === 2 ? podcastCoverUrls.slice(2, 5) : [],
+      coverUrl: journalFixtureUrl(podcastCoverFiles[index === 2 ? 2 : index < 2 ? index : index + 2]),
+      coverImages: index === 2 ? podcastCoverFiles.slice(2, 5).map(journalFixtureUrl) : [],
+      posterImages: podcastPosterFilesByArticle[index].map(journalFixtureUrl),
       audioUrl: null, authorName, publishedAt,
     })),
     totalPages: 1, totalElements: podcastFeed.length,
@@ -153,13 +176,19 @@ test("READY Journal podcast feed matches the desktop Figma frame", async ({ page
   await page.goto("/en/journal");
   await expect(page.getByRole("heading", { name: "International Feature Spotlight with Juliette Binoche", level: 3 })).toBeVisible();
   await expect(page.locator("article")).toHaveCount(5);
+  const podcastPosterCounts = await page.locator("article [data-journal-poster-stack]").evaluateAll(stacks =>
+    stacks.map(stack => stack.querySelectorAll("img").length),
+  );
+  expect(podcastPosterCounts).toEqual([2, 3, 3, 3, 3]);
   const podcastCoverSources = await page.locator("article").evaluateAll(articles =>
     articles.map(article => article.querySelector('[class*="cover"] img')?.getAttribute("src")),
   );
   expect(new Set(podcastCoverSources).size).toBe(5);
   const podcastCoverImages = page.locator('article [class*="cover"] img');
   await expect(podcastCoverImages).toHaveCount(7);
-  for (const image of await podcastCoverImages.all()) {
+  const podcastArtworkImages = page.locator('article [class*="cover"] img, article [data-journal-poster-stack] img');
+  await expect(podcastArtworkImages).toHaveCount(21);
+  for (const image of await podcastArtworkImages.all()) {
     await image.scrollIntoViewIfNeeded();
     await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
@@ -178,16 +207,14 @@ test("READY Journal podcast feed matches the desktop Figma frame", async ({ page
 
 test("READY Journal community feed matches its desktop Figma frame", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const communityCoverUrls = await Promise.all(communityCoverFiles.map(async file => {
-    const url = `https://cdn.example.invalid/journal-figma/${file}`;
-    await page.route(url, route => route.fulfill({ path: resolve(process.cwd(), "tests/e2e/fixtures/journal-figma", file) }));
-    return url;
-  }));
+  await routeJournalFixtureAssets(page, [...communityCoverFiles, ...communityPosterFilesByArticle.flat()]);
   await page.route("**/api/journal/articles?*", route => route.fulfill({ json: {
     content: communityFeed.map(([title, excerpt, authorName, publishedAt], index) => ({
       id: 930001 + index, slug: `community-figma-${index + 1}`, language: "en", category: "COMMUNITY",
       title, excerpt, content: excerpt,
-      coverUrl: communityCoverUrls[index], audioUrl: null, authorName, publishedAt,
+      coverUrl: journalFixtureUrl(communityCoverFiles[index]),
+      posterImages: communityPosterFilesByArticle[index].map(journalFixtureUrl),
+      audioUrl: null, authorName, publishedAt,
     })),
     totalPages: 1, totalElements: communityFeed.length,
   } }));
@@ -198,13 +225,19 @@ test("READY Journal community feed matches its desktop Figma frame", async ({ pa
   await expect(page.locator("article").first().locator("time")).toHaveAttribute("datetime", "2025-12-20T12:00:00Z");
   await expect(page.getByRole("heading", { name: "Divine Diane", level: 3 })).toBeVisible();
   await expect(page.locator("article")).toHaveCount(5);
+  const communityPosterCounts = await page.locator("article [data-journal-poster-stack]").evaluateAll(stacks =>
+    stacks.map(stack => stack.querySelectorAll("img").length),
+  );
+  expect(communityPosterCounts).toEqual([2, 3, 3, 3, 3]);
   const communityCoverSources = await page.locator("article").evaluateAll(articles =>
     articles.map(article => article.querySelector('[class*="cover"] img')?.getAttribute("src")),
   );
   expect(new Set(communityCoverSources).size).toBe(5);
   const communityCoverImages = page.locator('article [class*="cover"] img');
   await expect(communityCoverImages).toHaveCount(5);
-  for (const image of await communityCoverImages.all()) {
+  const communityArtworkImages = page.locator('article [class*="cover"] img, article [data-journal-poster-stack] img');
+  await expect(communityArtworkImages).toHaveCount(19);
+  for (const image of await communityArtworkImages.all()) {
     await image.scrollIntoViewIfNeeded();
     await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
