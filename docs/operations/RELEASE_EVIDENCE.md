@@ -1423,11 +1423,15 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - The Figma canvas reports the team's AI credits are exhausted and reset on 1 December 2026. The Figma Agent cannot clarify the intended opacity until credits reset. No Figma content was edited.
 - No database, Auth settings, production data, or deployed site changed during that read-only check.
 
-## PR #78 current head CI and Auth redirect status — 30 November 2026
+## PR #78 product-code CI and Auth redirect status at `40a5ff7` — 30 November 2026
 
 - Current PR head `40a5ff795c89849e14e9222b7ad9afabd07b8fa6` passed GitHub Actions run `46350150508`: backend tests with MySQL, Deno Edge/API and isolated PostgreSQL flows, frontend build/typecheck, HTTPS proxy validation, and clean replay of all Supabase migrations. The parallel check run `46350157315` also passed `verify` and migration replay. Cloudflare Pages deployed the current PR preview at [immutable preview](https://5ed05c28.rewind-site-preview.pages.dev/) and [branch preview](https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/).
 - The four exact `/uk/login/`, `/en/login/`, `/uk/reset-password/`, and `/en/reset-password/` Auth redirect URLs are already present for both the older `codex-motion-system.rewind-site-preview.pages.dev` host and the current `codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev` host. No Auth setting was saved.
 - PR #78 remains open and unmerged. Real hosted confirmation/recovery email callbacks and controlled two-account persistence/isolation are still unverified; no production deployment or data change was made.
+
+## PR #78 documentation follow-up CI — 30 November 2026
+
+- Documentation-only commit `2daf342` passed both CI `verify` and clean Supabase migration replay runs (`46350958617`, `46350965017`). Cloudflare Pages also deployed its preview successfully at [immutable preview](https://3080939d.rewind-site-preview.pages.dev/) and [branch preview](https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/).
 
 ## Journal Community/Podcast source-cover fixture parity — local — 30 November 2026
 
