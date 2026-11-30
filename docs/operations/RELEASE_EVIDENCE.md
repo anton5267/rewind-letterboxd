@@ -1525,3 +1525,10 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - A test-first image-size assertion failed on the former low-resolution 79×116 Oppenheimer cover. Replaced only the E2E asset with the exact 275×411 Figma export and now assert those dimensions.
 - `npm exec -- playwright test tests/e2e/movie-oppenheimer-ready-figma.spec.ts --reporter=line` passed **2/2**, including the 1440px source composition, all six titles and loaded 174×260 images, UK/EN responsive widths, and overflow.
 - This is local source-art verification; the fixtures do not feed production or replace API-driven images. No other app code, production content, Supabase state, Figma source, or deployment changed.
+
+## Public stats role isolation and PR #78 CI — 30 November 2026
+
+- Aggregated production Edge/Postgres telemetry showed intermittent `GET /api/stats/watched-films` 500s alongside SQLSTATE `42501` permission errors on `rewind.list_items`. Code inspection identified that catalogue requests can set the single pooled PostgreSQL connection to session role `rewind_edge_reader`, while the stats query relied on the inherited role. The reader role intentionally has no `list_items` grant; the public profile-read policy is available to `rewind_edge_app`.
+- The aggregate now runs in an explicit transaction with `SET LOCAL ROLE rewind_edge_app`; it commits on success and rolls back on failure. Added tests verify role scope, visibility filters, safe counts, and rollback behavior.
+- Local verification passed: Deno Edge suite **212/212**, `deno check index.ts`, frontend typecheck/build, and admin retry E2E **4/4**. GitHub Actions [run 46375577844](https://github.com/anton5267/rewind-letterboxd/actions/runs/46375577844) passed both `verify` and clean migration replay jobs on PR #78 head `838be6947bde9ee283800a16ca6d4f90ba4c7b45`.
+- This only changes the PR branch. No production deploy, database migration, Auth setting, or data was changed. Production runtime confirmation of the fix requires a later approved deploy; hosted signup/recovery and two-account checks and route-by-route Figma acceptance remain release gates.
