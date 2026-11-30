@@ -54,7 +54,7 @@ test("signed-in user explicitly imports TMDB film and lands on the REWIND film p
   await installHostedAuthFixture(page.context());
   await seedHostedAuthSession(page.context());
   const writes: unknown[] = [];
-  await page.route(/^https?:\/\/[^/]+\/api\//, async route => {
+  await page.route(url => appApiPath(url.pathname) !== "", async route => {
     const url = new URL(route.request().url());
     const pathname = appApiPath(url.pathname);
     if (pathname === "/api/users/me") return route.fulfill({ json: { id: 11, username: "member", role: "USER", displayName: "Member", isActive: true } });
