@@ -132,6 +132,56 @@ test("desktop password-reset default state matches the Figma frame", async ({ pa
   await page.screenshot({ path: resolve(evidenceDir, "rewind-reset-password-en-desktop-default-1440.png"), fullPage: true });
 });
 
+for (const [lang, showLabel, hideLabel] of [
+  ["uk", "Показати пароль", "Приховати пароль"],
+  ["en", "Show password", "Hide password"],
+] as const) {
+  test(`password visibility controls are independent in ${lang}`, async ({ page }) => {
+    await installHostedAuthFixture(page.context());
+    await installApi(page, true);
+    await page.route("**/auth/v1/user", route => route.fulfill({ json: { id: "fixture-user" } }));
+    await signInHostedFixture(page, lang);
+    await page.goto(`/${lang}/reset-password?token=fixture-access-7`);
+
+    const password = page.locator("#reset-password");
+    const confirm = page.locator("#reset-password-confirm");
+    const toggles = page.locator('main form button[aria-pressed]');
+    await expect(password).toHaveAttribute("type", "password");
+    await expect(confirm).toHaveAttribute("type", "password");
+    await expect(toggles).toHaveCount(2);
+    await expect(toggles.nth(0)).toHaveAttribute("type", "button");
+    await expect(toggles.nth(1)).toHaveAttribute("type", "button");
+    await expect(toggles.nth(0)).toHaveAccessibleName(showLabel);
+    await expect(toggles.nth(1)).toHaveAccessibleName(showLabel);
+    await expect(toggles.nth(0)).toHaveAttribute("aria-pressed", "false");
+    await expect(toggles.nth(1)).toHaveAttribute("aria-pressed", "false");
+
+    await page.locator("form").evaluate(form => {
+      form.addEventListener("submit", () => { document.documentElement.dataset.resetSubmit = "submitted"; });
+    });
+    const initialUrl = page.url();
+    await toggles.nth(0).click();
+    await expect(password).toHaveAttribute("type", "text");
+    await expect(confirm).toHaveAttribute("type", "password");
+    await expect(toggles.nth(0)).toHaveAccessibleName(hideLabel);
+    await expect(toggles.nth(0)).toHaveAttribute("aria-pressed", "true");
+    await expect(toggles.nth(1)).toHaveAttribute("aria-pressed", "false");
+
+    await toggles.nth(1).click();
+    await expect(password).toHaveAttribute("type", "text");
+    await expect(confirm).toHaveAttribute("type", "text");
+    await expect(toggles.nth(1)).toHaveAccessibleName(hideLabel);
+
+    await toggles.nth(0).click();
+    await expect(password).toHaveAttribute("type", "password");
+    await expect(confirm).toHaveAttribute("type", "text");
+    await toggles.nth(1).click();
+    await expect(confirm).toHaveAttribute("type", "password");
+    await expect(page.locator("html")).not.toHaveAttribute("data-reset-submit", "submitted");
+    expect(page.url()).toBe(initialUrl);
+  });
+}
+
 test("desktop recovery success state matches the Figma frame", async ({ page }) => {
   await installHostedAuthFixture(page.context());
   await installApi(page, true);

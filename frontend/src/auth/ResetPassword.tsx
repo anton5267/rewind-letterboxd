@@ -48,6 +48,8 @@ function ResetPasswordForm({ token, authSessionReady }: { token: string; authSes
   const location = useLocation();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [confirmVisible, setConfirmVisible] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<"passwordByteLimitError" | "confirmMismatch" | "resetInvalid" | "resetRequestError" | null>(null);
   const [loading, setLoading] = useState(false);
@@ -130,16 +132,34 @@ function ResetPasswordForm({ token, authSessionReady }: { token: string; authSes
       <h1 className={styles.title} id="reset-password-title">{t("resetTitle")}</h1>
       {!token && !usesHostedSupabaseAuth && <p className={styles.missing} role="alert">{t("resetMissing")}</p>}
       {done ? <p ref={successMessage} className={styles.success} role="status" tabIndex={-1}><span className={styles.successText}>{t("resetSuccess")}</span><Link to={path("/login")}>{t("login")}</Link></p> : (token || usesHostedSupabaseAuth) && <form className={styles.form} onSubmit={submit} onInvalidCapture={validation.onInvalid} aria-busy={loading}>
-        <label className={styles.field} htmlFor="reset-password">
-          {t("newPassword")}
-          <input className={styles.input} id="reset-password" name="newPassword" type="password" required disabled={loading} minLength={8} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={password} onChange={event => { setPassword(event.target.value); setError(current => current === "confirmMismatch" ? null : current); validation.onInput(event.currentTarget); }} aria-invalid={Boolean(error) || validation.invalid("reset-password")} aria-describedby={validation.describedBy("reset-password", `reset-password-hint${error ? " reset-password-error" : ""}`)} />
-        </label>
+        <div className={styles.field}>
+          <label htmlFor="reset-password">{t("newPassword")}</label>
+          <div className={styles.passwordField}>
+            <input className={styles.input} id="reset-password" name="newPassword" type={passwordVisible ? "text" : "password"} required disabled={loading} minLength={8} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={password} onChange={event => { setPassword(event.target.value); setError(current => current === "confirmMismatch" ? null : current); validation.onInput(event.currentTarget); }} aria-invalid={Boolean(error) || validation.invalid("reset-password")} aria-describedby={validation.describedBy("reset-password", `reset-password-hint${error ? " reset-password-error" : ""}`)} />
+            <button type="button" className={styles.passwordVisibility} aria-label={passwordVisible ? t("hidePassword") : t("showPassword")} aria-pressed={passwordVisible} onClick={() => setPasswordVisible(visible => !visible)} disabled={loading}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+                {passwordVisible && <path d="m4 4 16 16" />}
+              </svg>
+            </button>
+          </div>
+        </div>
         {validation.message("reset-password") && <p className={styles.validation} id="reset-password-validation">{validation.message("reset-password")}</p>}
         <p className={styles.passwordHint} id="reset-password-hint">{t("passwordByteLimitHint")}</p>
-        <label className={styles.field} htmlFor="reset-password-confirm">
-          {t("confirmPassword")}
-          <input className={styles.input} id="reset-password-confirm" name="confirmPassword" type="password" required disabled={loading} minLength={8} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={confirm} onChange={event => { setConfirm(event.target.value); setError(current => current === "confirmMismatch" ? null : current); validation.onInput(event.currentTarget); }} aria-invalid={Boolean(error) || validation.invalid("reset-password-confirm")} aria-describedby={validation.describedBy("reset-password-confirm", `reset-password-hint${error ? " reset-password-error" : ""}`)} />
-        </label>
+        <div className={styles.field}>
+          <label htmlFor="reset-password-confirm">{t("confirmPassword")}</label>
+          <div className={styles.passwordField}>
+            <input className={styles.input} id="reset-password-confirm" name="confirmPassword" type={confirmVisible ? "text" : "password"} required disabled={loading} minLength={8} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={confirm} onChange={event => { setConfirm(event.target.value); setError(current => current === "confirmMismatch" ? null : current); validation.onInput(event.currentTarget); }} aria-invalid={Boolean(error) || validation.invalid("reset-password-confirm")} aria-describedby={validation.describedBy("reset-password-confirm", `reset-password-hint${error ? " reset-password-error" : ""}`)} />
+            <button type="button" className={styles.passwordVisibility} aria-label={confirmVisible ? t("hidePassword") : t("showPassword")} aria-pressed={confirmVisible} onClick={() => setConfirmVisible(visible => !visible)} disabled={loading}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+                {confirmVisible && <path d="m4 4 16 16" />}
+              </svg>
+            </button>
+          </div>
+        </div>
         {validation.message("reset-password-confirm") && <p className={styles.validation} id="reset-password-confirm-validation">{validation.message("reset-password-confirm")}</p>}
         {error && <p ref={errorMessage} tabIndex={-1} className={styles.error} id="reset-password-error" role="alert">{t(error)}</p>}
         <button className={styles.button} type="submit" aria-busy={loading} disabled={loading || error === "resetInvalid" || error === "confirmMismatch" || !password || !confirm}>{loading ? t("loading") : t("changePassword")}</button>
