@@ -224,6 +224,12 @@ Reviewed 30 November 2026. This page summarizes recorded production state and ac
 - Renamed the old “design proposal” geometry test to `register-desktop-figma-parity.spec.ts`, since the frame is designer-authored READY source rather than a proposed screen. Both desktop registration suites passed **11/11** with reduced motion and UK/EN error/success fixtures.
 - This closes local desktop layout parity for the READY registration frame. Hosted email delivery and Auth callback completion remain separate release gates; no Supabase, account, or production setting was changed.
 
+## Public stats pooled-role regression and green integration — 30 November 2026
+
+- Extended `scripts/verify-supabase-review-rls.ps1` to call `GET /api/genres` and immediately follow it with `GET /api/stats/watched-films`, asserting HTTP 200 and the seeded aggregate count. This reproduces the production single-connection role transition on the real Edge handler and PostgreSQL 17 grants/RLS.
+- Test-first result: with the earlier query lacking a role scope, the disposable integration failed exactly at this assertion (`genres=200/18; stats=500`, “Unable to load public statistics”). With transaction-local `rewind_edge_app`, the stats response returned 200/count 1. The full harness then passed all existing isolated API, ownership, and RLS flows.
+- This regression test runs in the existing GitHub `Verify Supabase Edge flows against isolated PostgreSQL` CI step. It only creates and discards its own randomized Docker network/containers and PostgreSQL data directory; no hosted schema, production data, Auth settings, or deployment changed.
+
 ## Current Cloudflare branch-preview accessibility recheck — 29 November 2026
 
 - Read-only HEAD requests to `/`, `/uk/films/`, `/en/films/`, `/uk/login/`, and `/en/login/` on `codex-motion-system.rewind-site-preview.pages.dev` returned **200**. Each response included all five configured security headers: `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, strict-origin referrer policy, and disabled camera/microphone/geolocation.

@@ -390,6 +390,16 @@ SELECT (SELECT COUNT(*) FROM rewind.movies WHERE tmdb_id=900005)::text
         throw "Global search failed to return its public result groups or seeded visible matches: $($globalSearchResponse.Content)"
     }
 
+    $genresResponse = Invoke-Edge 'GET' '/api/genres' ''
+    $genres = $genresResponse.Content | ConvertFrom-Json
+    $watchedFilmsResponse = Invoke-Edge 'GET' '/api/stats/watched-films' ''
+    $watchedFilms = $watchedFilmsResponse.Content | ConvertFrom-Json
+    if ($genresResponse.StatusCode -ne 200 -or $genres.Count -lt 1 -or
+        $watchedFilmsResponse.StatusCode -ne 200 -or $watchedFilms.count -ne 1) {
+        throw "Catalog-reader role leaked into public watched-film aggregate: genres=$($genresResponse.StatusCode)/$($genres.Count); stats=$($watchedFilmsResponse.StatusCode)/$($watchedFilmsResponse.Content)"
+    }
+    Write-Output 'Public watched-film aggregate succeeds immediately after catalog read on the shared single-connection pool.'
+
     $reviewPageResponse = Invoke-Edge 'GET' '/api/movies/1/reviews?page=0&size=5' ''
     $reviewPage = $reviewPageResponse.Content | ConvertFrom-Json
     if ($reviewPageResponse.StatusCode -ne 200 -or $reviewPage.totalElements -lt 1 -or $reviewPage.content[0].id -ne 1) {
