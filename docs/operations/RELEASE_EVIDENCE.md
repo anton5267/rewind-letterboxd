@@ -1371,6 +1371,7 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 
 - The 14-test `service-pages-responsive.spec.ts` sweep exposed one Privacy Policy mismatch after the data-protection copy was updated to describe the actual Supabase Auth session/password behavior. The longer paragraph moved the final section down by one line; the last section also retained a 22px top inset that the READY frame does not have.
 - Scoped `.privacyContent .editorialSection:last-child` to zero top padding at desktop widths. The focused Privacy Policy geometry test then passed, followed by the full responsive service-page file **14/14** and `npm run verify:build` (TypeScript + 432-module Vite build).
+- GitHub Actions [run 46334867719](https://github.com/anton5267/rewind-letterboxd/actions/runs/46334867719) passed all PR CI and clean-migration-replay jobs on commit `06b8ad9`, including backend, Edge/API, TMDB crosswalk, build/typecheck, proxy config, 73 migrations and six SQL checks.
 - This was local UI/CSS verification; no hosted content, Auth settings, or production deployment changed.
 
 ## Site settings RLS consolidation and clean migration replay — 30 November 2026
