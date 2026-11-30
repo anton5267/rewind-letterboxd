@@ -26,6 +26,24 @@ const communityFeed = [
   ["Divine Diane", "This piece explores the many personas of Diane Keaton, one of American cinema’s most distinctive and influential performers.", "Anna Petrova", "2025-10-17T12:00:00Z"],
 ] as const;
 
+const communityCoverFiles = [
+  "community/community-first-time.png",
+  "community/community-tis-the-season.png",
+  "community/community-unconditional-power.png",
+  "community/community-cruise-control.png",
+  "community/community-divine-diane.png",
+] as const;
+
+const podcastCoverFiles = [
+  "podcast/podcast-international-feature.png",
+  "podcast/podcast-sundance.png",
+  "podcast/podcast-oscar-nominations-1.png",
+  "podcast/podcast-oscar-nominations-2.png",
+  "podcast/podcast-oscar-nominations-3.png",
+  "podcast/podcast-soundscapes.png",
+  "podcast/podcast-year-wrap.png",
+] as const;
+
 const otherEditorialFeeds = [
   { name: "platform", category: "Platform", titles: ["Richard Linklater Curates (December 2025)", "Physical Media Isn’t Going Anywhere", "Lost and Found", "Unreleased Gems", "There’s a List for That!"] },
   { name: "awards", category: "Awards", titles: ["Best in Show: Streaming Giants", "Voices of Animation", "Documentary Dreams", "Best in Show: British & American Cinema", "Best in Show: Musical Moments"] },
@@ -116,16 +134,18 @@ test("journal renders the dark editorial feed with cover art", async ({ page }) 
 
 test("READY Journal podcast feed matches the desktop Figma frame", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.route("https://cdn.example.invalid/rewind-cover.jpg", route => route.fulfill({
-    status: 200,
-    contentType: "image/jpeg",
-    body: Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAEFAqf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/Aaf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAECAQE/Aaf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAY/Aqf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAE/IV//2gAMAwEAAgADAAAAEP/EABQRAQAAAAAAAAAAAAAAAAAAABD/2gAIAQMBAT8QH//EABQRAQAAAAAAAAAAAAAAAAAAABD/2gAIAQIBAT8QH//EABQQAQAAAAAAAAAAAAAAAAAAABD/2gAIAQEAAT8QH//Z", "base64"),
+  const podcastCoverUrls = await Promise.all(podcastCoverFiles.map(async file => {
+    const url = `https://cdn.example.invalid/journal-figma/${file}`;
+    await page.route(url, route => route.fulfill({ path: resolve(process.cwd(), "tests/e2e/fixtures/journal-figma", file) }));
+    return url;
   }));
   await page.route("**/api/journal/articles?*", route => route.fulfill({ json: {
     content: podcastFeed.map(([title, excerpt, authorName, publishedAt], index) => ({
       id: 920001 + index, slug: `podcast-figma-${index + 1}`, language: "en", category: "PODCAST",
       title, excerpt, content: excerpt,
-      coverUrl: "https://cdn.example.invalid/rewind-cover.jpg", audioUrl: null, authorName, publishedAt,
+      coverUrl: podcastCoverUrls[index === 2 ? 2 : index < 2 ? index : index + 2],
+      coverImages: index === 2 ? podcastCoverUrls.slice(2, 5) : [],
+      audioUrl: null, authorName, publishedAt,
     })),
     totalPages: 1, totalElements: podcastFeed.length,
   } }));
@@ -133,6 +153,17 @@ test("READY Journal podcast feed matches the desktop Figma frame", async ({ page
   await page.goto("/en/journal");
   await expect(page.getByRole("heading", { name: "International Feature Spotlight with Juliette Binoche", level: 3 })).toBeVisible();
   await expect(page.locator("article")).toHaveCount(5);
+  const podcastCoverSources = await page.locator("article").evaluateAll(articles =>
+    articles.map(article => article.querySelector('[class*="cover"] img')?.getAttribute("src")),
+  );
+  expect(new Set(podcastCoverSources).size).toBe(5);
+  const podcastCoverImages = page.locator('article [class*="cover"] img');
+  await expect(podcastCoverImages).toHaveCount(7);
+  for (const image of await podcastCoverImages.all()) {
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
   const leadCover = await page.locator("article").first().locator('[class*="cover"]').boundingBox();
   const nextCover = await page.locator("article").nth(1).locator('[class*="cover"]').boundingBox();
   const footer = await page.locator("footer").boundingBox();
@@ -147,16 +178,16 @@ test("READY Journal podcast feed matches the desktop Figma frame", async ({ page
 
 test("READY Journal community feed matches its desktop Figma frame", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.route("https://cdn.example.invalid/rewind-cover.jpg", route => route.fulfill({
-    status: 200,
-    contentType: "image/jpeg",
-    body: Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAEFAqf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/Aaf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAECAQE/Aaf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAY/Aqf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAE/IV//2gAMAwEAAgADAAAAEP/EABQRAQAAAAAAAAAAAAAAAAAAABD/2gAIAQMBAT8QH//EABQRAQAAAAAAAAAAAAAAAAAAABD/2gAIAQIBAT8QH//EABQQAQAAAAAAAAAAAAAAAAAAABD/2gAIAQEAAT8QH//Z", "base64"),
+  const communityCoverUrls = await Promise.all(communityCoverFiles.map(async file => {
+    const url = `https://cdn.example.invalid/journal-figma/${file}`;
+    await page.route(url, route => route.fulfill({ path: resolve(process.cwd(), "tests/e2e/fixtures/journal-figma", file) }));
+    return url;
   }));
   await page.route("**/api/journal/articles?*", route => route.fulfill({ json: {
     content: communityFeed.map(([title, excerpt, authorName, publishedAt], index) => ({
       id: 930001 + index, slug: `community-figma-${index + 1}`, language: "en", category: "COMMUNITY",
       title, excerpt, content: excerpt,
-      coverUrl: "https://cdn.example.invalid/rewind-cover.jpg", audioUrl: null, authorName, publishedAt,
+      coverUrl: communityCoverUrls[index], audioUrl: null, authorName, publishedAt,
     })),
     totalPages: 1, totalElements: communityFeed.length,
   } }));
@@ -167,6 +198,17 @@ test("READY Journal community feed matches its desktop Figma frame", async ({ pa
   await expect(page.locator("article").first().locator("time")).toHaveAttribute("datetime", "2025-12-20T12:00:00Z");
   await expect(page.getByRole("heading", { name: "Divine Diane", level: 3 })).toBeVisible();
   await expect(page.locator("article")).toHaveCount(5);
+  const communityCoverSources = await page.locator("article").evaluateAll(articles =>
+    articles.map(article => article.querySelector('[class*="cover"] img')?.getAttribute("src")),
+  );
+  expect(new Set(communityCoverSources).size).toBe(5);
+  const communityCoverImages = page.locator('article [class*="cover"] img');
+  await expect(communityCoverImages).toHaveCount(5);
+  for (const image of await communityCoverImages.all()) {
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
   const leadCover = await page.locator("article").first().locator('[class*="cover"]').boundingBox();
   const nextCover = await page.locator("article").nth(1).locator('[class*="cover"]').boundingBox();
   const footer = await page.locator("footer").boundingBox();
