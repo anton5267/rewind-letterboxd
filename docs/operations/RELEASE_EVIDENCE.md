@@ -1682,6 +1682,7 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 
 - Completed a real Supabase signup confirmation from the PR #78 Cloudflare preview. The confirmation screen's explicit action returned to the localized Films route; a read-only aggregate check confirmed the test account is marked confirmed. No password or account profile was changed.
 - Submitted the hosted forgot-password form for the controlled test account. The UI returned the generic success state; the owner then tested the recovery email and confirmed the message arrived and the password recovery worked. This callback/password-change result is owner-confirmed, not independently captured in this session.
+- A read-only Auth lookup found that both owner-provided test addresses already correspond to existing users. I created no additional accounts and did not reset or change either password. Because this session has no authenticated access to both existing accounts, hosted two-account persistence/privacy acceptance remains unverified; disposable PostgreSQL RLS evidence does not replace it.
 - Auth settings/templates, production frontend, database schema, and user/content rows were not changed. The signup confirmation changed only the controlled test account's email-confirmed state. The PR remains open and unmerged.
 
 ## Reset password visibility control — 30 November 2026
