@@ -6,6 +6,7 @@ import type { ReviewReportReason, ReviewReportStatus } from "./reviews.api";
 export type FeaturedListCategory = "REWIND_COMMUNITY" | "OTHER_TOP_FILM_LISTS" | "FILMMAKER_RECOMMENDATIONS";
 
 export interface UserList {
+  publicationPending?: boolean;
   id: number;
   name: string;
   description: string | null;

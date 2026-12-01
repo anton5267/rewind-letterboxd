@@ -53,6 +53,12 @@ test("a delayed list report status cannot affect the next viewer", async ({ page
             export const getMyCommentReport = getMyListReport;
             export const reportList = async () => ({});
             export const reportComment = reportList;
+            export const addComment = async () => ({ data: {} });
+            export const addListComment = async () => ({ data: {} });
+            export const deleteComment = async () => ({ data: {} });
+            export const getComments = async () => ({ data: { content: [], number: 0, size: 20, totalElements: 0, totalPages: 0 } });
+            export const getListComments = getComments;
+            export const updateComment = async () => ({ data: {} });
           `,
         }));
       },

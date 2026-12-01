@@ -86,10 +86,11 @@
 
 @media (max-width: 767px) {
   .informationBackdrop { padding-bottom: calc(30px + env(safe-area-inset-bottom)); }
+  .informationLikes { padding-bottom: 17px; }
   .informationHeading { padding-bottom: 9px; }
   .informationHeading h2 { line-height: 1.12; }
   .informationHeading p { line-height: 1.2; }
-  .informationTags { padding-block: 13.5px; }
+  .informationTags { padding-block: 13.5px 8px; }
   .informationTagLinks { display: flex; max-width: 100%; justify-content: center; gap: 5px 6px; }
   .informationTagLinks a { display: flex; box-sizing: border-box; min-height: 22px; align-items: center; border-radius: 37px; padding: 3px 14px; line-height: 1.12; white-space: nowrap; }
   .informationTagLinks a:nth-child(1) { width: 121px; }

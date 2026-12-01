@@ -30,6 +30,16 @@ export interface ProfileCollectionResult {
   number: number;
 }
 
+export interface MyContentUsageResponse {
+  monthlyReviewLimit: number;
+  reviewsUsed: number;
+  reviewsRemaining: number;
+  monthlyListLimit: number;
+  listsUsed: number;
+  listsRemaining: number;
+  contentCharacterLimit: number;
+}
+
 export interface ProfileUpdateRequest {
   pinnedListId?: number | null;
   givenName?: string;

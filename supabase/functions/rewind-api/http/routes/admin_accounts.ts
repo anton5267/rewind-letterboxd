@@ -3,6 +3,8 @@ import { parseAdminPage, parseRouteId } from "../parsers/query.ts";
 import { parseAdminUserNotice, parseAdminUserUpdate } from "../parsers/admin.ts";
 import { confirmedAuthUser, json, repositoryFailure } from "../response.ts";
 import { parseThemeColors } from "../../theme_colors.ts";
+import { isSitePolicySettingKey, parseSitePolicySetting } from "../../site_settings.ts";
+import { readProfileImage } from "../parsers/profile_media.ts";
 
 const ADMIN_USERS_PATH = "/api/admin/users";
 const ADMIN_USER_PATTERN = /^\/api\/admin\/users\/(\d+)(?:\/(overview|activate|deactivate|hq|notice))?$/;
@@ -11,9 +13,26 @@ const ADMIN_ACTIVITY_PATH = "/api/admin/activity";
 const ADMIN_AUDIT_LOGS_PATH = "/api/admin/audit-logs";
 const ADMIN_SETTINGS_PATH = "/api/admin/settings";
 const ADMIN_SETTING_PATTERN = /^\/api\/admin\/settings\/([^/]+)$/;
+const ADMIN_SITE_LOGO_PATH = "/api/admin/site-logo";
 
 export async function handleAdminAccountRoutes(context: HttpRouteContext): Promise<Response | null> {
   const { request, path, query, corsHeaders, repository, authVerifier } = context;
+
+  if (path === ADMIN_SITE_LOGO_PATH) {
+    if (request.method !== "POST" && request.method !== "DELETE") {
+      corsHeaders.set("Allow", "POST, DELETE, OPTIONS");
+      return json({ message: "Method not allowed" }, 405, corsHeaders);
+    }
+    const authUser = await confirmedAuthUser(request, authVerifier);
+    if (!authUser) return json({ message: "Authentication required" }, 401, corsHeaders);
+    if (!repository.setAdminSiteLogo) return json({ message: "Not found" }, 404, corsHeaders);
+    try {
+      const image = request.method === "POST" ? await readProfileImage(request) : null;
+      return json(await repository.setAdminSiteLogo(authUser, image), 200, corsHeaders);
+    } catch (error) {
+      return repositoryFailure(error, "Unable to update site logo", corsHeaders);
+    }
+  }
 
   const adminSettingMatch = path.match(ADMIN_SETTING_PATTERN);
 
@@ -52,11 +71,14 @@ export async function handleAdminAccountRoutes(context: HttpRouteContext): Promi
       if (typeof value !== "string" || value.trim().length < 1 || value.length > 255) return json({ message: "Invalid setting value" }, 400, corsHeaders);
       let key: string;
       try { key = decodeURIComponent(adminSettingMatch![1]); } catch { return json({ message: "Invalid setting key" }, 400, corsHeaders); }
-      const allowedKeys = new Set(["site_name", "default_locale", "maintenance_mode", "journal_enabled", "backup_frequency", "theme_colors"]);
+      const allowedKeys = new Set(["site_name", "default_locale", "maintenance_mode", "journal_enabled", "backup_frequency", "theme_colors",
+        "site_timezone", "site_font", "publication_policy", "monthly_review_limit", "monthly_list_limit", "content_character_limit", "catalog_refresh_frequency"]);
       const themeColors = key === "theme_colors" ? parseThemeColors(value) : null;
-      const normalized = themeColors ? JSON.stringify(themeColors) : value.trim();
+      const policyValue = isSitePolicySettingKey(key) ? parseSitePolicySetting(key, value) : null;
+      const normalized = themeColors ? JSON.stringify(themeColors) : policyValue ?? value.trim();
       if (!allowedKeys.has(key)
         || (key === "theme_colors" && !themeColors)
+        || (isSitePolicySettingKey(key) && policyValue === null)
         || (key === "site_name" && normalized.length > 80)
         || ((key === "maintenance_mode" || key === "journal_enabled") && !/^(true|false)$/i.test(normalized))
         || (key === "default_locale" && !/^(uk|en)$/i.test(normalized))

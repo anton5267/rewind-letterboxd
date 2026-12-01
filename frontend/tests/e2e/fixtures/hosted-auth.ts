@@ -7,10 +7,10 @@ export function appApiPath(pathname: string) {
   return edgeIndex < 0 ? "" : pathname.slice(edgeIndex + edgePrefix.length);
 }
 
-export async function seedHostedAuthSession(context: BrowserContext) {
-  await context.addInitScript(() => {
+export async function seedHostedAuthSession(context: BrowserContext, accessToken = "fixture-access-admin") {
+  await context.addInitScript((sessionAccessToken) => {
     localStorage.setItem("sb-cuirmicbzspomijgkkwo-auth-token", JSON.stringify({
-      access_token: "fixture-access-admin", refresh_token: "fixture-refresh-admin",
+      access_token: sessionAccessToken, refresh_token: `fixture-refresh-${sessionAccessToken}`,
       token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
       user: {
         id: "b1f5872a-148b-4878-8581-06b809b29927", email: "fixture@example.invalid",
@@ -18,7 +18,7 @@ export async function seedHostedAuthSession(context: BrowserContext) {
         user_metadata: {}, created_at: "2026-11-14T00:00:00Z",
       },
     }));
-  });
+  }, accessToken);
 }
 
 export async function installHostedAuthFixture(context: BrowserContext) {

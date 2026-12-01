@@ -5,7 +5,7 @@ import { INVALID_QUERY, parseAdminPage, parseOptionalBoolean, parseRouteId } fro
 import { confirmedAuthUser, json, repositoryFailure } from "../response.ts";
 
 const ADMIN_LISTS_PATH = "/api/admin/lists";
-const ADMIN_LIST_PATTERN = /^\/api\/admin\/lists\/(\d+)(?:\/(visibility|featured|featured-position))?$/;
+const ADMIN_LIST_PATTERN = /^\/api\/admin\/lists\/(\d+)(?:\/(visibility|featured|featured-position|publish))?$/;
 const ADMIN_LIST_FILM_PATTERN = /^\/api\/admin\/lists\/(\d+)\/items$/;
 const FEATURED_CATEGORIES = new Set<FeaturedListCategory>(["REWIND_COMMUNITY", "OTHER_TOP_FILM_LISTS", "FILMMAKER_RECOMMENDATIONS"]);
 
@@ -69,9 +69,10 @@ export async function handleAdminListRoutes(context: HttpRouteContext): Promise<
     const isVisibilityRoute = adminListMatch?.[2] === "visibility";
     const isFeaturedRoute = adminListMatch?.[2] === "featured";
     const isFeaturedPositionRoute = adminListMatch?.[2] === "featured-position";
-    const isDetailRoute = adminListMatch !== null && !isVisibilityRoute && !isFeaturedRoute && !isFeaturedPositionRoute;
+    const isPublishRoute = adminListMatch?.[2] === "publish";
+    const isDetailRoute = adminListMatch !== null && !isVisibilityRoute && !isFeaturedRoute && !isFeaturedPositionRoute && !isPublishRoute;
     const allowed = adminListMatch
-      ? isVisibilityRoute || isFeaturedRoute || isFeaturedPositionRoute ? ["PUT"] : ["GET", "PATCH", "DELETE"]
+      ? isPublishRoute ? ["POST"] : isVisibilityRoute || isFeaturedRoute || isFeaturedPositionRoute ? ["PUT"] : ["GET", "PATCH", "DELETE"]
       : ["GET"];
     if (!allowed.includes(request.method)) {
       corsHeaders.set("Allow", `${allowed.join(", ")}, OPTIONS`);
@@ -83,11 +84,18 @@ export async function handleAdminListRoutes(context: HttpRouteContext): Promise<
       if (!adminListMatch) {
         const page = parseAdminPage(query, 100, 50);
         if (!page) return json({ message: "Invalid page or size" }, 400, corsHeaders);
+        const pending = parseOptionalBoolean(query.get("pending"));
+        if (pending === INVALID_QUERY) return json({ message: "Invalid pending filter" }, 400, corsHeaders);
         if (!repository.getAdminLists) return json({ message: "Not found" }, 404, corsHeaders);
-        return json(await repository.getAdminLists(authUser, page.page, page.size), 200, corsHeaders);
+        return json(await repository.getAdminLists(authUser, page.page, page.size, pending), 200, corsHeaders);
       }
       const id = parseRouteId(adminListMatch[1]);
       if (id === null) return json({ message: "Invalid list ID" }, 400, corsHeaders);
+      if (isPublishRoute) {
+        if (!repository.publishAdminList) return json({ message: "Not found" }, 404, corsHeaders);
+        const published = await repository.publishAdminList(authUser, id);
+        return published ? json(published, 200, corsHeaders) : json({ message: "Pending custom list not found" }, 404, corsHeaders);
+      }
       if (isDetailRoute && request.method === "GET") {
         const rawReportId = query.get("reportId");
         let reportId: number | undefined;

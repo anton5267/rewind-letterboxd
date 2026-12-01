@@ -13,7 +13,7 @@ export function SiteConfigProvider({ children }: { children: ReactNode }) {
     let active = true;
     getPublicSiteConfig({ fresh: version > 0 })
       .then(config => { if (active) setState({ config, loaded: true }); })
-      .catch(() => { if (active) setState({ config: { defaultLocale: "uk", journalEnabled: true, maintenanceMode: false, siteName: "REWIND", themeColors: DEFAULT_THEME_COLORS }, loaded: true }); });
+      .catch(() => { if (active) setState({ config: { defaultLocale: "uk", journalEnabled: true, maintenanceMode: false, siteName: "REWIND", siteTimezone: "Europe/Kyiv", siteFont: "sf-pro-display", siteLogoUrl: null, themeColors: DEFAULT_THEME_COLORS }, loaded: true }); });
     return () => { active = false; };
   }, [version]);
   useEffect(() => {
@@ -24,6 +24,12 @@ export function SiteConfigProvider({ children }: { children: ReactNode }) {
     root.style.setProperty("--rewind-brand-amber", colors.amber);
     root.style.setProperty("--rewind-black", colors.background);
     root.style.setProperty("--rewind-paper", colors.surface);
+    const siteTimezone = state.config?.siteTimezone ?? "Europe/Kyiv";
+    const siteFont = state.config?.siteFont ?? "sf-pro-display";
+    const fontStack = siteFont === "inter" ? '"Inter", system-ui, sans-serif' : '"SF Pro Display", -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif';
+    root.dataset.siteTimezone = siteTimezone;
+    root.dataset.siteFont = siteFont;
+    root.style.setProperty("--rewind-font-sans", fontStack);
   }, [state.config]);
   return <SiteConfigContext.Provider value={{ ...state, refresh }}>{children}</SiteConfigContext.Provider>;
 }

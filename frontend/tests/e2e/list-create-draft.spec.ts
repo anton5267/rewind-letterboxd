@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page, type Route } from "@playwright/t
 import { readFile } from "node:fs/promises";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 const owner = { id: 98001, username: "list-draft-owner", role: "USER" };
 const film = { id: 98011, title: "Arrival", releaseDate: "2016-11-11", rating: 7.9, photoUrl: null };
@@ -22,6 +23,8 @@ async function captureDraft(page: Page, testName: string, projectName: string) {
 }
 
 async function mockListDraft(page: Page, failCreate = false, useReadyFilms = false) {
+  await installHostedAuthFixture(page.context());
+  await seedHostedAuthSession(page.context());
   const mutations: string[] = [];
   let created: Record<string, unknown> | null = null;
   const items: Array<{ id: number; position: number; movie: typeof film }> = [];
@@ -34,7 +37,12 @@ async function mockListDraft(page: Page, failCreate = false, useReadyFilms = fal
   await page.route(url => url.pathname.startsWith("/api/"), async (route: Route) => {
     const request = route.request();
     const { pathname } = new URL(request.url());
+    if (pathname === "/api/site/config") return route.fulfill({ json: { siteFont: (page.viewportSize()?.width ?? 1440) < 768 ? "inter" : "sf-pro-display" } });
     if (pathname === "/api/users/me") return route.fulfill({ json: owner });
+    if (pathname === "/api/profile/me/usage") return route.fulfill({ json: {
+      monthlyReviewLimit: 10, reviewsUsed: 2, reviewsRemaining: 8,
+      monthlyListLimit: 5, listsUsed: 1, listsRemaining: 4, contentCharacterLimit: 5000,
+    } });
     if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "list-draft-test" } });
     if (pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
     if (pathname === "/api/genres") return route.fulfill({ json: [] });
@@ -120,12 +128,25 @@ test("Create List cannot be saved without a selected film", async ({ page }) => 
   expect(mutations).toEqual([]);
 });
 
+test("Create List shows the current monthly remaining allowance in UK and EN", async ({ page }) => {
+  await mockListDraft(page);
+  for (const [locale, message] of [
+    ["uk", "Цього місяця: 1 з 5 списків. Залишилося: 4."],
+    ["en", "This month: 1 of 5 lists. Remaining: 4."],
+  ]) {
+    await page.goto(`/${locale}/lists`);
+    await expect(page.locator('main[data-list-editor="create"]')).toHaveAttribute("aria-busy", "false");
+    await expect(page.getByRole("status").filter({ hasText: message })).toBeVisible();
+  }
+});
+
 test("Create List mobile empty form matches the READY frame and keeps Save disabled", async ({ page }) => {
   const { mutations } = await mockListDraft(page);
   await page.setViewportSize({ width: 393, height: 894 });
   await page.goto("/en/lists");
   const main = page.locator('main[data-list-editor="create"]');
   await expect(main).toHaveAttribute("aria-busy", "false");
+  await expect(main.locator('[class*="createSettings"] [class*="replyPreferenceField"]')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => ["header", "main", "footer"].map(selector => {
     const element = document.querySelector(selector);
     return element ? getComputedStyle(element).fontFamily.split(",")[0].replace(/[\"']/g, "").trim() : "missing";

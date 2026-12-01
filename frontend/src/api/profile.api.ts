@@ -11,6 +11,16 @@ export interface ProfileStats {
   favorites: number;
 }
 
+export interface MyContentUsage {
+  monthlyReviewLimit: number;
+  reviewsUsed: number;
+  reviewsRemaining: number;
+  monthlyListLimit: number;
+  listsUsed: number;
+  listsRemaining: number;
+  contentCharacterLimit: number;
+}
+
 export interface ProfileList {
   id: number;
   name: string;
@@ -44,6 +54,7 @@ export interface ProfileResponse {
 }
 
 export const getProfile = () => api.get<ProfileResponse>("/profile/me");
+export const getMyContentUsage = () => api.get<MyContentUsage>("/profile/me/usage");
 
 export const updateProfile = (data: {
   pinnedListId?: number | null;

@@ -16,10 +16,10 @@ export interface AdminUserOverview {
   adminHistory: AuditLog[];
 }
 export interface AuditLog { id: number; adminId: number; action: string; targetType: string; targetId: number | null; metadata: string | null; createdAt: string }
-export interface AdminComment { id: number; reviewId: number | null; listId?: number | null; userId: number; username: string; content: string; isHidden: boolean; moderatedReason: string | null; moderatedAt: string | null; createdAt: string; parentLikesCount: number; parentRepliesCount: number }
+export interface AdminComment { id: number; reviewId: number | null; listId?: number | null; userId: number; username: string; content: string; isHidden: boolean; moderatedReason: string | null; moderatedAt: string | null; createdAt: string; parentLikesCount: number; parentRepliesCount: number; publicationPending?: boolean }
 export type AdminArticle = JournalArticle;
 export interface NewsletterDeliveryStatus { articleId: number; pending: number; sending: number; sent: number; failed: number; cancelled: number }
-export interface AdminReview { id: number; movieId: number; movieTitle: string; userId: number; username: string; content: string; rating: number | null; isHidden: boolean; moderatedReason: string | null; moderatedAt: string | null; createdAt: string; likesCount: number; commentsCount: number }
+export interface AdminReview { id: number; movieId: number; movieTitle: string; userId: number; username: string; content: string; rating: number | null; isHidden: boolean; moderatedReason: string | null; moderatedAt: string | null; createdAt: string; likesCount: number; commentsCount: number; publicationPending?: boolean }
 export interface AdminReportedReview extends AdminReview { email: string; reportId: number; reportReason: "SPAM" | "INAPPROPRIATE_CONTENT" | "BULLYING"; reportCreatedAt: string; likesCount: number; commentsCount: number }
 export interface AdminReportedComment extends AdminComment { email: string; reportId: number; reportReason: "SPAM" | "INAPPROPRIATE_CONTENT" | "BULLYING"; reportCreatedAt: string; relatedTitle: string | null; parentLikesCount: number; parentRepliesCount: number }
 export interface AdminMovie { id: number; tmdbId: number | null; title: string; releaseDate: string | null; rating: number | null; photoUrl: string | null; published: boolean }
@@ -51,7 +51,7 @@ export interface TmdbSyncBatchResponse { requested: number; succeeded: number; f
 export interface TmdbDiscoveryRequest { page: number; year?: number; genreId?: number; minRating?: number; limit: number; syncSimilar?: boolean }
 export interface TmdbDiscoveryImportResponse { page: number; totalPages: number; totalResults: number; discovered: number; imports: TmdbBatchSyncResponse }
 export interface TmdbQualityReport { totalMovies: number; tmdbLinkedMovies: number; completeTmdbMovies: number; missingPoster: number; missingBackdrop: number; missingPlot: number; missingRuntime: number; missingTrailer: number; missingTmdbRating: number; missingOriginalLanguage: number; linkedCoveragePercent: number; metadataCompletenessPercent: number }
-export interface AdminList { id: number; userId: number; username: string; name: string; description: string | null; listType: string; isPublic: boolean; itemCount: number; createdAt: string; updatedAt: string; featuredPosition: number | null; featuredCategory?: FeaturedListCategory | null }
+export interface AdminList { id: number; userId: number; username: string; name: string; description: string | null; listType: string; isPublic: boolean; itemCount: number; createdAt: string; updatedAt: string; featuredPosition: number | null; featuredCategory?: FeaturedListCategory | null; publicationPending?: boolean }
 export interface AdminReportedList extends AdminList { email: string; reportId: number; reportReason: "SPAM" | "INAPPROPRIATE_CONTENT" | "BULLYING"; reportCreatedAt: string; likeCount: number }
 export interface AdminListDetails extends AdminList {
   email: string; ownerIsActive: boolean; likeCount: number; reportCount: number;
@@ -78,18 +78,20 @@ export const updateAdminUser = (id: number, update: Partial<Pick<AdminUser, "use
 export const setAdminHq = (id: number, hq: boolean) => api.put<AdminUser>(`/admin/users/${id}/hq`, { hq });
 export const setAdminUserActive = (id: number, active: boolean) => api.post<void>(`/admin/users/${id}/${active ? "activate" : "deactivate"}`);
 export const getAuditLogs = (page = 0) => api.get<Page<AuditLog>>("/admin/audit-logs", { params: { size: 50, page } });
-export const getAdminComments = (page = 0, hidden?: boolean) => api.get<Page<AdminComment>>("/admin/comments", { params: { size: 50, page, ...(hidden === undefined ? {} : { hidden }) } });
+export const getAdminComments = (page = 0, hidden?: boolean, pending?: boolean) => api.get<Page<AdminComment>>("/admin/comments", { params: { size: 50, page, ...(hidden === undefined ? {} : { hidden }), ...(pending === undefined ? {} : { pending }) } });
 export const setAdminCommentHidden = (id: number, hidden: boolean, reason = "") => api.post<AdminComment>(`/admin/comments/${id}/${hidden ? "hide" : "unhide"}`, { reason });
+export const publishAdminComment = (id: number) => api.post<AdminComment>(`/admin/comments/${id}/publish`);
 export const deleteAdminComment = (id: number) => api.delete<void>(`/admin/comments/${id}`);
 export const updateAdminCommentContent = (id: number, content: string) => api.patch<AdminComment>(`/admin/comments/${id}`, { content });
 export const getAdminCommentHistory = (id: number) => api.get<AuditLog[]>(`/admin/comments/${id}/history`);
 export const getAdminArticles = (page = 0) => api.get<Page<AdminArticle>>("/admin/journal/articles", { params: { size: 50, page } });
-export type AdminArticleWrite = Omit<AdminArticle, "id" | "publishedAt" | "authorName"> & { published: boolean };
+export type AdminArticleWrite = Omit<AdminArticle, "id" | "publishedAt" | "authorName" | "contributors"> & { published: boolean; contributorIds?: number[] };
 export const createAdminArticle = (article: AdminArticleWrite) => api.post<AdminArticle>("/admin/journal/articles", article);
 export const updateAdminArticle = (id: number, article: AdminArticleWrite) => api.put<AdminArticle>(`/admin/journal/articles/${id}`, article);
 export const queueAdminNewsletter = (articleId: number) => api.post<{ articleId: number; recipients: number }>(`/admin/journal/articles/${articleId}/newsletter`);
 export const getAdminNewsletterStatus = (articleId: number) => api.get<NewsletterDeliveryStatus>(`/admin/journal/articles/${articleId}/newsletter`);
-export const getAdminReviews = (page = 0, hidden?: boolean) => api.get<Page<AdminReview>>("/admin/reviews", { params: { size: 50, page, ...(hidden === undefined ? {} : { hidden }) } });
+export const getAdminReviews = (page = 0, hidden?: boolean, pending?: boolean) => api.get<Page<AdminReview>>("/admin/reviews", { params: { size: 50, page, ...(hidden === undefined ? {} : { hidden }), ...(pending === undefined ? {} : { pending }) } });
+export const publishAdminReview = (id: number) => api.post<AdminReview>(`/admin/reviews/${id}/publish`);
 export const updateAdminReviewContent = (id: number, content: string) =>
   api.patch<AdminReview>(`/admin/reviews/${id}`, { content });
 export const getAdminReviewHistory = (id: number) => api.get<AuditLog[]>(`/admin/reviews/${id}/history`);
@@ -115,7 +117,8 @@ export const getAdminMovieTmdbCandidates = (id: number) => api.get<AdminTmdbMovi
 export const importAdminTmdb = (tmdbIds: number[], syncSimilar = true) => api.post<TmdbBatchSyncResponse>("/admin/movies/tmdb-import", { tmdbIds, syncSimilar });
 export const discoverAndImportAdminTmdb = (request: TmdbDiscoveryRequest) => api.post<TmdbDiscoveryImportResponse>("/admin/movies/tmdb-import/discover", { ...request, syncSimilar: request.syncSimilar ?? true });
 export const getAdminTmdbQuality = () => api.get<TmdbQualityReport>("/admin/movies/tmdb-quality");
-export const getAdminLists = (page = 0) => api.get<Page<AdminList>>("/admin/lists", { params: { size: 50, page } });
+export const getAdminLists = (page = 0, pending?: boolean) => api.get<Page<AdminList>>("/admin/lists", { params: { size: 50, page, ...(pending === undefined ? {} : { pending }) } });
+export const publishAdminList = (id: number) => api.post<AdminList>(`/admin/lists/${id}/publish`);
 export const setAdminListVisibility = (id: number, visible: boolean) => api.put<AdminList>(`/admin/lists/${id}/visibility`, null, { params: { visible } });
 export const setAdminListFeatured = (id: number, featured: boolean, category?: FeaturedListCategory) => api.put<AdminList>(`/admin/lists/${id}/featured`, null, { params: { featured, ...(category ? { category } : {}) } });
 export const moveAdminListFeatured = (id: number, direction: "up" | "down") =>
@@ -137,3 +140,5 @@ export const hideAdminModerationItem = (item: Pick<AdminModerationQueueItem, "ty
 export const bulkHideAdminModeration = (items: Array<Pick<AdminModerationQueueItem, "type" | "id">>, reason: string) => api.post<{ hidden: number }>("/admin/moderation/bulk-hide", { items, reason });
 export const getAdminSettings = () => api.get<AdminSetting[]>("/admin/settings");
 export const updateAdminSetting = (key: string, value: string) => api.put<AdminSetting>(`/admin/settings/${encodeURIComponent(key)}`, { value });
+export const uploadAdminSiteLogo = (file: File) => api.post<AdminSetting>("/admin/site-logo", file, { headers: { "Content-Type": file.type } });
+export const restoreAdminSiteLogo = () => api.delete<AdminSetting>("/admin/site-logo");

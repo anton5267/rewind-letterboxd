@@ -110,7 +110,7 @@
   .secondaryNav a:focus-visible { outline-offset: -2px; }
   .footer.hqAccountsDesktopParity .socialCenter { margin-top: 9px; }
   .footer.hqAccountsDesktopParity .socialCenter img { width: 125px; height: 21.6094px; }
-  .footer.hqAccountsDesktopParity .nav { margin-right: 1px; font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+  .footer.hqAccountsDesktopParity .nav { margin-right: 1px; font-family: var(--rewind-font-sans); }
   .footer.hqAccountsDesktopParity .nav a { min-width: 0; white-space: nowrap; }
   .footer.hqAccountsDesktopParity .nav a:nth-child(1) { flex: 0 0 119px; }
   .footer.hqAccountsDesktopParity .nav a:nth-child(2) { flex: 0 0 70px; }

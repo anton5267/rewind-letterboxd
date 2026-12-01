@@ -1,9 +1,10 @@
 import ReplyPreferenceField from "../components/ReplyPreferenceField";
-import type { ProfileReplyPreference } from "../api/profile.api";
+import { getMyContentUsage, type MyContentUsage, type ProfileReplyPreference } from "../api/profile.api";
 import { usesHostedSupabaseAuth } from "../api/supabaseClient";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { clearMovieFlag, getMovieDetails, setMovieFlag, type MovieDetails as MovieDetailsResponse } from "../api/movies.api";
+import { getSitePolicyErrorKey } from "../api/site-policy-errors";
 import ResilientImage from "../components/ResilientImage";
 import RetryButton from "../components/RetryButton";
 import RetryNotice from "../components/RetryNotice";
@@ -18,6 +19,7 @@ import Pagination from "../components/Pagination";
 import { safeHttpUrl } from "../utils/externalUrl";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { getUserName } from "../utils/userIdentity";
+import { quotaText } from "../utils/quotaText";
 import Comments from "../components/comments/CommentThread";
 import styles from "./MovieDetails.module.css";
 
@@ -105,6 +107,8 @@ export default function MovieDetails() {
   const [myReviewReady, setMyReviewReady] = useState(false);
   const [myReviewError, setMyReviewError] = useState(false);
   const [myReviewAttempt, setMyReviewAttempt] = useState(0);
+  const [contentUsage, setContentUsage] = useState<MyContentUsage | null>(null);
+  const [usageAttempt, setUsageAttempt] = useState(0);
   const [editingReview, setEditingReview] = useState(false);
   const [reviewComposerOpen, setReviewComposerOpen] = useState(false);
   const [reviewRating, setReviewRating] = useState(0);
@@ -134,6 +138,7 @@ export default function MovieDetails() {
   const loadRequest = useRef(0);
   const reviewsRequest = useRef(0);
   const myReviewRequest = useRef(0);
+  const usageRequest = useRef(0);
   const listsRequest = useRef(0);
   const ratingRequest = useRef(0);
   const mutationRequest = useRef(0);
@@ -413,6 +418,22 @@ export default function MovieDetails() {
   }, [isAuth, movieId, ratingAttempt, user?.id, validMovieId]);
 
   useEffect(() => {
+    let current = true;
+    const requestId = ++usageRequest.current;
+    const actorId = user?.id ?? null;
+    setContentUsage(null);
+    if (!isAuth || actorId === null) return () => { current = false; };
+    getMyContentUsage()
+      .then(({ data }) => {
+        if (current && requestId === usageRequest.current && currentActorId.current === actorId) setContentUsage(data);
+      })
+      .catch(() => {
+        if (current && requestId === usageRequest.current && currentActorId.current === actorId) setContentUsage(null);
+      });
+    return () => { current = false; usageRequest.current += 1; };
+  }, [isAuth, usageAttempt, user?.id]);
+
+  useEffect(() => {
     if (validMovieId) void loadMovie();
     if (isAuth) {
       setMyReview(null);
@@ -539,10 +560,11 @@ export default function MovieDetails() {
       setReviewComposerOpen(false);
       setMessage(t(wasEditing ? "reviewUpdated" : "reviewPublished"));
       setError("");
+      if (!wasEditing) setUsageAttempt(value => value + 1);
       await Promise.all([load(), loadMyReview()]);
       if (!isCurrentMutation(requestId)) return;
-    } catch {
-      if (isCurrentMutation(requestId)) setError(t(wasEditing ? "updateReviewError" : "createReviewError"));
+    } catch (cause) {
+      if (isCurrentMutation(requestId)) setError(t(getSitePolicyErrorKey(cause) ?? (wasEditing ? "updateReviewError" : "createReviewError")));
     } finally {
       if (isCurrentMutation(requestId)) setMutationBusy(null);
     }
@@ -802,6 +824,7 @@ export default function MovieDetails() {
           {reviewsLoadError && <RetryNotice className={styles.alert} message={t("loadReviewsError")} retryLabel={t("retry")} onRetry={retryMovieReviews} />}
           {isAuth && myReview && <article className={`${styles.review} ${styles.myReview}`}>
             <h3>{t("yourReview")} · {myReview.rating ?? "—"}/5</h3>
+            {myReview.publicationPending && <p role="status">{t("publicationPendingStatus")}</p>}
             {!editingReview && <><p><Link to={path(`/reviews/${myReview.id}`)}>{myReview.content}</Link></p>
               <div className={styles.reviewActions}><button type="button" disabled={mutationBusy !== null} onClick={() => {
                 setReviewText(myReview.content);
@@ -825,6 +848,7 @@ export default function MovieDetails() {
           {isAuth && myReviewError && <RetryNotice className={styles.alert} message={t("loadMyReviewError")} retryLabel={t("retry")} onRetry={() => { myReviewRetryFocus.current = { movieId, lang, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, request: myReviewRequest.current + 1, isAuth, userTabbed: false }; setMyReviewReady(false); setMyReviewError(false); setMyReviewAttempt(value => value + 1); }} />}
           {isAuth && myReviewReady && !myReviewError && (!myReview || editingReview) && (reviewComposerOpen || editingReview) && <form className={styles.reviewForm} onSubmit={createReview}>
             <label htmlFor="review-content">{t("yourReview")}</label>
+            {!editingReview && contentUsage && <p className={styles.reviewQuota} role="status">{quotaText(t("monthlyReviewsUsage"), { used: contentUsage.reviewsUsed, limit: contentUsage.monthlyReviewLimit, remaining: contentUsage.reviewsRemaining })}</p>}
             <textarea id="review-content" required maxLength={5000} disabled={mutationBusy !== null} value={reviewText} onChange={event => setReviewText(event.target.value)} />
             {usesHostedSupabaseAuth && <ReplyPreferenceField
               key={`${user?.id}-${movieId}-${lang}`}

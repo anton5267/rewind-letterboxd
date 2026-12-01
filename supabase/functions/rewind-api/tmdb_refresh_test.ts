@@ -1,4 +1,24 @@
-import { matchesWorkerSecret, runTmdbRefreshBatch } from "./tmdb_refresh.ts";
+import { matchesWorkerSecret, runScheduledTmdbRefreshIfDue, runTmdbRefreshBatch, shouldRunScheduledTmdbRefresh } from "./tmdb_refresh.ts";
+
+Deno.test("scheduled TMDB refresh policy follows daily and Monday UTC cadence", () => {
+  if (!shouldRunScheduledTmdbRefresh("daily", new Date("2026-03-04T03:00:00.000Z"))
+    || !shouldRunScheduledTmdbRefresh("weekly", new Date("2026-03-02T03:00:00.000Z"))
+    || shouldRunScheduledTmdbRefresh("weekly", new Date("2026-03-01T03:00:00.000Z"))
+    || shouldRunScheduledTmdbRefresh("manual", new Date("2026-03-02T03:00:00.000Z"))) {
+    throw new Error("Scheduled refresh policy ignored the configured UTC cadence");
+  }
+});
+
+Deno.test("manual TMDB refresh policy does not invoke scheduled sync work", async () => {
+  let tmdbRequests = 0;
+  const result = await runScheduledTmdbRefreshIfDue("manual", new Date("2026-03-02T03:00:00.000Z"), async () => {
+    tmdbRequests++;
+    return { attempted: 1, succeeded: 1, failed: 0 };
+  });
+  if (tmdbRequests !== 0 || JSON.stringify(result) !== JSON.stringify({ attempted: 0, succeeded: 0, failed: 0 })) {
+    throw new Error("Manual refresh unexpectedly started scheduled TMDB work");
+  }
+});
 
 Deno.test("TMDB refresh continues after a failed item and records sanitized outcomes", async () => {
   const candidates = [1, 2, 3].map((id) => ({ movieId: id, tmdbId: id * 10 }));

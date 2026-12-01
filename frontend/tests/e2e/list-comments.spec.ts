@@ -1,12 +1,12 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 const empty = { content: [], number: 0, totalPages: 0, totalElements: 0 };
-async function fixture(context: BrowserContext, options: { holdCommentWrite?: boolean; failCommentLoad?: boolean; holdCommentLoad?: boolean; commentFailure?: number | null; authenticated?: boolean; emptyComments?: boolean } = {}) {
+async function fixture(context: BrowserContext, options: { holdCommentWrite?: boolean; failCommentLoad?: boolean; holdCommentLoad?: boolean; commentFailure?: number | null; commentFailureMessage?: string; authenticated?: boolean; emptyComments?: boolean; manualPublication?: boolean } = {}) {
   const { holdCommentWrite = false, holdCommentLoad = false, authenticated = true, emptyComments = false } = options;
   let failCommentLoad = options.failCommentLoad ?? false;
   let commentFailure = options.commentFailure === undefined ? 403 : options.commentFailure;
   let list = { id: 8, name: "Commentable list", description: "A public collection", listType: "CUSTOM", isPublic: true, isRanked: false, tags: [], replyPreference: "SELF" as string | null };
-  let comments = emptyComments ? [] : [{ id: 21, reviewId: null, listId: 8, userId: 9, username: "other-reader", userAvatarUrl: null, text: "Existing reply", createdAt: "2026-11-14T00:00:00Z", updatedAt: "2026-11-14T00:00:00Z" }];
+  let comments: { id: number; reviewId: number | null; listId: number | null; userId: number; username: string; userAvatarUrl: string | null; text: string; createdAt: string; updatedAt: string; publicationPending?: boolean }[] = emptyComments ? [] : [{ id: 21, reviewId: null, listId: 8, userId: 9, username: "other-reader", userAvatarUrl: null, text: "Existing reply", createdAt: "2026-11-14T00:00:00Z", updatedAt: "2026-11-14T00:00:00Z" }];
   const writes: { path: string; body: Record<string, unknown>; method: string }[] = [];
   let rejectFirstListPatch = true;
   let release = () => {};
@@ -47,12 +47,14 @@ async function fixture(context: BrowserContext, options: { holdCommentWrite?: bo
       if (method === "GET") {
         if (holdCommentLoad) await commentLoadGate;
         if (failCommentLoad) { failCommentLoad = false; return route.fulfill({ status: 503, json: {} }); }
-        return route.fulfill({ json: { ...empty, content: comments, totalPages: 1, totalElements: comments.length } });
+        const owner = request.headers().authorization?.endsWith("7") === true;
+        const visible = comments.filter(comment => !comment.publicationPending || owner && comment.userId === 7);
+        return route.fulfill({ json: { ...empty, content: visible, totalPages: 1, totalElements: visible.length } });
       }
       const body = request.postDataJSON(); writes.push({ path, method, body });
       if (holdCommentWrite) await gate;
-      if (commentFailure !== null) { const status = commentFailure; commentFailure = null; return route.fulfill({ status, json: {} }); }
-      const comment = { ...comments[0], id: 22, userId: actor, username: `list-${actor}`, text: body.text };
+      if (commentFailure !== null) { const status = commentFailure; commentFailure = null; return route.fulfill({ status, json: options.commentFailureMessage ? { message: options.commentFailureMessage } : {} }); }
+      const comment = { ...(comments[0] ?? { reviewId: null, listId: 8, userAvatarUrl: null, createdAt: "2026-11-14T00:00:00Z", updatedAt: "2026-11-14T00:00:00Z" }), id: 22, userId: actor, username: `list-${actor}`, text: body.text, ...(options.manualPublication ? { publicationPending: true } : {}) };
       comments.push(comment); return route.fulfill({ json: comment });
     }
     if (path === "/api/comments/22") {
@@ -67,6 +69,28 @@ async function fixture(context: BrowserContext, options: { holdCommentWrite?: bo
   });
   return { writes, release, releaseCommentLoad };
 }
+
+test("the author still sees a pending list comment after reloading", async ({ context, page }) => {
+  const state = await fixture(context, { emptyComments: true, manualPublication: true, commentFailure: null });
+  await login(page);
+  await page.goto("/en/lists/public/8");
+  const thread = page.getByRole("region", { name: "Comments", exact: true });
+  await thread.getByRole("button", { name: "Show comments" }).click();
+  await expect(thread.getByText("No comments yet.", { exact: true })).toBeVisible();
+  await thread.getByLabel("Your comment").fill("Awaiting approval");
+  const createResponse = page.waitForResponse(response => response.request().method() === "POST" && response.url().includes("/lists/public/8/comments"));
+  await thread.getByRole("button", { name: "Send", exact: true }).click();
+  expect(await (await createResponse).json()).toMatchObject({ text: "Awaiting approval", publicationPending: true });
+  expect(state.writes.map(write => write.method)).toEqual(["POST"]);
+  await expect(thread.getByText("Awaiting approval", { exact: true })).toBeVisible();
+  await expect(thread.getByText("Awaiting administrator approval", { exact: true })).toBeVisible();
+
+  await page.reload();
+  const reloadedThread = page.getByRole("region", { name: "Comments", exact: true });
+  await reloadedThread.getByRole("button", { name: "Show comments" }).click();
+  await expect(reloadedThread.getByText("Awaiting approval", { exact: true })).toBeVisible();
+  await expect(reloadedThread.getByText("Awaiting administrator approval", { exact: true })).toBeVisible();
+});
 
 async function login(page: Page, lang = "en") {
   await page.goto(`/${lang}/login`);
@@ -171,6 +195,19 @@ for (const lang of ["uk", "en"] as const) {
     await expect.poll(async () => alert.getByRole("button").boundingBox()).toMatchObject({ x: errorBox!.x + (lang === "en" ? 213 : 11), y: errorBox!.y + (lang === "en" ? 10 : 53), width: lang === "en" ? 75 : 136, height: 44 });
   });
 
+  test(`public list comment character limit is explained in ${lang}`, async ({ context, page }) => {
+    await fixture(context, { commentFailure: 400, commentFailureMessage: "content_character_limit_exceeded" });
+    await page.setViewportSize({ width: 393, height: 852 });
+    await login(page, lang);
+    await page.goto(`/${lang}/lists/public/8`);
+    await page.getByRole("button", { name: lang === "uk" ? "Показати коментарі" : "Show comments" }).click();
+    const thread = page.getByRole("region", { name: lang === "uk" ? "Коментарі" : "Comments" });
+    await thread.getByLabel(lang === "uk" ? "Ваш коментар" : "Your comment").fill("Over the limit");
+    await thread.getByRole("button", { name: lang === "uk" ? "Надіслати" : "Send", exact: true }).click();
+    await expect(thread.getByRole("alert")).toContainText(lang === "uk" ? "Текст перевищує дозволений ліміт символів." : "This text exceeds the character limit.");
+    await expect(thread.getByLabel(lang === "uk" ? "Ваш коментар" : "Your comment")).toHaveValue("Over the limit");
+  });
+
   test(`public list comment loading matches the mobile Figma state (${lang})`, async ({ context, page }) => {
     const state = await fixture(context, { holdCommentLoad: true });
     await page.setViewportSize({ width: 393, height: 852 });
@@ -193,16 +230,19 @@ for (const lang of ["uk", "en"] as const) {
     await login(page, lang);
     await page.goto(`/${lang}/lists?list=8&mode=edit`);
     const label = lang === "uk" ? "Хто може відповідати" : "Allow replies from";
-    const openDesktopReplySetting = async () => {
-      if (lang !== "en") return;
-      const control = page.getByRole("combobox", { name: label, exact: true });
+    const openReplySetting = async () => {
+      const control = lang === "en"
+        ? page.getByRole("combobox", { name: label, exact: true })
+        : page.getByRole("button", { name: label, exact: true });
       if (!(await control.isVisible().catch(() => false))) {
-        await page.getByText("More profile settings", { exact: true }).click();
+        const summary = page.locator("details > summary").filter({ hasText: lang === "en" ? "More profile settings" : "Додаткові налаштування профілю" });
+        await summary.click();
       }
       await expect(control).toBeVisible();
     };
     const choose = async (value: string) => {
-      if (lang === "en") { await openDesktopReplySetting(); await page.getByRole("combobox", { name: label, exact: true }).selectOption(value); return; }
+      await openReplySetting();
+      if (lang === "en") { await page.getByRole("combobox", { name: label, exact: true }).selectOption(value); return; }
       await page.getByRole("button", { name: label, exact: true }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("radio", { name: value === "ANYONE" ? "Усі" : "З налаштувань профілю", exact: true }).check();
@@ -215,8 +255,8 @@ for (const lang of ["uk", "en"] as const) {
     await save.click();
     await expect(page.getByRole("status")).toContainText(lang === "uk" ? "Збережено" : "Saved");
     await page.reload();
-    if (lang === "en") { await openDesktopReplySetting(); await expect(page.getByRole("combobox", { name: label, exact: true })).toHaveValue("ANYONE"); }
-    else await expect(page.getByRole("button", { name: label, exact: true })).toContainText("Усі");
+    if (lang === "en") { await openReplySetting(); await expect(page.getByRole("combobox", { name: label, exact: true })).toHaveValue("ANYONE"); }
+    else { await openReplySetting(); await expect(page.getByRole("button", { name: label, exact: true })).toContainText("Усі"); }
     await choose(""); await save.click();
     await expect.poll(() => state.writes.length).toBe(3);
     expect(state.writes.map(w => w.body.replyPreference)).toEqual(["ANYONE", "ANYONE", null]);

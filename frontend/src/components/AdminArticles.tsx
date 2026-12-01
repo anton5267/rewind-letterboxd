@@ -4,13 +4,16 @@ import {
   createAdminArticle,
   getAdminArticles,
   getAdminNewsletterStatus,
+  getAdminUsers,
   queueAdminNewsletter,
   updateAdminArticle,
   type AdminArticle,
+  type AdminUser,
   type NewsletterDeliveryStatus,
 } from "../api/admin.api";
 import type { Page } from "../api/types";
 import type { JournalMedia } from "../api/journal-content";
+import type { JournalContributor } from "../api/journal.api";
 import { usesHostedSupabaseAuth } from "../api/supabaseClient";
 import JournalCoverFields from "./journal/JournalCoverFields";
 import JournalPosterFields from "./journal/JournalPosterFields";
@@ -29,6 +32,11 @@ export default function AdminArticles() {
   const [page, setPage] = useState(0);
   const [revision, setRevision] = useState(0);
   const [article, setArticle] = useState(() => ({ ...emptyArticle, language: lang }));
+  const [contributors, setContributors] = useState<JournalContributor[]>([]);
+  const [contributorsTouched, setContributorsTouched] = useState(false);
+  const [contributorQuery, setContributorQuery] = useState("");
+  const [contributorResults, setContributorResults] = useState<AdminUser[]>([]);
+  const [contributorsLoading, setContributorsLoading] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [legacyCategory, setLegacyCategory] = useState<string | null>(null);
   const slugInput = useRef<HTMLInputElement>(null);
@@ -47,6 +55,20 @@ export default function AdminArticles() {
   const newsletterRetryFocus = useRef<{ articleId: number; scope: string; origin: HTMLElement | null } | null>(null);
   const currentNewsletterScope = useRef(retryFocusScope);
   currentNewsletterScope.current = retryFocusScope;
+
+  useEffect(() => {
+    const query = contributorQuery.trim();
+    if (!usesHostedSupabaseAuth || !query) { setContributorResults([]); setContributorsLoading(false); return; }
+    let current = true;
+    const timer = window.setTimeout(() => {
+      setContributorsLoading(true);
+      getAdminUsers(query, 0, 20)
+        .then(({ data: result }) => { if (current) setContributorResults(result.content.filter(user => user.isActive)); })
+        .catch(() => { if (current) setContributorResults([]); })
+        .finally(() => { if (current) setContributorsLoading(false); });
+    }, 180);
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [contributorQuery]);
 
   useEffect(() => {
     newsletterRetryFocus.current = null;
@@ -132,6 +154,8 @@ export default function AdminArticles() {
       posterImages: item.posterImages ?? null,
       contentBlocks: item.contentBlocks ?? null,
     });
+    setContributors(item.contributors ?? []);
+    setContributorsTouched(false);
     setEditingId(item.id);
     setLegacyCategory(isJournalCategory(item.category) ? null : item.category);
     setActionError("");
@@ -140,6 +164,10 @@ export default function AdminArticles() {
 
   const resetEditor = () => {
     setArticle(current => ({ ...emptyArticle, language: current.language, category: isJournalCategory(current.category) ? current.category : "" }));
+    setContributors([]);
+    setContributorsTouched(false);
+    setContributorQuery("");
+    setContributorResults([]);
     setEditingId(null);
     setLegacyCategory(null);
     setActionError("");
@@ -165,6 +193,7 @@ export default function AdminArticles() {
           coverImages: coverImages?.some(image => image.trim()) ? coverImages.map(image => image.trim()) : null,
           posterImages: posterImages?.some(image => image.trim()) ? posterImages.map(image => image.trim()) : null,
           contentBlocks: contentBlocks ?? null,
+          ...(contributorsTouched ? { contributorIds: contributors.map(contributor => contributor.id) } : {}),
         } : {}),
         slug: article.slug.trim(),
         category: article.category.trim(),
@@ -239,6 +268,26 @@ export default function AdminArticles() {
         <input className={styles.input} type="url" maxLength={500} aria-label={t("articleCoverUrl")} placeholder={t("articleCoverUrl")} value={article.coverUrl} onChange={event => setArticle({ ...article, coverUrl: event.target.value })} />}
       {usesHostedSupabaseAuth && <JournalPosterFields values={article.posterImages ?? []} disabled={creating}
         onChange={posterImages => setArticle({ ...article, posterImages })} />}
+      {usesHostedSupabaseAuth && <fieldset className={styles.contributorPicker} disabled={creating}>
+        <legend>{t("articleContributors")}</legend>
+        <label className={styles.contributorSearch}>{t("articleContributorSearch")}
+          <input className={styles.input} type="search" value={contributorQuery} maxLength={80} aria-label={t("articleContributorSearch")}
+            onChange={event => setContributorQuery(event.target.value)} placeholder={t("articleContributorSearch")} />
+        </label>
+        {contributors.length > 0 && <ol className={styles.contributorSelection} aria-label={t("articleContributors")}>
+          {contributors.map((person, index) => <li key={person.id}>
+            {person.avatarUrl ? <img src={person.avatarUrl} alt="" /> : <span className={styles.contributorInitial} aria-hidden="true">{(person.displayName || person.username).slice(0, 1).toUpperCase()}</span>}
+            <span>{person.displayName?.trim() || person.username}<small>@{person.username}</small></span>
+            <button type="button" aria-label={`${t("moveContributorUp")}: ${person.username}`} disabled={index === 0} onClick={() => { setContributorsTouched(true); setContributors(items => { const next = [...items]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; }); }}>↑</button>
+            <button type="button" aria-label={`${t("moveContributorDown")}: ${person.username}`} disabled={index === contributors.length - 1} onClick={() => { setContributorsTouched(true); setContributors(items => { const next = [...items]; [next[index], next[index + 1]] = [next[index + 1], next[index]]; return next; }); }}>↓</button>
+            <button type="button" aria-label={`${t("removeContributor")}: ${person.username}`} onClick={() => { setContributorsTouched(true); setContributors(items => items.filter(item => item.id !== person.id)); }}>×</button>
+          </li>)}
+        </ol>}
+        {contributors.length < 3 && contributorQuery.trim() && (contributorsLoading ? <p role="status">{t("loading")}</p> : <ul className={styles.contributorResults}>
+          {contributorResults.filter(person => !contributors.some(selected => selected.id === person.id)).map(person => <li key={person.id}><button type="button" onClick={() => { setContributorsTouched(true); setContributors(items => items.length < 3 && !items.some(item => item.id === person.id) ? [...items, { id: person.id, username: person.username, displayName: person.displayName, avatarUrl: person.avatarUrl }] : items); setContributorQuery(""); }}>{person.displayName?.trim() || person.username} · @{person.username}</button></li>)}
+        </ul>)}
+        <small>{t("articleContributorLimit")}</small>
+      </fieldset>}
       <input className={styles.input} type="url" maxLength={500} aria-label={t("audioUrl")} placeholder={t("audioUrl")} value={article.audioUrl} onChange={event => setArticle({ ...article, audioUrl: event.target.value })} />
       {usesHostedSupabaseAuth ? <JournalContentEditor key={editingId ?? "new"} text={article.content} blocks={article.contentBlocks ?? null} disabled={creating}
         onChange={(content, contentBlocks) => setArticle({ ...article, content, contentBlocks })} /> :

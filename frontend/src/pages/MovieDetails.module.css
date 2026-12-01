@@ -667,6 +667,13 @@
   border-top: 1px solid rgba(255, 255, 255, .14);
 }
 
+.reviewQuota {
+  margin: 0;
+  color: var(--rewind-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 .reviewReplyPreference {
   display: grid;
   gap: 8px;

@@ -90,6 +90,7 @@ test("READY own Likes and Watchlist collection frames render at mobile and deskt
       await expect(page.locator("#profile-collections-title")).toHaveText("Wants to See");
     }
     const activeCollectionTab = page.locator("nav[aria-label='Profile'] a[aria-current='location']");
+    expect(await page.locator("nav[class*='profileNav'] a:visible").evaluateAll(links => links.map(link => (link as HTMLElement).innerText.trim()))).toEqual(["Profile", "Watchlist", "Likes", "Lists"]);
     await expect(activeCollectionTab).toBeVisible();
     await expect(activeCollectionTab).toContainText(kind === "favorites" ? "Likes" : "Watchlist");
     const mobileCards = await grid.locator("[class*='collectionPosterLink']").evaluateAll(elements => elements.slice(0, 5).map(element => {

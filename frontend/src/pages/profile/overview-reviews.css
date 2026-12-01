@@ -82,6 +82,10 @@
   .profileNav a[data-collection-kind="watched"] [data-mobile-label] { display: inline; }
   .profileNav a[data-collection-kind="watched"] { display: inline-flex; }
   .profileNav a[data-collection-kind="watchlist"] { display: none; }
+  .page[data-profile-view="collection"] .profileNav a[data-collection-kind="watched"],
+  .page[data-profile-view="lists"] .profileNav a[data-collection-kind="watched"] { display: none; }
+  .page[data-profile-view="collection"] .profileNav a[data-collection-kind="watchlist"],
+  .page[data-profile-view="lists"] .profileNav a[data-collection-kind="watchlist"] { display: inline-flex; }
   .page:not([data-profile-view]):not([data-network-view]):not([data-films-view]) .heroCopy > .username:not([aria-label]) { display: none; }
   .page:not([data-profile-view]):not([data-network-view]):not([data-films-view]) .heroCopy .bio { margin-top: 0; }
   .page:not([data-profile-view]):not([data-network-view]):not([data-films-view]) .heroMetrics { margin-top: 0; }
@@ -127,7 +131,9 @@
   .overviewLinks a:focus-visible { outline-offset: -3px; }
 }
 
-.profileNav a[data-collection-kind="watched"] [data-mobile-label] { display: none; }
+@media (min-width: 768px) {
+  .profileNav a[data-collection-kind="watched"] [data-mobile-label] { display: none; }
+}
 
 @media (max-width: 360px) {
   .profileNav { display: flex; justify-content: space-between; gap: 2px; overflow-x: auto; }

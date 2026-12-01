@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 const evidenceDir = path.resolve(process.cwd(), "..", "artifacts", "visual-audit-20261103", "movie-my-review-retry-focus");
 mkdirSync(evidenceDir, { recursive: true });
@@ -14,10 +15,16 @@ const details = {
 const emptyReviews = { content: [], number: 0, size: 10, totalElements: 0, totalPages: 0 };
 
 async function installFixture(page: Page, options: { delayedSuccess?: boolean; failures?: number } = {}) {
+  await installHostedAuthFixture(page.context());
+  await seedHostedAuthSession(page.context());
   let myReviewAttempts = 0;
   await page.route(/^https?:\/\/[^/]+\/api\//, async (route: Route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname === "/api/users/me") return route.fulfill({ json: user });
+    if (pathname === "/api/profile/me/usage") return route.fulfill({ json: {
+      monthlyReviewLimit: 10, reviewsUsed: 3, reviewsRemaining: 7,
+      monthlyListLimit: 5, listsUsed: 1, listsRemaining: 4, contentCharacterLimit: 5000,
+    } });
     if (pathname === "/api/movies/35/details") return route.fulfill({ json: details });
     if (pathname === "/api/movies/35/reviews") return route.fulfill({ json: emptyReviews });
     if (pathname === "/api/movies/35/reviews/me") {
@@ -109,3 +116,21 @@ test("review cannot be published with whitespace-only content", async ({ page })
   await composer.fill("A useful review.");
   await expect(publish).toBeEnabled();
 });
+
+for (const [lang, message] of [
+  ["uk", "Цього місяця: 3 з 10 відгуків. Залишилося: 7."],
+  ["en", "This month: 3 of 10 reviews. Remaining: 7."],
+] as const) {
+  test(`review composer shows the monthly remaining allowance in ${lang}`, async ({ page }) => {
+    await installFixture(page, { failures: 0 });
+    await page.setViewportSize({ width: 393, height: 900 });
+    await page.goto(`/${lang}/films/35`);
+    const section = page.locator("[aria-labelledby='reviews-title']");
+    await expect(section).toHaveAttribute("aria-busy", "false");
+    await page.getByRole("button", { name: lang === "uk" ? "Мої дії" : "My actions" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: lang === "uk" ? "Огляд" : "Review", exact: true }).click();
+    const composer = page.locator("#review-content");
+    await expect(composer).toBeVisible();
+    await expect(section.getByRole("status").filter({ hasText: message })).toBeVisible();
+  });
+}

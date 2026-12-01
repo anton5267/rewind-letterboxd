@@ -207,6 +207,10 @@ export function parseAdminJournalArticle(value: unknown): AdminJournalArticleReq
   const excerpt = nullableText("excerpt", 500);
   const coverUrl = nullableText("coverUrl", 500);
   const audioUrl = nullableText("audioUrl", 500);
+  const contributorIds = body.contributorIds === undefined ? undefined : body.contributorIds;
+  if (contributorIds !== undefined && (!Array.isArray(contributorIds) || contributorIds.length > 3
+    || contributorIds.some((id) => typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0)
+    || new Set(contributorIds).size !== contributorIds.length)) return null;
   if (excerpt === false || coverUrl === false || audioUrl === false) return null;
   if (typeof body.slug !== "string" || !body.slug.trim() || body.slug.trim().length > 180
     || (body.language !== "uk" && body.language !== "en")
@@ -216,5 +220,6 @@ export function parseAdminJournalArticle(value: unknown): AdminJournalArticleReq
     || (body.published !== undefined && typeof body.published !== "boolean")
     || (audioUrl !== null && !/^https?:\/\/\S+$/i.test(audioUrl))) return null;
   return { slug: body.slug.trim(), language: body.language, category: body.category.trim(), title: body.title.trim(),
-    excerpt, content, coverUrl: media.coverImages?.[0] ?? coverUrl, audioUrl, published: body.published === true, ...media };
+    excerpt, content, coverUrl: media.coverImages?.[0] ?? coverUrl, audioUrl, published: body.published === true,
+    ...(contributorIds === undefined ? {} : { contributorIds: contributorIds as number[] }), ...media };
 }

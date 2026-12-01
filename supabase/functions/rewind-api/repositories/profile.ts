@@ -22,6 +22,7 @@ import {
   ensureSystemLists,
   loadListTags,
 } from "./shared/lists.ts";
+import { getMyContentUsage } from "./shared/site_policy.ts";
 import {
   pageResult,
   safeId,
@@ -35,12 +36,25 @@ export const profileRepository: Pick<RewindApiRepository,
   | "getPublicProfileLikedReviews"
   | "getOrCreateCurrentUser"
   | "getMyProfile"
+  | "getMyContentUsage"
   | "updateMyProfile"
   | "deleteMyAccount"
   | "getMyProfileCollection"
   | "setMyWatchlistVisibility"
   | "clearMyWatchlist"
 > = {
+
+  async getMyContentUsage(authUser) {
+    const { connection, userId } = await beginUserTransaction(authUser);
+    try {
+      const usage = await getMyContentUsage(connection, userId);
+      await connection.queryObject("COMMIT");
+      return usage;
+    } catch (error) {
+      try { await connection.queryObject("ROLLBACK"); } catch { /* transaction may already be closed */ }
+      throw error;
+    } finally { connection.release(); }
+  },
 
   async getPublicProfile(userId): Promise<PublicProfileResponse | null> {
     const connection = await pool.connect();

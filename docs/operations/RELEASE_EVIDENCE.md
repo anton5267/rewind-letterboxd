@@ -2,6 +2,59 @@
 
 Reviewed 1 December 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## Guest Home READY local regression — 1 December 2026
+
+- Re-ran `frontend/tests/e2e/home-guest-hero-figma.spec.ts` against a fresh Vite server bound to `127.0.0.1:3019`; the focused test passed **1/1** in 38.5 seconds.
+- The run covered the desktop READY composition and Ukrainian/English hero wrapping at 320/393/768/1024/1280/1440px, including source poster/card fixtures and heading-order checks.
+- The test intercepted `/api/*` and fixture artwork requests. The Vite proxy target and Supabase Auth mode were explicitly set to loopback/local-disabled. No hosted service or production data was contacted; the Vite process was stopped after verification.
+- This confirms local fixture rendering only; it does not prove production feed contents, artwork, or record availability for READY `472:492`.
+
+## Own profile collections phone navigation correction — 1 December 2026
+
+- Reproduced a real mobile UI defect on `/en/profile?view=collection&collection=watchlist`: the visible tabs were `Profile`, an empty `FilmsWatched` slot, `Likes`, and `Lists`. The Watchlist tab was hidden by a stale CSS rule, while the mobile Watched label was also suppressed. This contradicted the READY phone source navigation (`Profile / Watchlist / Likes / Lists`).
+- Kept the route-specific source labels: the mobile overview is `Profile / Watched / Likes / Lists`; explicit collection and list states are `Profile / Watchlist / Likes / Lists`. The phone-only CSS now shows the correct second tab for each route. Regression assertions first reproduced an empty tab, then passed after the CSS correction.
+- `own-profile-lists-figma.spec.ts` passed **1/1**: 393px mobile list cards and 1440×3338 desktop card/footer geometry. `own-profile-collections-figma.spec.ts` and `own-profile-overview-desktop-figma.spec.ts` passed **5/5** combined: Likes/Watchlist mobile and desktop, desktop 24-poster Films, plus overview desktop/mobile/UK. The mobile collection anchors remain 393px wide, first poster y=647; desktop first poster y=1387.4 and footer starts y=2991 (Likes) / y=3217 (Watchlist). `npm run verify:build` passed after the CSS changes.
+- All API, artwork and Auth requests used local Playwright fixtures; the API proxy target was loopback. Hosted Supabase and production data were not used. No deployment was made; the correction remains in the local candidate.
+
+## Create List READY mobile local regression — 1 December 2026
+
+- Re-ran `frontend/tests/e2e/list-create-draft.spec.ts` against a fresh local Vite server bound to `127.0.0.1:3017`. The test file passed **8/8**.
+- The run covered list creation without premature persistence, validation, monthly allowance copy, READY empty and populated mobile/desktop layouts, film selection, responsive widths from 320px to 1440px, and preserving the draft after a failed Save.
+- Playwright intercepted the application API. The Vite proxy and Supabase URL were explicitly set to loopback; no hosted Supabase or production service was contacted. Both local Vite processes used in the session were stopped after verification.
+- This closes the stale “test not rerun” note for Figma READY `1480:9542`; it does not prove live account persistence or production content parity.
+
+## Own List desktop ranked/unranked READY regression — 1 December 2026
+
+- Re-ran `frontend/tests/e2e/own-list-edit-desktop-ready-figma.spec.ts` against a fresh local Vite server with fixture Auth/API responses. Ranked and unranked variants passed **2/2**.
+- Both variants matched the 1440×3988 source page, footer y=3723, form field anchors, 8 poster rows and list-editor actions. Ranked rows also expose the source number markers; unranked rows omit them.
+- The first run exposed a mismatched fixture project ref in the temporary local harness; no Auth/API request reached a service. The test now seeds a session directly because its purpose is layout verification, not interactive login. With the project's matching Supabase ref, Auth, API and fixture-image requests were intercepted locally; the Vite proxy target was loopback. No hosted account, database, or production state was read or changed.
+- This updates the source-review note for READY frames `341:4372` and `361:592`; it does not establish live list persistence or hosted record parity.
+
+## Own profile Overview READY regression — 1 December 2026
+
+- Re-ran `frontend/tests/e2e/own-profile-overview-desktop-figma.spec.ts` against local Vite with fixture Auth/API/artwork responses. Desktop, mobile and UK localization scenarios passed **3/3**.
+- Desktop runtime measured 1440×4459 with the 1020px hero, profile navigation y=1105, Favorite Films y=1374, Recent Activity y=1959.7, reviews y=2579.5/2930.5, Following y=3431.5, list card y=3695.5 and footer y=4194.5. The mobile case verifies the compact profile flow and scroll-fixed bottom nav.
+- All requests used by the scenarios were intercepted in the browser. The temporary Vite process was stopped after the run. No hosted account, database, or production state was read or changed.
+- This refreshes local runtime evidence for READY owner overview `238:865`; sample artwork/identity remain test fixtures and do not claim that production has the same populated profile data.
+
+## Own profile review editor READY regression — 1 December 2026
+
+- Re-ran `frontend/tests/e2e/own-profile-review-detail-figma.spec.ts` on local Vite with fixture Auth/API/poster responses. The combined phone/desktop scenario passed **1/1**.
+- The run verified the owned review route, loaded poster, card/action anchors, Delete and Save controls, retained draft/error state, and the narrow phone layout. The desktop source frame is READY `445:547` (1440×2335); its Save/Delete row omits Cancel as designed while Escape still cancels.
+- All application/Auth/artwork requests were intercepted locally. No hosted account, database, or production state was read or changed.
+
+## Admin Reported Comments READY regression — 1 December 2026
+
+- Re-ran `frontend/tests/e2e/admin-reported-comments.spec.ts` on local Vite with fixture Auth/API/avatar responses. The queue flow passed **1/1**.
+- The run verified the three Figma source cards, loaded avatar, text/title/reason/date content, card positions, pagination, detail navigation and the 393px overflow/localized date checks.
+- All requests were fixture-intercepted. No live report was read or moderated, and hosted Supabase/production were unchanged.
+
+## Public profile collections READY regression — 1 December 2026
+
+- Re-ran `frontend/tests/e2e/public-profile-collections-figma.spec.ts` on local Vite with deterministic API/image fixtures. Both tests passed **2/2**.
+- The first test verifies 24 loaded posters for public Films, Likes and Watchlist in mobile/desktop variants, source order and responsive geometry; the second verifies the two liked-list cards on the mobile profile.
+- All `/api/*` responses and fixture artwork were local. No hosted account, database, or production state was read or changed.
+
 ## Admin Color Scheme local end-to-end — 1 December 2026
 
 - Implemented the five READY frame `1404:4076` colors as the `theme_colors` setting in the existing `rewind.site_settings` table. Migration `20261201013631_admin_theme_colors.sql` was created through pinned Supabase CLI 3.0.0 and replayed only against the disposable PostgreSQL 17 verifier.
@@ -128,12 +181,13 @@ Reviewed 1 December 2026. This page summarizes recorded production state and acc
 
 - PR #78 head `addba6d915a26651f7f86a925800bf7b036ca714` passed GitHub Actions run [46361293668](https://github.com/anton5267/rewind-letterboxd/actions/runs/46361293668): MySQL backend tests, Edge/API and isolated PostgreSQL flows, curated TMDB crosswalk, frontend build/typecheck, HTTPS proxy validation, and clean migration replay. Cloudflare Pages deployed the commit successfully to [the preview](https://17874ab6.rewind-site-preview.pages.dev/); the branch preview remains [available here](https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/).
 - A fresh read-only Figma Page 1 metadata export confirms 574 unique direct children. The 574-row parity matrix contains exactly 574 unique IDs; frame `5623:6152` is now top-level after reparenting. Historical 27 Nov notes are labeled as snapshot evidence. Journal Community and Podcast fixtures now map the exact source covers and poster stacks; fixture image checks cover 40 images across both feeds.
-- The four approved UK/EN login and recovery callbacks for `codex-motion-system.rewind-site-preview.pages.dev` were already in Supabase Auth's allowlist, so no Auth change was necessary. No production schema/data, Auth setting, or production deployment changed. PR #78 remains open; complete route-by-route Figma acceptance and live hosted email/private two-account acceptance remain open.
+- The four approved UK/EN login and recovery callbacks for `codex-motion-system.rewind-site-preview.pages.dev` were already in Supabase Auth's allowlist, so no Auth change was necessary. The owner now confirms the recovery email, link, and password change work; independent browser instrumentation is not recorded. Hosted signup/confirmation was not verified, and the live private two-account session is skipped at the owner's request. No production schema/data, Auth setting, or production deployment changed. PR #78 remains open pending route-by-route Figma acceptance and release checks.
 
 ## READY Following frame root-opacity anomaly — 30 November 2026
 
 - Re-read live READY Figma frame `445:455` (1440×3863) through design context, metadata, screenshot, and comments. The exported source sets `opacity-20` on the entire root; visible content is a populated profile with 16 users, metrics, pagination, and footer, and the frame has no comments explaining a disabled or dimmed state.
-- Treat the root-level 20% opacity as a source artifact and do not dim the working application. This is an explicit interpretation from the frame structure and page purpose; it is not a Figma-owner confirmation. The existing implementation remains at normal opacity and its recorded layout/content checks still apply.
+- A fresh live editor check on 1 December again showed the selected frame at 20%, with visible content and no overlay. The Figma assistant's read-only audit found no verified explanation for the opacity: the corresponding desktop Followers frame, alternate desktop Following frame, mobile Following/Followers frames, and six nearby desktop profile frames are all at 100%; the selected frame has no comment explaining the change and no root-level prototype interaction. Its subtree has only six header-hover interactions, no overlay background, and no opacity-variable binding. The assistant could not determine accident versus unfinished design; the wider page-level incoming-connection inspection was incomplete.
+- Keep the working application at normal opacity while the source anomaly remains unresolved; do not copy the unexplained dimming. This is a provisional implementation choice based on the corresponding frames, not confirmed Figma-owner intent. Following row cadence has fixture-backed coverage, but full visual acceptance for READY `445:455` remains open until the source intent is clarified. No Figma or application design changes were made by the audit.
 - This resolves the isolated opacity ambiguity for implementation review. Full route-by-route Figma acceptance remains open; no Figma, app, hosted data, Auth setting, or deployment was changed.
 
 ## Auth callback fixture isolation — 30 November 2026
@@ -1913,3 +1967,138 @@ Fetched current Figma context and screenshot for `1480:9606` (393×852). Four lo
 - Read-only GitHub REST confirmed PR #78 is open, mergeable, and targets `master`. Head `86aa36ef29bc07ebbdba8cd444bcca9042717eb6` matches the local branch base; `master` is `23ba31556ab40fba6e1cb26a2fb29aa3676f8454`.
 - At that head, Cloudflare Pages completed successfully, both push and pull-request `verify` checks and both isolated PostgreSQL migration-replay checks succeeded. Supabase Preview was skipped because no Supabase branch is linked.
 - Current local changes are uncommitted and are not represented in those CI or preview results. No branch push, merge, or deployment was made during this check.
+
+## Admin Settings Logotype upload — 1 December 2026
+
+- Implemented the READY-frame Logotype action locally through the audited Edge API. It accepts bounded JPEG/PNG uploads from an authenticated administrator, overwrites one fixed `site/logo` object in the existing public profile-media bucket, stores only that fixed marker in `rewind.site_settings`, and constructs the public URL from the configured Supabase project URL. Public config rejects arbitrary hosts/paths; the bundled REWIND asset remains the fallback. Header and Footer both consume the configured logo; restore-default clears the override and removes the fixed object after the setting transaction.
+- Verification passed: frontend `npm run verify:build`; focused UK/EN Admin Settings/public-config Playwright **3/3**; Deno Edge unit suite **232/232**; and `scripts/verify-supabase-review-rls.ps1` against disposable PostgreSQL 17, including migrations, public settings allowlist/RLS, and complete local Edge/Auth/TMDB-mock flows. The verifier now uses explicit Docker `--publish .../tcp`, fixing Windows PowerShell port argument parsing.
+- A full-size browser recheck of Figma READY `1404:4076` confirmed `Change Front` appears in the `Font on the Site` row. The label is a source typo; the local persisted `site_font` selector implements the font-change behavior. No separate background-image contract is indicated by that control.
+- Updated the timezone and font action buttons to localized `Змінити час` / `Change time` and `Змінити шрифт` / `Change font`, matching the two source actions while preserving the explicit-save behavior. The updated Admin Settings + public-config Playwright set passed **3/3**; `npm run verify:build` passed. The Admin test was first observed failing on the missing timezone action label, then passed after implementation.
+- No production/hosted Supabase configuration, rows, or Storage objects changed. This candidate is unmerged and absent from published PR CI. A live two-account test was not performed because the user has no second simultaneous login session; role boundaries are covered by isolated integration/unit checks.
+
+## Current local PR #78 candidate verification — 1 December 2026
+
+- Revalidated the current uncommitted worktree candidate locally: Deno 2.9.6 `deno check index.ts`, the full Edge unit suite (**232/232**), frontend `npm run verify:build`, and `scripts/verify-supabase-review-rls.ps1` all passed. The PostgreSQL verifier applied migrations and exercised the Edge API/Auth/TMDB fixtures against disposable PostgreSQL 17; its containers were removed on successful completion.
+- Admin Settings mobile/Figma plus runtime-config Playwright passed **3/3** on the current Vite worktree, including the logo upload/restore path, UK/EN labels, persistence fixtures, and public timezone/font behavior. The reset-password eye-control test passed **1/1** when explicitly pointed at the current worktree server (`127.0.0.1:5178`).
+- The local public accessibility run passed **5/5** for responsive controls, keyboard access, landmarks/image alternatives, axe WCAG 2 A/AA, and target sizes. Its separate static-response-header test failed on Vite because the dev server does not emit production headers; stable Cloudflare production has its own passing header/accessibility evidence above. This local failure is not counted as a production pass.
+- Re-ran the isolated reset-eye test against both hosted origins with `/api` requests intercepted: stable production `https://rewind-site-preview.pages.dev/` still has **0** visibility controls (test correctly fails its count assertion), while PR preview `https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/` has both controls and passes **1/1**. The test only inspected/toggled the rendered inputs; no password was entered, no reset token was consumed, and no account API was called.
+- These checks do not publish the uncommitted candidate or establish site-wide Figma parity. PR #78, production Pages, hosted Supabase schema/config/data, and user accounts were not changed.
+
+## Films Discovery Figma artwork fixture recheck — 1 December 2026
+
+- Reviewed fresh Figma context and screenshot for READY desktop frame `1480:6235` (1440×2722). The local Playwright fixture had `photoUrl: null` for all feeds, so an earlier geometry-only screenshot showed gray placeholders where Figma has poster and avatar art.
+- Exported test-only images from the exact visible source layers: six Popular posters (`1480:6241`–`1480:6246`), eight Just Reviewed posters (`1480:6275`–`1480:6282`), four review avatars (`1480:6309`, `1480:6337`, `1480:6325`, `1480:6349`), and eight Crew Picks posters (`1480:6288`–`1480:6295`). The mapping is recorded in `frontend/tests/e2e/fixtures/films-discovery-figma/README.md`.
+- The updated fixture now feeds the source images through the API fields used by the real screen; Playwright asserts all 26 visible image instances load. Its assertions were first run against the null-image baseline and failed at the expected missing-poster assertion. After correction, `films-discovery-matched-runtime.spec.ts` plus `films-discovery-empty-feeds-figma.spec.ts` passed **4/4**; the fresh desktop screenshot visually shows the source artwork in every populated feed.
+- These assets and data responses exist only in the local test fixture. Production remains API-driven with empty review/team feeds; no sample rows, Figma edits, Supabase writes, pushes, or deployments were made. Live record-to-art mapping remains unverified until real content exists.
+
+## Films Discovery mobile Figma typography recheck — 1 December 2026
+
+- Compared fresh mobile READY `1480:7843` (393×1235) with the local fixture-backed screenshot. Figma’s three visible feed headings are 14px SF Pro Display Bold with a 1.12 line-height; local was 18px for recent/crew and 16px for reviews.
+- Updated the mobile type and optical offsets only. Automated assertions now require 14px/15.68px and source text anchors y=396, 595 and 952; poster rows remain at y=436 and y=992. Test initially failed on the 18px mismatch; after correction desktop+phone design E2E passed **1/1**, retaining desktop geometry, all 26 loaded Figma fixture images, mobile anchors and no horizontal overflow.
+- Artwork is E2E-only. No production, Supabase or Figma content was changed; no deployment was made.
+- The first paired regression run caught the new READY heading offset leaking into DRAFT empty-feed titles (8px). Scoped offsets to populated feeds and retained empty-state positions; the complete matched-runtime + empty-feed set then passed **4/4**. Frontend typecheck and production build also passed with `npm run verify:build`.
+
+## Journal Awards artwork evidence reconciliation — 1 December 2026
+
+- The matrix still described the local Awards screenshot as media-free, but current `journal-design-flow.spec.ts` uses the existing exact-art fixture directory `frontend/tests/e2e/fixtures/journal-awards-figma/`. It verifies five source covers/titles/dimensions, all fifteen side-poster exports in order, and all five poster-stack positions; the current focused Awards test passed **1/1**.
+- Updated the current matrix and handoff status to supersede the 27/28 November placeholder/unmatched notes. Production Awards remains empty and API-backed; the test proves source artwork rendering in the UI, not live article data parity. No production/Supabase write or deployment.
+
+## Local full Playwright attempt — 1 December 2026
+
+- `npx playwright test --list` enumerated **946 tests in 266 files**. Started the suite on the current Vite worktree with `/api` fixtures where each spec provides them; stopped at test 11 after the environment exposed an unsuitable local-dev check.
+- The static response-header test fails as expected on Vite because the dev server does not serve Cloudflare `_headers`. The 18-route axe test exceeded the global 30-second test timeout in this local run. The suite did not complete and is not reported as passing; production headers/accessibility have separate stable Cloudflare evidence above. No production or Supabase write occurred.
+## Private user flows fixture regression — 1 December 2026
+
+Ran 42 targeted Playwright cases across eight files covering comment/list reports, previous-viewer isolation, public-list comments and reply preferences, message polling/send, notification polling/actions, profile email confirmation, and avatar/banner validation/upload/remove/retry/account-switch behavior. The final rerun passed **42/42** against the current local Vite worktree (`127.0.0.1:5178`); no production account, database, storage, Supabase, or deployment was changed. The run exposed two stale fixture assumptions: comment reporting was attempted on the film page although the thread is presented on the review detail route, and a bundled actor-switch fixture did not stub the newly imported comment API exports. Updated the fixture to authenticate through the hosted-auth test session, load the review detail response, and provide those exports. The two corrected report/isolation specs passed **3/3**, then the full targeted set passed **42/42**. This verifies local UI/API fixture behavior only; hosted private-action acceptance and a live two-account test remain unclaimed. [Plan](../../PLAN.md#наступна-робота).
+
+## Public accessibility regression — 1 December 2026
+
+Re-ran the current worktree's five-test public accessibility suite with a 120-second per-test budget and excluded only the static response-header assertion, which cannot pass against the Vite development server. All **5/5** applicable checks passed: named controls and overflow at 320/768/1280px, keyboard access, landmarks/headings/image alternatives/link targets, WCAG 2 A/AA axe scans across 18 public routes, and WCAG 2.2 mobile target-size scans. The separate Cloudflare response-header check remains the authoritative evidence for production headers. No production, Supabase, account, or content state changed.
+
+The current frontend also passed `npm run verify:build` (TypeScript check and Vite production build; 441 modules). This verifies local compilation, not remote CI or the uncommitted candidate's deployment.
+## Journal Platform Figma art and geometry acceptance — 1 December 2026
+
+- Re-read READY frame `604:1074` from the Figma source. Mapped its three-image lead collage and four single-story covers, plus the visible left-to-right poster layers for each of the five articles. Source node mappings and local assets are recorded in `frontend/tests/e2e/fixtures/journal-platform-figma/README.md`.
+- Populated the existing isolated API fixture with those assets. Focused Playwright passed **1/1**, checking the lead's three collage images and source geometry (514×293 at x=120/y=212), all five three-poster stacks and their loaded images, the following cover, and 1440px no-overflow.
+- The first run exposed a real Platform lead mismatch (514×296 at y=211); added a narrowly scoped style so this category uses the Figma cover size and position. Subsequent focused run passed.
+- These are test-only images and API responses. The hosted Platform feed remains empty. No production article, Supabase database/storage/Auth setting, Figma source, or deployed bundle changed.
+## Journal Interview Figma artwork and portrait lead acceptance — 1 December 2026
+
+- Freshly read READY frame `604:1380`; captured exact layer mapping for five editorial covers and 14 visible side-poster images. The fixture README records every layer ID.
+- Updated the existing Interview feed fixture to serve these 19 local images and verify five covers, poster counts `[2,3,3,3,3]`, successful image loads, 1440px overflow, source-aligned lead/row cover geometry, and the 3561px page. Focused Playwright passes **1/1**; its screenshot is saved under `artifacts/visual-audit-20261124/journal/`.
+- The first source-art run reproduced a real layout regression: the lead poster bitmap is landscape but its Figma frame is cropped portrait. Runtime now preserves the source 513×612 portrait feature for Interview.
+- The hosted Interview feed is empty and remains API-driven. These files are E2E-only; there were no production, Supabase, or Figma writes.
+
+## Journal mixed-feed exact art and layout — 1 December 2026
+
+- Exported exact READY `604:848` image layers to `frontend/tests/e2e/fixtures/journal-mixed-figma/`; its README maps each file to the Figma node. Local SVG fixtures recreate the simple Year-in-Review tile/placeholders only.
+- The mixed feed E2E verifies all five stories, 24 loaded cover/poster images, source order, the lead cover at 514×293 and x/y 120/212, second cover, full desktop frame and mobile overflow. It passes **1/1** against this worktree's Vite server (`127.0.0.1:3001`); the complete `journal-design-flow.spec.ts` passes **10/10**. The Playwright default port 3000 served a different worktree and was not used for acceptance.
+- Figma has three contributor avatars on the lead story, but current Journal API/editor data has a single `authorName`; this visible parity gap remains open. Hosted feed remains empty; all records/art are fixtures. No production, Supabase, Figma source, or deployment changed.
+
+## Figma route regression recheck — 1 December 2026
+
+- Re-ran tagged Lists READY frame `1480:6898` on the current worktree: exact 20 Figma poster fixtures/order, four desktop cards, card/pagination/footer anchors, both locales and 320–1440px no-overflow all pass **3/3**.
+- Re-ran guest Home, Admin Films, and Oppenheimer READY fixtures; after making the long Home viewport/navigation scenario resilient to its 10 route loads, the combined set passes **4/4**. Guest Home itself completes in 18–31s; its per-test budget is 90s. Oppenheimer desktop and UK/EN responsive checks pass.
+- These are local isolated fixtures, not hosted content/identity acceptance. Production and Supabase were not changed.
+- Re-ran READY Admin Review receipt frame `1319:5889`: resolve, block, and delete success states in EN/UK pass **1/1** with correct success copy, scroll-to-top, Back link, and Figma y-anchors. Responses are intercepted fixtures; this makes no live admin action or record change.
+
+## Own-list mobile settings fixture recheck — 1 December 2026
+
+- Re-ran `own-list-edit-entries-figma.spec.ts` against the current worktree with Vite configured for hosted-auth mode (`VITE_SUPABASE_AUTH_ENABLED=true`, fixture-only publishable key). All **3/3** passed: mobile edit entries geometry, owner film-rating save through mocked APIs, and READY eight-film settings including the collapsed “More profile settings” disclosure.
+- The earlier details assertion came from a Vite server started without the hosted-auth build flag; the conditional disclosure correctly was not rendered in that configuration. No application code needed changing. Confirmed source anchors: poster rows y=360/482, tags y=617, Save y=760.67, document width 393px.
+- Authentication, image and API behavior used local browser fixtures. No hosted Supabase, production, account, or database request/write was made.
+
+## Popular lists READY frame recheck — 1 December 2026
+
+- Reopened Figma READY desktop frame `1480:5390` (1440×2821); all four rows show the expected five-poster collages, titles, list metadata/descriptions, pagination, and footer. The current mobile/desktop route fixture uses the source-order poster exports.
+- `public-lists-popular-figma.spec.ts` passed **2/2** on the current Vite worktree: desktop card rows at y=813/1189/1566/1943, 446×260 lead poster, pagination/footer anchors and full height; mobile four 361×189 cards, 323×116 rails, pagination and no horizontal overflow at 393px.
+- Content came from isolated local fixtures. Real popular-list ranking/membership remains API-driven and unverified against the empty hosted dataset. No production, Supabase, Figma, or account state was changed.
+
+## Public list mobile and detail regression — 1 December 2026
+
+- Re-ran `public-list-detail-figma.spec.ts` with `public-list-empty-mobile-figma.spec.ts` against the local worktree: **11/11 passed**, covering UK/EN, ranked/unranked ordering, source-export desktop posters, phone information sheets, publication timestamp semantics, empty-list login prompts, mobile content/grid separation and fixed navigation.
+- The run exposed stale test-only assumptions. Corrected Playwright clock setup from `fixedTime` to its supported `time` option so relative publication labels stay deterministic. A 393×929 Nolan fixture contains a longer two-paragraph description and naturally moves the grid to y=537; its Figma-labelled source node `1480:9302` is hidden and excluded from active parity. Replaced brittle hidden-frame y positions with usable-layout assertions: grid follows description/hero, rows remain 135px apart, bottom navigation is fixed at the viewport edge, and no horizontal overflow occurs.
+- Product code and hosted records were unchanged; all API/images came from isolated local fixtures. No production or Supabase write occurred.
+
+## Admin policy UI and disposable backend regression — 1 December 2026
+
+- Against a local Vite build with hosted-auth enabled and a fixture-only publishable key, Admin Settings, its loading/load-error/save-error states, and public timezone/font runtime settings passed **6/6** UK/EN Playwright checks.
+- Ran `scripts/verify-supabase-review-rls.ps1` with PowerShell 7. It replayed the migrations on disposable PostgreSQL 17, started local Edge/Auth mock containers, and completed TMDB import/Watchlist transaction and rollback, publication lifecycle, owner-scoped website/profile behavior, Admin announcement/targeted-notice/delete actions, cross-user privacy and public Data API denial checks. The final verifier output reported these checks passed, and its temporary containers were removed. Windows PowerShell 5 was unsuitable because it parsed UTF-8 Ukrainian script literals as ANSI; no schema or database operation ran in that failed parse attempt.
+- All account/API/image responses used local fixtures or mocks. Hosted Supabase, production Pages and user data were not accessed or changed.
+
+## Full Playwright suite harness boundary — 1 December 2026
+
+- Enumerated **947 tests in 266 files** and started the current worktree suite with a 120-second per-test budget, excluding only the static response-header check (those headers are supplied by Cloudflare, not Vite). The public accessibility scenarios completed; the run then reached the real account-deletion flow, which expects `/api/auth/register` and subsequent user/list/review API behavior.
+- The first **9** cases completed before the runner reached account deletion. Inspection after stopping revealed `frontend/.env.development.local` points the Vite `/api` proxy at the hosted Supabase project; earlier proxy requests ended in TLS `ECONNRESET`. The account-deletion test was written for legacy `/api/auth/register`, while this Vite session had hosted Auth enabled and a deliberately fake `sb_publishable_fixture_key`; its form could attempt a signup request using a generated `@example.invalid` address, then wait forever for the legacy response. No successful signup or write response was observed, and no legacy Spring/MySQL instance was listening on 8081. The run is **incomplete**, not a pass; this test must never be rerun against the hosted proxy.
+- After that unsafe configuration was stopped, a later local run explicitly overrode the API proxy to `127.0.0.1:8081` and Supabase Auth to a local `.localhost` URL with fixture routes; see the safe-run result below. No production proxy credentials were used for that run.
+- Remaining fixture-backed, integration, and disposable-PostgreSQL suites are accepted separately in this evidence log. To run the entire historical `/api` browser suite, a compatible local API service is required; creating an empty replacement MySQL database would not be a valid substitute.
+
+## Safe local Playwright suite boundary — 1 December 2026
+
+- Re-enumerated **947 tests in 266 files**. The protected local configuration accepted only `127.0.0.1` for the API proxy and a `.localhost` Supabase Auth URL with a test-only publishable key. Vite logs showed only refused requests to the local API port; no hosted Supabase or production requests were made.
+- The all-suite attempt was **incomplete**, not a pass: the static response-header case failed on Vite dev (Cloudflare supplies those headers), then the legacy account-deletion test waited for `/api/auth/register` from the unavailable local Spring/MySQL service. Stopped at 14/947 rather than creating or substituting a database.
+- Focused password visibility E2E passed **3/3**: the UK control-visibility check plus independent UK/EN field toggles. Each eye is visible at 44×44px; toggling reveals only its own field, and the test does not submit the form. It ran against local Vite with local-only Auth/API configuration.
+- An exploratory 17-case auth recovery spec run during fixture adjustment completed **11/17**; six reset/recovery scenarios failed against local hosted-Auth response fixtures. This does not contradict the owner's confirmation that the hosted email/link/password-change flow works, but the local recovery fixture suite is not accepted as a full pass. No production or hosted Supabase change was made.
+- PR #78 head `3abf2144ae1216baeccf434e597a499b47d80577` has successful GitHub `verify`, isolated migration replay, and Cloudflare Pages Preview checks. Preview URL: https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/. This is separate from the uncommitted local worktree changes; production deployment remains gated by the full Figma review.
+
+## Journal multi-contributor Figma parity — 1 December 2026
+
+- READY mixed Journal frame `604:848` includes three lead contributor avatars (`604:959`, `604:960`, `604:962`). Added a normalized, ordered relation to existing active `rewind.users`; the admin editor uses the existing admin user-search route to select up to three real profiles. Saving is atomic, rejects duplicate/inactive ids, and preserves existing assignments when older clients omit the field.
+- Public article/feed responses return only profile id, username, display name, and avatar URL for published content. Email and other private fields are never selected. Draft contributor data is admin-only and unpublished articles remain absent from public detail. Existing single-author `authorName` remains the fallback.
+- Focused local Journal E2E passed **4/4** UK/EN, covering contributor rendering on feed/detail, profile selection, saved assignment, edit display, and preservation when the field is omitted. Edge parser/mapper tests passed **8/8**, Deno checks passed, and frontend `verify:build` passed.
+- `scripts/verify-supabase-review-rls.ps1` passed against a fresh disposable PostgreSQL 17 and local Auth/TMDB mocks, including relation migration replay, 3-profile article creation/order, public-safe response projection, reordered update, draft invisibility, and the rest of the repository's RLS/privacy/API regression checks. The verifier now mounts the host Deno cache read-only for offline JSR resolution. Its temporary containers were removed. Hosted Supabase and production were not accessed or changed.
+- The migration `20261201060000_journal_article_contributors.sql` is local and uncommitted. The live Journal currently has no articles, so no production contributors were invented or written. Assigning real profiles will require the migration and code to be released together after the full Figma/release gate.
+- The password visibility eye is present in the current PR preview and passed its focused local test; the stable production page still does not have it because PR #78 and the full release review remain open.
+
+## Public list information-sheet READY parity — 1 December 2026
+
+- Reopened READY frames `1480:9494` and `1480:9446`. These are full-screen overlays over a blurred list, so the obscured underlying film grid is not a missing-art gap for these frames. Exact source wallpapers are already used by the local fixture.
+- Added source geometry assertions for the centered title/owner, 361×206 information card, all six tag chips and both rows, the numeric like count, Done button, close behavior and focus return. Before the fix, the information sheet added a visible “likes” label absent from Figma, and the tag rows rendered 4.5px above their source positions.
+- Render the count as a number while retaining a localized accessible name, and adjust mobile-only card padding so both chip rows align with source y=685/y=712. The targeted information-sheet scenario passed **1/1**; the complete `public-list-detail-figma.spec.ts` suite passed **9/9**.
+- Playwright ran against Vite on `127.0.0.1:3015`, with the API proxy explicitly set to local `127.0.0.1:8081` and Supabase Auth disabled. Requests in this spec are fixture-intercepted. No production/hosted Supabase requests or writes occurred, and no Figma design was edited.
+
+## Hosted password recovery owner confirmation — 1 December 2026
+
+- The owner confirmed that the recovery email arrived, the recovery link opened successfully, and the password change worked. The reported remaining usability issue was the lack of a show/hide password control.
+- The show/hide eye is present in PR #78 and passed focused local and preview verification. Stable production still lacks the control until the release is merged and deployed.
+- The owner asked to continue without a live two-account browser session. This records the user's recovery confirmation; it does not claim independent instrumentation of the hosted flow or verification of every private interaction. Disposable PostgreSQL/RLS checks provide the current isolated privacy evidence.

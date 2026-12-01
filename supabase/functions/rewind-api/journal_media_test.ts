@@ -113,6 +113,21 @@ Deno.test("journal poster stacks validate URLs and survive admin and row mapping
   same((toJournalArticle(articleRow) as unknown as { posterImages?: unknown }).posterImages, posterImages);
 });
 
+Deno.test("journal contributors are optional, ordered, unique, and limited to three", () => {
+  same(parseAdminJournalArticle(legacy)?.contributorIds, undefined);
+  same(parseAdminJournalArticle({ ...legacy, contributorIds: [] })?.contributorIds, []);
+  same(parseAdminJournalArticle({ ...legacy, contributorIds: [9, 3, 12] })?.contributorIds, [9, 3, 12]);
+  for (const contributorIds of [[0], [-1], [1.5], [Number.MAX_SAFE_INTEGER + 1], [1, 1], [1, 2, 3, 4], "3", null]) {
+    same(parseAdminJournalArticle({ ...legacy, contributorIds }), null);
+  }
+  const mapped = toJournalArticle({
+    id: "19", slug: "contributors", language: "uk", category: "Community", title: "Three names", excerpt: null,
+    content: "Text", cover_url: null, audio_url: null, published_at: "2026-12-01T00:00:00Z",
+    contributors: JSON.stringify([{ id: "7", username: "filmfan", displayName: "Film Fan", avatarUrl: "https://img.example/a.png", email: "private@example.invalid" }]),
+  });
+  same(mapped.contributors, [{ id: 7, username: "filmfan", displayName: "Film Fan", avatarUrl: "https://img.example/a.png" }]);
+});
+
 Deno.test("journal content validates typed blocks and derives canonical searchable text", () => {
   const parsed = parseJournalContentBlocks(blocks);
   if (!parsed) throw new Error("Valid blocks were rejected");

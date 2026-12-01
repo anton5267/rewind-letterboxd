@@ -16,9 +16,9 @@ const ADMIN_REPORTED_LISTS_PATH = "/api/admin/reported-lists";
 
 const ADMIN_REPORTED_LIST_DISMISS_PATTERN = /^\/api\/admin\/reported-lists\/(\d+)\/dismiss$/;
 
-const ADMIN_REVIEW_PATTERN = /^\/api\/admin\/reviews(?:\/(\d+)(?:\/(hide|unhide))?)?$/;
+const ADMIN_REVIEW_PATTERN = /^\/api\/admin\/reviews(?:\/(\d+)(?:\/(hide|unhide|publish))?)?$/;
 
-const ADMIN_COMMENT_PATTERN = /^\/api\/admin\/comments(?:\/(\d+)(?:\/(hide|unhide))?)?$/;
+const ADMIN_COMMENT_PATTERN = /^\/api\/admin\/comments(?:\/(\d+)(?:\/(hide|unhide|publish))?)?$/;
 const ADMIN_COMMENT_HISTORY_PATTERN = /^\/api\/admin\/comments\/(\d+)\/history$/;
 const ADMIN_REVIEW_HISTORY_PATTERN = /^\/api\/admin\/reviews\/(\d+)\/history$/;
 
@@ -125,17 +125,25 @@ export async function handleAdminReviewRoutes(context: HttpRouteContext): Promis
         if (!page) return json({ message: "Invalid page or size" }, 400, corsHeaders);
         const hidden = parseOptionalBoolean(query.get("hidden"));
         if (hidden === INVALID_QUERY) return json({ message: "Invalid hidden filter" }, 400, corsHeaders);
+        const pending = parseOptionalBoolean(query.get("pending"));
+        if (pending === INVALID_QUERY) return json({ message: "Invalid pending filter" }, 400, corsHeaders);
         if (isReview) {
           const movieId = parseOptionalLong(query.get("movieId"));
           const userId = parseOptionalLong(query.get("userId"));
           if (movieId === INVALID_QUERY || userId === INVALID_QUERY) return json({ message: "Invalid review filter" }, 400, corsHeaders);
           if (!repository.getAdminReviews) return json({ message: "Not found" }, 404, corsHeaders);
-          return json(await repository.getAdminReviews(authUser, { movieId, userId, hidden }, page.page, page.size), 200, corsHeaders);
+          return json(await repository.getAdminReviews(authUser, { movieId, userId, hidden, pending }, page.page, page.size), 200, corsHeaders);
         }
         if (!repository.getAdminComments) return json({ message: "Not found" }, 404, corsHeaders);
-        return json(await repository.getAdminComments(authUser, hidden, page.page, page.size), 200, corsHeaders);
+        return json(await repository.getAdminComments(authUser, hidden, pending, page.page, page.size), 200, corsHeaders);
       }
       if (action) {
+        if (action === "publish") {
+          const publish = isReview ? repository.publishAdminReview : repository.publishAdminComment;
+          if (!publish) return json({ message: "Not found" }, 404, corsHeaders);
+          const published = await publish(authUser, id);
+          return published ? json(published, 200, corsHeaders) : json({ message: `${isReview ? "Review" : "Comment"} not found` }, 404, corsHeaders);
+        }
         const hiddenValue = action === "hide";
         let reason: string | null = null;
         if (hiddenValue) {

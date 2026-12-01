@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 const testDir = dirname(fileURLToPath(import.meta.url));
 const titles = ["Babylon", "The Holiday", "Whiplash", "Dead Poets Society", "Kill Bill: Vol. 1", "The Gentlemen", "Kill Bill: Vol. 2", "The Shining"];
@@ -41,7 +41,7 @@ for (const ranked of [false, true]) test(`READY desktop own list editor ${ranked
   });
 
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await signInHostedFixture(page, "en");
+  await seedHostedAuthSession(context, "fixture-own-list-edit-desktop");
   await page.goto("/en/lists?list=98021&mode=edit");
   const settings = page.locator("form").filter({ has: page.locator("[data-list-field='name']") });
   const replySettings = page.locator("details[class*='desktopReplySettings']");

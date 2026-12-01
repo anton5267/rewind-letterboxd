@@ -9,6 +9,23 @@ export interface TmdbRefreshBatchResult {
   failed: number;
 }
 
+export type CatalogRefreshFrequency = "daily" | "weekly" | "manual";
+
+export function shouldRunScheduledTmdbRefresh(frequency: CatalogRefreshFrequency, now: Date): boolean {
+  if (!Number.isFinite(now.getTime())) return false;
+  if (frequency === "daily") return true;
+  return frequency === "weekly" && now.getUTCDay() === 1;
+}
+
+export async function runScheduledTmdbRefreshIfDue(
+  frequency: CatalogRefreshFrequency,
+  now: Date,
+  run: () => Promise<TmdbRefreshBatchResult>,
+): Promise<TmdbRefreshBatchResult> {
+  if (!shouldRunScheduledTmdbRefresh(frequency, now)) return { attempted: 0, succeeded: 0, failed: 0 };
+  return await run();
+}
+
 export type TmdbRefreshErrorCode =
   | "TMDB_NOT_FOUND"
   | "TMDB_UNAVAILABLE"

@@ -145,6 +145,7 @@ test("READY own-profile Overview matches the mobile Figma section anchors", asyn
   await signInHostedFixture(page, "en");
   await page.goto("/en/profile");
   for (const selector of ["#profile-overview", "#profile-activity", "#profile-lists"]) await expect(page.locator(selector)).toHaveAttribute("aria-busy", "false");
+  expect(await page.locator("nav[class*='profileNav'] a:visible").evaluateAll(links => links.map(link => (link as HTMLElement).innerText.trim()))).toEqual(["Profile", "Watched", "Likes", "Lists"]);
   await expect(page.locator("#profile-overview [class*='overviewPosterGrid'] > li")).toHaveCount(4);
   await expect(page.locator("main section[class*='hero'] [class*='heroMetrics'] dt")).toHaveText(["Films", "Following", "Followers"]);
   await expect(page.locator("main section[class*='hero'] [class*='heroMetrics'] dd")).toHaveText(["834", "32", "287"]);

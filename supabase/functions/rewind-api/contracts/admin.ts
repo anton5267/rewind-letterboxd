@@ -5,7 +5,7 @@ import type { FeaturedListCategory } from "./lists.ts";
 export interface AdminReviewResponse {
   id: number; movieId: number; movieTitle: string; userId: number; username: string; content: string;
   rating: number | null; isHidden: boolean; moderatedReason: string | null; moderatedAt: string | null; createdAt: string;
-  likesCount: number; commentsCount: number;
+  likesCount: number; commentsCount: number; publicationPending?: boolean;
 }
 
 export interface AdminReviewContentUpdate { content: string }
@@ -16,7 +16,7 @@ export interface AdminReportedReviewResponse extends AdminReviewResponse {
 
 export interface AdminCommentResponse {
   id: number; reviewId: number | null; listId?: number | null; userId: number; username: string; content: string; isHidden: boolean;
-  moderatedReason: string | null; moderatedAt: string | null; createdAt: string; parentLikesCount: number; parentRepliesCount: number;
+  moderatedReason: string | null; moderatedAt: string | null; createdAt: string; parentLikesCount: number; parentRepliesCount: number; publicationPending?: boolean;
 }
 
 export interface AdminReportedCommentResponse extends AdminCommentResponse {
@@ -75,7 +75,7 @@ export interface AdminUserOverviewResponse {
 
 export interface AdminListResponse {
   id: number; userId: number; username: string; name: string; description: string | null;
-  listType: "CUSTOM" | "WATCHED" | "WATCHLIST" | "FAVORITES"; isPublic: boolean; itemCount: number;
+  listType: "CUSTOM" | "WATCHED" | "WATCHLIST" | "FAVORITES"; isPublic: boolean; itemCount: number; publicationPending?: boolean;
   createdAt: string; updatedAt: string; featuredPosition: number | null;
   featuredCategory: FeaturedListCategory | null;
 }

@@ -133,12 +133,14 @@ Deno.test("profile image body reading enforces the byte limit for announced and 
   same(canceled, true);
 });
 
-Deno.test("profile Storage uses server credentials, immutable object paths and idempotent deletion", async () => {
+Deno.test("profile Storage uses server credentials, owned paths and a fixed site-logo upsert", async () => {
   const path = "7/avatar/dad9e33b-8b2f-44ab-851f-74db76a81ac7.png";
   const requests: {
     url: string;
     method: string | undefined;
     contentType: string | null;
+    upsert: string | null;
+    cacheControl: string | null;
     body: string | null;
   }[] = [];
   const fetcher: typeof fetch = (input, options) => {
@@ -149,6 +151,8 @@ Deno.test("profile Storage uses server credentials, immutable object paths and i
       url: String(input),
       method: options?.method,
       contentType: headers.get("Content-Type"),
+      upsert: headers.get("x-upsert"),
+      cacheControl: headers.get("cache-control"),
       body: typeof options?.body === "string" ? options.body : null,
     });
     return Promise.resolve(
@@ -161,14 +165,24 @@ Deno.test("profile Storage uses server credentials, immutable object paths and i
     fetcher,
   );
   await storage.upload(path, validateProfileImage(png, "image/png"));
+  const logoPath = "site/logo";
+  await storage.upload(logoPath, validateProfileImage(png, "image/png"));
   await storage.remove(path);
-  same(requests.map((r) => r.method), ["POST", "DELETE"]);
+  same(requests.map((r) => r.method), ["POST", "POST", "DELETE"]);
   same(requests[0].contentType, "image/png");
-  same(JSON.parse(requests[1].body!).prefixes, [path]);
+  same(requests[0].upsert, "false");
+  same(requests[1].upsert, "true");
+  same(requests[1].cacheControl, "no-store");
+  same(JSON.parse(requests[2].body!).prefixes, [path]);
   same(
     storage.publicUrl(path),
     `https://project.supabase.co/storage/v1/object/public/rewind-profile-media/${path}`,
   );
+  same(
+    storage.publicUrl(logoPath),
+    `https://project.supabase.co/storage/v1/object/public/rewind-profile-media/${logoPath}`,
+  );
+  await rejected(() => storage.upload("site/other", validateProfileImage(png, "image/png")), 400);
   await rejected(() => storage.remove("../another-bucket/object"), 400);
   await rejected(
     () =>
@@ -178,7 +192,7 @@ Deno.test("profile Storage uses server credentials, immutable object paths and i
       ),
     503,
   );
-  same(requests.length, 2);
+  same(requests.length, 3);
 });
 
 Deno.test("profile media routes require confirmed identity, expected profile ID and validated bytes", async () => {

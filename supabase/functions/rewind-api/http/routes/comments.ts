@@ -26,7 +26,7 @@ export async function handleCommentRoutes(context: HttpRouteContext): Promise<Re
       const query = new URL(request.url).searchParams;
       const page = Math.max(0, optionalInteger(query.get("page"), 0));
       const size = Math.max(1, Math.min(optionalInteger(query.get("size"), 20), 50));
-      try { return json(await load(targetId, page, size), 200, corsHeaders); }
+      try { return json(await load(targetId, page, size, await confirmedAuthUser(request, authVerifier)), 200, corsHeaders); }
       catch (error) { return repositoryFailure(error, "Unable to load comments", corsHeaders); }
     }
     const authUser = await confirmedAuthUser(request, authVerifier);

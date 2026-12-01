@@ -4,6 +4,7 @@ import {
 } from "../repositories/admin_tmdb.ts";
 import {
   matchesWorkerSecret,
+  runScheduledTmdbRefreshIfDue,
   runTmdbRefreshBatch,
   type TmdbRefreshCandidate,
   type TmdbRefreshErrorCode,
@@ -12,6 +13,7 @@ import {
   pool,
   tmdbRefreshLockPool,
 } from "./database.ts";
+import { getCatalogRefreshFrequency } from "../repositories/shared/site_policy.ts";
 
 async function readTmdbRefreshSecret(): Promise<string | null> {
   const connection = await pool.connect();
@@ -90,14 +92,28 @@ async function recordTmdbRefreshAttempt(candidate: TmdbRefreshCandidate, succeed
 }
 
 async function runScheduledTmdbRefresh(): Promise<{ attempted: number; succeeded: number; failed: number }> {
-  const admin = await getTmdbRefreshAdmin();
-  const candidates = await getTmdbRefreshCandidates();
-  return await runTmdbRefreshBatch(
-    candidates,
-    async ({ movieId, tmdbId }) => await syncOneTmdb(admin, movieId, tmdbId, false),
-    recordTmdbRefreshAttempt,
-    10,
-  );
+  const connection = await pool.connect();
+  let frequency: "daily" | "weekly" | "manual";
+  try {
+    await connection.queryObject("BEGIN");
+    await connection.queryObject("SET LOCAL ROLE rewind_edge_app");
+    frequency = await getCatalogRefreshFrequency(connection);
+    await connection.queryObject("COMMIT");
+  } catch (error) {
+    try { await connection.queryObject("ROLLBACK"); } catch { /* transaction may have closed */ }
+    throw error;
+  } finally { connection.release(); }
+
+  return await runScheduledTmdbRefreshIfDue(frequency, new Date(), async () => {
+    const admin = await getTmdbRefreshAdmin();
+    const candidates = await getTmdbRefreshCandidates();
+    return await runTmdbRefreshBatch(
+      candidates,
+      async ({ movieId, tmdbId }) => await syncOneTmdb(admin, movieId, tmdbId, false),
+      recordTmdbRefreshAttempt,
+      10,
+    );
+  });
 }
 
 export async function handleTmdbRefreshRequest(request: Request): Promise<Response> {

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
-import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
+import { installHostedAuthFixture, seedHostedAuthSession, signInHostedFixture } from "./fixtures/hosted-auth";
 
 const evidenceDir = resolve(process.cwd(), "../artifacts/visual-audit-20261125/auth");
 const forgotError = {
@@ -159,7 +159,7 @@ for (const [lang, showLabel, hideLabel] of [
     await installHostedAuthFixture(page.context());
     await installApi(page, true);
     await page.route("**/auth/v1/user", route => route.fulfill({ json: { id: "fixture-user" } }));
-    await signInHostedFixture(page, lang);
+    await seedHostedAuthSession(page.context(), "fixture-access-7");
     await page.goto(`/${lang}/reset-password?token=fixture-access-7`);
 
     const password = page.locator("#reset-password");
@@ -168,6 +168,10 @@ for (const [lang, showLabel, hideLabel] of [
     await expect(password).toHaveAttribute("type", "password");
     await expect(confirm).toHaveAttribute("type", "password");
     await expect(toggles).toHaveCount(2);
+    await expect(toggles.nth(0)).toBeVisible();
+    await expect(toggles.nth(1)).toBeVisible();
+    await expect(toggles.nth(0).locator("svg")).toBeVisible();
+    await expect(toggles.nth(1).locator("svg")).toBeVisible();
     await expect(toggles.nth(0)).toHaveAttribute("type", "button");
     await expect(toggles.nth(1)).toHaveAttribute("type", "button");
     await expect(toggles.nth(0)).toHaveAccessibleName(showLabel);

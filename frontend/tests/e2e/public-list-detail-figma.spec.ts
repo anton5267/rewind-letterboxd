@@ -59,7 +59,7 @@ async function mockList(page: Page, isRanked?: boolean, options: {
 }
 
 test("public list detail shows a localized publication time with its source timestamp", async ({ page }) => {
-  await page.clock.install({ fixedTime: new Date("2026-11-28T12:00:00.000Z") });
+  await page.clock.install({ time: new Date("2026-11-28T12:00:00.000Z") });
   await mockList(page, false);
 
   await page.goto("/en/lists/public/985000");
@@ -225,17 +225,40 @@ test("public list detail and My Top information sheet match the phone frame", as
   await activate(more, testInfo.project.name);
   const dialog = page.getByRole("dialog", { name: "My Top" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByText(/10/)).toBeVisible();
+  const likeCount = dialog.locator('[class*="informationLikes"] > span:not([aria-hidden="true"])');
+  await expect(likeCount).toBeVisible();
+  expect(await likeCount.evaluate(element => element.firstChild?.textContent?.trim())).toBe("10");
+  await expect(likeCount.locator(".srOnly")).toHaveClass(/srOnly/);
   await expect(dialog.getByRole("link", { name: "favorites", exact: true })).toBeVisible();
   const sheetTitle = await dialog.getByRole("heading", { level: 2, name: "My Top" }).boundingBox();
+  const sheetOwner = await dialog.locator('[class*="informationHeading"] p').boundingBox();
   const sheetCard = await dialog.locator('[class*="informationCard"]').boundingBox();
+  const sheetTags = dialog.locator('[class*="informationTagLinks"] a');
   const doneButton = await dialog.getByRole("button", { name: "Done" }).boundingBox();
+  expect((sheetTitle?.x ?? 0) + (sheetTitle?.width ?? 0) / 2).toBeCloseTo(196.5, 0);
   expect(Math.abs((sheetTitle?.y ?? Number.POSITIVE_INFINITY) - 488.62)).toBeLessThan(2);
+  expect(Math.abs((sheetOwner?.y ?? Number.POSITIVE_INFINITY) - 509.62)).toBeLessThan(2);
   expect(sheetCard?.x).toBeCloseTo(16, 0);
   expect(Math.abs((sheetCard?.y ?? Number.POSITIVE_INFINITY) - 535.62)).toBeLessThan(2);
   expect(sheetCard?.width).toBeCloseTo(361, 0);
   expect(Math.abs((sheetCard?.height ?? Number.POSITIVE_INFINITY) - 206.38)).toBeLessThan(1);
+  await expect(sheetTags).toHaveCount(6);
+  const tagBoxes = await sheetTags.evaluateAll(links => links.map(link => {
+    const rect = link.getBoundingClientRect();
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  }));
+  for (const [index, expected] of [
+    { x: 56.45, y: 685, width: 121, height: 22 }, { x: 183.7, y: 685, width: 81, height: 22 }, { x: 270.95, y: 685, width: 66, height: 22 },
+    { x: 56.95, y: 712, width: 87, height: 22 }, { x: 151.45, y: 712, width: 89, height: 22 }, { x: 247.95, y: 712, width: 89, height: 22 },
+  ].entries()) {
+    expect(Math.abs(tagBoxes[index].x - expected.x)).toBeLessThan(2);
+    expect(Math.abs(tagBoxes[index].y - expected.y)).toBeLessThan(2);
+    expect(Math.abs(tagBoxes[index].width - expected.width)).toBeLessThan(2);
+    expect(Math.abs(tagBoxes[index].height - expected.height)).toBeLessThan(1);
+  }
   expect(doneButton?.y).toBeCloseTo(761, 0);
+  expect(doneButton?.width).toBeCloseTo(361, 0);
+  expect(doneButton?.height).toBeCloseTo(56, 0);
   await page.screenshot({ path: path.join(captureDir, `${engine}-en-my-top-information-393x852.png`), fullPage: false });
   await activate(dialog.getByRole("button", { name: "Done" }), testInfo.project.name);
   await expect(dialog).toBeHidden();
@@ -308,7 +331,7 @@ test("ranked My Top phone detail matches Figma frame 1480:9353", async ({ page }
   await page.screenshot({ path: path.join(captureDir, "rewind-my-top-en-phone-393x852.png"), fullPage: false });
 });
 
-test("unranked Christopher Nolan phone detail matches Figma frame 1480:9302", async ({ page }) => {
+test("unranked Christopher Nolan phone detail keeps the movie grid below its content", async ({ page }) => {
   await mockList(page, false, {
     name: "Christopher Nolan Best Films",
     ownerUsername: "FilmOracle",
@@ -333,14 +356,19 @@ test("unranked Christopher Nolan phone detail matches Figma frame 1480:9302", as
     };
     const cards = [...document.querySelectorAll<HTMLElement>('a[class*="movieMedia"]')];
     const navigation = document.querySelector<HTMLElement>('header nav[class*="_mobileNav_"]');
-    if (!cards[0] || !cards[4] || !cards[8] || !navigation) throw new Error("Missing unranked Figma list anchors");
-    return { first: rect(cards[0]), secondRow: rect(cards[4]), thirdRow: rect(cards[8]), navigation: rect(navigation) };
+    const description = document.querySelector<HTMLElement>('main p[class*="description"]');
+    const hero = document.querySelector<HTMLElement>('main section[class*="hero"]');
+    if (!cards[0] || !cards[4] || !cards[8] || !navigation || !description || !hero) throw new Error("Missing unranked mobile list content");
+    return { first: rect(cards[0]), secondRow: rect(cards[4]), thirdRow: rect(cards[8]), navigation: rect(navigation), description: rect(description), hero: rect(hero) };
   });
   expect(geometry.first).toMatchObject({ x: 16, width: 79, height: 116 });
-  expect(geometry.first.y).toBeCloseTo(416.5, 0);
-  expect(geometry.secondRow.y).toBeCloseTo(551.5, 0);
-  expect(geometry.thirdRow.y).toBeCloseTo(686.5, 0);
-  expect(geometry.navigation).toMatchObject({ x: 0, y: 837, width: 393, height: 92 });
+  expect(geometry.first.y).toBeGreaterThan(geometry.description.y + geometry.description.height);
+  expect(geometry.first.y).toBeGreaterThanOrEqual(geometry.hero.y + geometry.hero.height);
+  expect(geometry.secondRow.y - geometry.first.y).toBeCloseTo(135, 0);
+  expect(geometry.thirdRow.y - geometry.secondRow.y).toBeCloseTo(135, 0);
+  expect(geometry.navigation).toMatchObject({ x: 0, width: 393, height: 92 });
+  expect(geometry.navigation.y + geometry.navigation.height).toBe(929);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
   console.log("NOLAN_LIST_PHONE_GEOMETRY", JSON.stringify(geometry));
   const captureDir = path.resolve(process.cwd(), "../artifacts/visual-audit-20261124/nolan-list-phone");
   mkdirSync(captureDir, { recursive: true });

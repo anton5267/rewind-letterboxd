@@ -1,4 +1,5 @@
 import { expect, test, type Route } from "@playwright/test";
+import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
 
 const user = { id: 940103, username: "report-reader", role: "USER", displayName: "Report Reader", avatarUrl: null };
 const movie = {
@@ -14,6 +15,7 @@ const emptyPage = { content: [], number: 0, size: 12, totalElements: 0, totalPag
 for (const locale of ["uk", "en"] as const) {
   test(`members can report another user's comment and public list in ${locale}`, async ({ page }) => {
     const submitted: Array<{ path: string; body: unknown }> = [];
+    await installHostedAuthFixture(page.context());
     await page.route(url => url.pathname.startsWith("/api/"), async (route: Route) => {
       const request = route.request();
       const { pathname } = new URL(request.url());
@@ -26,6 +28,15 @@ for (const locale of ["uk", "en"] as const) {
         number: 0, size: 10, totalElements: 1, totalPages: 1,
       } });
       if (pathname === `/api/movies/${movie.id}/reviews/me`) return route.fulfill({ status: 204 });
+      if (pathname === `/api/reviews/${reviewId}`) return route.fulfill({ json: {
+        id: reviewId, content: "Review fixture", rating: 4, createdAt: "2026-11-01T12:00:00Z",
+        author: { id: 940106, username: "other-reviewer", displayName: null, avatarUrl: null },
+        movie: {
+          id: movie.id, title: movie.title, releaseDate: movie.releaseDate, durationMinutes: movie.durationMinutes,
+          ageRating: null, photoUrl: null, backdropUrl: null, trailerUrl: null,
+        },
+        likes: 0, likedBy: [],
+      } });
       if (pathname === `/api/reviews/${reviewId}/like-status`) return route.fulfill({ json: { liked: false, likes: 0 } });
       if (pathname === `/api/reviews/${reviewId}/likes`) return route.fulfill({ json: 0 });
       if (pathname === `/api/reviews/${reviewId}/comments` && request.method() === "GET") return route.fulfill({ json: {
@@ -52,8 +63,9 @@ for (const locale of ["uk", "en"] as const) {
       ? { showComments: "Показати коментарі", hideComments: "Сховати коментарі", reportComment: "Поскаржитися на коментар", reportList: "Поскаржитися на список", reason: "Причина скарги", bullying: "Булінг", inappropriate: "Неприйнятний вміст", send: "Надіслати скаргу", submitted: "Скаргу надіслано." }
       : { showComments: "Show comments", hideComments: "Hide comments", reportComment: "Report comment", reportList: "Report list", reason: "Report reason", bullying: "Bullying", inappropriate: "Inappropriate content", send: "Submit report", submitted: "Report submitted." };
 
+    await signInHostedFixture(page, locale);
     await page.setViewportSize({ width: 393, height: 852 });
-    await page.goto(`/${locale}/films/${movie.id}`);
+    await page.goto(`/${locale}/reviews/${reviewId}`);
     const comments = page.getByRole("region", { name: locale === "uk" ? "Коментарі" : "Comments" });
     await comments.getByRole("button", { name: labels.showComments }).click();
     const comment = comments.getByRole("listitem").filter({ hasText: "Comment to report" });

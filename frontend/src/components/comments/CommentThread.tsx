@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { addComment, addListComment, deleteComment, getComments, getListComments, updateComment, type Comment } from "../../api/comments.api";
+import { getSitePolicyErrorKey } from "../../api/site-policy-errors";
 import Pagination from "../Pagination";
 import RetryButton from "../RetryButton";
 import ConfirmDialog from "../ConfirmDialog";
@@ -155,19 +156,23 @@ function CommentThreadContent(props: ThreadTarget) {
     setActionError("");
     setPendingAction(null);
     try {
+      let created: Comment | null = null;
       if (commentId !== null) await updateComment(commentId, value);
-      else if (isList) await addListComment(targetId, value);
-      else await addComment(targetId, value);
+      else if (isList) ({ data: created } = await addListComment(targetId, value));
+      else ({ data: created } = await addComment(targetId, value));
       if (!isCurrentMutation(currentMutation)) return;
       setText("");
       setEditing(null);
-      await load();
+      if (created?.publicationPending) {
+        setComments(current => [...current, created!]);
+      } else await load();
       if (!isCurrentMutation(currentMutation)) return;
     } catch (error) {
       if (!isCurrentMutation(currentMutation)) return;
       setPendingAction({ type: "save", commentId, text: value });
       const repliesRestricted = commentId === null && isAxiosError(error) && error.response?.status === 403;
-      const message = repliesRestricted ? t(isList ? "listCommentRepliesRestricted" : "commentRepliesRestricted")
+      const policyError = getSitePolicyErrorKey(error);
+      const message = policyError ? t(policyError) : repliesRestricted ? t(isList ? "listCommentRepliesRestricted" : "commentRepliesRestricted")
         : commentId !== null ? t("updateCommentError") : t("createCommentError");
       setActionError(message);
     } finally {
@@ -229,6 +234,7 @@ function CommentThreadContent(props: ThreadTarget) {
               <button type="submit" aria-busy={mutationBusy === "save"} disabled={mutationBusy !== null || !text.trim()}>{mutationBusy === "save" ? t("saving") : t("save")}</button>{" "}
               <button type="button" disabled={mutationBusy !== null} onClick={() => { setEditing(null); setText(""); }}>{t("cancel")}</button>
             </form> : <p className={styles.itemText}>{comment.text}</p>}
+            {comment.publicationPending && canEdit && <p role="status">{t("publicationPendingStatus")}</p>}
             {canDelete && !isEditing && <>{canEdit && <button type="button" disabled={mutationBusy !== null} onClick={() => { setEditing(comment.id); setText(comment.text); }}>{t("editComment")}</button>}{" "}<button type="button" disabled={mutationBusy !== null} aria-busy={mutationBusy === "delete"} onClick={event => remove(comment.id, event.currentTarget)}>{mutationBusy === "delete" ? t("deleting") : t("deleteComment")}</button></>}
             {isAuth && comment.userId !== user?.id && <ContentReportAction key={`${user?.id}:${comment.id}`} type="comment" id={comment.id} />}
           </li>;

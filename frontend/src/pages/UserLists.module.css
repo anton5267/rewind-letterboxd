@@ -24,6 +24,7 @@
 .eyebrow { margin: 0 0 12px; color: #d4a85f; font-size: 12px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
 .hero h1 { max-width: 820px; margin: 0; font-size: clamp(52px, 9vw, 112px); line-height: .88; letter-spacing: -.075em; }
 .heroCopy { max-width: 520px; margin: 22px 0 0; color: #d9e4e2; font-size: 16px; line-height: 1.5; }
+.quotaUsage { margin: 12px 0 0; color: #aaa6a1; font-size: 13px; line-height: 1.4; }
 .hero h1,
 .heroCopy,
 .section h2,

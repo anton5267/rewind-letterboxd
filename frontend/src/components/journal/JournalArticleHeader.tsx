@@ -16,6 +16,7 @@ interface Props {
 export default function JournalArticleHeader({ article, title, articleLanguage, titleRef, hasAudio }: Props) {
   const { lang, path, t } = useLocale();
   const authorName = article.authorName?.trim();
+  const contributors = article.contributors ?? [];
   return (
     <>
       <div className={styles.mobileToolbar}>
@@ -51,9 +52,14 @@ export default function JournalArticleHeader({ article, title, articleLanguage, 
           >
             {title}
           </h1>
-          {(article.publishedAt || authorName || hasAudio) && (
+          {(article.publishedAt || authorName || contributors.length > 0 || hasAudio) && (
             <div className={styles.meta}>
-              {authorName && <p className={styles.byline}>{authorName}</p>}
+              {contributors.length > 0 ? <ul className={styles.contributors} aria-label={t("articleContributors")}>
+                {contributors.map(person => <li key={person.id}>
+                  {person.avatarUrl ? <img src={person.avatarUrl} alt="" /> : <span aria-hidden="true">{(person.displayName || person.username).slice(0, 1).toUpperCase()}</span>}
+                  <span>{person.displayName?.trim() || person.username}</span>
+                </li>)}
+              </ul> : authorName && <p className={styles.byline}>{authorName}</p>}
               {hasAudio && <span>{t("podcastAudio")}</span>}
             </div>
           )}

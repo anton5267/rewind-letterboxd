@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 
 test("guest home hero matches the Figma headline and call to action", async ({ page }) => {
+  test.setTimeout(90_000);
   const assetUrl = (filename: string) => `https://home-guest-fixture.invalid/${filename}`;
   const films = [
     { title: "Marty Supreme", poster: "guest-release-01-marty.png" },
@@ -330,7 +331,7 @@ test("guest home hero matches the Figma headline and call to action", async ({ p
   for (const locale of ["uk", "en"]) {
     for (const width of [320, 393, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(`${locale}/home`);
+      await page.goto(`${locale}/home`, { waitUntil: "domcontentloaded" });
       await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
       await expect(page.locator('main > [class*="hero"] h1')).toBeVisible();
       expect(

@@ -7,12 +7,25 @@ import { RewindApiError } from "../errors.ts";
 
 const MY_PROFILE_PATH = "/api/profile/me";
 const MY_PROFILE_PASSWORD_PATH = "/api/profile/me/password";
+const MY_PROFILE_USAGE_PATH = "/api/profile/me/usage";
 const MY_SOCIAL_LINKS_PATH = "/api/profile/me/social-links";
 const MY_WATCHLIST_VISIBILITY_PATH = "/api/profile/me/watchlist/visibility";
 const MY_PROFILE_COLLECTION_PATTERN = /^\/api\/profile\/me\/(watched|watchlist|favorites|ratings|reviews)$/;
 
 export async function handleProfileRoutes(context: HttpRouteContext): Promise<Response | null> {
   const { request, path, query, corsHeaders, repository, authVerifier } = context;
+
+  if (path === MY_PROFILE_USAGE_PATH) {
+    if (request.method !== "GET") {
+      corsHeaders.set("Allow", "GET, OPTIONS");
+      return json({ message: "Method not allowed" }, 405, corsHeaders);
+    }
+    const authUser = await confirmedAuthUser(request, authVerifier);
+    if (!authUser) return json({ message: "Authentication required" }, 401, corsHeaders);
+    if (!repository.getMyContentUsage) return json({ message: "Not found" }, 404, corsHeaders);
+    try { return json(await repository.getMyContentUsage(authUser), 200, corsHeaders); }
+    catch (error) { return repositoryFailure(error, "Unable to load account usage", corsHeaders); }
+  }
 
   if (path === MY_WATCHLIST_VISIBILITY_PATH) {
     if (request.method !== "PUT") {

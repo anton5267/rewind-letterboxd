@@ -286,6 +286,44 @@
   text-transform: uppercase;
 }
 
+.contributors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  grid-column: 1;
+  grid-row: 2;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contributors li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.contributors img,
+.contributors li > span:first-child {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #39484a;
+}
+
+.contributors li > span:first-child {
+  display: grid;
+  place-items: center;
+  color: var(--rewind-cyan);
+}
+
 .archive {
   max-width: 1200px;
   width: 100%;
@@ -393,6 +431,10 @@
   .feature:not(.loadingCard) .desktopReadText { display: none; }
   .feature:not(.loadingCard) .mobileReadText { display: inline; }
   .feature:not(.loadingCard) .cover { grid-column: 1; grid-row: 2; align-self: start; width: 100%; height: auto; min-height: 0; aspect-ratio: 16 / 9; border-radius: 14px; }
+  .feature:not(.loadingCard) .contributors { grid-column: 1; grid-row: 3; gap: 9px; }
+  .feature:not(.loadingCard) .contributors li { font-size: 11px; }
+  .feature:not(.loadingCard) .contributors img,
+  .feature:not(.loadingCard) .contributors li > span:first-child { width: 28px; height: 28px; flex-basis: 28px; }
   .feature:not(.loadingCard) .thumb { display: none; }
   .card,
   .feature { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; gap: 16px; padding: 24px 0; }
@@ -515,6 +557,8 @@
     height: 612px;
   }
 
+  .feature .contributors { grid-row: 3; }
+
   .feature {
     position: relative;
     grid-template-columns: 513px minmax(0, 1fr);
@@ -627,6 +671,8 @@
 @media (min-width: 1200px) {
   .feature.wideFeature { min-height: 699px; box-sizing: border-box; row-gap: 56px; }
   .feature.wideFeature .cover { width: 514px; height: 296px; align-self: start; transform: translateY(-1px); }
+  .feature.wideFeature.platformFeature .cover { width: 514px; height: 293px; transform: none; }
+  .feature.wideFeature.cinemascopeFeature .cover { width: 514px; height: 293px; transform: none; }
   .feature.wideFeature .cardBody {
     align-self: start;
     position: relative;

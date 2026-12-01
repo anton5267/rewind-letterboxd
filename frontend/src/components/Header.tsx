@@ -216,8 +216,8 @@ function HeaderContent() {
       {/* LOGO */}
       <Link to={path("/home")} className={styles.logo}>
         <img
-          src={`${import.meta.env.BASE_URL}logo.png`}
-          alt="REWIND"
+          src={config?.siteLogoUrl ?? `${import.meta.env.BASE_URL}logo.png`}
+          alt={config?.siteName ?? "REWIND"}
           className={styles.logoImage}
         />
       </Link>

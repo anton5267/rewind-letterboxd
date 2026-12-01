@@ -50,19 +50,21 @@ async function setCommentModeration(connection: PgConnection, userId: number, id
 function toAdminReview(row: {
   id: string; movie_id: string; movie_title: string; user_id: string; username: string; content: string;
   rating: number | null; is_hidden: boolean; moderated_reason: string | null; moderated_at: string | null; created_at: string;
-  likes_count: string; comments_count: string;
+  likes_count: string; comments_count: string; publication_pending?: boolean;
 }): AdminReviewResponse {
   return {
     id: safeId(row.id, "Review ID"), movieId: safeId(row.movie_id, "Movie ID"), movieTitle: row.movie_title,
     userId: safeId(row.user_id, "User ID"), username: row.username, content: row.content, rating: row.rating,
     isHidden: row.is_hidden, moderatedReason: row.moderated_reason, moderatedAt: row.moderated_at, createdAt: row.created_at,
     likesCount: safeCount(row.likes_count, "Review likes count"), commentsCount: safeCount(row.comments_count, "Review comments count"),
+    ...(row.publication_pending === undefined ? {} : { publicationPending: row.publication_pending }),
   };
 }
 
 function toAdminComment(row: {
   id: string; review_id: string | null; list_id: string | null; user_id: string; username: string; content: string; is_hidden: boolean;
   moderated_reason: string | null; moderated_at: string | null; created_at: string; parent_likes_count: string; parent_replies_count: string;
+  publication_pending?: boolean;
 }): AdminCommentResponse {
   return {
     id: safeId(row.id, "Comment ID"), reviewId: row.review_id === null ? null : safeId(row.review_id, "Review ID"),
@@ -70,6 +72,7 @@ function toAdminComment(row: {
     userId: safeId(row.user_id, "User ID"), username: row.username, content: row.content,
     isHidden: row.is_hidden, moderatedReason: row.moderated_reason, moderatedAt: row.moderated_at, createdAt: row.created_at,
     parentLikesCount: safeCount(row.parent_likes_count, "Comment parent likes count"), parentRepliesCount: safeCount(row.parent_replies_count, "Comment parent replies count"),
+    ...(row.publication_pending === undefined ? {} : { publicationPending: row.publication_pending }),
   };
 }
 
@@ -138,11 +141,13 @@ export const adminModerationRepository: Pick<RewindApiRepository,
   | "getAdminReportedLists"
   | "dismissAdminListReport"
   | "setAdminReviewHidden"
+  | "publishAdminReview"
   | "updateAdminReviewContent"
   | "updateAdminCommentContent"
   | "deleteAdminReview"
   | "getAdminComments"
   | "setAdminCommentHidden"
+  | "publishAdminComment"
   | "deleteAdminComment"
   | "getAdminModerationQueue"
   | "hideAdminModerationItem"
@@ -156,7 +161,7 @@ export const adminModerationRepository: Pick<RewindApiRepository,
       const args: unknown[] = [];
       // Preserve the Spring service's established filter semantics: movie/user
       // filters apply only together with hidden, while hidden alone is global.
-      const { movieId, userId, hidden } = filters;
+      const { movieId, userId, hidden, pending = null } = filters;
       if (movieId !== null && userId !== null && hidden !== null) {
         args.push(movieId, userId, hidden);
         predicates.push(`r.movie_id=$1 AND r.user_id=$2 AND r.is_hidden=$3`);
@@ -170,13 +175,17 @@ export const adminModerationRepository: Pick<RewindApiRepository,
         args.push(hidden);
         predicates.push(`r.is_hidden=$1`);
       }
+      if (pending !== null) {
+        args.push(pending);
+        predicates.push(`r.publication_pending=$${args.length}`);
+      }
       const where = predicates.length ? ` WHERE ${predicates.join(" AND ")}` : "";
       const [count, rows] = await Promise.all([
         connection.queryObject<{ total: string }>({ text: `SELECT COUNT(*)::text AS total FROM rewind.reviews r${where}`, args }),
         connection.queryObject<Parameters<typeof toAdminReview>[0]>({
           text: `SELECT r.id::text AS id, r.movie_id::text AS movie_id, m.title AS movie_title,
                        r.user_id::text AS user_id, u.username, r.content, r.rating::int AS rating, r.is_hidden,
-                       r.moderated_reason, r.moderated_at::text AS moderated_at, r.created_at::text AS created_at,
+                       r.moderated_reason, r.moderated_at::text AS moderated_at, r.created_at::text AS created_at, r.publication_pending,
                        COALESCE((SELECT COUNT(*)::text FROM rewind.review_likes rl WHERE rl.review_id=r.id), '0') AS likes_count,
                        COALESCE((SELECT COUNT(*)::text FROM rewind.comments c WHERE c.review_id=r.id AND c.is_hidden=FALSE), '0') AS comments_count
                 FROM rewind.reviews r JOIN rewind.movies m ON m.id=r.movie_id JOIN rewind.users u ON u.id=r.user_id${where}
@@ -335,11 +344,36 @@ export const adminModerationRepository: Pick<RewindApiRepository,
       const result = await connection.queryObject<Parameters<typeof toAdminReview>[0]>({
         text: `SELECT r.id::text AS id, r.movie_id::text AS movie_id, m.title AS movie_title,
                      r.user_id::text AS user_id, u.username, r.content, r.rating::int AS rating, r.is_hidden,
-                     r.moderated_reason, r.moderated_at::text AS moderated_at, r.created_at::text AS created_at,
+                     r.moderated_reason, r.moderated_at::text AS moderated_at, r.created_at::text AS created_at, r.publication_pending,
                      COALESCE((SELECT COUNT(*)::text FROM rewind.review_likes rl WHERE rl.review_id=r.id), '0') AS likes_count,
                      COALESCE((SELECT COUNT(*)::text FROM rewind.comments c WHERE c.review_id=r.id AND c.is_hidden=FALSE), '0') AS comments_count
               FROM rewind.reviews r JOIN rewind.movies m ON m.id=r.movie_id JOIN rewind.users u ON u.id=r.user_id
               WHERE r.id=$1`, args: [id],
+      });
+      await connection.queryObject("COMMIT");
+      return result.rows[0] ? toAdminReview(result.rows[0]) : null;
+    } catch (error) {
+      try { await connection.queryObject("ROLLBACK"); } catch { /* transaction may already be closed */ }
+      throw error;
+    } finally { connection.release(); }
+  },
+
+  async publishAdminReview(authUser, id) {
+    const { connection, userId } = await beginAdminTransaction(authUser);
+    try {
+      const updated = await connection.queryObject<{ id: string }>({
+        text: "UPDATE rewind.reviews SET publication_pending=FALSE WHERE id=$1 AND publication_pending=TRUE RETURNING id::text AS id",
+        args: [id],
+      });
+      if (!updated.rows.length) { await connection.queryObject("COMMIT"); return null; }
+      await recordAdminAudit(connection, userId, "REVIEW_PUBLISHED", "REVIEW", id, null);
+      const result = await connection.queryObject<Parameters<typeof toAdminReview>[0]>({
+        text: `SELECT r.id::text AS id, r.movie_id::text AS movie_id, m.title AS movie_title,
+                     r.user_id::text AS user_id, u.username, r.content, r.rating::int AS rating, r.is_hidden,
+                     r.moderated_reason, r.moderated_at::text AS moderated_at, r.created_at::text AS created_at, r.publication_pending,
+                     COALESCE((SELECT COUNT(*)::text FROM rewind.review_likes rl WHERE rl.review_id=r.id), '0') AS likes_count,
+                     COALESCE((SELECT COUNT(*)::text FROM rewind.comments c WHERE c.review_id=r.id AND c.is_hidden=FALSE), '0') AS comments_count
+              FROM rewind.reviews r JOIN rewind.movies m ON m.id=r.movie_id JOIN rewind.users u ON u.id=r.user_id WHERE r.id=$1`, args: [id],
       });
       await connection.queryObject("COMMIT");
       return result.rows[0] ? toAdminReview(result.rows[0]) : null;
@@ -364,7 +398,7 @@ export const adminModerationRepository: Pick<RewindApiRepository,
       const result = await connection.queryObject<Parameters<typeof toAdminReview>[0]>({
         text: `SELECT r.id::text AS id, r.movie_id::text AS movie_id, m.title AS movie_title,
                      r.user_id::text AS user_id, u.username, r.content, r.rating::int AS rating, r.is_hidden,
-                     r.moderated_reason, r.moderated_at::text AS moderated_at, r.created_at::text AS created_at
+                     r.moderated_reason, r.moderated_at::text AS moderated_at, r.created_at::text AS created_at, r.publication_pending
               FROM rewind.reviews r JOIN rewind.movies m ON m.id=r.movie_id JOIN rewind.users u ON u.id=r.user_id
               WHERE r.id=$1`, args: [id],
       });
@@ -416,17 +450,20 @@ export const adminModerationRepository: Pick<RewindApiRepository,
     } finally { connection.release(); }
   },
 
-  async getAdminComments(authUser, hidden, page, size) {
+  async getAdminComments(authUser, hidden, pending, page, size) {
     const { connection } = await beginAdminTransaction(authUser);
     try {
-      const where = hidden === null ? "" : " WHERE c.is_hidden=$1";
-      const args = hidden === null ? [] : [hidden];
+      const predicates: string[] = [];
+      const args: unknown[] = [];
+      if (hidden !== null) { args.push(hidden); predicates.push(`c.is_hidden=$${args.length}`); }
+      if (pending !== null) { args.push(pending); predicates.push(`c.publication_pending=$${args.length}`); }
+      const where = predicates.length ? ` WHERE ${predicates.join(" AND ")}` : "";
       const [count, rows] = await Promise.all([
         connection.queryObject<{ total: string }>({ text: `SELECT COUNT(*)::text AS total FROM rewind.comments c${where}`, args }),
         connection.queryObject<Parameters<typeof toAdminComment>[0]>({
           text: `SELECT c.id::text AS id, c.review_id::text AS review_id, c.list_id::text AS list_id, c.user_id::text AS user_id,
                        u.username, c.content, c.is_hidden, c.moderated_reason,
-                       c.moderated_at::text AS moderated_at, c.created_at::text AS created_at,
+                       c.moderated_at::text AS moderated_at, c.created_at::text AS created_at, c.publication_pending,
                        ${commentParentCountsSql}
                 FROM rewind.comments c JOIN rewind.users u ON u.id=c.user_id${where}
                 ORDER BY c.id DESC LIMIT $${args.length + 1} OFFSET $${args.length + 2}`,
@@ -448,8 +485,31 @@ export const adminModerationRepository: Pick<RewindApiRepository,
       const result = await connection.queryObject<Parameters<typeof toAdminComment>[0]>({
         text: `SELECT c.id::text AS id, c.review_id::text AS review_id, c.list_id::text AS list_id, c.user_id::text AS user_id,
                      u.username, c.content, c.is_hidden, c.moderated_reason,
-                     c.moderated_at::text AS moderated_at, c.created_at::text AS created_at,
+                     c.moderated_at::text AS moderated_at, c.created_at::text AS created_at, c.publication_pending,
                      ${commentParentCountsSql}
+              FROM rewind.comments c JOIN rewind.users u ON u.id=c.user_id WHERE c.id=$1`, args: [id],
+      });
+      await connection.queryObject("COMMIT");
+      return result.rows[0] ? toAdminComment(result.rows[0]) : null;
+    } catch (error) {
+      try { await connection.queryObject("ROLLBACK"); } catch { /* transaction may already be closed */ }
+      throw error;
+    } finally { connection.release(); }
+  },
+
+  async publishAdminComment(authUser, id) {
+    const { connection, userId } = await beginAdminTransaction(authUser);
+    try {
+      const updated = await connection.queryObject<{ id: string }>({
+        text: "UPDATE rewind.comments SET publication_pending=FALSE WHERE id=$1 AND publication_pending=TRUE RETURNING id::text AS id",
+        args: [id],
+      });
+      if (!updated.rows.length) { await connection.queryObject("COMMIT"); return null; }
+      await recordAdminAudit(connection, userId, "COMMENT_PUBLISHED", "COMMENT", id, null);
+      const result = await connection.queryObject<Parameters<typeof toAdminComment>[0]>({
+        text: `SELECT c.id::text AS id, c.review_id::text AS review_id, c.list_id::text AS list_id, c.user_id::text AS user_id,
+                     u.username, c.content, c.is_hidden, c.moderated_reason, c.moderated_at::text AS moderated_at,
+                     c.created_at::text AS created_at, c.publication_pending, ${commentParentCountsSql}
               FROM rewind.comments c JOIN rewind.users u ON u.id=c.user_id WHERE c.id=$1`, args: [id],
       });
       await connection.queryObject("COMMIT");
