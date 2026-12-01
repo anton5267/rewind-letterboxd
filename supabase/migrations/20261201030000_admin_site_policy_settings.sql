@@ -12,18 +12,6 @@ VALUES
   ('catalog_refresh_frequency', 'daily')
 ON CONFLICT (setting_key) DO NOTHING;
 
--- Edge writes may read policy values only after setting this transaction-local
--- marker. This keeps private settings out of direct reader-role queries.
-CREATE POLICY edge_app_internal_site_policy_read ON rewind.site_settings
-  FOR SELECT TO rewind_edge_app
-  USING (
-    current_setting('rewind.internal_site_policy_read', TRUE) = 'true'
-    AND setting_key IN (
-      'publication_policy', 'monthly_review_limit', 'monthly_list_limit',
-      'content_character_limit', 'catalog_refresh_frequency'
-    )
-  );
-
 ALTER TABLE rewind.reviews
   ADD COLUMN publication_pending BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE rewind.comments
@@ -153,4 +141,11 @@ CREATE POLICY edge_app_site_settings_read ON rewind.site_settings
       'site_font',
       'site_timezone',
       'theme_colors'
-    ));
+    )
+    -- Edge writes can read private policy values only in transactions that
+    -- explicitly enable this marker; the public settings query stays narrow.
+    OR ((SELECT current_setting('rewind.internal_site_policy_read', TRUE)) = 'true'
+      AND setting_key IN (
+        'publication_policy', 'monthly_review_limit', 'monthly_list_limit',
+        'content_character_limit', 'catalog_refresh_frequency'
+      )));

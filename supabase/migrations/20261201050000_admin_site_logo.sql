@@ -16,4 +16,9 @@ CREATE POLICY edge_app_site_settings_read ON rewind.site_settings
       'site_timezone',
       'site_logo_url',
       'theme_colors'
-    ));
+    )
+    OR ((SELECT current_setting('rewind.internal_site_policy_read', TRUE)) = 'true'
+      AND setting_key IN (
+        'publication_policy', 'monthly_review_limit', 'monthly_list_limit',
+        'content_character_limit', 'catalog_refresh_frequency'
+      )));

@@ -10,7 +10,16 @@ $functionName = "rewind-review-edge-$runId"
 $authMockPath = Join-Path ([IO.Path]::GetTempPath()) "rewind-review-auth-$runId.ts"
 $postgresImage = 'postgres:17-alpine'
 $denoImage = 'denoland/deno:alpine'
-$denoCachePath = Join-Path $env:LOCALAPPDATA 'deno'
+$denoCacheBase = if ($env:LOCALAPPDATA) {
+    $env:LOCALAPPDATA
+} elseif ($env:XDG_CACHE_HOME) {
+    $env:XDG_CACHE_HOME
+} elseif ($env:HOME) {
+    Join-Path $env:HOME '.cache'
+} else {
+    throw 'Could not locate the host cache directory for Deno.'
+}
+$denoCachePath = Join-Path $denoCacheBase 'deno'
 $denoCacheMount = @()
 if (Test-Path -LiteralPath $denoCachePath) {
     # Reuse the host's verified Deno/JSR cache so the isolated Edge container can
@@ -137,6 +146,15 @@ CREATE ROLE authenticated NOLOGIN;
         Assert-DockerSuccess "$name copy"
         docker exec $postgresName psql -v ON_ERROR_STOP=1 -U postgres -d rewind_test -f $target | Out-Null
         Assert-DockerSuccess "$name apply"
+    }
+
+    foreach ($verifierName in @('verify-rls-initplan.sql', 'verify-rls-policy-consolidation.sql')) {
+        $source = Join-Path $repoRoot "scripts/$verifierName"
+        $target = "/tmp/$verifierName"
+        docker cp $source "${postgresName}:$target" | Out-Null
+        Assert-DockerSuccess "$verifierName copy"
+        docker exec $postgresName psql -v ON_ERROR_STOP=1 -U postgres -d rewind_test -f $target | Out-Null
+        Assert-DockerSuccess "$verifierName run"
     }
 
     Invoke-Postgres 'CREATE ROLE rewind_edge_test LOGIN; GRANT rewind_edge_reader, rewind_edge_app TO rewind_edge_test;' 'test role setup' | Out-Null
