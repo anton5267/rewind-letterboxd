@@ -62,5 +62,6 @@
 
 - An independent review found that waiting for all list feeds hid already available cards/retry states, that feed requests had no timeout, and that tagged URLs still preloaded the unused hero. Feed results/errors now render independently, list and popular-tag requests time out after 8 seconds, and tag-filtered URLs skip the hero preload.
 - The review also questioned the desktop footer logo's aspect ratio. A browser assertion confirmed that it retains its source asset's natural ratio, so no CSS change was warranted.
+- Added the mocked list and public-route accessibility regression groups to GitHub Actions. The exact CI test commands were rerun locally: 13 list-flow tests and 5 public-route accessibility tests passed.
 - Verification: 13 focused list-flow Playwright tests passed; the WCAG 2.0 A/AA and mobile WCAG 2.2 target-size Axe audits passed across the configured public routes; `npm run verify:build` passed; `git diff --check` passed.
 - Scope: the accessibility check ran against local production-preview assets with APIs unavailable, so it verifies common markup/error-state accessibility but does not replace checking populated production data or a full manual screen-reader review. No deployment was performed.
