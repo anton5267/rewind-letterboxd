@@ -1908,8 +1908,9 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 ## Owner-confirmed hosted recovery and current PR status — 1 December 2026
 
 - The owner confirmed the complete recovery flow: the email arrived, its link worked, and the new password was saved. This is owner-reported acceptance; no real recovery token or password was captured in this session.
-- GitHub currently reports PR #78 open and unmerged at head `86aa36ef29bc07ebbdba8cd444bcca9042717eb6`. At that exact revision Cloudflare Pages Preview, both `verify` jobs, and both isolated PostgreSQL migration-replay jobs succeeded. Supabase Preview is skipped because the PR is not linked to a Supabase branch.
-- Local password-visibility contrast and Search listbox edits are not part of that pushed revision and have not yet been deployed to the preview. Stable production remains unchanged.
+- GitHub currently reports PR #78 open and unmerged at head `084b5ab73a4fb5bc88b339b5bf80c0916fad7f15`. Actions run `46689364299` completed successfully for both `verify` and isolated PostgreSQL migration replay on that exact head. Supabase Preview is skipped because the PR is not linked to a Supabase branch.
+- Direct Playwright comparison on 1 December confirmed the reset form on stable production `https://rewind-site-preview.pages.dev/en/reset-password/` contains **0** password visibility controls, while the PR preview `https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/en/reset-password/` contains two visible, independently operable 44×44 controls. Preview computed styles: white SVG stroke, white text color, dark translucent circular background, visible border and full opacity. No reset token was consumed, no password was entered, and no form was submitted. This confirms the owner's reported production gap and the candidate's visible fix.
+- The candidate includes the independently operable show/hide controls and their visible eye, dark circular background, border, and keyboard-focus outline. Stable production remains unchanged until the remaining Figma/release gates are addressed. The READY Following frame's root opacity is still unresolved, and its normal-opacity product adaptation remains documented as provisional.
 
 ## Admin backup frequency and deployment runbook correction — 1 December 2026
 
@@ -1942,7 +1943,7 @@ Fetched current Figma context and screenshot for `1480:9606` (393×852). Four lo
 
 - Reproduced the owner's observation on the branch preview recovery form. Both accessible “Показати пароль” buttons were present, but computed styles used 68%-opacity white on a transparent background with no visible border. This made the eye affordance hard to notice against the dark input.
 - The current local worktree renders a 44×44px control with solid white icon, a dark translucent circular background, a visible border, and a cyan keyboard-focus outline. In the local browser, clicking the first control changed only the new-password input to `type=text`; the confirmation remained `type=password`, and the label changed to “Приховати пароль”.
-- No password was entered and no form was submitted. Production remains unchanged; the contrast fix is still local and will become public with the release candidate.
+- No password was entered and no form was submitted. Follow-up at current PR head `084b5ab` confirmed that the high-contrast styling is in the preview candidate; stable production still serves the pre-PR form with no visibility controls. GitHub CI and isolated PostgreSQL replay passed for the candidate. Production remains unchanged pending the remaining release gates.
 
 ## Profile website round-trip and password visibility regression — 1 December 2026
 
