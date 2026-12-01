@@ -1,3 +1,4 @@
+import type { AxiosRequestConfig } from "axios";
 import type { ProfileReplyPreference } from "./profile.api";
 import api from "./axios";
 import type { NumberedPage, Page } from "./types";
@@ -70,12 +71,18 @@ export interface UserListItem {
 
 export const getUserLists = () => api.get<UserList[]>("/lists/my");
 export const getUserListsPage = (page: number) => api.get<UserListPage>("/lists/my/page", { params: { page, size: 12 } });
-export const getPublicListFeed = (feed: "recent" | "popular" | "recently-liked" | "team" | "featured", page: number, tag?: string, size = 12) => {
+export const getPublicListFeed = (
+  feed: "recent" | "popular" | "recently-liked" | "team" | "featured",
+  page: number,
+  tag?: string,
+  size = 12,
+  requestOptions?: Pick<AxiosRequestConfig, "signal" | "timeout">,
+) => {
   const endpoint = feed === "popular" ? "/lists/public/popular"
     : feed === "recently-liked" ? "/lists/public/recently-liked"
       : feed === "team" ? "/lists/public/team"
         : feed === "featured" ? "/lists/public/featured" : "/lists/public";
-  return api.get<Page<PublicList>>(endpoint, { params: { page, size, ...(feed === "recent" && tag ? { tag } : {}) } });
+  return api.get<Page<PublicList>>(endpoint, { params: { page, size, ...(feed === "recent" && tag ? { tag } : {}) }, ...requestOptions });
 };
 export const getPublicList = (listId: string | number) => api.get<PublicListDetails>(`/lists/public/${listId}`);
 export const getPublicListLikeStatus = (listId: string | number) => api.get<PublicListLikeStatus>(`/lists/public/${listId}/like-status`);

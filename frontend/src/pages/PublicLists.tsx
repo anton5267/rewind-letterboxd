@@ -38,6 +38,7 @@ const landingFeedRequests: { key: LandingFeed; feed: Feed }[] = [
   { key: "recentlyLiked", feed: "recently-liked" },
   { key: "crew", feed: "team" },
 ];
+const PUBLIC_LISTS_REQUEST_TIMEOUT_MS = 8_000;
 
 const createLandingLists = (): Record<LandingFeed, PublicList[]> => ({
   featured: [],
@@ -153,7 +154,7 @@ export default function PublicLists() {
     setLandingLoading(value => ({ ...value, [key]: true }));
     setLandingErrors(value => ({ ...value, [key]: false }));
 
-    getPublicListFeed(request.feed, 0, undefined, 6)
+    getPublicListFeed(request.feed, 0, undefined, 6, { timeout: PUBLIC_LISTS_REQUEST_TIMEOUT_MS })
       .then(({ data }) => {
         if (!landingActive.current || landingRequestIds.current[key] !== requestId) return;
         setLandingLists(value => ({ ...value, [key]: data.content }));
@@ -168,25 +169,40 @@ export default function PublicLists() {
       });
   }, []);
 
-  const loadInitialLandingFeeds = useCallback(async () => {
+  const loadInitialLandingFeeds = useCallback(() => {
     const requestIds = Object.fromEntries(landingFeedRequests.map(({ key }) => {
       const requestId = landingRequestIds.current[key] + 1;
       landingRequestIds.current[key] = requestId;
       return [key, requestId];
     })) as Record<LandingFeed, number>;
-    const results = await Promise.all(landingFeedRequests.map(async ({ key, feed }) => {
+    const results = landingFeedRequests.map(async ({ key, feed }) => {
       try {
-        const { data } = await getPublicListFeed(feed, 0, undefined, 6);
-        return [key, { lists: data.content, error: false }] as const;
+        const { data } = await getPublicListFeed(feed, 0, undefined, 6, { timeout: PUBLIC_LISTS_REQUEST_TIMEOUT_MS });
+        const result = { lists: data.content, error: false };
+        if (landingActive.current && landingRequestIds.current[key] === requestIds[key]) {
+          setLandingLists(value => ({ ...value, [key]: result.lists }));
+          setLandingErrors(value => ({ ...value, [key]: false }));
+          if (result.lists.length > 0) setLandingLoading(value => ({ ...value, [key]: false }));
+        }
+        return [key, result] as const;
       } catch {
-        return [key, { lists: [] as PublicList[], error: true }] as const;
+        const result = { lists: [] as PublicList[], error: true };
+        if (landingActive.current && landingRequestIds.current[key] === requestIds[key]) {
+          setLandingErrors(value => ({ ...value, [key]: true }));
+          setLandingLoading(value => ({ ...value, [key]: false }));
+        }
+        return [key, result] as const;
       }
-    }));
+    });
 
-    if (!landingActive.current || landingFeedRequests.some(({ key }) => landingRequestIds.current[key] !== requestIds[key])) return;
-    setLandingLists(Object.fromEntries(results.map(([key, result]) => [key, result.lists])) as Record<LandingFeed, PublicList[]>);
-    setLandingErrors(Object.fromEntries(results.map(([key, result]) => [key, result.error])) as Record<LandingFeed, boolean>);
-    setLandingLoading(createLandingLoading());
+    void Promise.all(results).then(settled => {
+      if (!landingActive.current) return;
+      const currentResults = settled.filter(([key]) => landingRequestIds.current[key] === requestIds[key]);
+      if (currentResults.length === 0) return;
+      setLandingLists(value => ({ ...value, ...Object.fromEntries(currentResults.map(([key, result]) => [key, result.lists])) }));
+      setLandingErrors(value => ({ ...value, ...Object.fromEntries(currentResults.map(([key, result]) => [key, result.error])) }));
+      setLandingLoading(value => ({ ...value, ...Object.fromEntries(currentResults.map(([key]) => [key, false])) }));
+    });
   }, []);
 
   useEffect(() => {
@@ -248,7 +264,7 @@ export default function PublicLists() {
     setTagsLoading(true);
     setTagsError(false);
     setTags([]);
-    getPopularTags()
+    getPopularTags(30, { timeout: PUBLIC_LISTS_REQUEST_TIMEOUT_MS })
       .then(({ data }) => { if (current) setTags(data); })
       .catch(() => { if (current) setTagsError(true); })
       .finally(() => { if (current) setTagsLoading(false); });

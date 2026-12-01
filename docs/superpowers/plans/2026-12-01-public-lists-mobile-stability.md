@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Remove the mobile layout shift and late hero image discovery on the public Lists landing page without changing its visual design or data behavior.
+**Goal:** Keep the public Lists experience stable and responsive on mobile, surface each ready feed independently, and ensure stalled feed/tag requests resolve to retryable states without changing the visual design or data behavior.
 
-**Architecture:** Reproduce the mobile load under delayed feed responses and identify the specific layout-shift sources. Batch initial feed state updates, omit the empty tag-loading block on the landing route, reserve logo dimensions, and preload the mobile hero only on the Lists discovery route. Cover the empty-feed case with a focused Playwright regression test.
+**Architecture:** Reproduce the mobile load under delayed feed responses and identify the specific layout-shift sources. Keep empty landing skeletons until coordinated results settle, while displaying populated/error feeds as each request resolves; bound list and tag requests with an 8-second timeout; omit the empty tag-loading block on the landing route; reserve logo dimensions; and preload the mobile hero only on the unfiltered Lists discovery route. Cover empty, populated, delayed, failed, and stalled requests with focused Playwright regression tests.
 
 **Tech Stack:** React, TypeScript, CSS Modules, Vite, Playwright.
 
@@ -53,6 +53,14 @@
 
 - [x] Write the mobile regression test with delayed mocked list/tag responses and collect layout shifts after initial paint.
 - [x] Run only the focused test locally and confirm it fails for the identified behavior (0.69 cumulative shift before the fix).
-- [x] Implement the minimal change addressing that cause: batch the initial landing feeds, skip the empty landing tag skeleton, specify logo dimensions, and use a route-specific high-priority mobile hero preload.
-- [x] Run focused regression and existing empty/populated/desktop/mobile layout tests; run frontend typecheck/build.
+- [x] Implement the minimal change addressing that cause: preserve coordinated empty-section collapse while surfacing ready content/errors independently; set an 8-second timeout on landing feeds and popular tags; skip the empty landing tag skeleton; specify logo dimensions; and use a route-specific high-priority mobile hero preload only when no tag filter is active.
+- [x] Review the asynchronous state path and add a stalled-tags regression that proves timeout, retry, and clearing the page busy state.
+- [x] Run focused regression and existing empty/populated/desktop/mobile layout tests; run frontend typecheck/build and the mobile axe target-size audit.
 - [x] Re-measure three fresh local production-preview loads at the same mobile settings: CLS 0.09 each; LCP 4.81–4.99 s on localhost. The hero request started around 1.8 s at high priority versus 3.8 s at low priority in production baseline; local image transfer was slower under throttling, so local LCP is not directly comparable.
+
+### Final review
+
+- An independent review found that waiting for all list feeds hid already available cards/retry states, that feed requests had no timeout, and that tagged URLs still preloaded the unused hero. Feed results/errors now render independently, list and popular-tag requests time out after 8 seconds, and tag-filtered URLs skip the hero preload.
+- The review also questioned the desktop footer logo's aspect ratio. A browser assertion confirmed that it retains its source asset's natural ratio, so no CSS change was warranted.
+- Verification: 13 focused list-flow Playwright tests passed; the WCAG 2.0 A/AA and mobile WCAG 2.2 target-size Axe audits passed across the configured public routes; `npm run verify:build` passed; `git diff --check` passed.
+- Scope: the accessibility check ran against local production-preview assets with APIs unavailable, so it verifies common markup/error-state accessibility but does not replace checking populated production data or a full manual screen-reader review. No deployment was performed.
