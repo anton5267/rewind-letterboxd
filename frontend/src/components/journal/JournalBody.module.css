@@ -5,7 +5,7 @@
 
 .body > p {
   max-width: 1126px;
-  margin: 0 0 20px;
+  margin: 0;
   white-space: pre-wrap;
 }
 
@@ -19,8 +19,6 @@
 .body > h2 {
   font-size: 22px;
 }
-
-.body > .aside + h2 { margin-top: 40px; }
 
 .body > h3 {
   font-size: 22px;

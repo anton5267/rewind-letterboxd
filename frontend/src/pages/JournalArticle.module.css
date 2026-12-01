@@ -102,6 +102,7 @@
 }
 
 .articleContent:has(.creditLine) .body { margin-top: 80px; }
+.articleContent:has(.creditLine) { padding-bottom: 140px; }
 
 .stateTitle {
   width: min(100%, 900px);
@@ -201,6 +202,7 @@
   .articleContent {
     padding: 52px 16px 80px;
   }
+  .articleContent:has(.creditLine) { padding-bottom: 80px; }
   .excerpt {
     font-size: 18px;
     line-height: 1.4;
