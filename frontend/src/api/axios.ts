@@ -6,6 +6,7 @@ const apiBaseURL = import.meta.env.VITE_API_BASE_URL || "/api";
 const apiOrigin = new URL(apiBaseURL, window.location.href).origin;
 const sameOriginApi = apiOrigin === window.location.origin;
 const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const DEFAULT_READ_TIMEOUT_MS = 15_000;
 const sharedApiConfig = {
   baseURL: apiBaseURL,
   withCredentials: sameOriginApi,
@@ -15,6 +16,15 @@ const api = axios.create(sharedApiConfig);
 const csrfClient = axios.create(sharedApiConfig);
 let csrfRequest: Promise<string> | null = null;
 let refreshRequest: Promise<void> | null = null;
+
+function boundReadRequest(config: InternalAxiosRequestConfig) {
+  if (["get", "head"].includes(config.method?.toLowerCase() ?? "") && !config.timeout) {
+    config.timeout = DEFAULT_READ_TIMEOUT_MS;
+  }
+  return config;
+}
+
+csrfClient.interceptors.request.use(boundReadRequest);
 
 function cookie(name: string) {
   const entry = document.cookie.split("; ").find(part => part.startsWith(`${name}=`));
@@ -49,6 +59,7 @@ async function clearHostedSessionLocally() {
 }
 
 api.interceptors.request.use(async config => {
+  boundReadRequest(config);
   if (usesHostedSupabaseAuth) {
     if (isSupabaseAuthConfigured) {
       const { data: { session }, error } = await getSupabaseClient().auth.getSession();
