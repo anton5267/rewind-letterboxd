@@ -14,6 +14,45 @@ const members = Array.from({ length: 16 }, (_, index) => ({
   id: 94200 + index, username: `member-${index + 1}`, displayName: `Member ${String(index + 1).padStart(2, "0")}`,
   avatarUrl: null, watchedCount: 142 - index, listCount: index % 9, likes: 87 - index,
 }));
+const followingSourceRows = [
+  ["neonframe", "neonframe", 12, 9, 64, 3, 87, null],
+  ["filmnoirrr", "filmnoirrr", 25, 18, 102, 6, 20, "filmnoirrr.png"],
+  ["rewindmax", "rewindmax", 7, 11, 189, 1, 64, "rewindmax.png"],
+  ["leonaskafilm", "leonaskafilm", 3, 6, 189, 2, 17, "leonaskafilm.png"],
+  ["Vhsdreams", "vhsdreams", 19, 14, 763, 4, 156, "vhsdreams.png"],
+  ["Cinephage", "cinephage", 41, 22, 438, 8, 39, "cinephage.png"],
+  ["slowburner", "slowburner", 16, 10, 274, 2, 45, "slowburner.png"],
+  ["Framebyframe", "framebyframe", 33, 19, 281, 3, 12, "framebyframe.png"],
+  ["arthousekid", "arthousekid", 5, 3, 65, 0, 2, "arthousekid.png"],
+  ["Midnighttape", "midnighttape", 21, 15, 123, 3, 18, null],
+  ["reelstatic", "reelstatic", 14, 7, 674, 8, 89, "reelstatic.png"],
+  ["Cinelost", "cinelost", 28, 20, 341, 3, 68, "cinelost.png"],
+  ["neorewatch", "neorewatch", 6, 4, 129, 1, 13, "neorewatch.png"],
+  ["Finalcutx", "finalcutx", 47, 31, 864, 10, 123, "finalcutx.png"],
+  ["ghostscreen", "ghostscreen", 11, 8, 176, 2, 78, "ghostscreen.png"],
+  ["Alex Turn", "alex-turn", 31, 10, 453, 3, 87, "alex-turn.png"],
+] as const;
+const expectedFollowing = followingSourceRows.map(([name, username, followers, following, watched, lists, likes, avatarFile]) => ({
+  name,
+  username,
+  subtitle: `${followers} followers, following ${following}`,
+  watched,
+  lists,
+  likes,
+  hasAvatarImage: Boolean(avatarFile),
+}));
+const figmaFollowing = followingSourceRows.map(([displayName, username, followerCount, followingCount, watchedCount, listCount, likes, avatarFile], index) => ({
+  id: 94200 + index,
+  username,
+  displayName,
+  followerCount,
+  followingCount,
+  watchedCount,
+  listCount,
+  likes,
+  following: true,
+  avatarUrl: avatarFile ? `https://figma-following-fixture.invalid/${avatarFile}` : null,
+}));
 const sourceRows = [
   ["Alex Turner", "alex-turner", 31, 12, 132, 2, 45, "alex-turner.png"],
   ["mariacine", "mariacine", 18, 9, 144, 1, 19, "mariacine.png"],
@@ -33,7 +72,7 @@ const sourceRows = [
   ["kate.reel", "kate.reel", 38, 15, 182, 1, 64, "kate-reel.png"],
 ] as const;
 const figmaFollowers = sourceRows.map(([displayName, username, followerCount, followingCount, watchedCount, listCount, likes, avatarFile], index) => ({
-  id: 94200 + index,
+  id: 94300 + index,
   username,
   displayName,
   followerCount,
@@ -59,6 +98,10 @@ test("READY own Following and Followers desktop frames show sixteen metric-backe
     const fileName = new URL(route.request().url()).pathname.slice(1);
     return route.fulfill({ contentType: "image/png", body: readFileSync(new URL(`./fixtures/own-profile-followers-figma/${fileName}`, import.meta.url)) });
   });
+  await page.route("https://figma-following-fixture.invalid/**", route => {
+    const fileName = new URL(route.request().url()).pathname.slice(1);
+    return route.fulfill({ contentType: "image/png", body: readFileSync(new URL(`./fixtures/own-profile-following-figma/${fileName}`, import.meta.url)) });
+  });
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
     const { pathname } = new URL(route.request().url());
     if (pathname === "/api/users/me") return route.fulfill({ json: owner });
@@ -66,13 +109,13 @@ test("READY own Following and Followers desktop frames show sixteen metric-backe
     if (pathname === "/api/profile/me") return route.fulfill({ json: profile });
     if (pathname === "/api/profile/me/social-links") return route.fulfill({ json: [] });
     if (/^\/api\/users\/\d+\/(following|followers)$/.test(pathname)) {
-      const rows = pathname.endsWith("/followers") ? figmaFollowers : members;
+      const rows = pathname.endsWith("/followers") ? figmaFollowers : figmaFollowing;
       return route.fulfill({ json: { content: rows, totalPages: 2, totalElements: 32, number: 0, size: 16 } });
     }
     const followStatus = pathname.match(/^\/api\/users\/(\d+)\/follow-status$/);
     if (followStatus) {
-      const person = figmaFollowers.find(member => member.id === Number(followStatus[1]));
-      return route.fulfill({ json: person ? { following: false, followers: person.followerCount, followingCount: person.followingCount } : { following: true, followers: 12, followingCount: 9 } });
+      const person = [...figmaFollowing, ...figmaFollowers].find(member => member.id === Number(followStatus[1]));
+      return route.fulfill({ json: person ? { following: person.following ?? false, followers: person.followerCount, followingCount: person.followingCount } : { following: true, followers: 12, followingCount: 9 } });
     }
     if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
     return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0, size: 16 } });
@@ -86,13 +129,13 @@ test("READY own Following and Followers desktop frames show sixteen metric-backe
     await expect(section).toHaveAttribute("aria-busy", "false");
     await expect(section.locator("[data-network-member-id]")).toHaveCount(16);
     for (const member of members) {
-      const row = section.locator(`[data-network-member-id="${member.id}"]`);
+      const row = section.locator(`[data-network-member-id="${(view === "following" ? 94200 : 94300) + (member.id - 94200)}"]`);
       await expect(row.getByRole("group")).toBeVisible();
       await expect(row.getByRole("group").locator("img")).toHaveCount(3);
     }
     if (view === "followers") {
       for (const [index, expected] of expectedFollowers.entries()) {
-        const row = section.locator(`[data-network-member-id="${94200 + index}"]`);
+        const row = section.locator(`[data-network-member-id="${94300 + index}"]`);
         await expect(row.locator("strong")).toHaveText(expected.name);
         await expect(row.getByRole("link").first().locator("span").last()).toHaveText(expected.subtitle);
         const metrics = await row.getByRole("group").locator("span[title]").evaluateAll(items => items.map(item => item.getAttribute("title")));
@@ -119,6 +162,23 @@ test("READY own Following and Followers desktop frames show sixteen metric-backe
             head: { left: "24px", top: "13px", width: "32px", height: "32px" },
             body: { left: "-20px", top: "53px", width: "120px", height: "120px" },
           });
+        }
+      }
+    } else {
+      for (const [index, expected] of expectedFollowing.entries()) {
+        const row = section.locator(`[data-network-member-id="${94200 + index}"]`);
+        await expect(row.locator("strong")).toHaveText(expected.name);
+        await expect(row.getByRole("link").first().locator("span").last()).toHaveText(expected.subtitle);
+        const metrics = await row.getByRole("group").locator("span[title]").evaluateAll(items => items.map(item => item.getAttribute("title")));
+        expect(metrics).toEqual([`Watched: ${expected.watched}`, `Lists: ${expected.lists}`, `Likes: ${expected.likes}`]);
+        await expect(row.locator('[data-network-action="follow"]')).toHaveAttribute("aria-pressed", "true");
+        const avatar = row.locator("a img");
+        if (expected.hasAvatarImage) {
+          await expect(avatar).toHaveCount(1);
+          await expect.poll(() => avatar.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+        } else {
+          await expect(avatar).toHaveCount(0);
+          await expect(row.locator("a [aria-hidden='true']")).toHaveCount(1);
         }
       }
     }

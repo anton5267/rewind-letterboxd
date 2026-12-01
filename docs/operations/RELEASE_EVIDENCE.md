@@ -1619,6 +1619,12 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - The existing READY mobile Following/Followers suite passed **2/2** at 393×852, including the 40px fallback avatar geometry, filters, pagination-related content bounds, and fixed mobile navigation.
 - `npm run verify:build` passed TypeScript and the Vite production build (432 modules). An initial test attempt hit a Vite server from another worktree on port 3000 and surfaced stale initials; rerunning against the current worktree verified the fix. No production data, Auth configuration, or deployment changed.
 
+## Own profile Following and Followers source-content regression — 1 December 2026
+
+- Extended `own-profile-network-desktop-figma.spec.ts` with the exact 16 READY Following identities, counts and watched/list/like metrics, 14 source avatar assets, two silhouette fallbacks, and followed-button state. The same test already covers all 16 Followers identities, metrics, portraits/fallbacks and geometry.
+- The first run exposed an ID collision between the mocked Following and Followers records; separated the test-only ranges and corrected follow-status fixture behavior. The final focused Playwright run passed **1/1**. Both views retained the source 110px row cadence from y=1529.53125 through y=3179.53125, pagination at y=3370.53125, footer at y=3598.53125 and 1440px page width.
+- The run used local Vite with intercepted Auth/API and local image fixtures. No hosted account, database, Figma write, or production service was used. This confirms fixture-backed source content and layout; it does not change the unresolved 20%-opacity ambiguity on READY Following frame `445:455` or establish live account contents.
+
 ## Own profile network avatar parity — PR #78 CI — 30 November 2026
 
 - Pushed the verified desktop fallback and test fixtures in commit `fda5a108a4b959955e5e67293a87d875b4642fab`. GitHub Actions [run 46332866865](https://github.com/anton5267/rewind-letterboxd/actions/runs/46332866865) completed successfully: backend tests, Edge/API and isolated PostgreSQL flows, clean replay of 73 migrations with six SQL verifiers, TMDB crosswalk, frontend typecheck/build, and HTTPS proxy validation all passed.
