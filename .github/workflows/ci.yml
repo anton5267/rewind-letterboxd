@@ -114,7 +114,7 @@ jobs:
           done
           cat /tmp/rewind-vite.log
           exit 1
-      - name: Run public-list browser regressions
+      - name: Run catalog and public-list browser regressions
         working-directory: frontend
         env:
           E2E_BASE_URL: http://127.0.0.1:5173
@@ -126,6 +126,9 @@ jobs:
           tests/e2e/public-lists-empty-feed-cleanup.spec.ts
           tests/e2e/public-lists-landing-ready.spec.ts
           tests/e2e/public-list-mobile-states-figma.spec.ts
+          tests/e2e/films-tmdb-continuous-pagination.spec.ts
+          tests/e2e/films-tmdb-disclosure.spec.ts
+          tests/e2e/tmdb-movie-preview.spec.ts
           --reporter=line
       - name: Run public-route accessibility regressions
         working-directory: frontend
