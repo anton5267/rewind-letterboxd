@@ -2,6 +2,12 @@
 
 Reviewed 1 December 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## Journal Christmas article exact source-art local regression — 1 December 2026
+
+- Reopened Figma READY article `844:1547` at 1440×3120 and exported its exact three-panel hero and the three visible Home Alone/Elf/Daddy's Home 2 aside stills into `frontend/tests/e2e/fixtures/journal-article-christmas-figma/`, with Figma node mapping in the fixture README.
+- Updated the isolated article response to use the source's article title, byline, date, excerpt, headings, paragraphs, list and six images. The first regression run correctly failed because the prior fixture supplied no hero images. The focused `journal-design-flow.spec.ts` pass is **10/10**; the article asserts the three hero images, three aside images, their exact order and successful desktop image decoding; phone checks confirm the same image nodes remain and the page has no horizontal overflow. No production article or assets were created.
+- Source-to-runtime geometry confirms title, byline, 1126×642 hero and excerpt anchors. Remaining Figma gap: the source's separate “Directed by Bohdan Sulyma” line has no current article API field; below-lead text wrapping differs, and local footer starts at y=2907 versus source y=2855. This accepts the six source images and fixture rendering, not full article-frame parity. All API requests used local Playwright fixtures; no Supabase, hosted data, Figma write, or production deploy was used.
+
 ## Contact desktop lead alignment — 1 December 2026
 
 - Reproduced the small visual gap on READY Figma frame `1122:2497` at 1440px: the title ends at y=345, the source lead begins at y=357, while the local lead began at y=352.95 because the shared desktop title margin was 8px.
