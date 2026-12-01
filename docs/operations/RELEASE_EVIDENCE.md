@@ -2124,6 +2124,8 @@ The current frontend also passed `npm run verify:build` (TypeScript check and Vi
 
 - The owner confirmed that the recovery email arrived, the recovery link opened successfully, and the password change worked. The reported remaining usability issue was the lack of a show/hide password control.
 - The show/hide eye is present in PR #78 and passed focused local and preview verification. Stable production still lacks the control until the release is merged and deployed.
+- Fresh read-only Playwright recheck compared the stable production and PR preview `/en/reset-password/` routes without a recovery token: production has zero visibility buttons, preview has two accessible controls, and both display the expected expired-link state. Clicking only the first preview control changes `#reset-password` to `text` while `#reset-password-confirm` remains `password`; clicking it again restores masking. No password/token was entered and no form was submitted.
+- Documentation sync commit `6e90401cca1a570096d92c148a7a40ad7b73f5b9` records the current font fallback and recovery findings. GitHub Actions run `46725522631` passed both `verify` and isolated PostgreSQL migration replay on that exact head. The change is documentation-only; the Cloudflare preview continues to serve product-code head `7b354774a462c88904c9e4f8c640feb395a81ba8`, and production remains untouched.
 - The owner asked to continue without a live two-account browser session. This records the user's recovery confirmation; it does not claim independent instrumentation of the hosted flow or verification of every private interaction. Disposable PostgreSQL/RLS checks provide the current isolated privacy evidence.
 
 ## Journal article credit line and password recovery visibility — 1 December 2026
