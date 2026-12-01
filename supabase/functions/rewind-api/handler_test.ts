@@ -1575,7 +1575,7 @@ Deno.test("conversation routes validate identity/body and preserve unread/read a
 Deno.test("journal routes preserve language fallback, archive filters, paging, and public access", async () => {
   const calls: unknown[] = [];
   const article = { id: 21, slug: "uk-only", language: "uk", category: "Essays", title: "Українська стаття",
-    excerpt: null, content: "Текст", coverUrl: null, audioUrl: null, publishedAt: "2025-03-12T10:00:00Z" };
+    excerpt: null, creditLine: null, content: "Текст", coverUrl: null, audioUrl: null, publishedAt: "2025-03-12T10:00:00Z" };
   const handler = handlerWith({
     async getJournal(language, category, year, month, page, size) {
       calls.push(["list", language, category, year, month, page, size]);
@@ -1622,7 +1622,7 @@ Deno.test("newsletter subscription requires confirmed identity and accepts only 
 Deno.test("admin journal routes validate fields, preserve admin-only methods, and ignore privilege fields", async () => {
   const calls: unknown[] = [];
   const saved = { id: 25, slug: "managed", language: "en", category: "Film", title: "Managed", excerpt: null,
-    content: "Body", coverUrl: null, audioUrl: null, publishedAt: null };
+    creditLine: null, content: "Body", coverUrl: null, audioUrl: null, publishedAt: null };
   const handler = authHandler({
     async getAdminJournalArticles(_user, page, size) {
       calls.push(["list", page, size]);

@@ -305,14 +305,14 @@ Deno.test("journal HTTP entry validates media and preserves confirmed Admin auth
         throw new RewindApiError(403, "Administrator required");
       }
       writes.push(article);
-      return { ...article, id: 17, publishedAt: null };
+      return { ...article, creditLine: article.creditLine ?? null, id: 17, publishedAt: null };
     },
     async updateAdminJournalArticle(actor, id, article) {
       if (actor.id !== "admin") {
         throw new RewindApiError(403, "Administrator required");
       }
       writes.push(article);
-      return { ...article, id, publishedAt: null };
+      return { ...article, creditLine: article.creditLine ?? null, id, publishedAt: null };
     },
   };
   const handler = createRewindApiHandler(repository, [], {
