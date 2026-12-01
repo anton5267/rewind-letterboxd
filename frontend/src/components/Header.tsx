@@ -218,6 +218,8 @@ function HeaderContent() {
         <img
           src={config?.siteLogoUrl ?? `${import.meta.env.BASE_URL}logo.png`}
           alt={config?.siteName ?? "REWIND"}
+          width={184}
+          height={30}
           className={styles.logoImage}
         />
       </Link>

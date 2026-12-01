@@ -108,7 +108,7 @@ export default function PublicLists() {
   const showTmdbFeaturedFallback = !loading && !error && loadedFeedRequestKey === currentFeedRequestKey && lists.length === 0;
   const [landingLists, setLandingLists] = useState<Record<LandingFeed, PublicList[]>>(createLandingLists);
   const [landingErrors, setLandingErrors] = useState<Record<LandingFeed, boolean>>(createLandingErrors);
-  const [landingLoading, setLandingLoading] = useState<Record<LandingFeed, boolean>>(createLandingLoading);
+  const [landingLoading, setLandingLoading] = useState<Record<LandingFeed, boolean>>(() => createLandingLoading(isLanding));
   const landingActive = useRef(false);
   const landingRequestIds = useRef<Record<LandingFeed, number>>(createLandingRequestIds());
   const retryFocus = useRef<{ origin: Element | null; target: string; key: LandingFeed | "tags" | "feed"; route: string } | null>(null);
@@ -168,6 +168,27 @@ export default function PublicLists() {
       });
   }, []);
 
+  const loadInitialLandingFeeds = useCallback(async () => {
+    const requestIds = Object.fromEntries(landingFeedRequests.map(({ key }) => {
+      const requestId = landingRequestIds.current[key] + 1;
+      landingRequestIds.current[key] = requestId;
+      return [key, requestId];
+    })) as Record<LandingFeed, number>;
+    const results = await Promise.all(landingFeedRequests.map(async ({ key, feed }) => {
+      try {
+        const { data } = await getPublicListFeed(feed, 0, undefined, 6);
+        return [key, { lists: data.content, error: false }] as const;
+      } catch {
+        return [key, { lists: [] as PublicList[], error: true }] as const;
+      }
+    }));
+
+    if (!landingActive.current || landingFeedRequests.some(({ key }) => landingRequestIds.current[key] !== requestIds[key])) return;
+    setLandingLists(Object.fromEntries(results.map(([key, result]) => [key, result.lists])) as Record<LandingFeed, PublicList[]>);
+    setLandingErrors(Object.fromEntries(results.map(([key, result]) => [key, result.error])) as Record<LandingFeed, boolean>);
+    setLandingLoading(createLandingLoading());
+  }, []);
+
   useEffect(() => {
     setPage(0);
   }, [tag, feed]);
@@ -217,10 +238,10 @@ export default function PublicLists() {
     landingActive.current = true;
     setLandingLists(createLandingLists());
     setLandingErrors(createLandingErrors());
-    setLandingLoading(createLandingLoading());
-    landingFeedRequests.forEach(({ key }) => loadLandingFeed(key));
+    setLandingLoading(createLandingLoading(true));
+    void loadInitialLandingFeeds();
     return () => { landingActive.current = false; };
-  }, [isLanding, lang, loadLandingFeed]);
+  }, [isLanding, lang, loadInitialLandingFeeds]);
 
   useEffect(() => {
     let current = true;
@@ -309,7 +330,7 @@ export default function PublicLists() {
     </article>;
   };
 
-  const tagsSection = (tagsLoading || tagsError || tags.length > 0) ? <section className={styles.tagsSection} aria-labelledby="popular-tags-heading" aria-busy={tagsLoading}>
+  const tagsSection = (tagsLoading ? !isLanding : tagsError || tags.length > 0) ? <section className={styles.tagsSection} aria-labelledby="popular-tags-heading" aria-busy={tagsLoading}>
     <div className={styles.sectionHeading}>
       <h2 id="popular-tags-heading" tabIndex={-1}>{t("popularTags")}</h2>
       <Link to={path("/lists/discover?feed=recent")}>{t("viewAll")}</Link>

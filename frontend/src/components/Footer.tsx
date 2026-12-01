@@ -30,7 +30,7 @@ export default function Footer() {
 
         {/* LOGO */}
         <div className={styles.logo}>
-          <img src={config?.siteLogoUrl ?? `${import.meta.env.BASE_URL}logo.png`} alt={config?.siteName ?? "REWIND"} />
+          <img src={config?.siteLogoUrl ?? `${import.meta.env.BASE_URL}logo.png`} alt={config?.siteName ?? "REWIND"} width={184} height={30} />
         </div>
 
         {/* NAV */}
