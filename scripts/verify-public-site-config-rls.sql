@@ -5,6 +5,8 @@ DECLARE
   visible_journal INTEGER;
   visible_maintenance INTEGER;
   visible_site_name INTEGER;
+  visible_theme_colors INTEGER;
+  visible_backup_frequency INTEGER;
 BEGIN
   -- Keep this verifier to one statement for Supabase CLI v3 db query.
   PERFORM set_config('role', 'rewind_edge_app', TRUE);
@@ -14,10 +16,13 @@ BEGIN
   SELECT COUNT(*) INTO visible_journal FROM rewind.site_settings WHERE setting_key = 'journal_enabled';
   SELECT COUNT(*) INTO visible_maintenance FROM rewind.site_settings WHERE setting_key = 'maintenance_mode';
   SELECT COUNT(*) INTO visible_site_name FROM rewind.site_settings WHERE setting_key = 'site_name';
+  SELECT COUNT(*) INTO visible_theme_colors FROM rewind.site_settings WHERE setting_key = 'theme_colors';
+  SELECT COUNT(*) INTO visible_backup_frequency FROM rewind.site_settings WHERE setting_key = 'backup_frequency';
 
-  IF visible_settings <> 4 OR visible_locale <> 1 OR visible_journal <> 1 OR visible_maintenance <> 1 OR visible_site_name <> 1 THEN
-    RAISE EXCEPTION 'public site config must expose exactly default_locale, journal_enabled, maintenance_mode, and site_name; visible %, locale %, journal %, maintenance %, site name %',
-      visible_settings, visible_locale, visible_journal, visible_maintenance, visible_site_name;
+  IF visible_settings <> 5 OR visible_locale <> 1 OR visible_journal <> 1 OR visible_maintenance <> 1
+    OR visible_site_name <> 1 OR visible_theme_colors <> 1 OR visible_backup_frequency <> 0 THEN
+    RAISE EXCEPTION 'public site config must expose exactly default_locale, journal_enabled, maintenance_mode, site_name, and theme_colors while keeping backup_frequency private; visible %, locale %, journal %, maintenance %, site name %, theme colors %, backup frequency %',
+      visible_settings, visible_locale, visible_journal, visible_maintenance, visible_site_name, visible_theme_colors, visible_backup_frequency;
   END IF;
 END;
 $$;
