@@ -64,7 +64,7 @@ export const journalRepository: Pick<RewindApiRepository,
       const [count, rows] = await Promise.all([
         connection.queryObject<{ total: string }>({ text: "SELECT COUNT(*)::text AS total FROM rewind.journal_articles", args: [] }),
         connection.queryObject<JournalArticleRow>({
-          text: `SELECT article.id::text AS id, article.slug, article.language, article.category, article.title, article.excerpt, article.content,
+          text: `SELECT article.id::text AS id, article.slug, article.language, article.category, article.title, article.excerpt, article.credit_line, article.content,
                         article.cover_url, article.audio_url, article.cover_images, article.poster_images, article.content_blocks,
                         article.published_at::text AS published_at, ${contributorJson("article")}
                  FROM rewind.journal_articles article ORDER BY article.updated_at DESC, article.id DESC LIMIT $1 OFFSET $2`, args: [size, page * size],
@@ -137,10 +137,10 @@ export const journalRepository: Pick<RewindApiRepository,
     try {
       const result = await connection.queryObject<JournalArticleRow>({
         text: `INSERT INTO rewind.journal_articles
-                 (slug, language, category, title, excerpt, content, cover_url, audio_url, is_published, published_at, author_id, cover_images, content_blocks, poster_images)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,CASE WHEN $9 THEN CURRENT_TIMESTAMP ELSE NULL END,$10,$11::jsonb,$12::jsonb,$13::jsonb)
-               RETURNING id::text AS id, slug, language, category, title, excerpt, content, cover_url, audio_url, cover_images, poster_images, content_blocks, published_at::text AS published_at`,
-        args: [body.slug, body.language, body.category, body.title, body.excerpt, body.content, body.coverUrl, body.audioUrl, body.published, userId,
+                 (slug, language, category, title, excerpt, credit_line, content, cover_url, audio_url, is_published, published_at, author_id, cover_images, content_blocks, poster_images)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,CASE WHEN $10 THEN CURRENT_TIMESTAMP ELSE NULL END,$11,$12::jsonb,$13::jsonb,$14::jsonb)
+               RETURNING id::text AS id, slug, language, category, title, excerpt, credit_line, content, cover_url, audio_url, cover_images, poster_images, content_blocks, published_at::text AS published_at`,
+        args: [body.slug, body.language, body.category, body.title, body.excerpt, body.creditLine?.trim() || null, body.content, body.coverUrl, body.audioUrl, body.published, userId,
           body.coverImages == null ? null : JSON.stringify(body.coverImages), body.contentBlocks == null ? null : JSON.stringify(body.contentBlocks),
           body.posterImages == null ? null : JSON.stringify(body.posterImages)],
       });
@@ -148,7 +148,7 @@ export const journalRepository: Pick<RewindApiRepository,
       if (!article) throw new Error("Journal article was not created.");
       if (body.contributorIds?.length) await replaceContributors(connection, Number(article.id), body.contributorIds);
       const withContributors = await connection.queryObject<JournalArticleRow>({
-        text: `SELECT article.id::text AS id, article.slug, article.language, article.category, article.title, article.excerpt, article.content,
+        text: `SELECT article.id::text AS id, article.slug, article.language, article.category, article.title, article.excerpt, article.credit_line, article.content,
                       article.cover_url, article.audio_url, article.cover_images, article.poster_images, article.content_blocks,
                       article.published_at::text AS published_at, ${contributorJson("article")}
                FROM rewind.journal_articles article WHERE article.id=$1`, args: [article.id],
@@ -169,15 +169,16 @@ export const journalRepository: Pick<RewindApiRepository,
     const { connection, userId } = await beginAdminTransaction(authUser);
     try {
       const result = await connection.queryObject<JournalArticleRow>({
-        text: `UPDATE rewind.journal_articles SET slug=$2, language=$3, category=$4, title=$5, excerpt=$6, content=$7,
-                 cover_url=$8::varchar, audio_url=$9, is_published=$10,
-                 published_at=CASE WHEN $10 THEN COALESCE(published_at,CURRENT_TIMESTAMP) ELSE NULL END,
-                 cover_images=CASE WHEN $11 THEN $12::jsonb WHEN cover_url IS DISTINCT FROM $8::varchar THEN NULL ELSE cover_images END,
-                 content_blocks=CASE WHEN $13 THEN $14::jsonb WHEN content IS DISTINCT FROM $7 THEN NULL ELSE content_blocks END,
-                 poster_images=CASE WHEN $15 THEN $16::jsonb ELSE poster_images END
+        text: `UPDATE rewind.journal_articles SET slug=$2, language=$3, category=$4, title=$5, excerpt=$6,
+                 credit_line=CASE WHEN $7 THEN $8 ELSE credit_line END, content=$9,
+                 cover_url=$10::varchar, audio_url=$11, is_published=$12,
+                 published_at=CASE WHEN $12 THEN COALESCE(published_at,CURRENT_TIMESTAMP) ELSE NULL END,
+                 cover_images=CASE WHEN $13 THEN $14::jsonb WHEN cover_url IS DISTINCT FROM $10::varchar THEN NULL ELSE cover_images END,
+                 content_blocks=CASE WHEN $15 THEN $16::jsonb WHEN content IS DISTINCT FROM $9 THEN NULL ELSE content_blocks END,
+                 poster_images=CASE WHEN $17 THEN $18::jsonb ELSE poster_images END
                WHERE id=$1
-               RETURNING id::text AS id, slug, language, category, title, excerpt, content, cover_url, audio_url, cover_images, poster_images, content_blocks, published_at::text AS published_at`,
-        args: [id, body.slug, body.language, body.category, body.title, body.excerpt, body.content, body.coverUrl, body.audioUrl, body.published,
+               RETURNING id::text AS id, slug, language, category, title, excerpt, credit_line, content, cover_url, audio_url, cover_images, poster_images, content_blocks, published_at::text AS published_at`,
+        args: [id, body.slug, body.language, body.category, body.title, body.excerpt, Object.hasOwn(body, "creditLine"), body.creditLine?.trim() || null, body.content, body.coverUrl, body.audioUrl, body.published,
           Object.hasOwn(body, "coverImages"), body.coverImages == null ? null : JSON.stringify(body.coverImages),
           Object.hasOwn(body, "contentBlocks"), body.contentBlocks == null ? null : JSON.stringify(body.contentBlocks),
           Object.hasOwn(body, "posterImages"), body.posterImages == null ? null : JSON.stringify(body.posterImages)],
@@ -186,7 +187,7 @@ export const journalRepository: Pick<RewindApiRepository,
       if (!article) { await connection.queryObject("COMMIT"); return null; }
       if (body.contributorIds !== undefined) await replaceContributors(connection, id, body.contributorIds);
       const withContributors = await connection.queryObject<JournalArticleRow>({
-        text: `SELECT article.id::text AS id, article.slug, article.language, article.category, article.title, article.excerpt, article.content,
+        text: `SELECT article.id::text AS id, article.slug, article.language, article.category, article.title, article.excerpt, article.credit_line, article.content,
                       article.cover_url, article.audio_url, article.cover_images, article.poster_images, article.content_blocks,
                       article.published_at::text AS published_at, ${contributorJson("article")}
                FROM rewind.journal_articles article WHERE article.id=$1`, args: [id],
@@ -223,7 +224,7 @@ export const journalRepository: Pick<RewindApiRepository,
       const [count, rows] = await Promise.all([
         connection.queryObject<{ total: string }>({ text: `SELECT COUNT(*)::text AS total FROM rewind.journal_articles a WHERE ${where}`, args }),
         connection.queryObject<JournalArticleRow>({
-          text: `SELECT a.id::text AS id, a.slug, a.language, a.category, a.title, a.excerpt, a.content,
+          text: `SELECT a.id::text AS id, a.slug, a.language, a.category, a.title, a.excerpt, a.credit_line, a.content,
                        a.cover_url, a.audio_url, a.cover_images, a.poster_images, a.content_blocks, a.published_at::text AS published_at,
                        ${contributorJson("a")},
                        (SELECT COALESCE(NULLIF(BTRIM(author.display_name), ''), author.username)
@@ -263,7 +264,7 @@ export const journalRepository: Pick<RewindApiRepository,
       await connection.queryObject("SET ROLE rewind_edge_app");
       const fallback = language === "en" ? "uk" : "en";
       const result = await connection.queryObject<JournalArticleRow>({
-        text: `SELECT a.id::text AS id, a.slug, a.language, a.category, a.title, a.excerpt, a.content, a.cover_url, a.audio_url,
+        text: `SELECT a.id::text AS id, a.slug, a.language, a.category, a.title, a.excerpt, a.credit_line, a.content, a.cover_url, a.audio_url,
                       a.cover_images, a.poster_images, a.content_blocks, a.published_at::text AS published_at, ${contributorJson("a")},
                       (SELECT COALESCE(NULLIF(BTRIM(author.display_name), ''), author.username)
                          FROM rewind.users author WHERE author.id = a.author_id AND author.is_active = TRUE) AS author_name

@@ -128,6 +128,29 @@ Deno.test("journal contributors are optional, ordered, unique, and limited to th
   same(mapped.contributors, [{ id: 7, username: "filmfan", displayName: "Film Fan", avatarUrl: "https://img.example/a.png" }]);
 });
 
+Deno.test("article credit line is optional, trimmed, length-limited, and returned publicly", () => {
+  const omitted = parseAdminJournalArticle(legacy);
+  same(Object.hasOwn(omitted ?? {}, "creditLine"), false);
+  const parsed = parseAdminJournalArticle({ ...legacy, creditLine: "  Directed by Bohdan Sulyma  " });
+  same((parsed as unknown as { creditLine?: unknown } | null)?.creditLine, "Directed by Bohdan Sulyma");
+  same((parseAdminJournalArticle({ ...legacy, creditLine: "   " }) as unknown as { creditLine?: unknown } | null)?.creditLine, null);
+  same((parseAdminJournalArticle({ ...legacy, creditLine: null }) as unknown as { creditLine?: unknown } | null)?.creditLine, null);
+  same(parseAdminJournalArticle({ ...legacy, creditLine: "x".repeat(181) }), null);
+  same(parseAdminJournalArticle({ ...legacy, creditLine: 3 }), null);
+
+  const mapped = toJournalArticle({
+    id: "20", slug: "credit", language: "en", category: "Cinemascope", title: "A credited article",
+    excerpt: null, content: "Text", cover_url: null, audio_url: null, published_at: null,
+    credit_line: "Directed by Bohdan Sulyma",
+  });
+  same((mapped as unknown as { creditLine?: unknown }).creditLine, "Directed by Bohdan Sulyma");
+  const oldRow = toJournalArticle({
+    id: "21", slug: "no-credit", language: "en", category: "Cinemascope", title: "An older article",
+    excerpt: null, content: "Text", cover_url: null, audio_url: null, published_at: null,
+  });
+  same((oldRow as unknown as { creditLine?: unknown }).creditLine, null);
+});
+
 Deno.test("journal content validates typed blocks and derives canonical searchable text", () => {
   const parsed = parseJournalContentBlocks(blocks);
   if (!parsed) throw new Error("Valid blocks were rejected");

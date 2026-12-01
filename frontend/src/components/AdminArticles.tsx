@@ -24,7 +24,7 @@ import { editorialText, localizeJournalCategory, useLocale, type Language } from
 import { isJournalCategory, isNewsletterCategory, journalCategories } from "../utils/journalCategories";
 import styles from "./AdminArticles.module.css";
 
-const emptyArticle: JournalMedia & { slug: string; language: Language; category: string; title: string; excerpt: string; content: string; coverUrl: string; audioUrl: string; published: boolean } = { slug: "", language: "uk", category: "", title: "", excerpt: "", content: "", coverUrl: "", audioUrl: "", published: false };
+const emptyArticle: JournalMedia & { slug: string; language: Language; category: string; title: string; excerpt: string; creditLine: string; content: string; coverUrl: string; audioUrl: string; published: boolean } = { slug: "", language: "uk", category: "", title: "", excerpt: "", creditLine: "", content: "", coverUrl: "", audioUrl: "", published: false };
 
 export default function AdminArticles() {
   const { lang, t } = useLocale();
@@ -146,6 +146,7 @@ export default function AdminArticles() {
       category: item.category,
       title: item.title,
       excerpt: item.excerpt ?? "",
+      creditLine: item.creditLine ?? "",
       content: item.content,
       coverUrl: item.coverUrl ?? "",
       audioUrl: item.audioUrl ?? "",
@@ -199,6 +200,7 @@ export default function AdminArticles() {
         category: article.category.trim(),
         title: article.title.trim(),
         excerpt: article.excerpt.trim() || null,
+        creditLine: article.creditLine.trim() || null,
         content: article.content.trim(),
         coverUrl: article.coverUrl.trim() || null,
         audioUrl: article.audioUrl.trim() || null,
@@ -263,6 +265,7 @@ export default function AdminArticles() {
       </select>
       <select className={styles.select} aria-label={t("articleLanguage")} value={article.language} onChange={event => setArticle({ ...article, language: event.target.value as Language })}><option value="uk">{t("articleLanguageUk")}</option><option value="en">{t("articleLanguageEn")}</option></select>
       <input className={styles.input} maxLength={500} aria-label={t("articleExcerpt")} placeholder={t("articleExcerpt")} value={article.excerpt} onChange={event => setArticle({ ...article, excerpt: event.target.value })} />
+      <input className={styles.input} maxLength={180} aria-label={t("articleCreditLine")} placeholder={t("articleCreditLine")} value={article.creditLine} onChange={event => setArticle({ ...article, creditLine: event.target.value })} />
       {usesHostedSupabaseAuth ? <JournalCoverFields values={article.coverImages ?? [article.coverUrl]} disabled={creating}
         onChange={coverImages => setArticle({ ...article, coverImages, coverUrl: coverImages[0] ?? "" })} /> :
         <input className={styles.input} type="url" maxLength={500} aria-label={t("articleCoverUrl")} placeholder={t("articleCoverUrl")} value={article.coverUrl} onChange={event => setArticle({ ...article, coverUrl: event.target.value })} />}

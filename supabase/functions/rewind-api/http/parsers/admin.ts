@@ -205,13 +205,14 @@ export function parseAdminJournalArticle(value: unknown): AdminJournalArticleReq
     return item;
   };
   const excerpt = nullableText("excerpt", 500);
+  const creditLine = nullableText("creditLine", 180);
   const coverUrl = nullableText("coverUrl", 500);
   const audioUrl = nullableText("audioUrl", 500);
   const contributorIds = body.contributorIds === undefined ? undefined : body.contributorIds;
   if (contributorIds !== undefined && (!Array.isArray(contributorIds) || contributorIds.length > 3
     || contributorIds.some((id) => typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0)
     || new Set(contributorIds).size !== contributorIds.length)) return null;
-  if (excerpt === false || coverUrl === false || audioUrl === false) return null;
+  if (excerpt === false || creditLine === false || coverUrl === false || audioUrl === false) return null;
   if (typeof body.slug !== "string" || !body.slug.trim() || body.slug.trim().length > 180
     || (body.language !== "uk" && body.language !== "en")
     || typeof body.category !== "string" || !body.category.trim() || body.category.trim().length > 80
@@ -219,7 +220,9 @@ export function parseAdminJournalArticle(value: unknown): AdminJournalArticleReq
     || typeof content !== "string" || !content.trim()
     || (body.published !== undefined && typeof body.published !== "boolean")
     || (audioUrl !== null && !/^https?:\/\/\S+$/i.test(audioUrl))) return null;
+  const normalizedCreditLine = typeof creditLine === "string" ? creditLine.trim() || null : creditLine;
   return { slug: body.slug.trim(), language: body.language, category: body.category.trim(), title: body.title.trim(),
-    excerpt, content, coverUrl: media.coverImages?.[0] ?? coverUrl, audioUrl, published: body.published === true,
+    excerpt, ...(Object.hasOwn(body, "creditLine") ? { creditLine: normalizedCreditLine } : {}),
+    content, coverUrl: media.coverImages?.[0] ?? coverUrl, audioUrl, published: body.published === true,
     ...(contributorIds === undefined ? {} : { contributorIds: contributorIds as number[] }), ...media };
 }

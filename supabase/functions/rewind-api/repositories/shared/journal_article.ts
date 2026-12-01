@@ -9,6 +9,7 @@ export interface JournalArticleRow {
   category: string;
   title: string;
   excerpt: string | null;
+  credit_line?: string | null;
   content: string;
   cover_url: string | null;
   audio_url: string | null;
@@ -50,6 +51,7 @@ export function toJournalArticle(
     category: row.category,
     title: row.title,
     excerpt: row.excerpt,
+    creditLine: row.credit_line ?? null,
     content: row.content,
     coverUrl: row.cover_url,
     audioUrl: row.audio_url,

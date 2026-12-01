@@ -1,7 +1,7 @@
 import type { JournalMedia } from "./journal_media.ts";
 
 export interface JournalArticleResponse extends JournalMedia {
-  id: number; slug: string; language: string; category: string; title: string; excerpt: string | null;
+  id: number; slug: string; language: string; category: string; title: string; excerpt: string | null; creditLine: string | null;
   content: string; coverUrl: string | null; audioUrl: string | null; publishedAt: string | null; authorName?: string | null;
   contributors?: JournalContributorResponse[];
 }
@@ -15,7 +15,7 @@ export interface JournalArchiveEntry { year: number; month: number; articleCount
 export interface NewsletterSubscriptionResponse { subscribed: boolean }
 
 export interface AdminJournalArticleRequest extends JournalMedia {
-  slug: string; language: "uk" | "en"; category: string; title: string; excerpt: string | null;
+  slug: string; language: "uk" | "en"; category: string; title: string; excerpt: string | null; creditLine?: string | null;
   content: string; coverUrl: string | null; audioUrl: string | null; published: boolean; contributorIds?: number[];
 }
 

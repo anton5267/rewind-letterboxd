@@ -124,6 +124,7 @@ export default function JournalArticle() {
         />
         <div className={styles.articleContent}>
           {article.excerpt?.trim() && <p className={styles.excerpt} lang={articleLang}>{article.excerpt.trim()}</p>}
+          {article.creditLine?.trim() && <p className={styles.creditLine} lang={articleLang}>{article.creditLine.trim()}</p>}
           {audioUrl && <div className={styles.audioBlock} role="group" aria-label={t("podcastAudio")} aria-busy={audioLoading}>
             <audio ref={audioRef} className={styles.audio} controls preload="metadata" src={audioUrl} aria-label={t("podcastAudio")}
               onLoadStart={() => setAudioLoading(true)}

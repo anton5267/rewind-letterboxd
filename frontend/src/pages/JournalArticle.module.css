@@ -66,6 +66,16 @@
   line-height: 1.12;
 }
 
+.creditLine {
+  width: min(1126px, 100%);
+  margin: 26px 0 0;
+  color: #7e7e7e;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.12;
+  text-align: right;
+}
+
 .audioBlock {
   margin-top: 38px;
 }
@@ -90,6 +100,8 @@
   line-height: 1.12;
   white-space: pre-wrap;
 }
+
+.articleContent:has(.creditLine) .body { margin-top: 80px; }
 
 .stateTitle {
   width: min(100%, 900px);
@@ -193,6 +205,11 @@
     font-size: 18px;
     line-height: 1.4;
   }
+  .creditLine {
+    margin-top: 18px;
+    font-size: 16px;
+    line-height: 1.4;
+  }
   .audioBlock {
     margin-top: 28px;
   }
@@ -202,4 +219,5 @@
     font-weight: 400;
     line-height: 1.72;
   }
+  .articleContent:has(.creditLine) .body { margin-top: 32px; }
 }

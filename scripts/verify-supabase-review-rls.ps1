@@ -627,7 +627,7 @@ FROM rewind.lists WHERE id=$publicListId;
     $adminListResponse = Invoke-Edge 'GET' '/api/admin/journal/articles?page=0&size=50' 'admin-token'
     $adminList = $adminListResponse.Content | ConvertFrom-Json
     $adminCreateResponse = Invoke-Edge 'POST' '/api/admin/journal/articles' 'admin-token' @{
-        slug = 'admin-created'; language = 'en'; category = 'Films'; title = 'Admin created article'; excerpt = 'Reviewable draft';
+        slug = 'admin-created'; language = 'en'; category = 'Films'; title = 'Admin created article'; excerpt = 'Reviewable draft'; creditLine = '  Directed by Bohdan Sulyma  ';
         content = 'Managed article body'; coverUrl = $null; audioUrl = 'https://example.invalid/audio.mp3'; published = $true; authorId = 1; role = 'USER'; contributorIds = @(1, 2, 3)
     }
     $adminCreatedArticle = $adminCreateResponse.Content | ConvertFrom-Json
@@ -645,6 +645,11 @@ FROM rewind.lists WHERE id=$publicListId;
         content = 'Updated body'; coverUrl = $null; audioUrl = $null; published = $false; contributorIds = @(2, 1)
     }
     $adminUpdatedArticle = $adminUpdateResponse.Content | ConvertFrom-Json
+    $adminClearResponse = Invoke-Edge 'PUT' "/api/admin/journal/articles/$($adminCreatedArticle.id)" 'admin-token' @{
+        slug = 'admin-created'; language = 'en'; category = 'Films'; title = 'Admin updated article'; excerpt = 'Updated'; creditLine = $null;
+        content = 'Updated body'; coverUrl = $null; audioUrl = $null; published = $false; contributorIds = @(2, 1)
+    }
+    $adminClearedArticle = $adminClearResponse.Content | ConvertFrom-Json
     $adminUnpublishedDetail = Invoke-Edge 'GET' '/api/journal/articles/admin-created?language=en' ''
     $adminAuditAfterUpdate = Invoke-Postgres "SELECT COUNT(*) FROM rewind.admin_audit_logs WHERE admin_id=3 AND target_id=$($adminCreatedArticle.id) AND action IN ('JOURNAL_ARTICLE_CREATED','JOURNAL_ARTICLE_UPDATED');" 'journal update audit events'
     $regularAdminCreate = Invoke-Edge 'POST' '/api/admin/journal/articles' 'owner-token' @{
@@ -652,14 +657,15 @@ FROM rewind.lists WHERE id=$publicListId;
     }
     if ($unauthenticatedAdminList.StatusCode -ne 401 -or $regularAdminList.StatusCode -ne 403 -or
         $adminListResponse.StatusCode -ne 200 -or $adminList.totalElements -ne 5 -or
-        $adminCreateResponse.StatusCode -ne 200 -or $adminCreatedArticle.publishedAt -eq $null -or $adminAuthor -ne '3' -or $adminAuditAfterCreate -ne '1' -or
+        $adminCreateResponse.StatusCode -ne 200 -or $adminCreatedArticle.publishedAt -eq $null -or $adminCreatedArticle.creditLine -ne 'Directed by Bohdan Sulyma' -or $adminAuthor -ne '3' -or $adminAuditAfterCreate -ne '1' -or
         $adminContributorPositions -ne '1:0,2:1,3:2' -or $adminCreatedArticle.contributors.Count -ne 3 -or
         $publicContributorArticle.StatusCode -ne 200 -or $publicContributorData.contributors.Count -ne 3 -or
         ($publicContributorData.contributors[0].PSObject.Properties.Name -contains 'email') -or
-        $adminUpdateResponse.StatusCode -ne 200 -or $adminUpdatedArticle.title -ne 'Admin updated article' -or $adminUpdatedArticle.publishedAt -ne $null -or
+        $adminUpdateResponse.StatusCode -ne 200 -or $adminUpdatedArticle.title -ne 'Admin updated article' -or $adminUpdatedArticle.publishedAt -ne $null -or $adminUpdatedArticle.creditLine -ne 'Directed by Bohdan Sulyma' -or
+        $adminClearResponse.StatusCode -ne 200 -or $null -ne $adminClearedArticle.creditLine -or
         $adminUpdatedArticle.contributors.Count -ne 2 -or $adminUpdatedArticle.contributors[0].id -ne 2 -or
-        $adminUnpublishedDetail.StatusCode -ne 404 -or $adminAuditAfterUpdate -ne '2' -or $regularAdminCreate.StatusCode -ne 403) {
-        throw "Admin journal authorization/CRUD/audit flow failed: unauth=$($unauthenticatedAdminList.StatusCode); regular=$($regularAdminList.StatusCode); list=$($adminListResponse.Content); create=$($adminCreateResponse.Content); author=$adminAuthor; auditCreate=$adminAuditAfterCreate; update=$($adminUpdateResponse.Content); hidden=$($adminUnpublishedDetail.StatusCode); auditUpdate=$adminAuditAfterUpdate; regularCreate=$($regularAdminCreate.StatusCode)"
+        $adminUnpublishedDetail.StatusCode -ne 404 -or $adminAuditAfterUpdate -ne '3' -or $regularAdminCreate.StatusCode -ne 403) {
+        throw "Admin journal authorization/CRUD/audit flow failed: unauth=$($unauthenticatedAdminList.StatusCode); regular=$($regularAdminList.StatusCode); list=$($adminListResponse.Content); create=$($adminCreateResponse.Content); author=$adminAuthor; auditCreate=$adminAuditAfterCreate; update=$($adminUpdateResponse.Content); clear=$($adminClearResponse.Content); hidden=$($adminUnpublishedDetail.StatusCode); auditUpdate=$adminAuditAfterUpdate; regularCreate=$($regularAdminCreate.StatusCode)"
     }
     $initialNewsletter = Invoke-Edge 'GET' '/api/newsletter/subscription' 'owner-token'
     $newsletterState = $initialNewsletter.Content | ConvertFrom-Json

@@ -420,6 +420,7 @@ test("journal article keeps its cover and content in the editorial frame", async
     category: "Cinemascope",
     title: "Movies \"Christmas Adventures\"",
     excerpt: "When Christmas Adventure arrives in theaters, legendary Macaulay Culkin recalls how he turned his own nostalgia into a holiday tale, while Mark Wahlberg and Will Ferrell share how their improvisational humor and playful rivalry transformed the story into a comedic spectacle.",
+    creditLine: "Directed by Bohdan Sulyma",
     content: "The complete editorial text.",
     coverUrl: articleAsset("christmas-cover-left.png"),
     coverImages: ["christmas-cover-left.png", "christmas-cover-center.png", "christmas-cover-right.png"].map(articleAsset),
@@ -456,6 +457,11 @@ test("journal article keeps its cover and content in the editorial frame", async
 
   await expect(page.getByRole("heading", { level: 1, name: 'Movies "Christmas Adventures"' })).toBeVisible();
   await expect(page.getByText("Sulyma Bohdan", { exact: true })).toBeVisible();
+  const creditLine = page.getByText("Directed by Bohdan Sulyma", { exact: true });
+  await expect(creditLine).toBeVisible();
+  await expect(creditLine).toHaveCSS("font-size", "22px");
+  await expect(creditLine).toHaveCSS("font-weight", "700");
+  await expect(creditLine).toHaveCSS("text-align", "right");
   const metadata = page.locator('[class*="eyebrow"]');
   await expect(metadata).toContainText("Cinemascope");
   await expect(metadata.locator("time")).toHaveText("Dec 22, 2025");
@@ -520,6 +526,7 @@ test("journal article keeps its cover and content in the editorial frame", async
       byline: box(document.querySelector('[class*="byline"]')),
       hero: box(document.querySelector('[class*="coverHero"]')),
       excerpt: box(document.querySelector('[class*="excerpt"]')),
+      creditLine: box(document.querySelector('[class*="creditLine"]')),
       body: box(document.querySelector('[class*="articleContent"] [class*="body"]')),
       headings: Array.from(document.querySelectorAll('[class*="articleContent"] h2')).map(element => box(element)),
       asideImages: Array.from(document.querySelectorAll('[class*="articleContent"] figure[class*="aside"]')).map(element => box(element)),
