@@ -15,7 +15,7 @@ for (const lang of ["uk", "en"] as const) {
       access_token: "fixture-access-token", refresh_token: "fixture-refresh-token", token_type: "bearer", expires_in: 3600,
       user: { id: "b1f5872a-148b-4878-8581-06b809b2992f", email: oldEmail, aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" }, user_metadata: {}, created_at: new Date().toISOString() },
     } }));
-    await page.route(url => url.pathname.includes("/api/"), async route => {
+    await page.route(url => url.pathname.startsWith("/api/"), async route => {
       const pathname = new URL(route.request().url()).pathname;
       const apiPath = pathname.slice(pathname.indexOf("/api/"));
       if (apiPath === "/api/users/me") return route.fulfill({ json: user });

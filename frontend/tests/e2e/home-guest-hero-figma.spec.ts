@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 
 test("guest home hero matches the Figma headline and call to action", async ({ page }) => {
+  test.setTimeout(90_000);
   const assetUrl = (filename: string) => `https://home-guest-fixture.invalid/${filename}`;
   const films = [
     { title: "Marty Supreme", poster: "guest-release-01-marty.png" },
@@ -150,6 +151,30 @@ test("guest home hero matches the Figma headline and call to action", async ({ p
   expect(headingBox?.y).toBeCloseTo(706, 0);
   await expect(startLink).toBeVisible();
   expect(await startLink.boundingBox()).toMatchObject({ y: 929, width: 150, height: 59 });
+
+  await page.goto("uk/home");
+  const ukHero = page.locator('main > [class*="hero"]');
+  const ukHeading = ukHero.locator("h1");
+  const ukStartLink = ukHero.getByRole("link", { name: "Почати", exact: true });
+  for (const width of [320, 393, 768, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(ukStartLink).toBeVisible();
+    const ukHeadingBox = await ukHeading.boundingBox();
+    const ukActionBox = await ukStartLink.boundingBox();
+    const ukHeroBox = await ukHero.boundingBox();
+    expect(ukHeadingBox, `UK hero title at ${width}px`).not.toBeNull();
+    expect(ukActionBox, `UK hero CTA at ${width}px`).not.toBeNull();
+    expect(ukHeroBox, `UK hero section at ${width}px`).not.toBeNull();
+    expect(ukHeadingBox!.y + ukHeadingBox!.height, `UK hero title overlaps CTA at ${width}px`).toBeLessThanOrEqual(ukActionBox!.y - 8);
+    expect(ukActionBox!.y + ukActionBox!.height, `UK hero CTA escapes section at ${width}px`).toBeLessThanOrEqual(ukHeroBox!.height);
+  }
+
+  await page.setViewportSize({ width: 1440, height: 4934 });
+  await page.goto("en/home");
+  await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByRole("heading", { level: 2, name: "New on Rewind" })).toBeAttached();
+  const headingOrderAudit = await new AxeBuilder({ page }).withRules(["heading-order"]).analyze();
+  expect(headingOrderAudit.violations, "guest Home headings must follow a logical order").toEqual([]);
   const newest = await box("#home-newest [class*='movieCard']");
   expect(newest?.x).toBeCloseTo(116, 0);
   expect(newest?.y).toBeCloseTo(1073, 0);
@@ -306,7 +331,7 @@ test("guest home hero matches the Figma headline and call to action", async ({ p
   for (const locale of ["uk", "en"]) {
     for (const width of [320, 393, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(`${locale}/home`);
+      await page.goto(`${locale}/home`, { waitUntil: "domcontentloaded" });
       await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
       await expect(page.locator('main > [class*="hero"] h1')).toBeVisible();
       expect(

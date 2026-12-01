@@ -1,5 +1,7 @@
 import type { AdminActivityOverviewResponse, AdminAuditLogResponse, AdminDashboardResponse, AdminSettingResponse } from "../contracts/admin.ts";
+import type { ProfileMediaUpload } from "../contracts/profile_media.ts";
 import type { RewindApiRepository } from "../contracts/repository.ts";
+import { RewindApiError } from "../http/errors.ts";
 import {
   beginAdminTransaction,
 } from "../runtime/transactions.ts";
@@ -10,6 +12,7 @@ import {
   pageResult,
   safeId,
 } from "./shared/results.ts";
+import { profileStorage } from "../runtime/profile_media.ts";
 
 function toAdminAuditLog(row: {
   id: string; admin_id: string; action: string; target_type: string; target_id: string | null;
@@ -28,6 +31,7 @@ export const adminOperationsRepository: Pick<RewindApiRepository,
   | "getAdminAuditLogs"
   | "getAdminSettings"
   | "updateAdminSetting"
+  | "setAdminSiteLogo"
 > = {
 
   async getAdminDashboard(authUser) {
@@ -162,7 +166,9 @@ export const adminOperationsRepository: Pick<RewindApiRepository,
       }>({
         text: `SELECT setting_key, setting_value, updated_by::text AS updated_by, updated_at::text AS updated_at
                FROM rewind.site_settings WHERE setting_key = ANY($1::text[]) ORDER BY setting_key`,
-        args: [["default_locale", "journal_enabled", "maintenance_mode", "site_name"]],
+        args: [["backup_frequency", "catalog_refresh_frequency", "content_character_limit", "default_locale", "journal_enabled",
+          "maintenance_mode", "monthly_list_limit", "monthly_review_limit", "publication_policy", "site_font", "site_name",
+          "site_timezone", "theme_colors", "site_logo_url"]],
       });
       await connection.queryObject("COMMIT");
       return result.rows.map((row): AdminSettingResponse => ({
@@ -192,6 +198,45 @@ export const adminOperationsRepository: Pick<RewindApiRepository,
       return {
         key: row.setting_key, value: row.setting_value,
         updatedBy: row.updated_by === null ? null : safeId(row.updated_by, "User ID"), updatedAt: row.updated_at,
+      };
+    } catch (error) {
+      try { await connection.queryObject("ROLLBACK"); } catch { /* transaction may already be closed */ }
+      throw error;
+    } finally { connection.release(); }
+  },
+
+  async setAdminSiteLogo(authUser, image: ProfileMediaUpload | null) {
+    const { connection, userId } = await beginAdminTransaction(authUser);
+    try {
+      // Keep the administrator role stable across the bounded storage request.
+      const lockedAdmin = await connection.queryObject({
+        text: "SELECT id FROM rewind.users WHERE id = $1 AND role = 'ADMIN' AND is_active FOR UPDATE",
+        args: [userId],
+      });
+      if (!lockedAdmin.rows.length) throw new RewindApiError(403, "Administrator access required");
+      if (image) {
+        profileStorage.ensureConfigured();
+        await profileStorage.upload("site/logo", image);
+      }
+      const value = image ? "site/logo" : "";
+      const updated = await connection.queryObject<{
+        setting_key: string; setting_value: string; updated_by: string | null; updated_at: string;
+      }>({
+        text: `UPDATE rewind.site_settings SET setting_value=$2, updated_by=$3, updated_at=CURRENT_TIMESTAMP
+               WHERE setting_key='site_logo_url'
+               RETURNING setting_key, setting_value, updated_by::text AS updated_by, updated_at::text AS updated_at`,
+        args: [value, userId],
+      });
+      const row = updated.rows[0];
+      if (!row) throw new Error("Site logo setting is not installed");
+      await recordAdminAudit(connection, userId, "SITE_LOGO_UPDATED", "SITE_SETTING", null, value ? "uploaded" : "restored_default");
+      await connection.queryObject("COMMIT");
+      if (!image) await profileStorage.remove("site/logo").catch(() => undefined);
+      return {
+        key: row.setting_key,
+        value: row.setting_value,
+        updatedBy: row.updated_by === null ? null : safeId(row.updated_by, "User ID"),
+        updatedAt: row.updated_at,
       };
     } catch (error) {
       try { await connection.queryObject("ROLLBACK"); } catch { /* transaction may already be closed */ }

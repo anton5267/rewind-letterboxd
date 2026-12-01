@@ -53,7 +53,7 @@ async function mockSupabaseVerification(page: Page) {
       },
     } });
   });
-  await page.route(url => url.pathname.includes("/api/"), async route => {
+  await page.route(url => url.pathname.startsWith("/api/") || url.pathname.startsWith("/functions/v1/rewind-api/api/"), async route => {
     const pathname = new URL(route.request().url()).pathname;
     const apiPath = pathname.slice(pathname.indexOf("/api/"));
     if (apiPath === "/api/users/me") {
@@ -115,6 +115,30 @@ for (const flow of emailActionFlows) {
     await page.getByRole("button", { name: flow.button }).click();
     await expect(page).toHaveURL(flow.destination);
     if (flow.action === "recovery") await expect(page.locator("#reset-password")).toBeVisible();
+    expect(verificationBodies).toHaveLength(1);
+    expect(verificationBodies[0]).toMatchObject({ token_hash: tokenHash, type: flow.type });
+  });
+}
+
+const emailActionRedirectFlows = [
+  { language: "uk", route: "login", action: "signup", type: "email", heading: "Підтвердьте свою пошту", button: "Підтвердити пошту" },
+  { language: "en", route: "login", action: "signup", type: "email", heading: "Confirm your email", button: "Confirm email" },
+  { language: "uk", route: "reset-password", action: "recovery", type: "recovery", heading: "Підтвердіть зміну пароля", button: "Продовжити до зміни пароля" },
+  { language: "en", route: "reset-password", action: "recovery", type: "recovery", heading: "Confirm your password change", button: "Continue to password change" },
+  { language: "uk", route: "login", action: "email_change", type: "email_change", heading: "Підтвердьте зміну email", button: "Підтвердити пошту" },
+  { language: "en", route: "login", action: "email_change", type: "email_change", heading: "Confirm your email change", button: "Confirm email" },
+] as const;
+
+for (const flow of emailActionRedirectFlows) {
+  test(`${flow.language} ${flow.action} link from Supabase redirect route reaches the explicit email action`, async ({ page }) => {
+    const verificationBodies = await mockSupabaseVerification(page);
+    await page.goto(`${flow.language}/${flow.route}/#rewind_action=${flow.action}&token_hash=${tokenHash}&type=${flow.type}`);
+
+    await expect(page.getByRole("heading", { name: flow.heading })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/${flow.language}/email-action/?$`));
+    expect(verificationBodies).toHaveLength(0);
+
+    await page.getByRole("button", { name: flow.button }).click();
     expect(verificationBodies).toHaveLength(1);
     expect(verificationBodies[0]).toMatchObject({ token_hash: tokenHash, type: flow.type });
   });

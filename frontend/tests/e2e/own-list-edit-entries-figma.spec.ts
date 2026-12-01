@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 const testDir = dirname(fileURLToPath(import.meta.url));
 
@@ -16,6 +17,8 @@ test("READY own list Edit entries mobile frame matches its four-film layout", as
   ];
   const items = films.map((movie, index) => ({ id: 98201 + index, position: index, movie }));
 
+  await installHostedAuthFixture(page.context());
+  await seedHostedAuthSession(page.context());
   await page.route("https://fixture.invalid/list-edit/**", async route => {
     const file = new URL(route.request().url()).pathname.split("/").at(-1)!;
     const body = await readFile(join(testDir, "fixtures", "own-list-edit-entries-figma", file));
@@ -26,7 +29,7 @@ test("READY own list Edit entries mobile frame matches its four-film layout", as
     if (pathname === "/api/users/me") return route.fulfill({ json: owner });
     if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "list-edit-figma" } });
     if (pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
-    if (pathname === "/api/notifications/unread-count") return route.fulfill({ json: { count: 0 } });
+    if (pathname === "/api/notifications/unread-count" || pathname === "/api/conversations/unread-count") return route.fulfill({ json: { count: 0 } });
     if (pathname === "/api/lists/my") return route.fulfill({ json: [list] });
     if (pathname === "/api/lists/my/page") return route.fulfill({ json: { content: [list], number: 0, size: 12, totalPages: 1, totalElements: 1 } });
     if (pathname === "/api/lists/98021/items") return route.fulfill({ json: items });
@@ -44,6 +47,7 @@ test("READY own list Edit entries mobile frame matches its four-film layout", as
     await expect(img).toHaveJSProperty("complete", true);
     expect(await img.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
+  await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => undefined))));
 
   const geometry = await page.evaluate(() => {
     const rect = (element: Element | null) => { if (!element) return null; const box = element.getBoundingClientRect(); return { x: box.x, y: box.y, width: box.width, height: box.height }; };
@@ -85,13 +89,15 @@ test("mobile list entries load and save the owner's personal film rating", async
   const items = films.map((movie, index) => ({ id: 98201 + index, position: index, movie }));
   const savedRatings: Array<{ movieId: number; rating: number }> = [];
 
+  await installHostedAuthFixture(page.context());
+  await seedHostedAuthSession(page.context());
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
     if (pathname === "/api/users/me") return route.fulfill({ json: owner });
     if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "list-edit-rating" } });
     if (pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
-    if (pathname === "/api/notifications/unread-count") return route.fulfill({ json: { count: 0 } });
+    if (pathname === "/api/notifications/unread-count" || pathname === "/api/conversations/unread-count") return route.fulfill({ json: { count: 0 } });
     if (pathname === "/api/lists/my") return route.fulfill({ json: [list] });
     if (pathname === "/api/lists/my/page") return route.fulfill({ json: { content: [list], number: 0, size: 12, totalPages: 1, totalElements: 1 } });
     if (pathname === "/api/lists/98021/items") return route.fulfill({ json: items });
@@ -129,6 +135,8 @@ test("READY own list settings mobile frame matches its eight-film layout", async
   }));
   const items = films.map((movie, index) => ({ id: 98201 + index, position: index, movie }));
 
+  await installHostedAuthFixture(page.context());
+  await seedHostedAuthSession(page.context());
   await page.route("https://fixture.invalid/list-settings/**", async route => {
     const file = new URL(route.request().url()).pathname.split("/").at(-1)!;
     const body = await readFile(join(testDir, "fixtures", "own-list-settings-figma", file));
@@ -139,7 +147,7 @@ test("READY own list settings mobile frame matches its eight-film layout", async
     if (pathname === "/api/users/me") return route.fulfill({ json: owner });
     if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "list-settings-figma" } });
     if (pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
-    if (pathname === "/api/notifications/unread-count") return route.fulfill({ json: { count: 0 } });
+    if (pathname === "/api/notifications/unread-count" || pathname === "/api/conversations/unread-count") return route.fulfill({ json: { count: 0 } });
     if (pathname === "/api/lists/my") return route.fulfill({ json: [list] });
     if (pathname === "/api/lists/my/page") return route.fulfill({ json: { content: [list], number: 0, size: 12, totalPages: 1, totalElements: 1 } });
     if (pathname === "/api/lists/98021/items") return route.fulfill({ json: items });
@@ -149,11 +157,15 @@ test("READY own list settings mobile frame matches its eight-film layout", async
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/en/lists?list=98021&mode=edit");
   const settings = page.getByRole("form", { name: "List Settings", exact: true });
+  const replySettings = settings.locator("details");
   await expect(settings.getByRole("textbox", { name: "List name" })).toHaveValue("My Top");
   await expect(settings.getByRole("checkbox", { name: "Public list" })).toBeChecked();
   await expect(settings.getByRole("checkbox", { name: "Ranked list" })).toBeChecked();
   await expect(settings.getByRole("button", { name: /^Edit entries/ })).toContainText("8");
   await expect(settings.getByRole("listitem")).toHaveCount(8);
+  await expect(replySettings).toHaveCount(1);
+  await expect(replySettings).not.toHaveAttribute("open", "");
+  await expect(replySettings.locator("summary")).toHaveText("More profile settings");
   for (const image of await settings.locator("img").all()) {
     await expect(image).toHaveJSProperty("complete", true);
     expect(await image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
@@ -172,6 +184,8 @@ test("READY own list settings mobile frame matches its eight-film layout", async
       tags: rect(document.querySelector("[class*='tags']")),
       actions: rect(document.querySelector("[class*='actions']")),
       save: rect(document.querySelector("[class*='actions'] button[type='submit']")),
+      replySettings: rect(document.querySelector("details")),
+      replySummary: rect(document.querySelector("details summary")),
       width: document.documentElement.scrollWidth,
     };
   });
@@ -187,5 +201,9 @@ test("READY own list settings mobile frame matches its eight-film layout", async
   expect(geometry.tags?.y).toBeCloseTo(617, 0);
   expect(geometry.actions?.y).toBeCloseTo(740.7, 0);
   expect(geometry.save?.y).toBeCloseTo(760.7, 0);
+  expect(geometry.replySummary!.y + geometry.replySummary!.height / 2).toBeGreaterThan(852);
+  await page.evaluate(() => (document.activeElement instanceof HTMLElement) && document.activeElement.blur());
   await page.screenshot({ path: "../artifacts/visual-audit-20261124/lists/rewind-own-list-settings-en-mobile-393x852.png", animations: "disabled" });
+  await replySettings.locator("summary").click();
+  await expect(settings.getByRole("button", { name: "Allow replies from" })).toBeVisible();
 });

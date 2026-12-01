@@ -44,7 +44,8 @@
 .movieSuggestions a:focus-visible { outline: 2px solid var(--rewind-cyan); outline-offset: -3px; }
 .movieSearchStatus { position: absolute; z-index: 1; top: 53px; right: 0; left: 0; box-sizing: border-box; max-height: 136px; overflow: auto; margin: 0; border-radius: 26px; padding: 16px 20px; background: #282828; color: #aaa; font-size: 14px; }
 .movieSearchStatus button { position: static; display: inline; width: auto; height: auto; color: inherit; text-decoration: underline; }
-.genreRetry { position: absolute; right: max(5vw, calc((100vw - 1200px) / 2)); bottom: 4px; left: max(5vw, calc((100vw - 1200px) / 2)); }
+.hero:has(.genreRetry) { margin-bottom: 96px; }
+.genreRetry { position: absolute; top: calc(100% + 12px); right: max(5vw, calc((100vw - 1200px) / 2)); left: max(5vw, calc((100vw - 1200px) / 2)); }
 .content { display: flex; width: min(100%, 1200px); flex-direction: column; gap: 0; margin: 0 auto; }
 .section { min-width: 0; border-top: 1px solid var(--rewind-line); padding-top: 17px; }
 .heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 14px; margin-bottom: 56px; }
@@ -166,17 +167,20 @@
   .section:nth-child(3),
   .crewSection { margin-top: 0; }
   .heading { align-items: center; margin-bottom: 12px; }
-  .heading h2 { font-size: 18px; line-height: 24px; }
+  .heading h2 { font-size: 14px; line-height: 1.12; }
   .heading > a { flex: 0 0 auto; font-size: 12px; }
   .popularHeading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
   .popularHeading > a { display: none; }
   .content > .section:nth-child(2) { margin-top: 71px; }
   .content > .section:nth-child(2) .heading { min-height: 44px; align-items: flex-start; margin-bottom: 4px; }
+  .content > .section:nth-child(2) .heading h2 { transform: translateY(8px); }
+  .content > .section:nth-child(2)[data-empty-feed="true"] .heading h2 { transform: none; }
   .recentHeading .watchedFilmCount { display: none; }
   .content > .section:nth-child(3) { margin-top: 35px; }
   .content > .section:nth-child(3) .heading { min-height: 44px; align-items: flex-start; gap: 7px; margin-bottom: 4px; }
+  .content > .section:nth-child(3)[data-empty-feed="true"] .heading h2 { transform: none; }
   .content > .section:nth-child(2)[data-empty-feed="true"] .heading h2 { font-size: 14px; line-height: 20px; }
-  .content > .section:nth-child(3) .heading h2 { width: 250px; max-width: 250px; flex: 0 0 250px; font-size: 16px; line-height: 22px; }
+  .content > .section:nth-child(3) .heading h2 { width: 250px; max-width: 250px; flex: 0 0 250px; font-size: 14px; line-height: 1.12; transform: translateY(8px); }
   .content > .section:nth-child(2) .empty,
   .content > .section:nth-child(3) .empty { padding-block: 14px; color: #aaa6a1; font-size: 16px; line-height: 22px; }
   .content > .section:nth-child(2)[data-empty-feed="true"] .heading > a { display: none; }
@@ -215,4 +219,5 @@
   .excerpt { font-size: 12px; line-height: 1.4; line-clamp: 3; -webkit-line-clamp: 3; }
   .crewSection { border-top: 0; padding-top: 0; }
   .crewSection .heading { margin-bottom: 6px; }
+  .crewSection .heading h2 { transform: translateY(-4px); }
 }

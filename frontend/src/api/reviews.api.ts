@@ -4,9 +4,11 @@ import type { NumberedPage } from "./types";
 
 export interface MovieReview {
   replyPreference?: ProfileReplyPreference | null;
+  publicationPending?: boolean;
   id: number;
   userId: number;
   username: string;
+  userAvatarUrl?: string | null;
   content: string;
   rating: number | null;
   createdAt: string;

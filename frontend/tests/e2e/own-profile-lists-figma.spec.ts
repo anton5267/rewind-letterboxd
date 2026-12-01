@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
 
 const testDir = dirname(fileURLToPath(import.meta.url));
 
@@ -22,6 +23,7 @@ const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, siz
 const popularTags = ["mytop", "tvshows", "rewatch", "personal", "cinema", "topfilms", "alltime", "essential"].map((name, id) => ({ id, name, slug: name }));
 
 test("READY own Lists screen matches mobile and desktop list cards", async ({ page }) => {
+  await installHostedAuthFixture(page.context());
   const imageNames = ["profile-avatar.png", "profile-banner.png", ...Array.from({ length: 15 }, (_, index) => `poster-${String(index + 1).padStart(2, "0")}.png`)];
   const fixtureImages = new Map(await Promise.all(imageNames.map(async name => [name, await readFile(join(testDir, "fixtures", "own-profile-lists-figma", name))] as const)));
   await page.route("https://fixture.invalid/own-lists/**", route => {
@@ -51,7 +53,10 @@ test("READY own Lists screen matches mobile and desktop list cards", async ({ pa
   });
 
   await page.setViewportSize({ width: 393, height: 1666 });
+  await signInHostedFixture(page, "en");
   await page.goto("/en/profile?view=lists");
+  await expect(page.locator("#profile-lists")).toHaveAttribute("aria-busy", "false");
+  expect(await page.locator("nav[class*='profileNav'] a:visible").evaluateAll(links => links.map(link => (link as HTMLElement).innerText.trim()))).toEqual(["Profile", "Watchlist", "Likes", "Lists"]);
   await expect(page.getByRole("heading", { level: 1, name: /Lists/ })).toBeVisible();
   for (const list of lists) await expect(page.locator(`[data-profile-list-id="${list.id}"]`)).toBeVisible();
   await expect(page.locator("#profile-lists [data-profile-list-id]")).toHaveCount(3);

@@ -1,9 +1,12 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
+import { useSiteConfig } from "../context/SiteConfigContext";
 
 /** Follow the committed screen, including asynchronous headings and query views. */
 export default function RouteDocumentTitle() {
   const { pathname, search } = useLocation();
+  const { config } = useSiteConfig();
+  const siteName = config?.siteName || "REWIND";
 
   useEffect(() => {
     let frame = 0;
@@ -20,7 +23,7 @@ export default function RouteDocumentTitle() {
       if (!heading || heading.id === "route-loading-title") return;
       const title = (main.dataset.documentTitle ?? heading.dataset.documentTitle ?? heading.textContent ?? "")
         .replace(/\s+/g, " ").trim();
-      if (title && document.title !== `${title} | REWIND`) document.title = `${title} | REWIND`;
+      if (title && document.title !== `${title} | ${siteName}`) document.title = `${title} | ${siteName}`;
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(updateTitle);
@@ -35,7 +38,7 @@ export default function RouteDocumentTitle() {
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [pathname, search]);
+  }, [pathname, search, siteName]);
 
   return null;
 }

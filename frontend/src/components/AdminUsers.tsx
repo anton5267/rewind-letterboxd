@@ -1,14 +1,15 @@
 import AdminLoading from "./AdminLoading";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { getAdminUser, getAdminUserOverview, getAdminUsers, setAdminHq, setAdminUserActive, updateAdminUser, type AdminUser, type AdminUserOverview } from "../api/admin.api";
+import { deleteAdminUser, getAdminUser, getAdminUserOverview, getAdminUsers, setAdminHq, setAdminUserActive, updateAdminUser, type AdminUser, type AdminUserOverview } from "../api/admin.api";
 import type { Page } from "../api/types";
 import { useAuth } from "../context/AuthContext";
 import Pagination from "./Pagination";
 import ResilientImage from "./ResilientImage";
 import RetryNotice from "./RetryNotice";
+import AdminAnnouncementComposer, { type PendingAnnouncementRequest } from "./AdminAnnouncementComposer";
 import { formatDateTime, localizeAuditAction, localizeAuditTarget, localizeUserRole, useLocale } from "../i18n";
-import { getUserHandle, getUserInitial, getUserName } from "../utils/userIdentity";
+import { getUserInitial, getUserName } from "../utils/userIdentity";
 import styles from "./AdminShared.module.css";
 import tableStyles from "./AdminUsers.module.css";
 
@@ -30,7 +31,7 @@ export default function AdminUsers({ onHqCountChange, activityMode = false, prof
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [actionError, setActionError] = useState<"adminSelfChangeError" | "adminLastAdminError" | "adminUserActionError" | null>(null);
+  const [actionError, setActionError] = useState<"adminSelfChangeError" | "adminSelfDeleteError" | "adminLastAdminError" | "adminUserActionError" | "adminDeleteUserError" | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const selectedId = profileUserId ?? null;
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
@@ -44,6 +45,9 @@ export default function AdminUsers({ onHqCountChange, activityMode = false, prof
   const [detailOverviewError, setDetailOverviewError] = useState(false);
   const [detailAttempt, setDetailAttempt] = useState(0);
   const [detailOverviewAttempt, setDetailOverviewAttempt] = useState(0);
+  const [noticeReason, setNoticeReason] = useState<"COMPLAINT" | "BLOCKING" | null>(null);
+  const noticeTrigger = useRef<HTMLButtonElement | null>(null);
+  const pendingNoticeRequest = useRef<PendingAnnouncementRequest | null>(null);
   const detailRequest = useRef(0);
   const detailOverviewRequest = useRef(0);
   const detailHeading = useRef<HTMLHeadingElement>(null);
@@ -159,6 +163,7 @@ export default function AdminUsers({ onHqCountChange, activityMode = false, prof
   const explainActionError = (reason: unknown) => {
     const message = (reason as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
     if (message === "Administrators cannot deactivate or demote their own account") return "adminSelfChangeError" as const;
+    if (message === "Administrators cannot delete their own account") return "adminSelfDeleteError" as const;
     if (message === "At least one active administrator is required") return "adminLastAdminError" as const;
     return "adminUserActionError" as const;
   };
@@ -368,6 +373,34 @@ export default function AdminUsers({ onHqCountChange, activityMode = false, prof
     }
   };
 
+  const deleteUser = async (target: AdminUser, origin: HTMLButtonElement) => {
+    if (mutationToken.current !== null || busyId !== null || !window.confirm(t("adminDeleteUserConfirm"))) return;
+    const token = {};
+    mutationToken.current = token;
+    const scope = scopeGeneration.current;
+    const sameActor = () => mounted.current && currentActor.current === actor && mutationToken.current === token;
+    retryFocus.current = null;
+    mutationFocus.current = null;
+    setActionError(null);
+    setBusyId(target.id);
+    try {
+      await deleteAdminUser(target.id);
+      if (!sameActor()) return;
+      if (scopeGeneration.current !== scope || currentSelectedId.current !== target.id) { refreshCurrentView(); return; }
+      setSelectedUser(null);
+      setDetailOverview(null);
+      onCloseUserProfile();
+      setRevision(value => value + 1);
+    } catch (reason) {
+      if (!sameActor()) return;
+      setActionError(explainActionError(reason) === "adminUserActionError" ? "adminDeleteUserError" : explainActionError(reason));
+      requestAnimationFrame(() => actionAlert.current?.focus());
+      if (origin.isConnected) origin.focus();
+    } finally {
+      if (sameActor()) { mutationToken.current = null; setBusyId(null); }
+    }
+  };
+
   const selectUser = (target: AdminUser, trigger: HTMLButtonElement) => {
     detailTrigger.current = { element: trigger, userId: target.id };
     setActionError(null);
@@ -378,9 +411,20 @@ export default function AdminUsers({ onHqCountChange, activityMode = false, prof
   };
 
   const closeUserProfile = () => {
+    setNoticeReason(null);
     onCloseUserProfile();
     setSelectedUser(null);
     setDetailOverview(null);
+  };
+
+  const openUserNotice = (reason: "COMPLAINT" | "BLOCKING", trigger: HTMLButtonElement) => {
+    noticeTrigger.current = trigger;
+    setNoticeReason(reason);
+  };
+
+  const closeUserNotice = () => {
+    setNoticeReason(null);
+    window.requestAnimationFrame(() => noticeTrigger.current?.focus());
   };
 
   return <section ref={usersSection} data-admin-user-list-section={profileUserId === undefined && !activityMode ? "true" : undefined} className={`${styles.section} ${styles.usersSection} ${activityMode ? styles.activityUsersSection : ""} ${selectedId !== null ? styles.userProfileSection : ""}`} aria-label={t(profileUserId === undefined ? "adminUsers" : "adminUserProfile")} aria-busy={loading || detailLoading || detailOverviewLoading || busyId !== null}>
@@ -393,7 +437,6 @@ export default function AdminUsers({ onHqCountChange, activityMode = false, prof
     {selectedId !== null && <><section className={styles.detailPanel} id="admin-user-profile" aria-labelledby="admin-user-profile-title" aria-busy={detailLoading || busyId === selectedId}>
       <div className={styles.detailHeader}>
         <div>
-          <p className={styles.detailEyebrow}>{t("adminUserProfile")}</p>
           <h3 ref={detailHeading} className={`${styles.detailTitle} ${styles.userRetryFocus}`} id="admin-user-profile-title" tabIndex={-1}>{selectedUser ? getUserName(selectedUser, t("someone")) : t(detailLoading ? "loading" : "adminUserProfile")}</h3>
         </div>
         <button type="button" onClick={closeUserProfile}>{t("close")}</button>
@@ -401,41 +444,64 @@ export default function AdminUsers({ onHqCountChange, activityMode = false, prof
       {detailLoading && <AdminLoading label={t("loading")} layout="detail" />}
       {detailError && <div ref={identityError} className={styles.userRetryFocus} tabIndex={-1}><RetryNotice className={styles.error} message={t("loadAdminUserError")} retryLabel={t("retry")} disabled={detailLoading} busy={detailLoading} onRetry={() => retry("identity")} /></div>}
       {selectedUser && <>
-        <div className={styles.detailIdentity}>
-          <ResilientImage className={styles.detailAvatar} src={selectedUser.avatarUrl} alt="" width={72} height={72} fallback={<span className={styles.detailAvatarFallback} aria-hidden="true">{getUserInitial(selectedUser)}</span>} />
-          <div className={styles.detailIdentityCopy}>
-            <strong>{getUserName(selectedUser, t("someone"))}</strong>
-            <span>{getUserHandle(selectedUser, t("someone"))}</span>
+        <form className={styles.adminProfileForm} onSubmit={saveProfileFields} aria-busy={busyId === selectedUser.id}>
+          <div className={styles.adminProfileColumns}>
+            <div className={styles.adminProfileColumn}>
+              <div className={styles.adminProfileField}><label htmlFor={`admin-display-name-${selectedUser.id}`}>{t("adminUserNameColumn")}</label>
+                <span className={styles.adminProfileValueRow}>
+                  <input id={`admin-display-name-${selectedUser.id}`} className={`${styles.control} ${styles.userRetryFocus}`} type="text" maxLength={60} value={displayNameDraft} disabled={busyId !== null} onChange={event => { setDisplayNameDraft(event.target.value); setProfileSaveFeedback(null); }} />
+                  <button type="submit" disabled={busyId !== null} aria-busy={busyId === selectedUser.id}>{busyId === selectedUser.id ? t("loading") : t("save")}</button>
+                </span>
+              </div>
+              <div className={styles.adminProfileField}><span>{t("email")}</span><span className={styles.adminProfileValue}>{selectedUser.email}</span></div>
+              <label className={styles.adminProfileField}>{t("adminUserRoleColumn")}
+                <select className={`${styles.control} ${styles.userRetryFocus} ${styles.adminProfileValue}`} data-admin-user-id={selectedUser.id} data-admin-user-action="role" aria-label={`${t("adminUserRoleColumn")}: ${getUserName(selectedUser, t("someone"))}`} value={selectedUser.role} disabled={busyId !== null} onChange={event => void mutateUser(selectedUser, "role", event.currentTarget, event.target.value as "USER" | "ADMIN")}>
+                  <option value="USER">{localizeUserRole("USER", t)}</option><option value="ADMIN">{localizeUserRole("ADMIN", t)}</option>
+                </select>
+              </label>
+              <div className={styles.adminProfileField}><span>{t("userStatus")}</span><span className={styles.adminProfileValue}>{selectedUser.isActive ? t("activeUser") : t("blockedUser")}</span></div>
+              <section className={styles.adminProfileActions} aria-labelledby="admin-user-notice-actions">
+                <h4 id="admin-user-notice-actions">{t("adminUserNotices")}</h4>
+                <div>
+                  <button className={styles.userRetryFocus} data-admin-user-id={selectedUser.id} data-admin-user-action="notice-complaint" type="button" disabled={busyId !== null || !selectedUser.isActive} onClick={event => openUserNotice("COMPLAINT", event.currentTarget)}>{t("adminNotifyComplaint")}</button>
+                  <button className={styles.userRetryFocus} data-admin-user-id={selectedUser.id} data-admin-user-action="notice-blocking" type="button" disabled={busyId !== null || !selectedUser.isActive} onClick={event => openUserNotice("BLOCKING", event.currentTarget)}>{t("adminNotifyBlocking")}</button>
+                </div>
+              </section>
+              <div className={`${styles.adminProfileActions} ${styles.adminProfileDangerActions}`}>
+                <button className={styles.userRetryFocus} data-admin-user-id={selectedUser.id} data-admin-user-action="delete" type="button" disabled={busyId !== null} aria-busy={busyId === selectedUser.id} onClick={event => void deleteUser(selectedUser, event.currentTarget)}>{busyId === selectedUser.id ? t("loading") : t("adminDeleteUser")}</button>
+                <button className={styles.userRetryFocus} data-admin-user-id={selectedUser.id} data-admin-user-action="active" type="button" disabled={busyId !== null} aria-busy={busyId === selectedUser.id} onClick={event => void mutateUser(selectedUser, "active", event.currentTarget)}>{selectedUser.isActive ? t("blockUser") : t("activateUser")}</button>
+              </div>
+            </div>
+            <div className={styles.adminProfileColumn}>
+              <div className={styles.adminProfileField}>
+                <span>{t("adminUserAvatar")}</span>
+                <div className={styles.adminProfileAvatarRow}>
+                  <ResilientImage className={styles.detailAvatar} src={selectedUser.avatarUrl} alt="" width={68} height={68} fallback={<span className={styles.detailAvatarFallback} aria-hidden="true">{getUserInitial(selectedUser)}</span>} />
+                  <details className={styles.adminProfileAvatarEdit}><summary>{t("adminChangeAvatar")}</summary><label className={styles.adminProfileSrOnly} htmlFor={`admin-avatar-url-${selectedUser.id}`}>{t("avatarUrl")}</label><input id={`admin-avatar-url-${selectedUser.id}`} className={`${styles.control} ${styles.userRetryFocus}`} type="url" pattern="https?://.+" maxLength={255} value={avatarUrlDraft} disabled={busyId !== null} onChange={event => { setAvatarUrlDraft(event.target.value); setProfileSaveFeedback(null); }} /><button type="submit" disabled={busyId !== null}>{t("save")}</button></details>
+                </div>
+              </div>
+              <div className={styles.adminProfileField}><span>{t("userCreatedAt")}</span><time className={styles.adminProfileValue} dateTime={selectedUser.createdAt || undefined}>{selectedUser.createdAt ? formatDateTime(selectedUser.createdAt, lang) : "—"}</time></div>
+              <div className={styles.adminProfileField}><span>{t("userId")}</span><code className={styles.adminProfileValue}>{selectedUser.id}</code></div>
+              <div className={styles.adminProfileField}><span>{t("adminLastActivityRecorded")}</span><span className={styles.adminProfileValue}>{detailOverviewLoading ? t("loading") : detailOverview?.lastActivityAt ? formatDateTime(detailOverview.lastActivityAt, lang) : t("adminNoRecordedActivity")}</span></div>
+              <section className={styles.adminProfileActions} aria-labelledby="admin-user-message-actions">
+                <h4 id="admin-user-message-actions">{t("adminWriteToUser")}</h4>
+                <Link to={`${path("/messages")}?user=${selectedUser.id}`}>{t("openConversation")}</Link>
+              </section>
+              <div className={styles.adminProfileSecondaryActions}>
+                <button className={styles.userRetryFocus} data-admin-user-id={selectedUser.id} data-admin-user-action="hq" type="button" disabled={busyId !== null} aria-busy={busyId === selectedUser.id} onClick={event => void mutateUser(selectedUser, "hq", event.currentTarget)}>{busyId === selectedUser.id ? t("loading") : selectedUser.isHq ? t("revokeHq") : t("grantHq")}</button>
+                <Link to={path(`/users/${selectedUser.id}`)}>{t("viewPublicProfile")}</Link>
+              </div>
+            </div>
           </div>
-        </div>
-        <dl className={styles.detailGrid}>
-          <div><dt>{t("email")}</dt><dd>{selectedUser.email}</dd></div>
-          <div><dt>{t("userRole")}</dt><dd>{localizeUserRole(selectedUser.role, t)}</dd></div>
-          <div><dt>{t("userStatus")}</dt><dd>{selectedUser.isActive ? t("activeUser") : t("blockedUser")}</dd></div>
-          <div><dt>{t("userHqStatus")}</dt><dd>{selectedUser.isHq ? t("hqMember") : t("notHqMember")}</dd></div>
-          <div><dt>{t("userCreatedAt")}</dt><dd>{selectedUser.createdAt ? formatDateTime(selectedUser.createdAt, lang) : "—"}</dd></div>
-          <div><dt>{t("userId")}</dt><dd>{selectedUser.id}</dd></div>
-        </dl>
-        <form className={styles.detailEditForm} onSubmit={saveProfileFields} aria-busy={busyId === selectedUser.id}>
-          <label>{t("displayName")}
-            <input className={`${styles.control} ${styles.userRetryFocus}`} type="text" maxLength={60} value={displayNameDraft} disabled={busyId !== null} onChange={event => { setDisplayNameDraft(event.target.value); setProfileSaveFeedback(null); }} />
-          </label>
-          <label>{t("avatarUrl")}
-            <input className={`${styles.control} ${styles.userRetryFocus}`} type="url" pattern="https?://.+" maxLength={255} value={avatarUrlDraft} disabled={busyId !== null} onChange={event => { setAvatarUrlDraft(event.target.value); setProfileSaveFeedback(null); }} />
-          </label>
-          <button type="submit" disabled={busyId !== null} aria-busy={busyId === selectedUser.id}>{busyId === selectedUser.id ? t("loading") : t("save")}</button>
           {profileSaveFeedback && <p className={profileSaveFeedback === "error" ? styles.error : styles.feedback} role={profileSaveFeedback === "error" || profileSaveFeedback === "invalidName" ? "alert" : "status"}>{t(profileSaveFeedback === "saved" ? "adminUserProfileSaved" : profileSaveFeedback === "invalidName" ? "adminUserProfileInvalidName" : "adminUserProfileSaveError")}</p>}
         </form>
-        <div className={styles.detailActions}>
-          <select className={`${styles.control} ${styles.userRetryFocus}`} data-admin-user-id={selectedUser.id} data-admin-user-action="role" aria-label={`${t("userRole")}: ${getUserName(selectedUser, t("someone"))}`} value={selectedUser.role} disabled={busyId !== null} onChange={event => void mutateUser(selectedUser, "role", event.currentTarget, event.target.value as "USER" | "ADMIN")}>
-            <option value="USER">{localizeUserRole("USER", t)}</option>
-            <option value="ADMIN">{localizeUserRole("ADMIN", t)}</option>
-          </select>
-          <button className={styles.userRetryFocus} data-admin-user-id={selectedUser.id} data-admin-user-action="hq" type="button" disabled={busyId !== null} aria-busy={busyId === selectedUser.id} onClick={event => void mutateUser(selectedUser, "hq", event.currentTarget)}>{busyId === selectedUser.id ? t("loading") : selectedUser.isHq ? t("revokeHq") : t("grantHq")}</button>
-          <Link to={path(`/users/${selectedUser.id}`)}>{t("viewPublicProfile")}</Link>
-          <Link to={`${path("/messages")}?user=${selectedUser.id}`}>{t("openConversation")}</Link>
-          <button className={styles.userRetryFocus} data-admin-user-id={selectedUser.id} data-admin-user-action="active" type="button" disabled={busyId !== null} aria-busy={busyId === selectedUser.id} onClick={event => void mutateUser(selectedUser, "active", event.currentTarget)}>{busyId === selectedUser.id ? t("loading") : selectedUser.isActive ? t("blockUser") : t("activateUser")}</button>
-        </div>
+        {noticeReason && <AdminAnnouncementComposer
+          key={`${selectedUser.id}:${noticeReason}`}
+          initialKind="UPDATES"
+          onClose={closeUserNotice}
+          pendingRequest={pendingNoticeRequest}
+          recipient={{ id: selectedUser.id, name: getUserName(selectedUser, t("someone")), reason: noticeReason }}
+        />}
       </>}
     </section>
       {detailOverviewLoading && <AdminLoading label={t("loading")} layout="detail" />}
@@ -455,8 +521,10 @@ export default function AdminUsers({ onHqCountChange, activityMode = false, prof
           <div className={styles.detailStats}>
             <div className={styles.detailStat}><strong>{detailOverview.stats.watched}</strong><span>{t("adminWatchedMovies")}</span></div>
             <div className={styles.detailStat}><strong>{detailOverview.stats.reviews}</strong><span>{t("adminUserReviewsCount")}</span></div>
-            <div className={styles.detailStat}><strong>{detailOverview.stats.likesReceived} / {detailOverview.stats.comments}</strong><span>{t("adminUserLikesComments")}</span></div>
-            <div className={styles.detailStat}><strong>{detailOverview.stats.followers}</strong><span>{t("adminUserFollowers")}</span></div>
+            <div className={`${styles.detailStat} ${styles.detailStatEngagement}`}><div className={styles.detailStatPair}>
+              <div><strong>{detailOverview.stats.likesReceived}</strong><span>{t("adminUserLikesReceived")}</span></div>
+              <div><strong>{detailOverview.stats.comments}</strong><span>{t("adminUserCommentsCount")}</span></div>
+            </div></div>
             <div className={styles.detailStat}><strong>{detailOverview.stats.customLists}</strong><span>{t("adminUserListsCount")}</span></div>
           </div>
         </section>

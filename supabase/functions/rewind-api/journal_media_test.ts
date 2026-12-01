@@ -113,6 +113,44 @@ Deno.test("journal poster stacks validate URLs and survive admin and row mapping
   same((toJournalArticle(articleRow) as unknown as { posterImages?: unknown }).posterImages, posterImages);
 });
 
+Deno.test("journal contributors are optional, ordered, unique, and limited to three", () => {
+  same(parseAdminJournalArticle(legacy)?.contributorIds, undefined);
+  same(parseAdminJournalArticle({ ...legacy, contributorIds: [] })?.contributorIds, []);
+  same(parseAdminJournalArticle({ ...legacy, contributorIds: [9, 3, 12] })?.contributorIds, [9, 3, 12]);
+  for (const contributorIds of [[0], [-1], [1.5], [Number.MAX_SAFE_INTEGER + 1], [1, 1], [1, 2, 3, 4], "3", null]) {
+    same(parseAdminJournalArticle({ ...legacy, contributorIds }), null);
+  }
+  const mapped = toJournalArticle({
+    id: "19", slug: "contributors", language: "uk", category: "Community", title: "Three names", excerpt: null,
+    content: "Text", cover_url: null, audio_url: null, published_at: "2026-12-01T00:00:00Z",
+    contributors: JSON.stringify([{ id: "7", username: "filmfan", displayName: "Film Fan", avatarUrl: "https://img.example/a.png", email: "private@example.invalid" }]),
+  });
+  same(mapped.contributors, [{ id: 7, username: "filmfan", displayName: "Film Fan", avatarUrl: "https://img.example/a.png" }]);
+});
+
+Deno.test("article credit line is optional, trimmed, length-limited, and returned publicly", () => {
+  const omitted = parseAdminJournalArticle(legacy);
+  same(Object.hasOwn(omitted ?? {}, "creditLine"), false);
+  const parsed = parseAdminJournalArticle({ ...legacy, creditLine: "  Directed by Bohdan Sulyma  " });
+  same((parsed as unknown as { creditLine?: unknown } | null)?.creditLine, "Directed by Bohdan Sulyma");
+  same((parseAdminJournalArticle({ ...legacy, creditLine: "   " }) as unknown as { creditLine?: unknown } | null)?.creditLine, null);
+  same((parseAdminJournalArticle({ ...legacy, creditLine: null }) as unknown as { creditLine?: unknown } | null)?.creditLine, null);
+  same(parseAdminJournalArticle({ ...legacy, creditLine: "x".repeat(181) }), null);
+  same(parseAdminJournalArticle({ ...legacy, creditLine: 3 }), null);
+
+  const mapped = toJournalArticle({
+    id: "20", slug: "credit", language: "en", category: "Cinemascope", title: "A credited article",
+    excerpt: null, content: "Text", cover_url: null, audio_url: null, published_at: null,
+    credit_line: "Directed by Bohdan Sulyma",
+  });
+  same((mapped as unknown as { creditLine?: unknown }).creditLine, "Directed by Bohdan Sulyma");
+  const oldRow = toJournalArticle({
+    id: "21", slug: "no-credit", language: "en", category: "Cinemascope", title: "An older article",
+    excerpt: null, content: "Text", cover_url: null, audio_url: null, published_at: null,
+  });
+  same((oldRow as unknown as { creditLine?: unknown }).creditLine, null);
+});
+
 Deno.test("journal content validates typed blocks and derives canonical searchable text", () => {
   const parsed = parseJournalContentBlocks(blocks);
   if (!parsed) throw new Error("Valid blocks were rejected");
@@ -267,14 +305,14 @@ Deno.test("journal HTTP entry validates media and preserves confirmed Admin auth
         throw new RewindApiError(403, "Administrator required");
       }
       writes.push(article);
-      return { ...article, id: 17, publishedAt: null };
+      return { ...article, creditLine: article.creditLine ?? null, id: 17, publishedAt: null };
     },
     async updateAdminJournalArticle(actor, id, article) {
       if (actor.id !== "admin") {
         throw new RewindApiError(403, "Administrator required");
       }
       writes.push(article);
-      return { ...article, id, publishedAt: null };
+      return { ...article, creditLine: article.creditLine ?? null, id, publishedAt: null };
     },
   };
   const handler = createRewindApiHandler(repository, [], {

@@ -118,6 +118,7 @@ test("hosted recovery fragment establishes a session and updates the password", 
     }
     await route.fulfill({ status: 200, json: fixtureUser });
   });
+  await page.route(url => url.pathname === "/api/users/me", route => route.fulfill({ json: { id: 7, username: "recovery-fixture", role: "USER" } }));
   await page.goto(`/uk/reset-password#access_token=${accessToken}&refresh_token=fixture-refresh-token&expires_in=3600&token_type=bearer&type=recovery`);
   await expect(page.locator("#reset-password")).toBeVisible();
   await expect.poll(() => authUserRequests).toBeGreaterThan(0);

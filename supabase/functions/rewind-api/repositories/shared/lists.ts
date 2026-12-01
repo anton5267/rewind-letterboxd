@@ -12,6 +12,7 @@ export function toAdminList(row: {
   list_type: AdminListResponse["listType"]; is_public: boolean; item_count: string;
   created_at: string; updated_at: string; featured_position: number | null;
   featured_category: AdminListResponse["featuredCategory"];
+  publication_pending?: boolean;
 }): AdminListResponse {
   return {
     id: safeId(row.id, "List ID"), userId: safeId(row.user_id, "User ID"), username: row.username,
@@ -19,6 +20,7 @@ export function toAdminList(row: {
     itemCount: Number(row.item_count), createdAt: row.created_at, updatedAt: row.updated_at,
     featuredPosition: row.featured_position,
     featuredCategory: row.featured_category,
+    ...(row.publication_pending === undefined ? {} : { publicationPending: row.publication_pending }),
   };
 }
 
@@ -94,8 +96,9 @@ export async function fetchMyListRows(connection: PgConnection, userId: number, 
   const paged = limit !== undefined;
   const rows = await connection.queryObject<{
     id: string; name: string; description: string | null; list_type: MyListResponse["listType"]; is_public: boolean; is_ranked: boolean; reply_preference: MyListResponse["replyPreference"];
+    publication_pending: boolean; publication_requested_public: boolean;
   }>({
-    text: `SELECT id::text AS id, name, description, list_type, is_public, is_ranked, reply_preference FROM rewind.lists
+    text: `SELECT id::text AS id, name, description, list_type, is_public, is_ranked, reply_preference, publication_pending, publication_requested_public FROM rewind.lists
            WHERE user_id = $1 ORDER BY updated_at DESC, id DESC${paged ? " LIMIT $2 OFFSET $3" : ""}`,
     args: paged ? [userId, limit, offset] : [userId],
   });
@@ -104,6 +107,7 @@ export async function fetchMyListRows(connection: PgConnection, userId: number, 
   return rows.rows.map((row) => {
     const id = safeId(row.id, "List ID");
     return { id, name: row.name, description: row.description, listType: row.list_type,
-      isPublic: row.is_public, isRanked: row.is_ranked, replyPreference: row.reply_preference, tags: tags.get(id) ?? [] };
+      isPublic: row.publication_pending ? row.publication_requested_public : row.is_public,
+      publicationPending: row.publication_pending, isRanked: row.is_ranked, replyPreference: row.reply_preference, tags: tags.get(id) ?? [] };
   });
 }

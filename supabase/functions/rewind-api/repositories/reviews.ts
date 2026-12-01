@@ -12,18 +12,19 @@ import {
   getMyContentReport,
   submitContentReport,
 } from "./shared/content_reports.ts";
+import { assertContentWithinLimit, enforceMonthlyQuota, getPublicationPolicy, shouldPendPublicContent } from "./shared/site_policy.ts";
 import {
   safeId,
 } from "./shared/results.ts";
 
 function reviewResponse(row: {
   id: string; user_id: string; username: string; user_avatar_url: string | null;
-  content: string; rating: number | null; created_at: string; reply_preference: ReplyPreference | null;
+  content: string; rating: number | null; created_at: string; reply_preference: ReplyPreference | null; publication_pending?: boolean;
 }): ReviewResponse {
   return {
     id: safeId(row.id, "Review ID"), userId: safeId(row.user_id, "User ID"), username: row.username,
     userAvatarUrl: row.user_avatar_url, content: row.content, rating: row.rating, createdAt: row.created_at,
-    replyPreference: row.reply_preference,
+    replyPreference: row.reply_preference, ...(row.publication_pending === undefined ? {} : { publicationPending: row.publication_pending }),
   };
 }
 
@@ -138,10 +139,10 @@ export const reviewsRepository: Pick<RewindApiRepository,
     try {
       const result = await connection.queryObject<{
         id: string; user_id: string; username: string; user_avatar_url: string | null;
-        content: string; rating: number | null; created_at: string; reply_preference: ReplyPreference | null;
+        content: string; rating: number | null; created_at: string; reply_preference: ReplyPreference | null; publication_pending: boolean;
       }>({
         text: `SELECT r.id::text AS id, author.id::text AS user_id, author.username,
-                      author.avatar_url AS user_avatar_url, r.content, r.rating, r.created_at::text AS created_at, r.reply_preference
+                      author.avatar_url AS user_avatar_url, r.content, r.rating, r.created_at::text AS created_at, r.reply_preference, r.publication_pending
                FROM rewind.reviews r JOIN rewind.users author ON author.id = r.user_id
                WHERE r.user_id = $1 AND r.movie_id = $2`,
         args: [userId, movieId],
@@ -157,12 +158,15 @@ export const reviewsRepository: Pick<RewindApiRepository,
   async createReview(authUser, movieId, content, rating, replyPreference = null): Promise<ReviewResponse> {
     const { connection, userId } = await beginUserTransaction(authUser);
     try {
+      await enforceMonthlyQuota(connection, userId, "reviews");
+      await assertContentWithinLimit(connection, content);
+      const publicationPending = shouldPendPublicContent(await getPublicationPolicy(connection), true);
       const movie = await connection.queryObject({ text: "SELECT 1 FROM rewind.movies WHERE id = $1 AND is_published = TRUE", args: [movieId] });
       if (!movie.rows.length) throw new RewindApiError(400, "Movie not found");
       const inserted = await connection.queryObject<{ id: string }>(
-        { text: `INSERT INTO rewind.reviews (user_id, movie_id, content, rating, reply_preference)
-                 VALUES ($1, $2, $3, $4, $5) ON CONFLICT (user_id, movie_id) DO NOTHING RETURNING id::text AS id`,
-          args: [userId, movieId, content, rating, replyPreference] },
+        { text: `INSERT INTO rewind.reviews (user_id, movie_id, content, rating, reply_preference, publication_pending)
+                 VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (user_id, movie_id) DO NOTHING RETURNING id::text AS id`,
+          args: [userId, movieId, content, rating, replyPreference, publicationPending] },
       );
       if (!inserted.rows[0]) throw new RewindApiError(409, "You already reviewed this movie");
       const reviewId = safeId(inserted.rows[0].id, "Review ID");
@@ -177,10 +181,10 @@ export const reviewsRepository: Pick<RewindApiRepository,
       });
       const saved = await connection.queryObject<{
         id: string; user_id: string; username: string; user_avatar_url: string | null;
-        content: string; rating: number | null; created_at: string; reply_preference: ReplyPreference | null;
+        content: string; rating: number | null; created_at: string; reply_preference: ReplyPreference | null; publication_pending: boolean;
       }>({
         text: `SELECT r.id::text AS id, author.id::text AS user_id, author.username,
-                      author.avatar_url AS user_avatar_url, r.content, r.rating, r.created_at::text AS created_at, r.reply_preference
+                      author.avatar_url AS user_avatar_url, r.content, r.rating, r.created_at::text AS created_at, r.reply_preference, r.publication_pending
                FROM rewind.reviews r JOIN rewind.users author ON author.id = r.user_id WHERE r.id = $1`,
         args: [reviewId],
       });
@@ -247,6 +251,7 @@ export const reviewsRepository: Pick<RewindApiRepository,
   async updateMyReview(authUser, reviewId, update: ReviewMutationRequest): Promise<ReviewResponse | null> {
     const { connection, userId } = await beginUserTransaction(authUser);
     try {
+      if (update.content !== undefined) await assertContentWithinLimit(connection, update.content);
       const updated = await connection.queryObject<{ id: string }>(
         { text: `UPDATE rewind.reviews SET
                    content = CASE WHEN $3 THEN $4 ELSE content END,
@@ -271,10 +276,10 @@ export const reviewsRepository: Pick<RewindApiRepository,
       }
       const saved = await connection.queryObject<{
         id: string; user_id: string; username: string; user_avatar_url: string | null;
-        content: string; rating: number | null; created_at: string; reply_preference: ReplyPreference | null;
+        content: string; rating: number | null; created_at: string; reply_preference: ReplyPreference | null; publication_pending: boolean;
       }>({
         text: `SELECT r.id::text AS id, author.id::text AS user_id, author.username,
-                      author.avatar_url AS user_avatar_url, r.content, r.rating, r.created_at::text AS created_at, r.reply_preference
+                      author.avatar_url AS user_avatar_url, r.content, r.rating, r.created_at::text AS created_at, r.reply_preference, r.publication_pending
                FROM rewind.reviews r JOIN rewind.users author ON author.id = r.user_id WHERE r.id = $1`,
         args: [reviewId],
       });

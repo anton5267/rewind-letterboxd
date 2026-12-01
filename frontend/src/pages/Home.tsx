@@ -12,6 +12,7 @@ import { getPublicWatchedFilmCount } from "../api/stats.api";
 import RetryButton from "../components/RetryButton";
 import RetryNotice from "../components/RetryNotice";
 import { useAuth } from "../context/AuthContext";
+import { useSiteConfig } from "../context/SiteConfigContext";
 import { editorialText, formatCompactCount, formatDateTime, formatMovieCount, formatMovieYear, formatReviewCount, formatReviewDate, formatWatchedFilmCount, localizeActivityType, localizeJournalCategory, useLocale } from "../i18n";
 import { getUserInitial, getUserName } from "../utils/userIdentity";
 import styles from "./Home.module.css";
@@ -85,6 +86,8 @@ export default function Home() {
 function HomeContent() {
   const { path, t, lang } = useLocale();
   const { isAuth, ready, user } = useAuth();
+  const { config, loaded: siteConfigLoaded } = useSiteConfig();
+  const journalEnabled = !siteConfigLoaded || config?.journalEnabled !== false;
   const location = useLocation();
   const guestTitle = t("homeTitle");
   const guestTitleSentences = guestTitle.match(/[^.!?]+[.!?]+/g) ?? [guestTitle];
@@ -165,7 +168,7 @@ function HomeContent() {
   const retrySection = (section: HomeSection | null, targetId = "home-title") => {
     const origin = document.activeElement;
     retryFocus.current = origin instanceof HTMLElement ? { origin, section, targetId, scope: focusScope } : null;
-    (section ? [section] : HOME_SECTIONS.filter(item => (item !== "recentReviews" || !isAuth) && (item !== "followingActivity" || isAuth))).forEach(loadSection);
+    (section ? [section] : HOME_SECTIONS.filter(item => (item !== "recentReviews" || !isAuth) && (item !== "followingActivity" || isAuth) && (item !== "journal" || journalEnabled))).forEach(loadSection);
   };
 
   // Keep a section visible while it loads or when retry is available. Once an
@@ -206,11 +209,12 @@ function HomeContent() {
   }, [sectionLoading, sectionErrors, focusScope, isAuth]);
 
   useEffect(() => {
-    HOME_SECTIONS.filter(section => (section !== "recentReviews" || !isAuth) && (section !== "followingActivity" || isAuth)).forEach(loadSection);
+    if (!journalEnabled) setSectionLoading(current => ({ ...current, journal: false }));
+    HOME_SECTIONS.filter(section => (section !== "recentReviews" || !isAuth) && (section !== "followingActivity" || isAuth) && (section !== "journal" || journalEnabled)).forEach(loadSection);
     return () => { HOME_SECTIONS.forEach(section => { sectionAttempts.current[section] += 1; }); };
-  }, [isAuth, loadSection]);
+  }, [isAuth, journalEnabled, loadSection]);
 
-  const journalSection = showHomeSection("journal", journal.length) && <section id="home-journal" tabIndex={-1} className={`${styles.section} ${styles.journalSection}`} aria-busy={sectionLoading.journal}>
+  const journalSection = journalEnabled && showHomeSection("journal", journal.length) && <section id="home-journal" tabIndex={-1} className={`${styles.section} ${styles.journalSection}`} aria-busy={sectionLoading.journal}>
     <div className={`${styles.sectionHeading} ${!isAuth ? styles.guestNewsHeading : ""}`}><h2 tabIndex={-1}>{t(isAuth ? "homeLatestNews" : "homeRecentNews")}</h2><Link to={path("/journal")}>{t(isAuth ? "viewAll" : "homeMore")}</Link></div>
     {sectionLoading.journal ? <HomeLoading kind="journal" /> : sectionErrors.journal ? <RetryNotice className={styles.sectionStatus} message={t("loadHomeError")} retryLabel={t("retry")} role={null} onRetry={() => retrySection("journal", "home-journal")} /> : journal.length === 0 ? <p className={styles.journalEmptyStatus}>{t("noLatestJournal")}</p> : <div className={styles.stack}>{journal.map(article => {
       const title = editorialText(article.title, t("untitledArticle"));
@@ -245,7 +249,7 @@ function HomeContent() {
     {Object.keys(sectionErrors).length > 0 && <p id="home-retry-summary" className={styles.status} role="alert" tabIndex={-1}>{t("loadHomeError")} <RetryButton label={t("retry")} onClick={() => retrySection(null)} /></p>}
     <>
       {showHomeSection("newest", newest.length) && <section id="home-newest" tabIndex={-1} aria-labelledby="home-newest-heading" className={`${styles.section} ${styles.leadingSection}`} aria-busy={sectionLoading.newest}>
-        <div className={styles.sectionHeading}><h2 id="home-newest-heading" tabIndex={-1}>{t(isAuth ? "homeNewOnRewind" : "homeGuestReleases")}</h2><Link to={path("/films")}>{t(isAuth ? "homeYourActivity" : "viewAll")}</Link></div>
+        <div className={`${styles.sectionHeading} ${!isAuth ? styles.guestLeadingSectionHeading : ""}`}><h2 id="home-newest-heading" className={!isAuth ? "srOnly" : undefined} tabIndex={-1}>{t("homeNewOnRewind")}</h2><Link to={path("/films")}>{t(isAuth ? "homeYourActivity" : "viewAll")}</Link></div>
         {sectionLoading.newest ? <HomeLoading kind="newest" /> : sectionErrors.newest ? <RetryNotice className={styles.sectionStatus} message={t("loadHomeError")} retryLabel={t("retry")} role={null} onRetry={() => retrySection("newest", "home-newest")} /> : newest.length === 0 ? <p>{t("noFilms")}</p> : <MovieRow movies={newest} />}
       </section>}
       {isAuth && showHomeSection("followingActivity", followingActivity.length) && <section id="home-following-activity" tabIndex={-1} className={styles.section} aria-labelledby="home-following-activity-heading" aria-busy={sectionLoading.followingActivity}>
@@ -369,7 +373,7 @@ function HomeContent() {
         </div>}
       </section>
       {!isAuth && journalSection}
-      {isAuth && showHomeSection("journal", journal.length) && <section id="home-recent-news" tabIndex={-1} className={`${styles.section} ${styles.memberRecentNewsSection}`} aria-busy={sectionLoading.journal}>
+      {journalEnabled && isAuth && showHomeSection("journal", journal.length) && <section id="home-recent-news" tabIndex={-1} className={`${styles.section} ${styles.memberRecentNewsSection}`} aria-busy={sectionLoading.journal}>
         <div className={styles.sectionHeading}><h2 tabIndex={-1}>{t("homeRecentNews")}</h2><Link to={path("/journal")}>{t("homeMore")}</Link></div>
         {sectionLoading.journal ? <HomeLoading kind="recentNews" /> : sectionErrors.journal ? <RetryNotice className={styles.sectionStatus} message={t("loadHomeError")} retryLabel={t("retry")} role={null} onRetry={() => retrySection("journal", "home-recent-news")} /> : journal.length === 0 ? <p className={styles.memberRecentNewsEmpty}>{t("noLatestJournal")}</p> : <div className={styles.memberRecentNewsGrid}>
           {journal.slice(0, 3).map(article => {

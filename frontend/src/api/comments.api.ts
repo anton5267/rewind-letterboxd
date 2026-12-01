@@ -3,6 +3,7 @@ import type { NumberedPage } from "./types";
 import type { ReviewReportReason, ReviewReportStatus } from "./reviews.api";
 
 export interface Comment {
+  publicationPending?: boolean;
   id: number;
   reviewId: number | null;
   listId?: number | null;

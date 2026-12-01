@@ -5,7 +5,7 @@ import type { FeaturedListCategory } from "./lists.ts";
 export interface AdminReviewResponse {
   id: number; movieId: number; movieTitle: string; userId: number; username: string; content: string;
   rating: number | null; isHidden: boolean; moderatedReason: string | null; moderatedAt: string | null; createdAt: string;
-  likesCount: number; commentsCount: number;
+  likesCount: number; commentsCount: number; publicationPending?: boolean;
 }
 
 export interface AdminReviewContentUpdate { content: string }
@@ -16,7 +16,7 @@ export interface AdminReportedReviewResponse extends AdminReviewResponse {
 
 export interface AdminCommentResponse {
   id: number; reviewId: number | null; listId?: number | null; userId: number; username: string; content: string; isHidden: boolean;
-  moderatedReason: string | null; moderatedAt: string | null; createdAt: string; parentLikesCount: number; parentRepliesCount: number;
+  moderatedReason: string | null; moderatedAt: string | null; createdAt: string; parentLikesCount: number; parentRepliesCount: number; publicationPending?: boolean;
 }
 
 export interface AdminReportedCommentResponse extends AdminCommentResponse {
@@ -42,6 +42,11 @@ export interface AdminAnnouncementRequest {
   titleUk: string; bodyUk: string; titleEn: string; bodyEn: string;
 }
 export interface AdminAnnouncementResult { campaignId: number; deliveredCount: number }
+export interface AdminUserNoticeRequest {
+  reason: "COMPLAINT" | "BLOCKING"; idempotencyKey: string;
+  titleUk: string; bodyUk: string; titleEn: string; bodyEn: string;
+}
+export interface AdminUserNoticeResult { notificationId: number; recipientId: number; createdAt: string }
 
 export interface AdminConversationResponse {
   id: number; userOneId: number; userTwoId: number; messageCount: number;
@@ -64,12 +69,13 @@ export interface AdminUserUpdateRequest {
 
 export interface AdminUserOverviewResponse {
   stats: { watched: number; reviews: number; ratings: number; watchlist: number; favorites: number; comments: number; likesReceived: number; followers: number; customLists: number };
+  lastActivityAt: string | null;
   adminHistory: { id: number; adminId: number; action: string; targetType: string; targetId: number | null; metadata: string | null; createdAt: string }[];
 }
 
 export interface AdminListResponse {
   id: number; userId: number; username: string; name: string; description: string | null;
-  listType: "CUSTOM" | "WATCHED" | "WATCHLIST" | "FAVORITES"; isPublic: boolean; itemCount: number;
+  listType: "CUSTOM" | "WATCHED" | "WATCHLIST" | "FAVORITES"; isPublic: boolean; itemCount: number; publicationPending?: boolean;
   createdAt: string; updatedAt: string; featuredPosition: number | null;
   featuredCategory: FeaturedListCategory | null;
 }

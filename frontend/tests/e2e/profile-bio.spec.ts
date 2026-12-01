@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { appApiPath, installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 const userId = 981000;
 const originalBio = "A short original profile note.";
@@ -11,18 +12,20 @@ const socialLinks = [
 const emptyPage = { content: [], number: 0, size: 12, totalElements: 0, totalPages: 0 };
 
 for (const { lang, label, saveLabel, successLabel } of [
-  { lang: "uk", label: "Про себе", saveLabel: "Зберегти", successLabel: "Профіль оновлено." },
-  { lang: "en", label: "About me", saveLabel: "Save", successLabel: "Profile updated." },
+  { lang: "uk", label: "Про себе", saveLabel: "Зберегти зміни", successLabel: "Профіль оновлено." },
+  { lang: "en", label: "About me", saveLabel: "Save changes", successLabel: "Profile updated." },
 ] as const) {
-  test(`profile bio can be edited and appears publicly in ${lang}`, async ({ page }, testInfo) => {
+  test(`profile bio can be edited and appears publicly in ${lang}`, async ({ context, page }, testInfo) => {
+    await installHostedAuthFixture(context);
+    await seedHostedAuthSession(context);
     let bio: string | null = originalBio;
     let location: string | null = null;
     let pronoun: string | null = null;
     let patchBody: Record<string, unknown> | null = null;
 
-    await page.route(url => url.pathname.startsWith("/api/"), async route => {
+    await page.route(url => appApiPath(url.pathname) !== "", async route => {
       const request = route.request();
-      const pathname = new URL(request.url()).pathname;
+      const pathname = appApiPath(new URL(request.url()).pathname);
 
       if (pathname === "/api/users/me") {
         return route.fulfill({ json: { id: userId, username: "bio-reader", role: "USER" } });
@@ -139,6 +142,13 @@ for (const { lang, label, saveLabel, successLabel } of [
     await expect(bioEditor).toBeFocused();
     await expect(bioEditor).toHaveValue(updatedBio);
     await expect(bioEditor).toHaveAttribute("maxlength", "500");
+    await expect(bioDialog).toHaveCSS("background-color", "rgb(25, 25, 25)");
+    const bioDialogBounds = await bioDialog.boundingBox();
+    const sourceTitleBounds = await bioDialog.getByRole("heading", { name: label, exact: true }).boundingBox();
+    const bioEditorBounds = await bioEditor.boundingBox();
+    expect(bioDialogBounds).toMatchObject({ x: 0, y: 0, width: 393, height: 852 });
+    expect(sourceTitleBounds!.y).toBe(70);
+    expect(bioEditorBounds).toMatchObject({ x: 34, y: 159, width: 324 });
     await bioDialog.getByRole("heading", { name: label, exact: true }).click();
     await bioDialog.screenshot({ path: testInfo.outputPath("bio-editor.png") });
     await page.setViewportSize({ width: 320, height: 568 });

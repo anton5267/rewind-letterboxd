@@ -5,7 +5,7 @@ export const PROFILE_MEDIA_BUCKET = "rewind-profile-media";
 const uuid =
   "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 const objectPathPattern = new RegExp(
-  `^[1-9][0-9]*/(avatar|banner)/${uuid}[.](jpg|png)$`,
+  `^(?:[1-9][0-9]*/(avatar|banner)/${uuid}[.](jpg|png)|site/logo)$`,
   "i",
 );
 
@@ -61,13 +61,14 @@ export function createProfileStorageClient(
     },
     async upload(path: string, image: ProfileMediaUpload) {
       validatePath(path);
+      const siteLogo = path === "site/logo";
       await send(`/object/${PROFILE_MEDIA_BUCKET}/${path}`, {
         method: "POST",
         body: image.bytes.slice(),
         headers: {
           "Content-Type": image.contentType,
-          "cache-control": "max-age=3600",
-          "x-upsert": "false",
+          "cache-control": siteLogo ? "no-store" : "max-age=3600",
+          "x-upsert": siteLogo ? "true" : "false",
         },
       });
     },

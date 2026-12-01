@@ -50,7 +50,10 @@ test(`empty public list matches the mobile member Figma state (${language})`, as
   await expect(main.getByRole("button", { name: language === "uk" ? "Вподобати список" : "Like list" })).toBeVisible();
   await expect.poll(async () => main.getByText(language === "uk" ? "У цьому списку поки немає фільмів." : "This list has no films yet.").boundingBox()).toMatchObject({ x: 16, y: 537, width: 361, height: 20 });
   await expect(main.locator('a[class*="movieMedia"]')).toHaveCount(0);
-  await expect(main.locator('[class*="comments"]')).toHaveCount(0);
+  const comments = main.getByRole("region", { name: language === "uk" ? "Коментарі" : "Comments" });
+  const commentsToggle = comments.getByRole("button", { name: language === "uk" ? "Показати коментарі" : "Show comments" });
+  await expect(commentsToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(comments.locator("[data-comments-panel]")).toHaveCount(0);
   await expect(main.locator('img[class*="heroBackdrop"]')).toHaveAttribute("src", "/images/public-list-empty-backdrop.png");
   await expect.poll(() => main.locator('img[class*="heroBackdrop"]').evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);

@@ -13,6 +13,8 @@ const CACHE_MAX_ENTRIES = 256;
 const searchCache = new Map<string, { expiresAt: number; value: TmdbMovieSearchResponse }>();
 const DISCOVERY_CACHE_TTL_MS = 10 * 60 * 1000;
 const discoveryCache = new Map<string, { expiresAt: number; value: TmdbMovieSearchResponse }>();
+const PREVIEW_CACHE_TTL_MS = 5 * 60 * 1000;
+const previewCache = new Map<string, { expiresAt: number; value: TmdbMovie }>();
 
 function providerFailure(error: unknown): never {
   if (error instanceof TmdbError) throw new RewindApiError(error.status, error.message);
@@ -78,7 +80,7 @@ async function applyImportedTmdbMovie(connection: Awaited<ReturnType<typeof begi
   });
 }
 
-export const tmdbCatalogRepository: Pick<RewindApiRepository, "searchTmdbCatalog" | "discoverTmdbCatalog" | "importTmdbCatalogMovie"> = {
+export const tmdbCatalogRepository: Pick<RewindApiRepository, "searchTmdbCatalog" | "discoverTmdbCatalog" | "getTmdbMoviePreview" | "importTmdbCatalogMovie"> = {
   async searchTmdbCatalog(query, year, page, language) {
     const normalized = query.trim().replace(/\s+/g, " ");
     const key = `${language}:${year ?? ""}:${page}:${normalized.toLocaleLowerCase()}`;
@@ -104,6 +106,20 @@ export const tmdbCatalogRepository: Pick<RewindApiRepository, "searchTmdbCatalog
       const value = await discoverTmdbMoviePage(input, tmdbApiKey, fetch, tmdbApiBaseUrl);
       if (discoveryCache.size >= CACHE_MAX_ENTRIES) discoveryCache.delete(discoveryCache.keys().next().value!);
       discoveryCache.set(key, { expiresAt: now + DISCOVERY_CACHE_TTL_MS, value });
+      return value;
+    } catch (error) { return providerFailure(error); }
+  },
+
+  async getTmdbMoviePreview(tmdbId, language) {
+    const key = `${language}:${tmdbId}`;
+    const now = Date.now();
+    for (const [cacheKey, entry] of previewCache) if (entry.expiresAt <= now) previewCache.delete(cacheKey);
+    const hit = previewCache.get(key);
+    if (hit) return hit.value;
+    try {
+      const value = await fetchTmdbMovie(tmdbId, tmdbApiKey, fetch, tmdbApiBaseUrl, language);
+      if (previewCache.size >= CACHE_MAX_ENTRIES) previewCache.delete(previewCache.keys().next().value!);
+      previewCache.set(key, { expiresAt: now + PREVIEW_CACHE_TTL_MS, value });
       return value;
     } catch (error) { return providerFailure(error); }
   },

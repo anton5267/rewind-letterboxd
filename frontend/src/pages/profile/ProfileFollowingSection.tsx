@@ -35,7 +35,7 @@ export default function ProfileFollowingSection({ network, route }: Props) {
           const query = networkFilter.trim().toLocaleLowerCase();
           const visible = following.content.filter(networkUser => !query || `${networkUser.displayName ?? ""} ${networkUser.username}`.toLocaleLowerCase().includes(query));
           return visible.length === 0 ? <p>{networkFilter ? t("noGlobalResults") : t("noFollowing")}</p> : <ul className={styles.networkList}>
-            {(!profileView || profileView === "following") && visible.map(networkUser => <UserFollowRow key={networkUser.id} user={networkUser} href={path(`/users/${networkUser.id}`)} presentation="profileNetwork" hideMobileNetworkStats reviewerMetrics={networkUser.watchedCount != null && networkUser.listCount != null && networkUser.likes != null ? { watched: networkUser.watchedCount, lists: networkUser.listCount, likes: networkUser.likes } : undefined} onFollowSettled={refreshNetwork} />)}
+            {(!profileView || profileView === "following") && visible.map(networkUser => <UserFollowRow key={networkUser.id} user={networkUser} href={path(`/users/${networkUser.id}`)} presentation="profileNetwork" hideMobileNetworkStats avatarFallback="silhouette" reviewerMetrics={networkUser.watchedCount != null && networkUser.listCount != null && networkUser.likes != null ? { watched: networkUser.watchedCount, lists: networkUser.listCount, likes: networkUser.likes } : undefined} onFollowSettled={refreshNetwork} />)}
           </ul>;
         })()}
         {!followingLoading && !followingError && following && <Pagination className={styles.pagination} page={followingPage} totalPages={following.totalPages} label={t("networkPagination")} busy={followingLoading} onPageChange={setFollowingPage} />}

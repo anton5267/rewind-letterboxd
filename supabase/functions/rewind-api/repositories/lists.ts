@@ -11,6 +11,7 @@ import {
   getMyContentReport,
   submitContentReport,
 } from "./shared/content_reports.ts";
+import { assertContentWithinLimit, enforceMonthlyQuota, getPublicationPolicy, shouldPendPublicContent } from "./shared/site_policy.ts";
 import {
   fetchMyListRows,
   loadPublicListPreviewRows,
@@ -94,15 +95,19 @@ export const listsRepository: Pick<RewindApiRepository,
   async createMyList(authUser, body: CreateMyListRequest): Promise<MyListResponse> {
     const { connection, userId } = await beginUserTransaction(authUser);
     try {
+      await enforceMonthlyQuota(connection, userId, "lists");
+      if (body.description) await assertContentWithinLimit(connection, body.description);
+      const publicationPending = shouldPendPublicContent(await getPublicationPolicy(connection), body.isPublic);
+      const isPublic = body.isPublic && !publicationPending;
       const movieIds = [...new Set(body.movieIds)];
       const movies = await connection.queryObject<{ id: string }>({
         text: "SELECT id::text AS id FROM rewind.movies WHERE id = ANY($1::bigint[]) AND is_published = TRUE", args: [movieIds],
       });
       if (movies.rows.length !== movieIds.length) throw new RewindApiError(400, "One or more movies were not found");
       const inserted = await connection.queryObject<{ id: string }>({
-        text: `INSERT INTO rewind.lists (user_id, name, description, list_type, is_public, is_ranked, reply_preference)
-               VALUES ($1, $2, $3, 'CUSTOM', $4, $5, $6) RETURNING id::text AS id`,
-        args: [userId, body.name, body.description, body.isPublic, body.isRanked ?? true, body.replyPreference ?? null],
+        text: `INSERT INTO rewind.lists (user_id, name, description, list_type, is_public, is_ranked, reply_preference, publication_pending, publication_requested_public)
+               VALUES ($1, $2, $3, 'CUSTOM', $4, $5, $6, $7, $8) RETURNING id::text AS id`,
+        args: [userId, body.name, body.description, isPublic, body.isRanked ?? true, body.replyPreference ?? null, publicationPending, body.isPublic],
       });
       const listId = safeId(inserted.rows[0].id, "List ID");
       for (let index = 0; index < movieIds.length; index++) {
@@ -113,7 +118,7 @@ export const listsRepository: Pick<RewindApiRepository,
         });
       }
       const tags = await replaceListTags(connection, listId, body.tags);
-      if (body.isPublic) {
+      if (isPublic) {
         await connection.queryObject({
           text: `INSERT INTO rewind.user_activities (user_id, activity_type, list_id)
                  VALUES ($1, 'LIST', $2)`,
@@ -122,7 +127,7 @@ export const listsRepository: Pick<RewindApiRepository,
       }
       await connection.queryObject("COMMIT");
       return { id: listId, name: body.name, description: body.description,
-        listType: "CUSTOM", isPublic: body.isPublic, isRanked: body.isRanked ?? true, replyPreference: body.replyPreference ?? null, tags };
+        listType: "CUSTOM", isPublic: body.isPublic, publicationPending, isRanked: body.isRanked ?? true, replyPreference: body.replyPreference ?? null, tags };
     } catch (error) {
       try { await connection.queryObject("ROLLBACK"); } catch { /* transaction may already be closed */ }
       throw error;
@@ -134,19 +139,23 @@ export const listsRepository: Pick<RewindApiRepository,
     try {
       const selected = await connection.queryObject<{
         name: string; description: string | null; list_type: MyListResponse["listType"]; is_public: boolean; is_ranked: boolean; reply_preference: MyListResponse["replyPreference"];
+        publication_pending: boolean; publication_requested_public: boolean;
       }>({
-        text: `SELECT name, description, list_type, is_public, is_ranked, reply_preference FROM rewind.lists
+        text: `SELECT name, description, list_type, is_public, is_ranked, reply_preference, publication_pending, publication_requested_public FROM rewind.lists
                WHERE id = $1 AND user_id = $2 FOR UPDATE`, args: [listId, userId],
       });
       const current = selected.rows[0];
       if (!current) { await connection.queryObject("COMMIT"); return null; }
       if (current.list_type !== "CUSTOM") throw new RewindApiError(400, "System list cannot be edited");
       const updateDescription = body.description !== undefined && body.description !== null;
+      if (updateDescription) await assertContentWithinLimit(connection, body.description!);
       await connection.queryObject({
         text: `UPDATE rewind.lists SET
                  name = CASE WHEN $3 THEN $4 ELSE name END,
                  description = CASE WHEN $5 THEN $6 ELSE description END,
-                 is_public = CASE WHEN $7 THEN $8 ELSE is_public END,
+                 is_public = CASE WHEN $7 AND publication_pending THEN FALSE WHEN $7 THEN $8 ELSE is_public END,
+                 publication_pending = CASE WHEN $7 AND publication_pending AND NOT $8 THEN FALSE ELSE publication_pending END,
+                 publication_requested_public = CASE WHEN $7 THEN $8 ELSE publication_requested_public END,
                  is_ranked = CASE WHEN $9 THEN $10 ELSE is_ranked END,
                  reply_preference = CASE WHEN $11 THEN $12::VARCHAR ELSE reply_preference END
                WHERE id = $1 AND user_id = $2`,
@@ -161,7 +170,8 @@ export const listsRepository: Pick<RewindApiRepository,
       await connection.queryObject("COMMIT");
       return { id: listId, name: body.name ?? current.name,
         description: updateDescription ? body.description! : current.description,
-        listType: "CUSTOM", isPublic: body.isPublic ?? current.is_public,
+        listType: "CUSTOM", isPublic: current.publication_pending && body.isPublic !== false ? current.publication_requested_public : body.isPublic ?? current.is_public,
+        publicationPending: current.publication_pending && body.isPublic !== false,
         isRanked: body.isRanked ?? current.is_ranked,
         replyPreference: body.replyPreference === undefined ? current.reply_preference : body.replyPreference, tags };
     } catch (error) {

@@ -1,10 +1,13 @@
 import { expect, test, type Route } from "@playwright/test";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 const admin = { id: 950001, username: "report-admin", role: "ADMIN", displayName: "Report Admin", email: "admin@example.invalid", avatarUrl: null, isActive: true, isHq: false };
 const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 50 };
 
 for (const locale of ["uk", "en"] as const) {
-  test(`admin can dismiss reported comments and lists in ${locale}`, async ({ page }) => {
+  test(`admin can dismiss reported comments and lists in ${locale}`, async ({ context, page }) => {
+    await installHostedAuthFixture(context);
+    await seedHostedAuthSession(context);
     const comment = { id: 950002, reviewId: 950003, userId: 950004, username: "comment-author", content: "Reported comment fixture", isHidden: false, moderatedReason: null, moderatedAt: null, createdAt: "2026-11-10T12:00:00Z" };
     let list = { id: 950006, userId: 950007, username: "list-owner", name: "Reported public list", description: null, isPublic: true, listType: "CUSTOM", itemCount: 1, createdAt: "2026-11-09T12:00:00Z", updatedAt: "2026-11-09T12:00:00Z", featuredPosition: null, likeCount: 2 };
     let commentReports = [

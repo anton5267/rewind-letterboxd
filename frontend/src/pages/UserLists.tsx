@@ -1,9 +1,10 @@
 import { usesHostedSupabaseAuth } from "../api/supabaseClient";
-import type { ProfileReplyPreference } from "../api/profile.api";
+import { getMyContentUsage, type MyContentUsage, type ProfileReplyPreference } from "../api/profile.api";
 import ReplyPreferenceField from "../components/ReplyPreferenceField";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { addMovieToList, createList, deleteList, getListItems, getUserLists, getUserListsPage, removeMovieFromList, reorderListItems, updateList, type UserList, type UserListItem } from "../api/lists.api";
+import { getSitePolicyErrorKey } from "../api/site-policy-errors";
 import { searchMovies, type MovieCard } from "../api/search.api";
 import Pagination from "../components/Pagination";
 import ResilientImage from "../components/ResilientImage";
@@ -17,6 +18,7 @@ import { getUserRating, setRating as saveUserRating } from "../api/ratings.api";
 import { useAuth } from "../context/AuthContext";
 import { editorialText, formatMovieYear, useLocale } from "../i18n";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
+import { quotaText } from "../utils/quotaText";
 import styles from "./UserLists.module.css";
 
 function MobileListEntryRating({ movieId, movieTitle }: { movieId: number; movieTitle: string }) {
@@ -140,7 +142,6 @@ export default function UserLists() {
   const [description, setDescription] = useState("");
   const [isPublic, setIsPublic] = useState(false);
   const [isRanked, setIsRanked] = useState(false);
-  const [replyPreference, setReplyPreference] = useState<ProfileReplyPreference | null>(null);
   const [editReplyPreference, setEditReplyPreference] = useState<ProfileReplyPreference | null>(null);
   const [tags, setTags] = useState("");
   const [tagsEditing, setTagsEditing] = useState(true);
@@ -164,6 +165,8 @@ export default function UserLists() {
   const pendingAddErrorFocus = useRef<{ ownerId: number | null; listId: number; requestId: number; origin: Element | null } | null>(null);
   const [status, setStatus] = useState("");
   const [createBusy, setCreateBusy] = useState(false);
+  const [contentUsage, setContentUsage] = useState<MyContentUsage | null>(null);
+  const [usageAttempt, setUsageAttempt] = useState(0);
   const [draftFilms, setDraftFilms] = useState<MovieCard[]>([]);
   const [filmSearchOpen, setFilmSearchOpen] = useState(false);
   const [filmQuery, setFilmQuery] = useState("");
@@ -178,10 +181,27 @@ export default function UserLists() {
   const [deleting, setDeleting] = useState(false);
   const [pendingListDelete, setPendingListDelete] = useState<{ id: number; trigger: HTMLButtonElement } | null>(null);
   const activeUserId = useRef<number | null>(null);
+  const usageRequest = useRef(0);
   const listMutation = useRef(0);
   const itemMutation = useRef(0);
 
   activeUserId.current = user?.id ?? null;
+
+  useEffect(() => {
+    let current = true;
+    const requestId = ++usageRequest.current;
+    const actorId = user?.id ?? null;
+    setContentUsage(null);
+    if (!isAuth || actorId === null || requestedListId !== null) return () => { current = false; };
+    getMyContentUsage()
+      .then(({ data }) => {
+        if (current && requestId === usageRequest.current && activeUserId.current === actorId) setContentUsage(data);
+      })
+      .catch(() => {
+        if (current && requestId === usageRequest.current && activeUserId.current === actorId) setContentUsage(null);
+      });
+    return () => { current = false; usageRequest.current += 1; };
+  }, [isAuth, requestedListId, usageAttempt, user?.id]);
 
   useLayoutEffect(() => {
     const pending = pendingAddErrorFocus.current;
@@ -241,7 +261,6 @@ export default function UserLists() {
     setTags("");
     setIsPublic(false);
     setIsRanked(false);
-    setReplyPreference(null);
     setEditReplyPreference(null);
   }, [isAuth, user?.id]);
 
@@ -435,7 +454,7 @@ export default function UserLists() {
     setCreateBusy(true);
     setError("");
     try {
-      const { data } = await createList(name.trim(), description.trim(), isPublic, tags.split(",").map(tag => tag.trim()).filter(Boolean), draftFilms.map(film => film.id), isRanked, usesHostedSupabaseAuth ? replyPreference : undefined);
+      const { data } = await createList(name.trim(), description.trim(), isPublic, tags.split(",").map(tag => tag.trim()).filter(Boolean), draftFilms.map(film => film.id), isRanked);
       if (!isCurrentRequest()) return;
       const createdListId = data.id;
       setListPage(0);
@@ -444,15 +463,15 @@ export default function UserLists() {
       setDescription("");
       setIsPublic(false);
       setIsRanked(false);
-      setReplyPreference(null);
       setTags("");
       setDraftFilms([]);
       setFilmSearchOpen(false);
       setFilmQuery("");
       setError("");
       setStatus(t("listCreated"));
+      setUsageAttempt(value => value + 1);
       navigate(path(`/lists?list=${createdListId}&mode=view`), { state: { listCreated: createdListId } });
-    } catch { if (isCurrentRequest()) setError(t("createListError")); }
+    } catch (cause) { if (isCurrentRequest()) setError(t(getSitePolicyErrorKey(cause) ?? "createListError")); }
     finally { if (isCurrentRequest()) setCreateBusy(false); }
   };
 
@@ -596,7 +615,7 @@ export default function UserLists() {
       setEditTags(data.tags.join(", "));
       setError("");
       setStatus(t("saved"));
-    } catch { if (isCurrentRequest()) setError(t("updateListError")); }
+    } catch (cause) { if (isCurrentRequest()) setError(t(getSitePolicyErrorKey(cause) ?? "updateListError")); }
     finally { if (isCurrentRequest()) setSaveBusy(false); }
   };
 
@@ -699,6 +718,7 @@ export default function UserLists() {
       <p className={styles.eyebrow}>{t("listsEyebrow")}</p>
       <h1 id="user-lists-title">{!detailMode && selectedList?.listType === "CUSTOM" ? t("listSettings") : editorialText(selectedList?.name, t("newList"))}</h1>
       <p className={styles.heroCopy}>{selectedList && !detailMode && selectedList.listType === "CUSTOM" ? t("listEditorIntro") : t("createListIntro")}</p>
+      {!selectedList && contentUsage && <p className={styles.quotaUsage} role="status">{quotaText(t("monthlyListsUsage"), { used: contentUsage.listsUsed, limit: contentUsage.monthlyListLimit, remaining: contentUsage.listsRemaining })}</p>}
     </header>
     <div className={styles.content}>
     {error && <p ref={actionErrorRef} className={styles.alert} role="alert" tabIndex={-1}>{error}</p>}
@@ -714,7 +734,6 @@ export default function UserLists() {
         <legend><span className={styles.settingsLegendMobile}>{t("settings")}</span><span className={styles.settingsLegendDesktop}>{t("whoCanView")}</span></legend>
         <label className={styles.checkboxLabel}><input type="checkbox" checked={isPublic} disabled={createBusy} onChange={e => setIsPublic(e.target.checked)} /><span className={styles.settingIcon}><img src="/images/list-create-public.svg" alt="" width="18" height="18" /></span><span className={styles.settingAudienceMobile}>{t("publicList")}</span><span className={styles.settingAudienceDesktop}>{isPublic ? (lang === "en" ? "Everyone (public list)" : "Усі (публічний список)") : (lang === "en" ? "You (private list)" : "Лише ви (приватний список)")}</span></label>
         <div className={styles.rankedSetting}><ListRankingField checked={isRanked} disabled={createBusy} icon="/images/list-create-ranked.svg" label={lang === "en" ? "Ranked" : "Ранжований"} onChange={setIsRanked} /></div>
-        {usesHostedSupabaseAuth && <ReplyPreferenceField className={styles.replyPreferenceField} value={replyPreference} disabled={createBusy} onChange={setReplyPreference} onReset={() => setReplyPreference(null)} hint={t("listRepliesHint")} />}
       </fieldset>
       <section className={styles.draftFilms} aria-labelledby="draft-films-title">
         <div className={styles.draftFilmsHeading}><h2 id="draft-films-title">{t("films")}</h2><span>{draftFilms.length} {t("listEntries")}</span></div>
@@ -751,6 +770,7 @@ export default function UserLists() {
       {!phoneCustomEditor && !detailMode && selectedList.listType === "CUSTOM" && <div className={styles.desktopEditorHeader} data-figma-list-editor-header>
         <Link className={styles.desktopEditorBack} to={path("/profile?view=lists")} aria-label={t("backToProfile")}><img src="/images/list-entry-back.png" width="30" height="30" alt="" /></Link>
         <h2>{t("profileSettings")}</h2>
+        {usesHostedSupabaseAuth && <details className={styles.desktopReplySettings}><summary>{t("moreProfileSettings")}</summary><ReplyPreferenceField className={styles.replyPreferenceField} value={editReplyPreference} disabled={listControlsBusy} onChange={setEditReplyPreference} onReset={() => setEditReplyPreference(null)} hint={t("listRepliesHint")} /></details>}
       </div>}
       {phoneCustomEditor && itemsFeedback}
       {phoneCustomEditor && !mobileEntriesOpen && <MobileListSettings
@@ -775,6 +795,7 @@ export default function UserLists() {
         <div>
           <p className={styles.eyebrow}>{selectedList.isPublic ? t("publicList") : t("privateList")}</p>
           <h2 ref={selectedHeadingRef} id="selected-list-heading" tabIndex={-1} className={styles.retryFocusHeading}>{editorialText(selectedList.name, t("lists"))}</h2>
+          {selectedList.publicationPending && <p role="status">{t("publicationPendingStatus")}</p>}
         </div>
         <button type="button" className={styles.secondaryButton} disabled={listControlsBusy} onClick={clearSelection}>{t("newList")}</button>
       </div>}
@@ -849,7 +870,6 @@ export default function UserLists() {
         </li>;
         })}</ul>
       </>}
-      {!phoneCustomEditor && !detailMode && selectedList.listType === "CUSTOM" && usesHostedSupabaseAuth && <details className={styles.desktopReplySettings}><summary>{t("moreProfileSettings")}</summary><ReplyPreferenceField className={styles.replyPreferenceField} value={editReplyPreference} disabled={listControlsBusy} onChange={setEditReplyPreference} onReset={() => setEditReplyPreference(null)} hint={t("listRepliesHint")} /></details>}
     </section>}
     <section className={`${styles.section} ${styles.listPicker}`} aria-labelledby="my-lists-heading" aria-busy={listsLoading}>
       <h2 ref={listsHeadingRef} id="my-lists-heading" tabIndex={-1} className={styles.retryFocusHeading}>{t("lists")}</h2>

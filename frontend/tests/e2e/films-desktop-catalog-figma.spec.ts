@@ -12,12 +12,13 @@ const figmaFilmTitles = [
   "The Lord of the Rings: The Fellowship of the Ring", "The Shawshank Redemption", "Hereditary", "No Country for Old Men", "Black Panther", "Titanic",
 ];
 
+const appOrigin = new URL(process.env.E2E_BASE_URL ?? "http://127.0.0.1:5173").origin;
 const movies = figmaFilmTitles.map((title, index) => ({
   id: 98200 + index,
   title,
   releaseDate: "2025-01-01",
   rating: 7.2,
-  photoUrl: `http://127.0.0.1:5173/__fixtures/films-catalog-figma/poster-${String(index + 1).padStart(2, "0")}.png`,
+  photoUrl: `${appOrigin}/__fixtures/films-catalog-figma/poster-${String(index + 1).padStart(2, "0")}.png`,
 }));
 
 test("desktop All Films exposes only the three catalogue filters shown in Figma", async ({ page }) => {

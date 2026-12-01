@@ -34,6 +34,11 @@ async function searchFixture(page: Page) {
   return { searches, searchSizes, mutations };
 }
 
+async function selectSearchCategory(page: Page, label: string) {
+  await page.locator("main [class*=categoryPicker] button").click();
+  await page.getByRole("listbox").getByRole("option", { name: new RegExp(`^${label}(?: \\(\\d+\\))?$`) }).click();
+}
+
 for (const width of [393, 1440]) {
   test(`All search expands categories from the same response and preserves the phone rail at ${width}px`, async ({ page }) => {
     const api = await searchFixture(page);
@@ -53,7 +58,7 @@ for (const width of [393, 1440]) {
     await expect(page.locator("#journal")).toBeVisible();
     await expect(page.locator("#users")).toBeFocused();
     await expect(page.locator("#films article")).toHaveCount(6);
-    const firstPoster = await page.locator("#films article > a").first().boundingBox();
+    const firstPoster = await page.locator("#films article [class*=posterLink]").first().boundingBox();
     if (width === 393) {
       expect(firstPoster?.width).toBe(100);
       expect(firstPoster?.height).toBeCloseTo(149, 0);
@@ -92,14 +97,14 @@ for (const locale of ["uk", "en"] as const) {
     expect(posterBoxes.every(box => box.width >= 78 && box.width <= 80)).toBe(true);
     expect(posterBoxes.at(-1)!.right).toBeLessThanOrEqual(listBox!.x + listBox!.width - 17);
 
-    await page.getByRole("combobox", { name: locale === "uk" ? "Показати результати" : "Show results for" }).selectOption("tags");
+    await selectSearchCategory(page, locale === "uk" ? "Теги" : "Tags");
     const tags = main.locator("#tags a");
     await expect(tags).toHaveCount(9);
     const tagRows = await tags.evaluateAll(items => new Set(items.map(item => Math.round(item.getBoundingClientRect().top))).size);
     expect(tagRows).toBeGreaterThan(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
-    await page.getByRole("combobox", { name: locale === "uk" ? "Показати результати" : "Show results for" }).selectOption("journal");
+    await selectSearchCategory(page, locale === "uk" ? "Журнал" : "Journal");
     const article = main.locator("#journal a").first();
     await expect(article).toBeVisible();
     const articleCover = article.locator("img, [class*='articleCoverFallback']").first();
@@ -111,27 +116,33 @@ for (const locale of ["uk", "en"] as const) {
 }
 
 for (const locale of ["uk", "en"] as const) {
-  test(`global search native categories preserve keyboard, full titles and URL history in ${locale}`, async ({ page }) => {
+  test(`global search categories preserve keyboard, full titles and URL history in ${locale}`, async ({ page }) => {
     const api = await searchFixture(page);
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.setViewportSize({ width: 393, height: 852 });
     await page.goto(`/${locale}/search?q=${encodeURIComponent(query)}`);
     const main = page.getByRole("main");
-    const selector = main.getByRole("combobox", { name: locale === "uk" ? "Показати результати" : "Show results for", exact: true });
-    const mobileFilter = main.getByRole("button", { name: locale === "uk" ? "Показати результати" : "Show results for", exact: true });
+    const categoryName = locale === "uk" ? "Показати результати" : "Show results for";
+    const picker = main.locator("[class*=categoryPicker]");
+    const selector = picker.getByRole("button", { name: categoryName, exact: true });
+    const mobileFilter = main.locator("[data-global-search-mobile-filter]");
     const input = page.locator("#global-search-query");
     await expect(main).toHaveAttribute("aria-busy", "false");
     await expect(selector).toBeVisible();
     await expect(mobileFilter).toBeVisible();
     await mobileFilter.click();
-    await expect(selector).toBeFocused();
-    await expect(selector.locator('option[value="tmdb"]')).toHaveText(locale === "uk" ? "Шукати серед фільмів TMDB" : "Search all TMDB films");
-    await expect(selector.locator('option[value="films"]')).toHaveText(`${locale === "uk" ? "Фільми" : "Films"} (21)`);
-    await expect(selector.locator("option")).toHaveCount(9);
+    const listbox = main.getByRole("listbox", { name: categoryName, exact: true });
+    await expect(listbox).toBeVisible();
+    await expect(listbox.getByRole("option", { name: locale === "uk" ? "Шукати серед фільмів TMDB" : "Search all TMDB films", exact: true })).toBeVisible();
+    await expect(listbox.getByRole("option", { name: `${locale === "uk" ? "Фільми" : "Films"} (21)`, exact: true })).toBeVisible();
+    await expect(listbox.getByRole("option")).toHaveCount(9);
+    await page.keyboard.press("Escape");
+    await expect(listbox).toBeHidden();
+    await expect(mobileFilter).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
-    const posters = main.locator("#films article > a");
+    const posters = main.locator("#films article [class*=posterLink]");
     await expect(posters.first()).toHaveAccessibleName(`${movies[0].title} ${locale === "uk" ? "Постер" : "Poster"}`);
     await expect(posters.first()).toHaveAccessibleDescription("2024 · ★ 4");
     await posters.first().focus();
@@ -143,18 +154,23 @@ for (const locale of ["uk", "en"] as const) {
     await expect(main.locator("#reviews a").first()).toBeFocused();
 
     await selector.focus();
-    await selector.press("ArrowDown");
-    await expect(selector).toHaveValue("films");
+    await page.keyboard.press("Enter");
+    await expect(listbox).toBeVisible();
+    await page.keyboard.press("ArrowDown");
+    await expect(listbox.getByRole("option", { name: `${locale === "uk" ? "Фільми" : "Films"} (21)`, exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/tab=films/);
     await expect(page.getByRole("tabpanel", { name: locale === "uk" ? "Фільми" : "Films", exact: true })).toBeVisible();
-    await selector.press("End");
-    await expect(selector).toHaveValue("journal");
+    await selector.click();
+    await page.keyboard.press("End");
+    await expect(listbox.getByRole("option", { name: locale === "uk" ? "Журнал (1)" : "Journal (1)", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(main.getByRole("heading", { name: "A complete journal title", exact: true })).toBeVisible();
 
     await page.goBack();
-    await expect(selector).toHaveValue("films");
+    await expect(page).toHaveURL(/tab=films/);
     await page.goBack();
-    await expect(selector).toHaveValue("all");
+    await expect(page).toHaveURL(new RegExp(`/${locale}/search\\?q=`));
     await expect(input).toHaveValue(query);
     expect(api.searches).toEqual([query]);
 
@@ -184,7 +200,7 @@ for (const locale of ["uk", "en"] as const) {
     await expect(header.locator("nav:visible a")).toHaveCount(5);
     await page.goBack();
     await expect(input).toHaveValue(query);
-    await expect(selector).toHaveValue("all");
+    await expect(selector).toBeVisible();
     await expect(main).toHaveAttribute("aria-busy", "false");
 
     await page.setViewportSize({ width: 768, height: 900 });

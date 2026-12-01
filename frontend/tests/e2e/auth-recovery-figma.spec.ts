@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
-import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
+import { installHostedAuthFixture, seedHostedAuthSession, signInHostedFixture } from "./fixtures/hosted-auth";
 
 const evidenceDir = resolve(process.cwd(), "../artifacts/visual-audit-20261125/auth");
 const forgotError = {
@@ -9,6 +9,30 @@ const forgotError = {
   en: "Could not send the password reset request. Please try again.",
 };
 const resetMismatch = { uk: "Паролі не збігаються.", en: "Passwords do not match." };
+
+test("reset password form shows a visible eye control for both password fields", async ({ page }) => {
+  await installApi(page);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/uk/reset-password?token=eye-control-fixture");
+
+  const password = page.locator("#reset-password");
+  const confirm = page.locator("#reset-password-confirm");
+  const eyes = page.getByRole("button", { name: "Показати пароль" });
+  await expect(eyes).toHaveCount(2);
+  for (const eye of await eyes.all()) {
+    await expect(eye).toBeVisible();
+    await expect(eye).toHaveCSS("width", "44px");
+    await expect(eye).toHaveCSS("height", "44px");
+    await expect(eye).toHaveCSS("background-color", "rgba(18, 18, 18, 0.62)");
+  }
+
+  await password.fill("Visible-password-123!");
+  await eyes.nth(0).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(confirm).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Приховати пароль" }).first().click();
+  await expect(password).toHaveAttribute("type", "password");
+});
 
 async function installApi(page: Page, authenticated = false) {
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
@@ -37,6 +61,7 @@ test("desktop Forgot Password follows READY frame 605:2174 geometry", async ({ p
   await page.setViewportSize({ width: 1440, height: 1614 });
   await page.goto("/en/forgot-password");
   await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
+  await page.waitForFunction(() => getComputedStyle(document.body).margin === "0px");
   const geometry = await page.evaluate(() => {
     const box = (selector: string) => {
       const rect = document.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
@@ -73,14 +98,8 @@ test("desktop Forgot Password follows READY frame 605:2174 geometry", async ({ p
 test("desktop expired recovery-link state matches the Figma frame", async ({ page }) => {
   await installHostedAuthFixture(page.context());
   await installApi(page);
-  await page.route(url => url.pathname === "/api/auth/reset-password", route => route.fulfill({ status: 400, json: { message: "Expired recovery token fixture" } }));
   await page.setViewportSize({ width: 1440, height: 1614 });
   await page.goto("/en/reset-password?token=expired-fixture-token");
-  if (!(await page.getByRole("alert").count())) {
-    await page.getByRole("textbox", { name: "New password" }).fill("valid-fixture-password");
-    await page.getByRole("textbox", { name: "Confirm password" }).fill("valid-fixture-password");
-    await page.getByRole("button", { name: "Change password" }).click();
-  }
   await expect(page.getByRole("alert")).toHaveText("The link is invalid or has expired.");
   const geometry = await page.evaluate(() => {
     const rect = (selector: string) => document.querySelector<HTMLElement>(selector)?.getBoundingClientRect().toJSON() ?? null;
@@ -132,6 +151,62 @@ test("desktop password-reset default state matches the Figma frame", async ({ pa
   await page.screenshot({ path: resolve(evidenceDir, "rewind-reset-password-en-desktop-default-1440.png"), fullPage: true });
 });
 
+for (const [lang, showLabel, hideLabel] of [
+  ["uk", "Показати пароль", "Приховати пароль"],
+  ["en", "Show password", "Hide password"],
+] as const) {
+  test(`password visibility controls are independent in ${lang}`, async ({ page }) => {
+    await installHostedAuthFixture(page.context());
+    await installApi(page, true);
+    await page.route("**/auth/v1/user", route => route.fulfill({ json: { id: "fixture-user" } }));
+    await seedHostedAuthSession(page.context(), "fixture-access-7");
+    await page.goto(`/${lang}/reset-password?token=fixture-access-7`);
+
+    const password = page.locator("#reset-password");
+    const confirm = page.locator("#reset-password-confirm");
+    const toggles = page.locator('main form button[aria-pressed]');
+    await expect(password).toHaveAttribute("type", "password");
+    await expect(confirm).toHaveAttribute("type", "password");
+    await expect(toggles).toHaveCount(2);
+    await expect(toggles.nth(0)).toBeVisible();
+    await expect(toggles.nth(1)).toBeVisible();
+    await expect(toggles.nth(0).locator("svg")).toBeVisible();
+    await expect(toggles.nth(1).locator("svg")).toBeVisible();
+    await expect(toggles.nth(0)).toHaveAttribute("type", "button");
+    await expect(toggles.nth(1)).toHaveAttribute("type", "button");
+    await expect(toggles.nth(0)).toHaveAccessibleName(showLabel);
+    await expect(toggles.nth(1)).toHaveAccessibleName(showLabel);
+    await expect(toggles.nth(0)).toHaveAttribute("aria-pressed", "false");
+    await expect(toggles.nth(1)).toHaveAttribute("aria-pressed", "false");
+
+    await password.fill("Valid-password-123!");
+    await confirm.fill("Valid-password-123!");
+    await page.locator("form").evaluate(form => {
+      form.addEventListener("submit", () => { document.documentElement.dataset.resetSubmit = "submitted"; });
+    });
+    const initialUrl = page.url();
+    await toggles.nth(0).click();
+    await expect(password).toHaveAttribute("type", "text");
+    await expect(confirm).toHaveAttribute("type", "password");
+    await expect(toggles.nth(0)).toHaveAccessibleName(hideLabel);
+    await expect(toggles.nth(0)).toHaveAttribute("aria-pressed", "true");
+    await expect(toggles.nth(1)).toHaveAttribute("aria-pressed", "false");
+
+    await toggles.nth(1).click();
+    await expect(password).toHaveAttribute("type", "text");
+    await expect(confirm).toHaveAttribute("type", "text");
+    await expect(toggles.nth(1)).toHaveAccessibleName(hideLabel);
+
+    await toggles.nth(0).click();
+    await expect(password).toHaveAttribute("type", "password");
+    await expect(confirm).toHaveAttribute("type", "text");
+    await toggles.nth(1).click();
+    await expect(confirm).toHaveAttribute("type", "password");
+    await expect(page.locator("html")).not.toHaveAttribute("data-reset-submit", "submitted");
+    expect(page.url()).toBe(initialUrl);
+  });
+}
+
 test("desktop recovery success state matches the Figma frame", async ({ page }) => {
   await installHostedAuthFixture(page.context());
   await installApi(page, true);
@@ -153,6 +228,20 @@ test("desktop recovery success state matches the Figma frame", async ({ page }) 
   expect(Math.abs(success!.width - 627)).toBeLessThanOrEqual(3);
   expect(Math.abs(success!.height - 82)).toBeLessThanOrEqual(3);
   await page.screenshot({ path: resolve(evidenceDir, "rewind-reset-password-en-desktop-success-1440.png"), fullPage: true });
+});
+
+test("hosted recovery session expiry shows an invalid-link message", async ({ page }) => {
+  await installHostedAuthFixture(page.context());
+  await installApi(page, true);
+  await page.route("**/auth/v1/user**", route => route.request().method() === "PUT"
+    ? route.fulfill({ status: 401, json: { code: "session_expired", message: "Session expired" } })
+    : route.fulfill({ json: { id: "fixture-user" } }));
+  await signInHostedFixture(page, "en");
+  await page.goto("/en/reset-password?token=fixture-access-7");
+  await page.locator("#reset-password").fill("Valid-password-123!");
+  await page.locator("#reset-password-confirm").fill("Valid-password-123!");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByRole("alert")).toHaveText("The link is invalid or has expired.");
 });
 
 test("desktop password-mismatch state matches the Figma frame", async ({ page }) => {
@@ -215,14 +304,8 @@ for (const lang of ["uk", "en"] as const) {
   test(`reset-password expired-link draft is visible before submission (${lang})`, async ({ page }) => {
     await installHostedAuthFixture(page.context());
     await installApi(page);
-    await page.route(url => url.pathname === "/api/auth/reset-password", route => route.fulfill({ status: 400, json: { message: "Expired recovery token fixture" } }));
     await page.setViewportSize({ width: 393, height: lang === "uk" ? 914 : 852 });
     await page.goto(`/${lang}/reset-password?token=expired-fixture-token`);
-      if (!(await page.getByRole("alert").count())) {
-        await page.getByRole("textbox", { name: lang === "uk" ? "Новий пароль" : "New password" }).fill("valid-fixture-password");
-        await page.getByRole("textbox", { name: lang === "uk" ? "Повторіть пароль" : "Confirm password" }).fill("valid-fixture-password");
-        await page.getByRole("button", { name: lang === "uk" ? "Змінити пароль" : "Change password" }).click();
-      }
     await expect(page.getByRole("alert")).toHaveText(lang === "uk"
       ? "Посилання недійсне або його час минув."
       : "The link is invalid or has expired.");
@@ -247,11 +330,11 @@ for (const lang of ["uk", "en"] as const) {
 
   test(`forgot-password sent and request-error states fit the Figma phone frame (${lang})`, async ({ page }) => {
     await installHostedAuthFixture(page.context());
-    await installApi(page);
     let recoverStatus = 503;
-    await page.route(url => url.pathname === "/api/auth/forgot-password", route => route.fulfill({
-      status: recoverStatus >= 400 ? recoverStatus : 202,
-      json: recoverStatus >= 400 ? { message: "Fixture request failed" } : { message: "Request accepted" },
+    await installApi(page);
+    await page.route("**/auth/v1/recover**", route => route.fulfill({
+      status: recoverStatus,
+      json: recoverStatus >= 400 ? { message: "Fixture request failed" } : {},
     }));
     await page.setViewportSize({ width: 393, height: lang === "uk" ? 954 : 934 });
     await page.goto(`/${lang}/forgot-password`);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { getAdminDashboard, getAdminSettings, updateAdminSetting, type AdminDashboard as Dashboard, type AdminSetting } from "../api/admin.api";
 import AdminAuditLogs from "../components/AdminAuditLogs";
@@ -17,6 +17,7 @@ import AdminReportedComments from "../components/AdminReportedComments";
 import AdminMovies from "../components/AdminMovies";
 import AdminPersonalMetrics from "../components/AdminPersonalMetrics";
 import AdminLoading from "../components/AdminLoading";
+import AdminSiteLogoEditor from "../components/AdminSiteLogoEditor";
 import AdminNotifications from "../components/AdminNotifications";
 import AdminReviews from "../components/AdminReviews";
 import AdminReviewDetail from "../components/AdminReviewDetail";
@@ -25,10 +26,14 @@ import RetryButton from "../components/RetryButton";
 import RetryNotice from "../components/RetryNotice";
 import ResilientImage from "../components/ResilientImage";
 import { useAuth } from "../context/AuthContext";
+import { useSiteConfig } from "../context/SiteConfigContext";
+import { DEFAULT_THEME_COLORS, normalizeThemeColorValues, parseThemeColors } from "../utils/themeColors";
 import { localizeUserRole, useLocale } from "../i18n";
 import styles from "./AdminDashboard.module.css";
 
 const adminViews = ["dashboard", "users", "more-users", "user-profile", "movies", "reviews", "review-detail", "comments", "lists", "list-detail", "moderation", "queue", "conversations", "notifications", "articles", "logs", "moderator-logs", "reported-comment", "reported-review", "reported-reviews", "reported-comments", "settings"] as const;
+const policySettingKeys = new Set(["site_timezone", "site_font", "publication_policy", "monthly_review_limit", "monthly_list_limit", "content_character_limit", "catalog_refresh_frequency", "backup_frequency"]);
+const settingOrder = ["site_name", "default_locale", "site_timezone", "publication_policy", "monthly_review_limit", "monthly_list_limit", "content_character_limit", "site_font", "catalog_refresh_frequency", "backup_frequency", "maintenance_mode", "journal_enabled"];
 
 function revealNavigationLink(nav: HTMLElement, link: HTMLElement) {
   const rail = nav.getBoundingClientRect();
@@ -40,6 +45,7 @@ function revealNavigationLink(nav: HTMLElement, link: HTMLElement) {
 
 export default function AdminDashboard() {
   const { isAuth, ready, user } = useAuth();
+  const { config: publicSiteConfig, refresh: refreshSiteConfig } = useSiteConfig();
   const { lang, path, t } = useLocale();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedView = searchParams.get("view") ?? "dashboard";
@@ -66,6 +72,8 @@ export default function AdminDashboard() {
   const navAssets: Record<string, string> = Object.fromEntries(["dashboard", "users", "movies", "reviews", "comments", "lists", "moderation", "settings"].map(id => [id, `/images/admin-nav-${id}.svg`]));
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [settings, setSettings] = useState<AdminSetting[]>([]);
+  const [themeColorsOpen, setThemeColorsOpen] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 900px)").matches);
+  const [policySettingsOpen, setPolicySettingsOpen] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 900px)").matches);
   const [dashboardError, setDashboardError] = useState(false);
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [settingsError, setSettingsError] = useState(false);
@@ -151,6 +159,13 @@ export default function AdminDashboard() {
       settingsFocus.current = null;
       settingSaveToken.current = null;
     };
+  }, []);
+
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 900px)");
+    const syncDisclosure = () => setThemeColorsOpen(desktop.matches);
+    desktop.addEventListener("change", syncDisclosure);
+    return () => desktop.removeEventListener("change", syncDisclosure);
   }, []);
 
   useLayoutEffect(() => {
@@ -239,6 +254,7 @@ export default function AdminDashboard() {
       const { data } = await updateAdminSetting(setting.key, setting.value);
       if (!isCurrent()) return;
       setSettings(current => current.map(item => item.key === data.key ? data : item));
+      if (["journal_enabled", "maintenance_mode", "site_name", "theme_colors", "site_timezone", "site_font"].includes(data.key)) refreshSiteConfig();
       settingsFocus.current = { scope, origin, target: "save", key: setting.key };
     } catch {
       if (!isCurrent()) return;
@@ -261,15 +277,88 @@ export default function AdminDashboard() {
       void saveSetting(setting, document.activeElement instanceof HTMLElement ? document.activeElement : null);
     }
   };
+  const themeSetting = settings.find(item => item.key === "theme_colors");
+  const siteLogoSetting = settings.find(item => item.key === "site_logo_url");
+  const themeColorValues = normalizeThemeColorValues(themeSetting?.value ? (() => {
+    try { return JSON.parse(themeSetting.value) as unknown; } catch { return null; }
+  })() : null) ?? DEFAULT_THEME_COLORS;
+  const themeColorsValid = themeSetting !== undefined && parseThemeColors(themeSetting.value) !== null;
+  const updateThemeColor = (key: keyof typeof DEFAULT_THEME_COLORS, value: string) => {
+    if (!themeSetting) return;
+    const updated = { ...themeColorValues, [key]: value.toUpperCase() };
+    setSettings(current => current.map(item => item.key === "theme_colors" ? { ...item, value: JSON.stringify(updated) } : item));
+  };
+  const resetThemeColors = () => {
+    if (!themeSetting) return;
+    setSettings(current => current.map(item => item.key === "theme_colors" ? { ...item, value: JSON.stringify(DEFAULT_THEME_COLORS) } : item));
+  };
   const settingLabel = (key: string) => {
     switch (key) {
       case "default_locale": return t("adminSettingDefaultLocale");
+      case "backup_frequency": return t("adminSettingBackupFrequency");
       case "journal_enabled": return t("adminSettingJournalEnabled");
       case "maintenance_mode": return t("adminSettingMaintenanceMode");
       case "site_name": return t("adminSettingSiteName");
+      case "site_timezone": return t("adminSiteTimezone");
+      case "site_font": return t("adminSiteFont");
+      case "publication_policy": return t("adminPublicationPolicy");
+      case "monthly_review_limit": return t("adminMonthlyReviewLimit");
+      case "monthly_list_limit": return t("adminMonthlyListLimit");
+      case "content_character_limit": return t("adminContentCharacterLimit");
+      case "catalog_refresh_frequency": return t("adminCatalogRefreshFrequency");
+      case "theme_colors": return t("adminThemeColors");
       default: return key;
     }
   };
+  const settingHint = (key: string) => {
+    if (key === "site_timezone") return t("adminSitePolicyTimezoneHint");
+    if (key === "site_font") return t("adminSitePolicyFontHint");
+    if (key === "publication_policy") return t("adminSitePolicyPublicationHint");
+    if (["monthly_review_limit", "monthly_list_limit"].includes(key)) return t("adminSitePolicyLimitHint");
+    if (key === "content_character_limit") return t("adminSitePolicyCharacterHint");
+    if (key === "catalog_refresh_frequency") return t("adminSitePolicyCatalogHint");
+    return null;
+  };
+  const settingIsValid = (setting: AdminSetting) => {
+    const value = setting.value.trim();
+    if (setting.key === "site_timezone") {
+      try { new Intl.DateTimeFormat("en-US", { timeZone: value }).format(new Date(0)); return value.length <= 100; }
+      catch { return false; }
+    }
+    if (setting.key === "site_font") return value === "sf-pro-display" || value === "inter";
+    if (setting.key === "publication_policy") return value === "automatic" || value === "manual";
+    if (["monthly_review_limit", "monthly_list_limit", "content_character_limit"].includes(setting.key)) return /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 999;
+    if (setting.key === "catalog_refresh_frequency" || setting.key === "backup_frequency") return ["daily", "weekly", "manual"].includes(value);
+    return true;
+  };
+  const renderSettingRow = (setting: AdminSetting) => {
+    const hint = settingHint(setting.key);
+    const valid = settingIsValid(setting);
+    const hintId = `admin-setting-${setting.key}-hint`;
+    const errorId = `admin-setting-${setting.key}-error`;
+    const describedBy = [hint ? hintId : null, !valid ? errorId : null].filter(Boolean).join(" ") || undefined;
+    const selectOptions = setting.key === "default_locale" ? [["uk", lang === "uk" ? "Українська" : "Ukrainian"], ["en", lang === "uk" ? "Англійська" : "English"]]
+      : setting.key === "backup_frequency" || setting.key === "catalog_refresh_frequency" ? [["daily", t("adminBackupFrequencyDaily")], ["weekly", t("adminBackupFrequencyWeekly")], ["manual", t("adminBackupFrequencyManual")]]
+      : setting.key === "site_font" ? [["sf-pro-display", t("adminSiteFontSystem")], ["inter", t("adminSiteFontInter")]]
+      : setting.key === "publication_policy" ? [["automatic", t("adminPublicationAutomatic")], ["manual", t("adminPublicationManual")]] : null;
+    const control = selectOptions ? <select id={`admin-setting-${setting.key}`} className={styles.settingInput} value={setting.value} disabled={saveBusyKey !== null} aria-invalid={!valid} aria-describedby={describedBy} onChange={event => setSettings(current => current.map(item => item.key === setting.key ? { ...item, value: event.target.value } : item))}>
+      {selectOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+    </select>
+      : setting.key === "maintenance_mode" || setting.key === "journal_enabled" ? <input id={`admin-setting-${setting.key}`} type="checkbox" checked={setting.value.toLowerCase() === "true"} disabled={saveBusyKey !== null} onChange={event => setSettings(current => current.map(item => item.key === setting.key ? { ...item, value: String(event.target.checked) } : item))} />
+        : <input id={`admin-setting-${setting.key}`} className={styles.settingInput} type={["monthly_review_limit", "monthly_list_limit", "content_character_limit"].includes(setting.key) ? "number" : "text"} min={["monthly_review_limit", "monthly_list_limit", "content_character_limit"].includes(setting.key) ? 1 : undefined} max={["monthly_review_limit", "monthly_list_limit", "content_character_limit"].includes(setting.key) ? 999 : undefined} step={["monthly_review_limit", "monthly_list_limit", "content_character_limit"].includes(setting.key) ? 1 : undefined} maxLength={setting.key === "site_name" ? 80 : setting.key === "site_timezone" ? 100 : undefined} value={setting.value} disabled={saveBusyKey !== null} aria-invalid={!valid} aria-describedby={describedBy} onChange={event => setSettings(current => current.map(item => item.key === setting.key ? { ...item, value: event.target.value } : item))} />;
+    return <li className={styles.settingRow} key={setting.key}>
+      {setting.key === "maintenance_mode" || setting.key === "journal_enabled"
+        ? <label className={styles.settingToggle} htmlFor={`admin-setting-${setting.key}`}>{control}<span>{settingLabel(setting.key)}</span></label>
+        : <label className={styles.settingField} htmlFor={`admin-setting-${setting.key}`}><span>{settingLabel(setting.key)}</span>{control}
+          {hint && <small className={styles.settingHint} id={hintId}>{hint}</small>}
+          {!valid && <small className={styles.settingError} id={errorId} role="alert">{t("adminSettingInvalid")}</small>}
+        </label>}
+      <button ref={button => { if (button) settingButtons.current.set(setting.key, button); else settingButtons.current.delete(setting.key); }} type="button" disabled={saveBusyKey !== null || !valid} aria-busy={saveBusyKey === setting.key} onClick={event => { void saveSetting(setting, event.currentTarget); }}>{saveBusyKey === setting.key ? t("loading") : setting.key === "site_timezone" ? t("adminSiteTimezoneChange") : setting.key === "site_font" ? t("adminSiteFontChange") : t("saveSetting")}</button>
+    </li>;
+  };
+  const orderedSettings = [...settings].filter(setting => setting.key !== "theme_colors" && setting.key !== "site_logo_url").sort((left, right) => settingOrder.indexOf(left.key) - settingOrder.indexOf(right.key));
+  const primarySettings = orderedSettings.filter(setting => !policySettingKeys.has(setting.key));
+  const policySettings = orderedSettings.filter(setting => policySettingKeys.has(setting.key));
   const pageBusy = (activeView === "dashboard" && dashboardLoading) || (activeView === "settings" && (settingsLoading || saveBusyKey !== null));
   const settingsPanel = (
     <section className={styles.settings} aria-labelledby="admin-settings-title" aria-busy={settingsLoading || saveBusyKey !== null}>
@@ -282,18 +371,41 @@ export default function AdminDashboard() {
           setSettingsAttempt(value => value + 1);
         }} />
           : settings.length === 0 ? <p>{t("noAdminSettings")}</p>
-            : <ul className={styles.settingsList}>{settings.map(setting => <li className={styles.settingRow} key={setting.key}>
-              {setting.key === "default_locale" ? <label className={styles.settingField}>{settingLabel(setting.key)}<select className={styles.settingInput} value={setting.value} disabled={saveBusyKey !== null} onChange={event => setSettings(current => current.map(item => item.key === setting.key ? { ...item, value: event.target.value } : item))}>
-                <option value="uk">{lang === "uk" ? "Українська" : "Ukrainian"}</option>
-                <option value="en">{lang === "uk" ? "Англійська" : "English"}</option>
-              </select></label>
-                : setting.key === "maintenance_mode" || setting.key === "journal_enabled" ? <label className={styles.settingToggle}>
-                  <input type="checkbox" checked={setting.value.toLowerCase() === "true"} disabled={saveBusyKey !== null} onChange={event => setSettings(current => current.map(item => item.key === setting.key ? { ...item, value: String(event.target.checked) } : item))} />
-                  <span>{settingLabel(setting.key)}</span>
-                </label>
-                  : <label className={styles.settingField}>{settingLabel(setting.key)}<input className={styles.settingInput} value={setting.value} disabled={saveBusyKey !== null} onChange={event => setSettings(current => current.map(item => item.key === setting.key ? { ...item, value: event.target.value } : item))} /></label>}
-              <button ref={button => { if (button) settingButtons.current.set(setting.key, button); else settingButtons.current.delete(setting.key); }} type="button" disabled={saveBusyKey !== null} aria-busy={saveBusyKey === setting.key} onClick={event => { void saveSetting(setting, event.currentTarget); }}>{saveBusyKey === setting.key ? t("loading") : t("saveSetting")}</button>
-            </li>)}</ul>}
+            : <>
+              <ul className={styles.settingsList}>{primarySettings.map(renderSettingRow)}</ul>
+              {policySettings.length > 0 && <details className={styles.policySettings} open={policySettingsOpen} onToggle={event => setPolicySettingsOpen(event.currentTarget.open)}>
+                <summary>{t("adminSitePolicyFields")}</summary>
+                <ul className={styles.settingsList}>{policySettings.map(setting => <Fragment key={setting.key}>
+                  {renderSettingRow(setting)}
+                  {setting.key === "site_timezone" && siteLogoSetting && <li className={styles.settingRow}>
+                    <AdminSiteLogoEditor currentUrl={publicSiteConfig?.siteLogoUrl ?? null} hasCustomLogo={siteLogoSetting.value === "site/logo"} onSaved={data => {
+                      setSettings(current => current.map(item => item.key === data.key ? data : item));
+                      refreshSiteConfig();
+                    }} />
+                  </li>}
+                </Fragment>)}</ul>
+              </details>}
+            </>}
+      {themeSetting && <details className={styles.themeColors} open={themeColorsOpen} onToggle={event => setThemeColorsOpen(event.currentTarget.open)}>
+        <summary>{t("adminThemeColors")}</summary>
+        <div className={styles.themeColorGrid}>
+          {([
+            ["teal", "adminThemeColorTeal"], ["stone", "adminThemeColorStone"], ["amber", "adminThemeColorAmber"],
+            ["background", "adminThemeColorBackground"], ["surface", "adminThemeColorSurface"],
+          ] as const).map(([key, label]) => <label className={styles.themeColorField} key={key}>
+            <span>{t(label)}</span>
+            <input type="color" aria-label={t(label)} value={themeColorValues[key].toLowerCase()} disabled={saveBusyKey !== null} onChange={event => updateThemeColor(key, event.target.value)} />
+            <code>{themeColorValues[key]}</code>
+          </label>)}
+        </div>
+        {!themeColorsValid && <p className={styles.themeColorsError} role="alert">{t("adminThemeColorsContrastError")}</p>}
+        <div className={styles.themeColorActions}>
+          <button type="button" disabled={saveBusyKey !== null} onClick={resetThemeColors}>{t("adminThemeColorsReset")}</button>
+          <button type="button" disabled={saveBusyKey !== null || !themeColorsValid} aria-busy={saveBusyKey === "theme_colors"} onClick={event => { void saveSetting(themeSetting, event.currentTarget); }}>
+            {saveBusyKey === "theme_colors" ? t("loading") : t("adminThemeColorsSave")}
+          </button>
+        </div>
+      </details>}
       {saveError && <p className={`${styles.error} ${styles.settingsSaveError}`} role="alert" ref={settingsSaveAlert} tabIndex={-1}>{t("adminSaveError")} {failedSettingKey && <RetryButton label={t("retry")} disabled={saveBusyKey !== null} busy={saveBusyKey !== null} onClick={retrySettingSave} />}</p>}
       </div>
     </section>

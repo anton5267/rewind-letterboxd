@@ -110,7 +110,7 @@
   .secondaryNav a:focus-visible { outline-offset: -2px; }
   .footer.hqAccountsDesktopParity .socialCenter { margin-top: 9px; }
   .footer.hqAccountsDesktopParity .socialCenter img { width: 125px; height: 21.6094px; }
-  .footer.hqAccountsDesktopParity .nav { margin-right: 1px; font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+  .footer.hqAccountsDesktopParity .nav { margin-right: 1px; font-family: var(--rewind-font-sans); }
   .footer.hqAccountsDesktopParity .nav a { min-width: 0; white-space: nowrap; }
   .footer.hqAccountsDesktopParity .nav a:nth-child(1) { flex: 0 0 119px; }
   .footer.hqAccountsDesktopParity .nav a:nth-child(2) { flex: 0 0 70px; }
@@ -128,14 +128,14 @@
   :global(body:has(main[data-list-editor="create"])) .footer,
   :global(body:has(main[data-review-detail])) .footer { display: none; }
 
-  .footer.mobileServiceCompact { height: 111px; min-height: 111px; padding: 20px; }
+  .footer.mobileServiceCompact { min-height: 111px; padding: 20px; }
   .footer.mobileAboutFooter { min-height: 351px; }
   :global(html[lang="en"]) .footer.mobileAboutFooter { min-height: 295px; }
   .mobileServiceCompact .top { display: block; width: 100%; min-height: 0; margin: 0; padding: 0; }
   .mobileServiceCompact .logo { width: 159px; min-height: 0; margin: 0; }
   .mobileServiceCompact .logo img { width: 159px; height: 25px; object-fit: contain; }
   .mobileServiceCompact .nav { position: static; display: grid; width: 100%; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-content: space-between; gap: 0; margin-top: 12px; color: #adadad; font-size: 9px; font-weight: 600; line-height: 14.3px; letter-spacing: 0; text-transform: uppercase; opacity: 1; }
-  .mobileServiceCompact .nav a { min-width: 0; max-width: 100%; min-height: 14px; justify-content: center; overflow: hidden; color: inherit; font-size: 9px; letter-spacing: 0; text-align: center; white-space: nowrap; }
+  .mobileServiceCompact .nav a { min-width: 0; max-width: 100%; min-height: 24px; justify-content: center; overflow: hidden; color: inherit; font-size: 9px; letter-spacing: 0; text-align: center; white-space: nowrap; }
   .mobileServiceCompact .socialCenter,
   .mobileServiceCompact .secondaryNav { display: none; }
   .mobileServiceCompact .bottom { margin-top: 6px; color: #adadad; font-size: 9px; line-height: 12.6px; text-align: left; opacity: 1; }

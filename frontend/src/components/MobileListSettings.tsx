@@ -81,11 +81,14 @@ export default function MobileListSettings(props: Props) {
         </button>
       </div>}
     </div>
-    {usesHostedSupabaseAuth && <div className={styles.ranking}><ReplyPreferenceField className={styles.replyPreference} value={props.replyPreference} disabled={props.busy} onChange={props.onReplyPreference} onReset={() => props.onReplyPreference(null)} hint={t("listRepliesHint")} /></div>}
     <div className={styles.actions}>
       <button type="button" disabled={props.busy} onClick={props.onCancel}>{t("cancel")}</button>
       <button type="submit" disabled={props.busy || !props.name.trim()}>{props.busy ? t("saving") : t("save")}</button>
     </div>
+    {usesHostedSupabaseAuth && <details className={styles.replySettings}>
+      <summary>{t("moreProfileSettings")}</summary>
+      <ReplyPreferenceField className={styles.replyPreference} value={props.replyPreference} disabled={props.busy} onChange={props.onReplyPreference} onReset={() => props.onReplyPreference(null)} hint={t("listRepliesHint")} />
+    </details>}
     <div className={styles.otherActions}>
       <button type="button" disabled={props.busy} onClick={event => props.onDelete(event.currentTarget)}>{t("deleteList")}</button>
       {props.publicHref && <Link to={props.publicHref}>{t("viewList")}</Link>}

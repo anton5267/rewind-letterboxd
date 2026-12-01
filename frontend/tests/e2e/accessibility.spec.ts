@@ -145,3 +145,16 @@ test("public routes pass the WCAG 2 A/AA axe audit", async ({ page }) => {
     expect(results.violations, `${route} has axe violations`).toEqual([]);
   }
 });
+
+test("public mobile controls meet WCAG 2.2 minimum target size", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+
+  for (const route of publicRoutes) {
+    await page.goto(route);
+    await waitForPageContent(page);
+    await expect(page.locator('main[aria-busy="true"], main [aria-busy="true"]'), route).toHaveCount(0, { timeout: 15_000 });
+
+    const results = await new AxeBuilder({ page }).withRules(["target-size"]).analyze();
+    expect(results.violations, `${route} has mobile controls below the WCAG 2.2 target-size rule`).toEqual([]);
+  }
+});

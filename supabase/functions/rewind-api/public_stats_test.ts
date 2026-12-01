@@ -37,17 +37,41 @@ Deno.test("GET /api/stats/watched-films returns zero and closes when no reposito
 
 Deno.test("watched-film aggregate query uses only public-profile-visible records", async () => {
   let sql = "";
+  let aggregateSql = "";
+  const statements: string[] = [];
   const connection = {
-    async queryObject<T>(query: { text: string }) {
-      sql = query.text;
+    async queryObject<T>(query: string | { text: string }) {
+      sql = typeof query === "string" ? query : query.text;
+      if (sql.startsWith("SELECT COUNT")) aggregateSql = sql;
+      statements.push(sql);
       return { rows: [{ count: "17" }] as T[] };
     },
   } as unknown as PgConnection;
   const count = await countPublicWatchedFilmEntries(connection);
   for (const fragment of ["rewind.list_items", "rewind.lists", "l.list_type = 'WATCHED'", "rewind.users", "u.is_active", "rewind.movies", "m.is_published = TRUE"]) {
-    if (!sql.includes(fragment)) throw new Error(`Aggregate query omitted visibility rule: ${fragment}`);
+    if (!aggregateSql.includes(fragment)) throw new Error(`Aggregate query omitted visibility rule: ${fragment}`);
   }
   if (count !== 17) throw new Error(`Aggregate returned ${count}, expected 17`);
+  if (statements[0] !== "BEGIN" || statements[1] !== "SET LOCAL ROLE rewind_edge_app" || statements.at(-1) !== "COMMIT") {
+    throw new Error(`Aggregate did not use a transaction-local app role: ${statements.join("; ")}`);
+  }
+});
+
+Deno.test("watched-film aggregate rolls back when its query fails", async () => {
+  const statements: string[] = [];
+  const connection = {
+    async queryObject<T>(query: string | { text: string }) {
+      const sql = typeof query === "string" ? query : query.text;
+      statements.push(sql);
+      if (sql.startsWith("SELECT COUNT")) throw new Error("permission denied");
+      return { rows: [] as T[] };
+    },
+  } as unknown as PgConnection;
+  let rejected = false;
+  try { await countPublicWatchedFilmEntries(connection); } catch { rejected = true; }
+  if (!rejected || statements.at(-1) !== "ROLLBACK") {
+    throw new Error(`Aggregate query failure did not roll back: ${statements.join("; ")}`);
+  }
 });
 
 Deno.test("watched-film aggregate query preserves zero and rejects unsafe counts", async () => {

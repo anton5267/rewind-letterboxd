@@ -45,6 +45,7 @@ export interface ListLikeStatusResponse { liked: boolean; likes: number }
 export interface PopularTagResponse { id: number; name: string; slug: string }
 
 export interface MyListResponse {
+  publicationPending?: boolean;
   id: number;
   name: string;
   description: string | null;

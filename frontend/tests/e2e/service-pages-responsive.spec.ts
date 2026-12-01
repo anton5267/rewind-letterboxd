@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 test("service pages use the Figma editorial hero and retain route navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -50,6 +51,7 @@ test("READY Contact, Help and HQ Accounts match their Figma desktop geometry", a
   const contactTitleLocator = page.locator("main > div[class*='hero'] h1");
   await expect(contactTitleLocator).toBeVisible();
   const contactTitle = await contactTitleLocator.evaluate(node => node.getBoundingClientRect().toJSON());
+  const contactLead = await page.locator("main > div[class*='hero'] p[class*='lead']").boundingBox();
   const contactIntro = await page.locator('main > article [class*="editorialIntro"] > p').first().boundingBox();
   const contactEmail = await page.locator('main > article [class*="contactAvailability"] a').boundingBox();
   const contactSections = page.locator('main > article [class*="editorialSection"]');
@@ -65,6 +67,7 @@ test("READY Contact, Help and HQ Accounts match their Figma desktop geometry", a
   expect(contactTitle.y).toBeCloseTo(280, 0);
   expect(contactTitle.width).toBeCloseTo(547, 0);
   expect(contactTitle.height).toBeCloseTo(65, 0);
+  expect(contactLead?.y).toBeCloseTo(357, 0);
   expect(contactIntro).toMatchObject({ x: 120, y: 713, width: 1126, height: 66 });
   expect(contactEmail?.y).toBeCloseTo(790, 0);
   for (const [index, y] of [883, 1050, 1239].entries()) expect(contactAnchors[index].heading?.y).toBeCloseTo(y, 0);
@@ -361,13 +364,14 @@ test("READY About Us desktop geometry matches its Figma editorial frame", async 
 });
 
 test("admin shares the compact shell and keeps personal and platform metrics separate", async ({ page }) => {
+  await installHostedAuthFixture(page.context());
+  await seedHostedAuthSession(page.context());
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.route("**/api/users/me", route => route.fulfill({ json: {
     id: 900010, username: "admin-fixture", role: "ADMIN", displayName: "Lola James",
     avatarUrl: "https://images.example.invalid/lola-james.png", isHq: true,
   } }));
   await page.route("https://images.example.invalid/lola-james.png", route => route.fulfill({ path: resolve(process.cwd(), "tests/e2e/fixtures/admin-user-profile-figma/lola-james.png"), contentType: "image/png" }));
-  await page.route("**/api/auth/refresh", route => route.fulfill({ status: 401, json: {} }));
   await page.route("**/api/admin/dashboard", route => route.fulfill({ json: { users: 12, activeUsers: 9, hqUsers: 2, movies: 40, reviews: 18, hiddenReviews: 1 } }));
   await page.route("**/api/admin/users**", route => route.fulfill({ json: { content: [{
     id: 900011, username: "profile-fixture", displayName: "Profile Fixture", email: "profile@example.invalid",

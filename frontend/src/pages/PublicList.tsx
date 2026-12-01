@@ -283,7 +283,7 @@ export default function PublicList() {
               disabled={likeBusy || likeStatusLoading || !likeStatus}
               onClick={event => startLikeMutation(true, event.currentTarget)}
             ><img src="/images/movie-action-favorite.png" width={51} height={51} alt="" aria-hidden="true" /></button> : <span className={styles.informationHeart} aria-hidden="true"><img src="/images/movie-action-favorite.png" width={51} height={51} alt="" /></span>}
-            <span>{likeStatus?.likes ?? list.likeCount ?? 0} {t("likes").toLocaleLowerCase(lang)}</span>
+            <span>{likeStatus?.likes ?? list.likeCount ?? 0}<span className="srOnly"> {t("likes").toLocaleLowerCase(lang)}</span></span>
             {isAuth && likeStatusLoading && <span className={styles.inlineStatus} role="status">{t("loading")}</span>}
             {isAuth && likeStatusLoadError && <span className={styles.inlineError} data-list-like-status-error role="alert">{t("listLikeError")} <RetryButton label={t("retry")} onClick={() => retryLikeStatus(true)} /></span>}
             {likeError && <span className={styles.inlineError} data-list-like-mutation-error role="alert">{t("listLikeError")} <RetryButton label={t("retry")} disabled={likeBusy || likeStatusLoading} busy={likeBusy} onClick={() => retryLikeMutation(true)} /></span>}

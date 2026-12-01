@@ -167,8 +167,9 @@ export default function Journal() {
               const articleLang = article.language === "uk" || article.language === "en" ? article.language : lang;
               const titleLang = article.title?.trim() ? articleLang : lang;
               const audioUrl = safeHttpUrl(article.audioUrl);
+              const articleContributors = article.contributors ?? [];
               const posterImages = (article.posterImages ?? []).slice(0, 3);
-              return <article className={`${styles.card} ${posterImages.length ? styles.hasPosterStack : ""} ${index === 0 ? styles.feature : ""} ${index === 0 && featureCover?.key === featureCoverKey && featureCover.wide ? styles.wideFeature : ""}`} key={article.id}>
+              return <article className={`${styles.card} ${posterImages.length ? styles.hasPosterStack : ""} ${index === 0 ? styles.feature : ""} ${index === 0 && article.category !== "INTERVIEW" && featureCover?.key === featureCoverKey && featureCover.wide ? styles.wideFeature : ""} ${index === 0 && article.category === "PLATFORM" ? styles.platformFeature : ""} ${index === 0 && article.category === "CINEMASCOPE" ? styles.cinemascopeFeature : ""}`} key={article.id}>
                 <Link className={styles.cover} to={articlePath} aria-label={title} lang={titleLang}>
                   <JournalCover coverUrl={article.coverUrl} images={article.coverImages} label={title} loading={index === 0 ? "eager" : "lazy"} fallback={<span aria-hidden="true">REWIND</span>}
                     onLoad={index === 0 ? event => {
@@ -182,6 +183,12 @@ export default function Journal() {
                     } : undefined}
                   />
                 </Link>
+                {index === 0 && articleContributors.length > 1 && <ul className={styles.contributors} aria-label={t("articleContributors")}>
+                  {articleContributors.map(person => <li key={person.id}>
+                    {person.avatarUrl ? <img src={person.avatarUrl} alt="" loading="lazy" /> : <span aria-hidden="true">{(person.displayName || person.username).slice(0, 1).toUpperCase()}</span>}
+                    <span>{person.displayName?.trim() || person.username}</span>
+                  </li>)}
+                </ul>}
                 <div className={styles.cardBody}>
                   <div className={styles.cardMeta}>
                     <span>{localizeJournalCategory(article.category, t)}</span>
@@ -191,7 +198,10 @@ export default function Journal() {
                   {article.excerpt?.trim() && <p lang={articleLang}>{article.excerpt.trim()}</p>}
                   <div className={styles.cardFooter}>
                     <Link className={styles.readLink} to={articlePath}><span className={styles.desktopReadText}>{t("journalRead")}</span><span className={styles.mobileReadText}>{t("journalReadStory")}</span></Link>
-                    <span className={styles.byline}>{article.authorName?.trim() || (audioUrl ? t("podcastAudio") : t("journalEyebrow"))}</span>
+                    <span className={styles.byline}>{articleContributors.length === 1
+                      ? articleContributors[0].displayName?.trim() || articleContributors[0].username
+                      : articleContributors.length > 1 ? articleContributors.map(person => person.displayName?.trim() || person.username).join(", ")
+                        : article.authorName?.trim() || (audioUrl ? t("podcastAudio") : t("journalEyebrow"))}</span>
                   </div>
                 </div>
                 <Link className={styles.thumb} to={articlePath} aria-hidden="true" tabIndex={-1}>

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
+import { appApiPath, installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
 
 // Controlled API responses exercise the carousel independently of shared dev data.
 const movies = [1, 2, 3].map(id => ({ id, title: `Preview film ${id}`, photoUrl: null, releaseDate: null, rating: null }));
@@ -16,8 +16,13 @@ const lists = [1, 2, 3].map(id => ({
 }));
 
 test("Home lists remain reachable by keyboard across the scrollable poster cards", async ({ page }) => {
-  await page.route("**/api/lists/public/popular?**", route => route.fulfill({ json: { content: lists, totalElements: 3, totalPages: 1, number: 0, size: 4 } }));
-  await page.route(`**/api/lists/public/${lists[1].id}`, route => route.fulfill({ json: { ...lists[1], ownerAvatarUrl: null, movies: movies.slice(0, 1) } }));
+  await page.route(url => appApiPath(url.pathname) !== "", route => {
+    const path = appApiPath(new URL(route.request().url()).pathname);
+    if (path === "/api/users/popular-reviewers" || path === "/api/tags/popular") return route.fulfill({ json: [] });
+    return route.fulfill({ json: { content: [], totalElements: 0, totalPages: 0, number: 0, size: 10 } });
+  });
+  await page.route(url => appApiPath(url.pathname) === "/api/lists/public/popular", route => route.fulfill({ json: { content: lists, totalElements: 3, totalPages: 1, number: 0, size: 4 } }));
+  await page.route(url => appApiPath(url.pathname) === `/api/lists/public/${lists[1].id}`, route => route.fulfill({ json: { ...lists[1], ownerAvatarUrl: null, movies: movies.slice(0, 1) } }));
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en/home");
@@ -36,7 +41,7 @@ test("Home lists remain reachable by keyboard across the scrollable poster cards
   const mobileCta = hero.getByRole("link", { name: "Get Started", exact: true });
   await expect(mobileCta).toHaveAttribute("href", "/en/register");
   expect((await mobileCta.boundingBox())!.width).toBeGreaterThanOrEqual(44);
-  await expect(page.locator("main > section").nth(1).locator("article:visible")).toHaveCount(4);
+  await expect(page.getByRole("region", { name: "Popular Lists", exact: true }).locator("article:visible")).toHaveCount(lists.length);
 
   for (const width of [320, 393, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -61,7 +66,7 @@ test("Home lists remain reachable by keyboard across the scrollable poster cards
       return rect.left >= group.left && rect.right <= group.right;
     })).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-    await expect(panel.getByRole("link", { name: "More", exact: true })).toHaveAttribute("href", "/en/lists/discover?feed=popular");
+    await expect(panel.locator('a[href="/en/lists/discover?feed=popular"]')).toHaveCount(1);
   }
 
   await page.keyboard.press("Enter");
@@ -227,7 +232,13 @@ test("Guest Home keeps a short review card content-sized beside taller feed colu
 
 test("Member Home keeps the dedicated desktop and mobile hero", async ({ context, page }) => {
   await installHostedAuthFixture(context);
-  await page.route("**/api/users/me", route => route.fulfill({ json: { id: 1, username: "member", role: "USER" } }));
+  await page.route(url => appApiPath(url.pathname) !== "", route => {
+    const path = appApiPath(new URL(route.request().url()).pathname);
+    if (path === "/api/users/me") return route.fulfill({ json: { id: 1, username: "member", role: "USER" } });
+    if (path === "/api/lists/public/popular") return route.fulfill({ json: { content: lists, totalElements: lists.length, totalPages: 1, number: 0, size: 4 } });
+    if (path === "/api/users/popular-reviewers" || path === "/api/tags/popular") return route.fulfill({ json: [] });
+    return route.fulfill({ json: { content: [], totalElements: 0, totalPages: 0, number: 0, size: 10 } });
+  });
   await signInHostedFixture(page, "en");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en/home");
@@ -241,7 +252,7 @@ test("Member Home keeps the dedicated desktop and mobile hero", async ({ context
   await page.goto("/en/home");
   await expect(hero).toHaveCSS("min-height", "320px");
   await expect(page.getByRole("heading", { level: 1, name: "Welcome back. Here’s what we’ve been watching…" })).toBeVisible();
-  await expect(page.locator("main > section").nth(1).locator("article:visible")).toHaveCount(4);
+  await expect(page.getByRole("region", { name: "Popular Lists", exact: true }).locator("article:visible")).toHaveCount(lists.length);
 });
 
 test("Guest Home recent-review poster rail stays responsive, keyboard reachable, and resilient", async ({ page }) => {

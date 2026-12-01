@@ -1,9 +1,11 @@
 import styles from "./Footer.module.css";
 import { Link, useLocation } from "react-router-dom";
 import { useLocale } from "../i18n";
+import { useSiteConfig } from "../context/SiteConfigContext";
 
 export default function Footer() {
   const { path, t } = useLocale();
+  const { config } = useSiteConfig();
   const location = useLocation();
   const mobileAuthFooter = /^\/(uk|en)\/(auth|login|register|forgot-password|reset-password|email-action|link-account)\/?$/.test(location.pathname);
   const loginDesktopFigmaFooter = /^\/(uk|en)\/login\/?$/.test(location.pathname);
@@ -28,7 +30,7 @@ export default function Footer() {
 
         {/* LOGO */}
         <div className={styles.logo}>
-          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="REWIND" />
+          <img src={config?.siteLogoUrl ?? `${import.meta.env.BASE_URL}logo.png`} alt={config?.siteName ?? "REWIND"} />
         </div>
 
         {/* NAV */}

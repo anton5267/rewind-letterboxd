@@ -1,36 +1,56 @@
 import { expect, test } from "@playwright/test";
-import { browserMutation, cleanupDisposableAccount } from "./helpers";
+import { browserMutation } from "./helpers";
+import { appApiPath, installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
-test("mobile Movie ActionSheet real list, review, share and close actions at 393px", async ({ page, baseURL }) => {
-  const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
-  const username = `sheet${suffix}`;
-  const email = `${username}@example.invalid`;
-  const password = "E2e-password-123!";
-  const listName = `Action sheet list ${suffix}`;
-  let registered = false;
+test("mobile Movie ActionSheet list, review, share and close actions at 393px", async ({ page, context }) => {
+  await test.step("authenticated fixture flow", async () => {
+    await installHostedAuthFixture(context);
+    let listCreated = false;
+    let movieAddedToList = false;
+    const listId = 900105;
+    const listName = "Action sheet fixture list";
+    const listFixture = {
+      id: listId, name: listName, description: "Fixture list", listType: "CUSTOM",
+      isPublic: false, isRanked: true, tags: [],
+    };
 
-  try {
+    await page.route(url => url.pathname.startsWith("/api/") || appApiPath(url.pathname) !== "", route => {
+      const requestUrl = new URL(route.request().url());
+      const pathname = appApiPath(requestUrl.pathname) || requestUrl.pathname;
+      const method = route.request().method();
+      if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "action-sheet-fixture" } });
+      if (pathname === "/api/users/me") return route.fulfill({ json: { id: 900105, username: "action-sheet-member", role: "USER" } });
+      if (pathname === "/api/lists" && method === "POST") {
+        listCreated = true;
+        return route.fulfill({ status: 200, json: listFixture });
+      }
+      if (pathname === "/api/lists/my") return route.fulfill({ json: listCreated ? [listFixture] : [] });
+      if (pathname === `/api/lists/${listId}/movies` && method === "POST") {
+        movieAddedToList = true;
+        return route.fulfill({ status: 204 });
+      }
+      if (pathname === "/api/movies/5/details") return route.fulfill({ json: {
+        id: 5, title: "Dune", imdbId: null, shortPlot: "A mythic journey across Arrakis.",
+        photoUrl: null, backdropUrl: null, releaseDate: "2021-10-22", durationMinutes: 155,
+        ageRating: "12+", rating: 3.9, trailerUrl: null, genres: [], actors: [], directors: [],
+        producers: [], externalRatings: [], similarMovies: [],
+        myFlags: { watched: false, watchlist: false, favorites: false },
+      } });
+      if (pathname === "/api/movies/5/reviews") return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0 } });
+      if (pathname === "/api/movies/5/reviews/me") return route.fulfill({ status: 204 });
+      if (pathname === "/api/movies/5/rating/me") return route.fulfill({ json: { rating: 0 } });
+      return route.fulfill({ status: 404, json: { message: `Unmocked API request: ${method} ${pathname}` } });
+    });
+
+    await seedHostedAuthSession(context);
     await page.setViewportSize({ width: 393, height: 852 });
-    await page.goto("/uk/register");
-    await page.getByLabel("Нікнейм").fill(username);
-    await page.getByLabel("Електронна пошта").fill(email);
-    await page.getByLabel("Пароль", { exact: true }).fill(password);
-    const registration = page.waitForResponse(response => response.url().endsWith("/api/auth/register") && response.request().method() === "POST");
-    await page.getByRole("button", { name: "Створити акаунт" }).click();
-    expect((await registration).status()).toBe(200);
-    registered = true;
-    await page.getByRole("button", { name: "Перейти до входу" }).click();
-    await page.getByLabel("Електронна пошта").fill(email);
-    await page.getByLabel("Пароль", { exact: true }).fill(password);
-    await page.getByRole("button", { name: "Увійти" }).click();
-    await expect(page).toHaveURL(/\/uk\/films$/);
-
+    await page.goto("/uk/home");
     const list = await browserMutation(page, "/api/lists", "POST", {
-      name: listName, description: "Disposable ActionSheet test list", isPublic: false, tags: [], movieIds: [5],
+      name: listName, description: "Fixture list", isPublic: false, tags: [], movieIds: [5],
     });
     expect(list.status).toBe(200);
-    const listId = Number(list.data.id);
-    expect(listId).toBeGreaterThan(0);
+    expect(Number(list.data.id)).toBe(listId);
+    expect(listCreated).toBe(true);
 
     await page.goto("/uk/films/5");
     await expect(page.locator("#movie-title")).toBeVisible();
@@ -125,7 +145,8 @@ test("mobile Movie ActionSheet real list, review, share and close actions at 393
       response.url().endsWith(`/api/lists/${listId}/movies`) && response.request().method() === "POST"
     );
     await dialog.getByRole("button", { name: "Додати", exact: true }).click();
-    expect((await addResponse).status()).toBe(200);
+    expect((await addResponse).status()).toBe(204);
+    expect(movieAddedToList).toBe(true);
     await expect(page.getByRole("status").filter({ hasText: "Фільм додано до списку." })).toBeVisible();
 
     await dialog.getByRole("button", { name: "Готово", exact: true }).click();
@@ -179,7 +200,5 @@ test("mobile Movie ActionSheet real list, review, share and close actions at 393
     await dialog.getByRole("button", { name: "Готово", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
-  } finally {
-    if (registered) await cleanupDisposableAccount(baseURL, email, password);
-  }
+  });
 });

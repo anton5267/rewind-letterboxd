@@ -1,17 +1,21 @@
 import type { ProfileMediaKind, ProfileMediaResponse, ProfileMediaUpload } from "./profile_media.ts";
 import type { GenreResponse, GlobalSearchResponse, MovieDetailsResponse, MovieFlagType, MovieSearchParams, MovieSearchResult, MovieStatusResponse, PersonFilmographyResponse, PersonSearchParams, PersonSearchResult, TmdbMovieDiscoveryInput, TmdbMovieSearchResponse } from "./catalog.ts";
 import type { CurrentUserResponse, HostedAuthUser } from "./auth.ts";
+import type { TmdbMovie } from "../tmdb.ts";
 import type { FeaturedListCategory } from "./lists.ts";
-import type { FavoriteMoveRequest, ProfileCollectionResult, ProfileResponse, ProfileUpdateRequest, PublicProfileResponse } from "./profile.ts";
+import type { FavoriteMoveRequest, MyContentUsageResponse, ProfileCollectionResult, ProfileResponse, ProfileUpdateRequest, PublicProfileResponse } from "./profile.ts";
 import type { ActivityResponse, BlockStatusResponse, ConversationResponse, FollowStatusResponse, MessageResponse, NotificationPreferencesResponse, NotificationResponse, PopularReviewerPageResponse, PopularReviewerResponse, PublicSocialUser, CommunityUserResponse, SocialLinkResponse } from "./social.ts";
 import type { AdminJournalArticleRequest, JournalArchiveEntry, JournalArticleResponse, NewsletterDeliveryStatusResponse, NewsletterQueueResponse, NewsletterSubscriptionResponse } from "./journal.ts";
+import type { ThemeColors } from "../theme_colors.ts";
 import type { CommentPageResponse, CommentResponse, CreateCommentResult, ReviewDetailsResponse, ReviewFeedResponse, ReviewMutationRequest, ReviewPageResponse, ReviewReportReason, ReviewReportResponse, ReviewReportStatusResponse, ReviewResponse } from "./reviews.ts";
 import type { CreateMyListRequest, ListLikeStatusResponse, MyListItemResponse, MyListPageResponse, MyListResponse, PopularTagResponse, PublicListDetailsResponse, PublicListPageResponse, UpdateMyListRequest } from "./lists.ts";
-import type { AdminActivityOverviewResponse, AdminAnnouncementRequest, AdminAnnouncementResult, AdminAuditLogResponse, AdminCommentResponse, AdminConversationResponse, AdminCreateNotificationRequest, AdminDashboardResponse, AdminListDetailsResponse, AdminListResponse, AdminListTextUpdateRequest, AdminModerationQueueItem, AdminModerationTarget, AdminMovieCatalogResponse, AdminMovieResponse, AdminMovieWriteRequest, AdminNotificationResponse, AdminReportedCommentResponse, AdminReportedListResponse, AdminReportedReviewResponse, AdminReviewResponse, AdminSettingResponse, AdminTmdbBatchResponse, AdminTmdbDiscoveryInput, AdminTmdbDiscoveryResponse, AdminTmdbMovieCandidate, AdminTmdbQualityReport, AdminTmdbSyncInput, AdminTmdbSyncResponse, AdminUserOverviewResponse, AdminUserResponse, AdminUserUpdateRequest } from "./admin.ts";
+import type { AdminActivityOverviewResponse, AdminAnnouncementRequest, AdminAnnouncementResult, AdminAuditLogResponse, AdminCommentResponse, AdminConversationResponse, AdminCreateNotificationRequest, AdminDashboardResponse, AdminListDetailsResponse, AdminListResponse, AdminListTextUpdateRequest, AdminModerationQueueItem, AdminModerationTarget, AdminMovieCatalogResponse, AdminMovieResponse, AdminMovieWriteRequest, AdminNotificationResponse, AdminReportedCommentResponse, AdminReportedListResponse, AdminReportedReviewResponse, AdminReviewResponse, AdminSettingResponse, AdminTmdbBatchResponse, AdminTmdbDiscoveryInput, AdminTmdbDiscoveryResponse, AdminTmdbMovieCandidate, AdminTmdbQualityReport, AdminTmdbSyncInput, AdminTmdbSyncResponse, AdminUserNoticeRequest, AdminUserNoticeResult, AdminUserOverviewResponse, AdminUserResponse, AdminUserUpdateRequest } from "./admin.ts";
 
 export interface RewindApiRepository {
+  getPublicSiteConfig?(): Promise<{ defaultLocale: "uk" | "en"; journalEnabled: boolean; maintenanceMode: boolean; siteName: string; siteTimezone?: string; siteFont?: string; siteLogoUrl?: string | null; themeColors?: ThemeColors | null }>;
   searchTmdbCatalog?(query: string, year: number | null, page: number, language: "uk" | "en"): Promise<TmdbMovieSearchResponse>;
   discoverTmdbCatalog?(input: TmdbMovieDiscoveryInput): Promise<TmdbMovieSearchResponse>;
+  getTmdbMoviePreview?(tmdbId: number, language: "uk" | "en"): Promise<TmdbMovie>;
   importTmdbCatalogMovie?(authUser: HostedAuthUser, tmdbId: number, addToWatchlist?: boolean): Promise<{ movieId: number; title: string }>;
   getPublicWatchedFilmCount?(): Promise<number>;
   listGenres(): Promise<GenreResponse[]>;
@@ -34,8 +38,8 @@ export interface RewindApiRepository {
   reportList?(authUser: HostedAuthUser, listId: number, reason: ReviewReportReason): Promise<ReviewReportResponse | null>;
   updateMyReview?(authUser: HostedAuthUser, reviewId: number, update: ReviewMutationRequest): Promise<ReviewResponse | null>;
   deleteMyReview?(authUser: HostedAuthUser, reviewId: number): Promise<boolean>;
-  getReviewComments?(reviewId: number, page: number, size: number): Promise<CommentPageResponse>;
-  getListComments?(listId: number, page: number, size: number): Promise<CommentPageResponse>;
+  getReviewComments?(reviewId: number, page: number, size: number, authUser?: HostedAuthUser | null): Promise<CommentPageResponse>;
+  getListComments?(listId: number, page: number, size: number, authUser?: HostedAuthUser | null): Promise<CommentPageResponse>;
   createListComment?(authUser: HostedAuthUser, listId: number, text: string): Promise<CreateCommentResult>;
   createReviewComment?(authUser: HostedAuthUser, reviewId: number, text: string): Promise<CreateCommentResult>;
   updateReviewComment?(authUser: HostedAuthUser, commentId: number, text: string): Promise<CommentResponse | null | "FORBIDDEN">;
@@ -62,6 +66,7 @@ export interface RewindApiRepository {
   getOrCreateCurrentUser?(authUser: HostedAuthUser): Promise<CurrentUserResponse>;
   moveMyFavorite?(authUser: HostedAuthUser, move: FavoriteMoveRequest): Promise<boolean>;
   getMyProfile?(authUser: HostedAuthUser): Promise<ProfileResponse>;
+  getMyContentUsage?(authUser: HostedAuthUser): Promise<MyContentUsageResponse>;
   updateMyProfileMedia?(authUser: HostedAuthUser, kind: ProfileMediaKind, image: ProfileMediaUpload | null, expectedUserId: number): Promise<ProfileMediaResponse>;
   updateMyProfile?(authUser: HostedAuthUser, update: ProfileUpdateRequest, expectedUserId?: number): Promise<void>;
   deleteMyAccount?(authUser: HostedAuthUser): Promise<boolean>;
@@ -114,7 +119,8 @@ export interface RewindApiRepository {
   getJournalArticle?(language: string, slug: string): Promise<JournalArticleResponse | null>;
   getNewsletterSubscription?(authUser: HostedAuthUser): Promise<NewsletterSubscriptionResponse>;
   updateNewsletterSubscription?(authUser: HostedAuthUser, subscribed: boolean): Promise<NewsletterSubscriptionResponse>;
-  getAdminReviews?(authUser: HostedAuthUser, filters: { movieId: number | null; userId: number | null; hidden: boolean | null }, page: number, size: number): Promise<{ content: AdminReviewResponse[]; totalPages: number; totalElements: number; number: number }>;
+  getAdminReviews?(authUser: HostedAuthUser, filters: { movieId: number | null; userId: number | null; hidden: boolean | null; pending?: boolean | null }, page: number, size: number): Promise<{ content: AdminReviewResponse[]; totalPages: number; totalElements: number; number: number }>;
+  publishAdminReview?(authUser: HostedAuthUser, id: number): Promise<AdminReviewResponse | null>;
   updateAdminReviewContent?(authUser: HostedAuthUser, id: number, content: string): Promise<AdminReviewResponse | null>;
   getAdminReviewHistory?(authUser: HostedAuthUser, id: number): Promise<AdminAuditLogResponse[]>;
   updateAdminCommentContent?(authUser: HostedAuthUser, id: number, content: string): Promise<AdminCommentResponse | null>;
@@ -127,7 +133,8 @@ export interface RewindApiRepository {
   dismissAdminListReport?(authUser: HostedAuthUser, reportId: number): Promise<boolean>;
   setAdminReviewHidden?(authUser: HostedAuthUser, id: number, hidden: boolean, reason: string | null): Promise<AdminReviewResponse | null>;
   deleteAdminReview?(authUser: HostedAuthUser, id: number): Promise<boolean>;
-  getAdminComments?(authUser: HostedAuthUser, hidden: boolean | null, page: number, size: number): Promise<{ content: AdminCommentResponse[]; totalPages: number; totalElements: number; number: number }>;
+  getAdminComments?(authUser: HostedAuthUser, hidden: boolean | null, pending: boolean | null, page: number, size: number): Promise<{ content: AdminCommentResponse[]; totalPages: number; totalElements: number; number: number }>;
+  publishAdminComment?(authUser: HostedAuthUser, id: number): Promise<AdminCommentResponse | null>;
   setAdminCommentHidden?(authUser: HostedAuthUser, id: number, hidden: boolean, reason: string | null): Promise<AdminCommentResponse | null>;
   deleteAdminComment?(authUser: HostedAuthUser, id: number): Promise<boolean>;
   getAdminModerationQueue?(authUser: HostedAuthUser, type: "REVIEW" | "COMMENT" | null, query: string | null, page: number, size: number): Promise<{ content: AdminModerationQueueItem[]; totalPages: number; totalElements: number; number: number }>;
@@ -146,10 +153,13 @@ export interface RewindApiRepository {
   getAdminUsers?(authUser: HostedAuthUser, query: string | null, page: number, size: number): Promise<{ content: AdminUserResponse[]; totalPages: number; totalElements: number; number: number }>;
   getAdminUser?(authUser: HostedAuthUser, id: number): Promise<AdminUserResponse | null>;
   getAdminUserOverview?(authUser: HostedAuthUser, id: number): Promise<AdminUserOverviewResponse | null>;
+  deleteAdminUser?(authUser: HostedAuthUser, id: number): Promise<boolean>;
+  createAdminUserNotice?(authUser: HostedAuthUser, id: number, body: AdminUserNoticeRequest): Promise<AdminUserNoticeResult>;
   updateAdminUser?(authUser: HostedAuthUser, id: number, update: AdminUserUpdateRequest): Promise<AdminUserResponse | null>;
   setAdminUserActive?(authUser: HostedAuthUser, id: number, active: boolean): Promise<boolean>;
   setAdminUserHq?(authUser: HostedAuthUser, id: number, hq: boolean): Promise<AdminUserResponse | null>;
-  getAdminLists?(authUser: HostedAuthUser, page: number, size: number): Promise<{ content: AdminListResponse[]; totalPages: number; totalElements: number; number: number }>;
+  getAdminLists?(authUser: HostedAuthUser, page: number, size: number, pending?: boolean | null): Promise<{ content: AdminListResponse[]; totalPages: number; totalElements: number; number: number }>;
+  publishAdminList?(authUser: HostedAuthUser, id: number): Promise<AdminListResponse | null>;
   getAdminListDetails?(authUser: HostedAuthUser, id: number, reportId?: number): Promise<AdminListDetailsResponse | null>;
   updateAdminListDetails?(authUser: HostedAuthUser, id: number, update: AdminListTextUpdateRequest): Promise<AdminListDetailsResponse | null>;
   addAdminListMovie?(authUser: HostedAuthUser, listId: number, movieId: number): Promise<AdminListDetailsResponse | "NOT_FOUND" | "SYSTEM_LIST" | "UNPUBLISHED" | "DUPLICATE">;
@@ -162,6 +172,7 @@ export interface RewindApiRepository {
   getAdminAuditLogs?(authUser: HostedAuthUser, page: number, size: number): Promise<{ content: AdminAuditLogResponse[]; totalPages: number; totalElements: number; number: number }>;
   getAdminSettings?(authUser: HostedAuthUser): Promise<AdminSettingResponse[]>;
   updateAdminSetting?(authUser: HostedAuthUser, key: string, value: string): Promise<AdminSettingResponse | null>;
+  setAdminSiteLogo?(authUser: HostedAuthUser, image: ProfileMediaUpload | null): Promise<AdminSettingResponse>;
   queueAdminNewsletter?(authUser: HostedAuthUser, articleId: number): Promise<NewsletterQueueResponse>;
   getAdminNewsletterStatus?(authUser: HostedAuthUser, articleId: number): Promise<NewsletterDeliveryStatusResponse | null>;
   getAdminMovies?(authUser: HostedAuthUser, query: string | null, page: number, size: number): Promise<{ content: AdminMovieCatalogResponse[]; totalPages: number; totalElements: number; number: number }>;

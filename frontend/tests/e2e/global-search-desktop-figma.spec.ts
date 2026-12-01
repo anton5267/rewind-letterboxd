@@ -73,7 +73,7 @@ test("global search all variant keeps the raw desktop rails", async ({ page }) =
   const matchesBox = await matches.boundingBox();
   expect(matchesBox?.x).toBeCloseTo(120, 0);
   expect(matchesBox?.y).toBeCloseTo(280, 0);
-  const posters = main.locator("#films article > a");
+  const posters = main.locator("#films article [class*=posterLink]");
   await expect(posters).toHaveCount(6);
   const firstPoster = await posters.first().boundingBox();
   expect(firstPoster?.x).toBeCloseTo(120, 0);

@@ -1,18 +1,38 @@
 import type { HttpRouteContext } from "../context.ts";
 import { parseAdminPage, parseRouteId } from "../parsers/query.ts";
-import { parseAdminUserUpdate } from "../parsers/admin.ts";
+import { parseAdminUserNotice, parseAdminUserUpdate } from "../parsers/admin.ts";
 import { confirmedAuthUser, json, repositoryFailure } from "../response.ts";
+import { parseThemeColors } from "../../theme_colors.ts";
+import { isSitePolicySettingKey, parseSitePolicySetting } from "../../site_settings.ts";
+import { readProfileImage } from "../parsers/profile_media.ts";
 
 const ADMIN_USERS_PATH = "/api/admin/users";
-const ADMIN_USER_PATTERN = /^\/api\/admin\/users\/(\d+)(?:\/(overview|activate|deactivate|hq))?$/;
+const ADMIN_USER_PATTERN = /^\/api\/admin\/users\/(\d+)(?:\/(overview|activate|deactivate|hq|notice))?$/;
 const ADMIN_DASHBOARD_PATH = "/api/admin/dashboard";
 const ADMIN_ACTIVITY_PATH = "/api/admin/activity";
 const ADMIN_AUDIT_LOGS_PATH = "/api/admin/audit-logs";
 const ADMIN_SETTINGS_PATH = "/api/admin/settings";
 const ADMIN_SETTING_PATTERN = /^\/api\/admin\/settings\/([^/]+)$/;
+const ADMIN_SITE_LOGO_PATH = "/api/admin/site-logo";
 
 export async function handleAdminAccountRoutes(context: HttpRouteContext): Promise<Response | null> {
   const { request, path, query, corsHeaders, repository, authVerifier } = context;
+
+  if (path === ADMIN_SITE_LOGO_PATH) {
+    if (request.method !== "POST" && request.method !== "DELETE") {
+      corsHeaders.set("Allow", "POST, DELETE, OPTIONS");
+      return json({ message: "Method not allowed" }, 405, corsHeaders);
+    }
+    const authUser = await confirmedAuthUser(request, authVerifier);
+    if (!authUser) return json({ message: "Authentication required" }, 401, corsHeaders);
+    if (!repository.setAdminSiteLogo) return json({ message: "Not found" }, 404, corsHeaders);
+    try {
+      const image = request.method === "POST" ? await readProfileImage(request) : null;
+      return json(await repository.setAdminSiteLogo(authUser, image), 200, corsHeaders);
+    } catch (error) {
+      return repositoryFailure(error, "Unable to update site logo", corsHeaders);
+    }
+  }
 
   const adminSettingMatch = path.match(ADMIN_SETTING_PATTERN);
 
@@ -51,11 +71,18 @@ export async function handleAdminAccountRoutes(context: HttpRouteContext): Promi
       if (typeof value !== "string" || value.trim().length < 1 || value.length > 255) return json({ message: "Invalid setting value" }, 400, corsHeaders);
       let key: string;
       try { key = decodeURIComponent(adminSettingMatch![1]); } catch { return json({ message: "Invalid setting key" }, 400, corsHeaders); }
-      const allowedKeys = new Set(["site_name", "default_locale", "maintenance_mode", "journal_enabled"]);
-      const normalized = value.trim();
+      const allowedKeys = new Set(["site_name", "default_locale", "maintenance_mode", "journal_enabled", "backup_frequency", "theme_colors",
+        "site_timezone", "site_font", "publication_policy", "monthly_review_limit", "monthly_list_limit", "content_character_limit", "catalog_refresh_frequency"]);
+      const themeColors = key === "theme_colors" ? parseThemeColors(value) : null;
+      const policyValue = isSitePolicySettingKey(key) ? parseSitePolicySetting(key, value) : null;
+      const normalized = themeColors ? JSON.stringify(themeColors) : policyValue ?? value.trim();
       if (!allowedKeys.has(key)
+        || (key === "theme_colors" && !themeColors)
+        || (isSitePolicySettingKey(key) && policyValue === null)
+        || (key === "site_name" && normalized.length > 80)
         || ((key === "maintenance_mode" || key === "journal_enabled") && !/^(true|false)$/i.test(normalized))
-        || (key === "default_locale" && !/^(uk|en)$/i.test(normalized))) return json({ message: "Invalid setting" }, 400, corsHeaders);
+        || (key === "default_locale" && !/^(uk|en)$/i.test(normalized))
+        || (key === "backup_frequency" && !/^(daily|weekly|manual)$/.test(normalized))) return json({ message: "Invalid setting" }, 400, corsHeaders);
       if (!repository.updateAdminSetting) return json({ message: "Not found" }, 404, corsHeaders);
       const result = await repository.updateAdminSetting(authUser, key, normalized);
       return result ? json(result, 200, corsHeaders) : json({ message: "Site setting not found" }, 404, corsHeaders);
@@ -70,7 +97,8 @@ export async function handleAdminAccountRoutes(context: HttpRouteContext): Promi
     const idText = adminUserMatch?.[1] ?? null;
     const action = adminUserMatch?.[2] ?? null;
     const allowed = idText === null ? ["GET"] : action === "activate" || action === "deactivate" ? ["POST"]
-      : action === "hq" ? ["PUT"] : action === "overview" ? ["GET"] : ["GET", "PATCH"];
+      : action === "hq" ? ["PUT"] : action === "overview" ? ["GET"] : action === "notice" ? ["POST"] : ["GET", "PATCH"];
+    if (idText !== null && action === null) allowed.push("DELETE");
     if (!allowed.includes(request.method)) {
       corsHeaders.set("Allow", `${allowed.join(", ")}, OPTIONS`);
       return json({ message: "Method not allowed" }, 405, corsHeaders);
@@ -107,6 +135,20 @@ export async function handleAdminAccountRoutes(context: HttpRouteContext): Promi
         if (!repository.setAdminUserHq) return json({ message: "Not found" }, 404, corsHeaders);
         const result = await repository.setAdminUserHq(authUser, id, (body as { hq: boolean }).hq);
         return result ? json(result, 200, corsHeaders) : json({ message: "User not found" }, 404, corsHeaders);
+      }
+      if (action === "notice") {
+        let body: unknown;
+        try { body = await request.json(); } catch { return json({ message: "Invalid request body" }, 400, corsHeaders); }
+        const parsed = parseAdminUserNotice(body);
+        if (!parsed) return json({ message: "Invalid user notice" }, 400, corsHeaders);
+        if (!repository.createAdminUserNotice) return json({ message: "Not found" }, 404, corsHeaders);
+        return json(await repository.createAdminUserNotice(authUser, id, parsed), 200, corsHeaders);
+      }
+      if (request.method === "DELETE") {
+        if (!repository.deleteAdminUser) return json({ message: "Not found" }, 404, corsHeaders);
+        return await repository.deleteAdminUser(authUser, id)
+          ? new Response(null, { status: 204, headers: corsHeaders })
+          : json({ message: "User not found" }, 404, corsHeaders);
       }
       if (request.method === "PATCH") {
         let body: unknown;

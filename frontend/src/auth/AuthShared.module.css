@@ -142,6 +142,7 @@
 
 .passwordVisibility {
   position: absolute;
+  z-index: 1;
   top: 50%;
   right: 8px;
   display: grid;
@@ -150,14 +151,15 @@
   padding: 0;
   transform: translateY(-50%);
   place-items: center;
-  border: 0;
+  border: 1px solid rgba(255, 255, 255, .34);
   border-radius: 50%;
-  background: transparent;
-  color: rgba(255, 255, 255, .68);
+  background: rgba(18, 18, 18, .62);
+  color: #fff;
   cursor: pointer;
 }
 
-.passwordVisibility:hover:not(:disabled) { color: #fff; }
+.passwordVisibility:hover:not(:disabled) { background: rgba(18, 18, 18, .9); }
+.passwordVisibility:focus-visible { outline: 2px solid var(--rewind-cyan); outline-offset: 2px; }
 .passwordVisibility:disabled { cursor: wait; opacity: .58; }
 
 .passwordVisibility svg {

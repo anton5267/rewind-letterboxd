@@ -11,7 +11,7 @@
 }
 
 .row:last-child { border-bottom: 0; }
-.profileNetwork { min-height: 110px; box-sizing: border-box; padding: 15px 0; }
+.profileNetwork { min-height: 110px; box-sizing: border-box; align-items: flex-start; padding: 0; }
 .profileNetwork .avatar, .profileNetwork .avatarFallback { width: 80px; height: 80px; flex-basis: 80px; }
 .profileNetwork .userLink { gap: 49px; }
 .profileNetwork .userCopy { gap: 5px; }
@@ -74,6 +74,11 @@
 .silhouetteFallback::after { position: absolute; display: block; background: #8f8f8f; content: ""; }
 .silhouetteFallback::before { top: 6px; left: 12px; width: 16px; height: 16px; border-radius: 50%; }
 .silhouetteFallback::after { top: 27px; left: -10px; width: 60px; height: 60px; border-radius: 50%; }
+
+@media (min-width: 768px) {
+  .profileNetwork .silhouetteFallback::before { top: 13px; left: 24px; width: 32px; height: 32px; }
+  .profileNetwork .silhouetteFallback::after { top: 53px; left: -20px; width: 120px; height: 120px; }
+}
 
 .userCopy {
   display: grid;
@@ -216,7 +221,7 @@
 .figmaFollowIcon { width: 20px; height: 20px; object-fit: contain; }
 
 @media (min-width: 768px) {
-  .profileNetwork.reviewerRow { box-sizing: border-box; height: 110px; min-height: 110px; padding: 15px 69px 15px 73px; }
+  .profileNetwork.reviewerRow { box-sizing: border-box; height: 110px; min-height: 110px; padding: 0 69px 0 73px; }
 }
 
 @media (min-width: 768px) {

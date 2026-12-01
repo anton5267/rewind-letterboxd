@@ -27,6 +27,7 @@ import { createTmdbPersonBiographyProvider } from "./tmdb_person.ts";
 import { writerFilmographyRepository } from "./repositories/writer_filmography.ts";
 import { publicStatsRepository } from "./repositories/public_stats.ts";
 import { tmdbCatalogRepository } from "./repositories/tmdb_catalog.ts";
+import { publicSiteConfigRepository } from "./repositories/public_site_config.ts";
 
 const repository: RewindApiRepository = {
   ...journalRepository,
@@ -50,6 +51,7 @@ const repository: RewindApiRepository = {
   ...ratingsRepository,
   ...publicStatsRepository,
   ...tmdbCatalogRepository,
+  ...publicSiteConfigRepository,
 };
 
 const personBiographyProvider = createTmdbPersonBiographyProvider(Deno.env.get("TMDB_API_KEY"));

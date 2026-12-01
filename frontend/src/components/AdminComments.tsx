@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import AdminLoading from "./AdminLoading";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { deleteAdminComment, dismissAdminCommentReport, getAdminComments, getAdminReportedComments, setAdminCommentHidden, type AdminComment, type AdminReportedComment } from "../api/admin.api";
+import { deleteAdminComment, dismissAdminCommentReport, getAdminComments, getAdminReportedComments, publishAdminComment, setAdminCommentHidden, type AdminComment, type AdminReportedComment } from "../api/admin.api";
 import type { Page } from "../api/types";
 import { useAuth } from "../context/AuthContext";
 import Pagination from "./Pagination";
@@ -11,10 +11,10 @@ import { getUserName } from "../utils/userIdentity";
 import styles from "./AdminShared.module.css";
 import dialogStyles from "./AdminConfirmDialog.module.css";
 
-type VisibilityFilter = "all" | "visible" | "hidden";
+type VisibilityFilter = "all" | "visible" | "hidden" | "pending";
 type CommentFilter = VisibilityFilter | "reported";
 
-const hiddenValue = (filter: CommentFilter) => filter === "all" || filter === "reported" ? undefined : filter === "hidden";
+const hiddenValue = (filter: CommentFilter) => filter === "all" || filter === "reported" || filter === "pending" ? undefined : filter === "hidden";
 export default function AdminComments() {
   const { t, lang, path } = useLocale();
   const { user } = useAuth();
@@ -24,7 +24,7 @@ export default function AdminComments() {
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [actionError, setActionError] = useState<"moderate" | "delete" | "report" | false>(false);
+  const [actionError, setActionError] = useState<"moderate" | "delete" | "report" | "publish" | false>(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ comment: AdminComment; trigger: HTMLButtonElement } | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -100,7 +100,7 @@ export default function AdminComments() {
     setLoading(true);
     setError(false);
     setData(null);
-    (filter === "reported" ? getAdminReportedComments(page) : getAdminComments(page, hiddenValue(filter)))
+    (filter === "reported" ? getAdminReportedComments(page) : getAdminComments(page, hiddenValue(filter), filter === "pending" ? true : undefined))
       .then(({ data: response }) => {
         if (!current) return;
         const lastPage = Math.max(0, response.totalPages - 1);
@@ -190,6 +190,28 @@ export default function AdminComments() {
     }
   };
 
+  const publishComment = async (comment: AdminComment, origin: HTMLButtonElement) => {
+    if (!comment.publicationPending || busyId !== null || currentActor.current !== actor) return;
+    const token = {};
+    mutationToken.current = token;
+    const isCurrentActor = () => mounted.current && currentActor.current === actor && mutationToken.current === token;
+    const generation = queryGeneration.current;
+    setBusyId(comment.id);
+    setActionError(false);
+    try {
+      await publishAdminComment(comment.id);
+      if (!isCurrentActor()) return;
+      if (queryGeneration.current !== generation) { setRevision(value => value + 1); return; }
+      reloadFocusOrigin.current = origin;
+      focusAfterReload.current = true;
+      if (filter === "pending" && data?.content.length === 1 && page > 0) setPage(value => value - 1);
+      else setRevision(value => value + 1);
+    } catch {
+      if (!isCurrentActor()) return;
+      setActionError("publish");
+    } finally { if (isCurrentActor()) { mutationToken.current = null; setBusyId(null); } }
+  };
+
   const deleteComment = async (comment: AdminComment, origin: HTMLButtonElement) => {
     if (busyId !== null || currentActor.current !== actor) return;
     const token = {};
@@ -253,7 +275,7 @@ export default function AdminComments() {
 
   return <section ref={sectionRef} className={`${styles.section} ${styles.commentsSection}`} aria-label={t("adminComments")} aria-busy={loading || busyId !== null}>
     <h2 className={styles.title} ref={headingRef} tabIndex={-1}>{t("adminCommentsTitle")}</h2>
-    {actionError && <p className={styles.error} role="alert">{t(actionError === "delete" ? "adminCommentDeleteError" : actionError === "report" ? "adminReviewReportDismissError" : "adminCommentModerationError")}</p>}
+    {actionError && <p className={styles.error} role="alert">{t(actionError === "publish" ? "adminPublishError" : actionError === "delete" ? "adminCommentDeleteError" : actionError === "report" ? "adminReviewReportDismissError" : "adminCommentModerationError")}</p>}
     <div className={styles.commentsToolbar}>
       <Link className={styles.reportedCommentsLink} to={`${path("/admin")}?view=reported-comments`}>{t("viewReportedComments")}</Link>
       <label className={styles.filter}>{t("adminVisibilityFilter")}{" "}
@@ -261,6 +283,7 @@ export default function AdminComments() {
           <option value="all">{t("allVisibilityStates")}</option>
           <option value="visible">{t("visibleOnly")}</option>
           <option value="hidden">{t("hiddenOnly")}</option>
+          <option value="pending">{t("publicationPendingOnly")}</option>
           <option value="reported">{t("reportedOnly")}</option>
         </select>
       </label>
@@ -274,6 +297,7 @@ export default function AdminComments() {
         <div className={styles.commentMain}>
           <strong className={styles.commentIdentity}>{getUserName({ username: comment.username }, t("someone"))}</strong>
           <p className={styles.commentText}>{comment.content}</p>
+          {comment.publicationPending && <p className={styles.reviewStatus}>{t("publicationPendingStatus")}</p>}
           {comment.listId != null && <Link to={path(`/lists/public/${comment.listId}`)}>{t("viewList")} #{comment.listId}</Link>}
         </div>
         <div className={styles.commentSide}>
@@ -293,6 +317,7 @@ export default function AdminComments() {
           {filter === "reported" && "reportId" in comment && <p className={styles.commentDate}>{t("reportedReason")}: {t(`reviewReportReason_${comment.reportReason}`)} · {formatReviewDate(comment.reportCreatedAt, lang)}</p>}
           <div className={styles.rowActions}>
             {filter === "reported" && "reportId" in comment && <button type="button" aria-busy={busyId === comment.id} disabled={busyId !== null} onClick={event => void dismissReport(comment, event.currentTarget)}>{busyId === comment.id ? t("loading") : t("dismissReport")}</button>}
+            {comment.publicationPending && <button type="button" aria-busy={busyId === comment.id} disabled={busyId !== null} onClick={event => void publishComment(comment, event.currentTarget)}>{busyId === comment.id ? t("loading") : t("publishPendingContent")}</button>}
             <button type="button" aria-busy={busyId === comment.id} disabled={busyId !== null} onClick={event => void toggleHidden(comment, event.currentTarget)}>{busyId === comment.id ? t("loading") : comment.isHidden ? t("unhideComment") : t("hideComment")}</button>
             <button type="button" aria-busy={busyId === comment.id} disabled={busyId !== null} onClick={event => requestDelete(comment, event.currentTarget)}>{busyId === comment.id ? t("loading") : t("deleteComment")}</button>
           </div>

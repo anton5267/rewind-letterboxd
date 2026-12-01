@@ -68,14 +68,14 @@ const content: Record<ServiceKind, ServiceCopy> = {
     sections: {
       uk: [
         { heading: "Призначення", body: "Ця пам’ятка пояснює чинні засоби захисту та дії, які допомагають безпечно користуватися спільнотою." },
-        { heading: "Захист даних", body: "Паролі зберігаються як хеші, а дані авторизованої сесії використовують HttpOnly cookies. Email не показується в публічному профілі. Не публікуйте паролі й особисті контактні дані." },
+        { heading: "Захист даних", body: "Supabase Auth зберігає сесію в локальному сховищі браузера, а паролі — як bcrypt-хеші з випадковою сіллю. Email не показується у публічному профілі. Не надсилайте паролі чи особисті контактні дані." },
         { heading: "Контент і взаємодія", body: "Уникайте погроз, переслідування й поширення чужих приватних даних. Модератори можуть приховувати огляди й коментарі, що порушують правила." },
         { heading: "Безпека спільноти", body: "Керуйте своїми підписками й за потреби використовуйте блокування учасника. Про проблему можна повідомити команді; не додавайте пароль або токени сесії." },
         { heading: "Актуальна інформація", body: "Ця сторінка описує поточні можливості Rewind. Додаткові відомості про дані й видалення акаунта наведено в сусідніх розділах." },
       ],
       en: [
         { heading: "Purpose", body: "This notice describes current safeguards and steps that help you use the community safely." },
-        { heading: "Data Protection", body: "Passwords are stored as hashes, and authenticated sessions use HttpOnly cookies. Public profiles do not display email addresses. Do not publish passwords or personal contact details." },
+        { heading: "Data Protection", body: "Supabase Auth stores sessions in browser local storage and passwords as salted bcrypt hashes. Email addresses are not shown on public profiles. Do not share passwords or personal contact details." },
         { heading: "Content and Interaction", body: "Avoid threats, harassment, and sharing private information about others. Moderators can hide reviews and comments that violate the rules." },
         { heading: "Community Safety", body: "Manage your follows and use member blocking when needed. Contact the team about a problem without including passwords or session tokens." },
         { heading: "Current Information", body: "This page describes current Rewind capabilities. See the neighbouring sections for information about data and account deletion." },
@@ -225,14 +225,14 @@ const content: Record<ServiceKind, ServiceCopy> = {
         { heading: "Які дані ми використовуємо", items: ["Надані вами дані акаунта, зокрема ім’я та email.", "Технічні дані запитів і сесій, необхідні для входу та захисту сервісу.", "Створена вами активність: позначки фільмів, оцінки, огляди, коментарі, списки й підписки."], body: "" },
         { heading: "Як ми використовуємо дані", items: ["Для роботи сервісу та вашого акаунта.", "Для показу ваших збережених фільмів, списків, оглядів і підписок.", "Для вдосконалення платформи й усунення помилок.", "Для захисту сесій і запобігання зловживанням."], body: "" },
         { heading: "З ким ми ділимося даними", body: "Rewind не продає персональні дані. Обмежений доступ можуть отримувати партнери технічної підтримки за вимогами конфіденційності." },
-        { heading: "Захист даних", body: "Ми використовуємо сучасні заходи безпеки, щоб захистити інформацію від несанкціонованого доступу, втрати чи зловживань." },
+        { heading: "Захист даних", body: "Supabase Auth зберігає сесію в локальному сховищі браузера. Паролі зберігаються як bcrypt-хеші з випадковою сіллю. Email не показується у публічному профілі." },
         { heading: "Ваші права", body: "У профілі можна переглянути свої дані, оновити дані профілю та скористатися формою видалення акаунта." },
       ],
       en: [
         { heading: "What data we use", items: ["Account information you provide, including your name and email.", "Technical request and session information needed to sign in and protect the service.", "Activity you create: film marks, ratings, reviews, comments, lists, and follows."], body: "" },
         { heading: "How we use data", items: ["To maintain the functionality of the service and your account.", "To show your saved films, lists, reviews, and followed members.", "To improve the platform and troubleshoot problems.", "To protect sessions and prevent misuse."], body: "" },
         { heading: "Who we share data with", body: "Rewind does not sell personal data. Information may be shared only with technical partners under strict confidentiality requirements." },
-        { heading: "Data protection", body: "We use modern security measures to protect your information from unauthorised access, loss, or misuse." },
+        { heading: "Data protection", body: "Supabase Auth stores your session in browser local storage. Passwords are stored as salted bcrypt hashes. Email addresses are not shown on public profiles." },
         { heading: "Your rights", body: "You can view your data, update your profile details, and use the account deletion form in your profile." },
       ],
     },

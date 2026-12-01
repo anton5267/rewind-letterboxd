@@ -20,6 +20,7 @@ export interface ReviewFeedResponse {
 
 export interface ReviewResponse {
   replyPreference?: ReplyPreference | null;
+  publicationPending?: boolean;
   id: number;
   userId: number;
   username: string;
@@ -52,6 +53,7 @@ export interface ReviewDetailsResponse {
 }
 
 export interface CommentResponse {
+  publicationPending?: boolean;
   id: number;
   reviewId: number | null;
   listId?: number | null;

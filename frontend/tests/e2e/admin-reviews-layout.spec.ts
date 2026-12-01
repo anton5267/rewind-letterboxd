@@ -70,8 +70,8 @@ test("Admin Reviews retains the selected layout across languages and responsive 
         const cardBox = await cards.first().boundingBox();
         expect(cardBox?.y).toBeCloseTo(1344, 0);
         expect(cardBox?.width).toBe(1200);
-        // The exact Figma copy occupies more height with the local font metrics;
-        // let the card grow instead of clipping review content.
+        // The Figma uses SF Pro Display; this Windows browser falls back to
+        // Inter, which wraps the complete review into one extra line.
         expect(cardBox?.height).toBeCloseTo(451, 0);
         const mainBox = await cards.first().locator("div[class*='reviewMain']").boundingBox();
         const sideBox = await cards.first().locator("div[class*='reviewSide']").boundingBox();

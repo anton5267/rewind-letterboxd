@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
 
 const testDir = dirname(fileURLToPath(import.meta.url));
 const owner = { id: 98001, username: "emma-cerys", displayName: "Emma Cerys", role: "USER", email: "emma@example.invalid" };
@@ -18,6 +19,7 @@ const members = names.map((displayName, index) => ({
 }));
 
 test("READY own profile Followers mobile frame and page-local filter match source", async ({ page }) => {
+  await installHostedAuthFixture(page.context());
   await page.route("https://follower-figma.invalid/**", async route => {
     const file = new URL(route.request().url()).pathname.split("/").at(-1)!;
     const body = await readFile(join(testDir, "fixtures", "own-profile-followers-mobile-figma", file));
@@ -36,6 +38,7 @@ test("READY own profile Followers mobile frame and page-local filter match sourc
     return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0, size: 16 } });
   });
 
+  await signInHostedFixture(page, "en");
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/en/profile?view=followers");
   const rows = page.locator("#profile-followers [data-network-member-id]");
@@ -85,6 +88,7 @@ test("READY own profile Followers mobile frame and page-local filter match sourc
 });
 
 test("READY own profile Following mobile frame and page-local filter match source", async ({ page }) => {
+  await installHostedAuthFixture(page.context());
   const followingNames = ["neonframe", "filmnoirrr", "rewindmax", "leonaskafilm", "Vhsdreams", "Cinephage", "slowburner", "Framebyframe", "arthousekid", "Midnighttape"];
   const following = followingNames.map((displayName, index) => ({
     id: 98401 + index,
@@ -110,6 +114,7 @@ test("READY own profile Following mobile frame and page-local filter match sourc
     return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0, size: 16 } });
   });
 
+  await signInHostedFixture(page, "en");
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/en/profile?view=following");
   const rows = page.locator("#profile-following [data-network-member-id]");

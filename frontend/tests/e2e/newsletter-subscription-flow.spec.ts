@@ -1,52 +1,55 @@
 import { expect, test } from "@playwright/test";
-import { cleanupDisposableAccount } from "./helpers";
+import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
 
-test("newsletter preference saves, persists after reload, and can be disabled", async ({ page, baseURL }) => {
-  const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
-  const username = `newsletter${suffix}`;
-  const email = `${username}@example.invalid`;
-  const password = "E2e-password-123!";
-  let registered = false;
+for (const locale of ["uk", "en"] as const) test(`${locale} newsletter preference saves, persists after reload, and can be disabled`, async ({ page, context }) => {
+  await installHostedAuthFixture(context);
+  let subscribed = false;
+  const writes: boolean[] = [];
 
-  try {
-    await page.goto("/uk/register");
-    await page.getByLabel("Нікнейм").fill(username);
-    await page.getByLabel("Електронна пошта").fill(email);
-    await page.getByLabel("Пароль", { exact: true }).fill(password);
-    const registration = page.waitForResponse(response => response.url().endsWith("/api/auth/register") && response.request().method() === "POST");
-    await page.getByRole("button", { name: "Створити акаунт" }).click();
-    expect((await registration).status()).toBe(200);
-    registered = true;
-    await expect(page.getByRole("heading", { name: /Акаунт створено/ })).toBeVisible();
+  await context.route(url => url.pathname.startsWith("/api/"), route => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (pathname === "/api/users/me") return route.fulfill({ json: { id: 99021, username: "newsletter-member", role: "USER" } });
+    if (pathname === "/api/profile/me") return route.fulfill({ json: {
+      id: 99021, username: "newsletter-member", displayName: "Newsletter Member", email: "fixture@example.invalid",
+      avatarUrl: null, bannerUrl: null, bio: "", location: "", website: "", pronoun: "", role: "USER",
+      replyPreference: "ANYONE", pinnedListId: null, supabaseLinked: true, lists: [], recentRatings: [], recentReviews: [],
+      stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 },
+    } });
+    if (pathname === "/api/newsletter/subscription" && request.method() === "PUT") {
+      subscribed = Boolean(request.postDataJSON().subscribed);
+      writes.push(subscribed);
+      return route.fulfill({ json: { subscribed } });
+    }
+    if (pathname === "/api/newsletter/subscription") return route.fulfill({ json: { subscribed } });
+    if (pathname === "/api/profile/me/social-links") return route.fulfill({ json: [] });
+    if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
+    if (pathname === "/api/lists/my") return route.fulfill({ json: [] });
+    return route.fulfill({ json: { content: [], number: 0, size: 24, totalPages: 0, totalElements: 0 } });
+  });
 
-    await page.getByRole("button", { name: "Перейти до входу" }).click();
-    await page.getByLabel("Електронна пошта").fill(email);
-    await page.getByLabel("Пароль", { exact: true }).fill(password);
-    await page.getByRole("button", { name: "Увійти" }).click();
-    await expect(page).toHaveURL(/\/uk\/films$/);
+  await signInHostedFixture(page, locale);
+  await page.goto(`/${locale}/profile#newsletter-settings`);
+  const section = page.locator("#newsletter-settings").locator("..");
+  const checkboxName = locale === "uk" ? "Отримувати нові випуски на email" : "Receive new issues by email";
+  const checkbox = section.getByRole("checkbox", { name: checkboxName });
+  await expect(checkbox).toBeVisible();
+  await expect(checkbox).not.toBeChecked();
 
-    await page.goto("/uk/profile#newsletter-settings");
-    const section = page.locator("#newsletter-settings").locator("..");
-    const checkbox = section.getByRole("checkbox", { name: "Отримувати нові випуски на email" });
-    await expect(checkbox).toBeVisible();
-    await expect(checkbox).not.toBeChecked();
+  const enableResponse = page.waitForResponse(response => response.url().endsWith("/api/newsletter/subscription") && response.request().method() === "PUT");
+  await checkbox.click();
+  const enabled = await enableResponse;
+  expect(enabled.status()).toBe(200);
+  await expect(enabled.json()).resolves.toMatchObject({ subscribed: true });
+  await expect(page.getByRole("status").filter({ hasText: locale === "uk" ? "Налаштування бюлетеня збережено." : "Newsletter settings saved." })).toBeVisible();
 
-    const enableResponse = page.waitForResponse(response => response.url().endsWith("/api/newsletter/subscription") && response.request().method() === "PUT");
-    await checkbox.click();
-    const enabled = await enableResponse;
-    expect(enabled.status()).toBe(200);
-    expect(await enabled.json()).toMatchObject({ subscribed: true });
-    await expect(page.getByRole("status").filter({ hasText: "Налаштування бюлетеня збережено." })).toBeVisible();
+  await page.reload();
+  await expect(section.getByRole("checkbox", { name: checkboxName })).toBeChecked();
 
-    await page.reload();
-    await expect(section.getByRole("checkbox", { name: "Отримувати нові випуски на email" })).toBeChecked();
-
-    const disableResponse = page.waitForResponse(response => response.url().endsWith("/api/newsletter/subscription") && response.request().method() === "PUT");
-    await section.getByRole("checkbox", { name: "Отримувати нові випуски на email" }).click();
-    const disabled = await disableResponse;
-    expect(disabled.status()).toBe(200);
-    expect(await disabled.json()).toMatchObject({ subscribed: false });
-  } finally {
-    if (registered) await cleanupDisposableAccount(baseURL, email, password);
-  }
+  const disableResponse = page.waitForResponse(response => response.url().endsWith("/api/newsletter/subscription") && response.request().method() === "PUT");
+  await section.getByRole("checkbox", { name: checkboxName }).click();
+  const disabled = await disableResponse;
+  expect(disabled.status()).toBe(200);
+  await expect(disabled.json()).resolves.toMatchObject({ subscribed: false });
+  expect(writes).toEqual([true, false]);
 });

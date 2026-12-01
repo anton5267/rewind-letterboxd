@@ -46,8 +46,8 @@ for (const locale of ["uk", "en"] as const) test(`${locale} profile settings sav
   await page.goto(`/${locale}/profile?settings=connections`);
   const form = page.locator("#settings-form-connections");
   await expect(form).toBeVisible();
-  await form.getByRole("button", { name: locale === "uk" ? "Підключити X" : "Connect X" }).click();
-  await expect(form.getByLabel("X URL")).toBeVisible();
+  await form.getByRole("button", { name: locale === "uk" ? /Додати посилання X/ : /Add link X/ }).click();
+  await expect(form.getByLabel(/X.*URL/)).toBeVisible();
   await form.locator("#social-link-x").fill("https://x.com/social-links-owner");
   const save = page.waitForResponse(response => new URL(response.url()).pathname === "/api/profile/me/social-links" && response.request().method() === "PUT");
   await page.locator('button[form="settings-form-connections"]').click();

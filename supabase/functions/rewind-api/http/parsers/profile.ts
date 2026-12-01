@@ -34,6 +34,12 @@ export function parseProfileUpdate(value: unknown): ProfileUpdateRequest | null 
     if (location.length > 80) return null;
     update.location = location;
   }
+  if (Object.hasOwn(body, "website")) {
+    if (body.website !== null && typeof body.website !== "string") return null;
+    const website = ((body.website ?? "") as string).trim();
+    if (website.length > 255 || (website !== "" && !/^https?:\/\/\S+$/i.test(website))) return null;
+    update.website = website;
+  }
   if (Object.hasOwn(body, "pronoun")) {
     if (body.pronoun !== null && typeof body.pronoun !== "string") return null;
     const pronoun = (body.pronoun ?? "").trim();

@@ -52,7 +52,16 @@
 
 /* The guest Figma frame has an artwork-only release row below the hero. */
 .page:has(.hero:not(.memberHero)) .leadingSection { margin-top: 85px; }
-.page:has(.hero:not(.memberHero)) .leadingSection .sectionHeading { display: none; }
+.page:has(.hero:not(.memberHero)) .leadingSection .guestLeadingSectionHeading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+.page:has(.hero:not(.memberHero)) .leadingSection .guestLeadingSectionHeading > a { display: none; }
 
 .hero > * {
   max-width: 760px;
@@ -800,7 +809,6 @@
 
   .page:has(.hero:not(.memberHero)) { padding-top: 0; }
   .page:has(.hero:not(.memberHero)) .leadingSection { margin-top: 48px; border-top: 0; padding-top: 0; }
-  .page:has(.hero:not(.memberHero)) .leadingSection .sectionHeading { display: none; }
   .page:has(.hero:not(.memberHero)) .leadingSection .sectionHeading { margin-bottom: 12px; }
   .page:has(.hero:not(.memberHero)) .leadingSection .sectionHeading h2 { font-size: 14px; }
   .page:has(.hero:not(.memberHero)) .leadingSection .sectionHeading a { display: none; }
@@ -1810,6 +1818,30 @@
   .page:has(.hero:not(.memberHero)) .hero h1 { position: absolute; top: 706px; left: 50%; width: min(900px, calc(100% - 48px)); max-width: none; margin: 0; transform: translateX(-50%); font-size: 58px; line-height: 1.12; }
   .page:has(.hero:not(.memberHero)) .hero .actions { position: absolute; z-index: 1; top: 929px; left: 50%; display: flex; width: auto; margin: 0; transform: translateX(-50%); }
   .page:has(.hero:not(.memberHero)) .leadingSection { margin-top: 224px; }
+}
+
+@media (min-width: 768px) {
+  :global(html[lang="uk"]) .page:has(.hero:not(.memberHero)) > .hero {
+    height: auto;
+    min-height: 844px;
+    justify-content: flex-start;
+    padding: 500px 24px 24px;
+  }
+
+  :global(html[lang="uk"]) .page:has(.hero:not(.memberHero)) .hero h1 {
+    position: static;
+    width: min(900px, 100%);
+    max-width: 900px;
+    transform: none;
+    font-size: clamp(32px, 3.9vw, 50px);
+    line-height: 1.12;
+  }
+
+  :global(html[lang="uk"]) .page:has(.hero:not(.memberHero)) .hero .actions {
+    position: static;
+    margin: 28px auto 0;
+    transform: none;
+  }
 }
 
 @media (min-width: 1218px) {

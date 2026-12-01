@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 const covers = [1, 2, 3].map(number => `https://images.example.invalid/journal-${number}.png`);
 const posters = [1, 2, 3].map(number => `https://images.example.invalid/award-poster-${number}.png`);
@@ -11,6 +12,8 @@ const contentBlocks = [
 ];
 const article = { id: 17, slug: "media-story", language: "en", category: "Community", title: "Media story", excerpt: "An illustrated article",
   content: "Searchable article text", coverUrl: covers[0], coverImages: covers, contentBlocks,
+  contributors: [{ id: 24, username: "sulyma", displayName: "Bohdan Sulyma", avatarUrl: "https://images.example.invalid/sulyma.png" },
+    { id: 25, username: "petrova", displayName: "Anna Petrova", avatarUrl: null }],
   audioUrl: null, authorName: "Fixture editor", publishedAt: "2026-11-14T00:00:00Z" };
 const empty = { content: [], totalElements: 0, totalPages: 0, number: 0 };
 
@@ -43,6 +46,8 @@ for (const lang of ["uk", "en"] as const) {
     expect(geometry?.height).toBe(642);
     for (const image of await hero.locator("img").all()) expect((await image.boundingBox())?.width).toBeCloseTo(1126 / 3, 0);
     await expect(page.getByRole("heading", { name: "Illustrated story", level: 2 })).toBeVisible();
+    await expect(page.getByRole("list", { name: lang === "uk" ? "Автори" : "Contributors" }).getByText("Bohdan Sulyma")).toBeVisible();
+    await expect(page.getByRole("list", { name: lang === "uk" ? "Автори" : "Contributors" }).getByText("Anna Petrova")).toBeVisible();
     await expect(page.getByText("<script>window.injected = true</script>", { exact: false })).toBeVisible();
     expect(await page.evaluate(() => (window as Window & { injected?: boolean }).injected)).toBeUndefined();
     const aside = page.getByRole("img", { name: "A film illustration", exact: true });
@@ -59,6 +64,9 @@ for (const lang of ["uk", "en"] as const) {
     await expect(page.locator('[class*="body"]').filter({ hasText: "Legacy first paragraph." })).toHaveText("Legacy first paragraph.\n\nLegacy second paragraph.");
     await page.goto(`/${lang}/journal`);
     await expect(page.locator('article [data-journal-cover="3"]')).toBeVisible();
+    const leadContributors = page.locator("article").first().getByRole("list", { name: lang === "uk" ? "Автори" : "Contributors" });
+    await expect(leadContributors.getByText("Bohdan Sulyma")).toBeVisible();
+    await expect(leadContributors.getByText("Anna Petrova")).toBeVisible();
   });
 }
 
@@ -76,21 +84,18 @@ async function admin(context: BrowserContext, page: Page, lang: "uk" | "en") {
     const path = new URL(request.url()).pathname;
     if (path === "/api/users/me") return route.fulfill({ json: { id: 7, username: "editor", role: "ADMIN" } });
     if (path.includes("unread-count")) return route.fulfill({ json: { count: 0 } });
+    if (path === "/api/admin/users") return route.fulfill({ json: { content: [{ id: 24, username: "sulyma", displayName: "Bohdan Sulyma", avatarUrl: "https://images.example.invalid/sulyma.png", email: "private@example.invalid", role: "USER", isActive: true, isHq: false, createdAt: null }], totalElements: 1, totalPages: 1, number: 0 } });
     if (path.startsWith("/api/admin/journal/articles")) {
       if (request.method() === "GET") return route.fulfill({ json: { ...empty, content: stored ? [stored] : [], totalElements: stored ? 1 : 0, totalPages: stored ? 1 : 0 } });
       const body = request.postDataJSON();
       writes.push(body);
       if (fail) { fail = false; return route.fulfill({ status: 503, json: {} }); }
-      stored = { ...body, id: 17, publishedAt: body.published ? "2026-11-14T00:00:00Z" : null };
+      stored = { ...body, contributors: body.contributorIds?.map((id: number) => ({ id, username: "sulyma", displayName: "Bohdan Sulyma", avatarUrl: null })) ?? [], id: 17, publishedAt: body.published ? "2026-11-14T00:00:00Z" : null };
       return route.fulfill({ json: stored });
     }
     return route.fulfill({ json: empty });
   });
-  await page.goto(`/${lang}/login`);
-  await page.getByLabel(lang === "uk" ? "Електронна пошта" : "Email", { exact: true }).fill("fixture@example.invalid");
-  await page.getByLabel(lang === "uk" ? "Пароль" : "Password", { exact: true }).fill("fixture-password-only");
-  await page.getByRole("button", { name: lang === "uk" ? "Увійти" : "Log in", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/${lang}/films/?$`));
+  await seedHostedAuthSession(context, "fixture-access-admin");
   await page.goto(`/${lang}/admin?view=articles`);
   return writes;
 }
@@ -104,6 +109,9 @@ for (const lang of ["uk", "en"] as const) {
     await form.getByLabel(lang === "uk" ? "Заголовок" : "Title", { exact: true }).fill("Media story");
     await form.getByLabel(lang === "uk" ? "Категорія" : "Category", { exact: true }).selectOption({ index: 1 });
     await form.getByLabel(lang === "uk" ? "Текст статті" : "Article content", { exact: true }).fill("First paragraph");
+    await form.getByLabel(lang === "uk" ? "Знайти профілі авторів" : "Find contributor profiles", { exact: true }).fill("sulyma");
+    await form.getByRole("button", { name: /Bohdan Sulyma.*@sulyma/ }).click();
+    await expect(form.getByRole("list").filter({ hasText: "Bohdan Sulyma" })).toBeVisible();
     await form.getByRole("button", { name: lang === "uk" ? "Додати форматування та зображення" : "Add formatting and images", exact: true }).click();
     const type = form.getByRole("combobox", { name: lang === "uk" ? "Тип блоку" : "Block type", exact: true });
     const add = form.getByRole("button", { name: lang === "uk" ? "Додати блок" : "Add block", exact: true });
@@ -141,6 +149,7 @@ for (const lang of ["uk", "en"] as const) {
     await expect(form.getByLabel(lang === "uk" ? "Абзац" : "Paragraph", { exact: true })).toHaveValue("First paragraph");
     await create.click(); await expect.poll(() => writes.length).toBe(2);
     expect(writes[1].coverImages).toEqual(covers.slice(0, 2));
+    expect(writes[1].contributorIds).toEqual([24]);
     expect(writes[1].posterImages).toEqual(posters.slice(0, 2));
     expect(writes[1].content).toBe("First paragraph\n\nHeading");
     expect(writes[1].contentBlocks).toEqual([
@@ -148,6 +157,7 @@ for (const lang of ["uk", "en"] as const) {
       { type: "image", url: covers[0], alt: "Artwork", caption: null, layout: "aside" },
     ]);
     await page.getByRole("button", { name: new RegExp(`${lang === "uk" ? "Редагувати статтю" : "Edit article"}.*Media story`) }).click();
+    await expect(form.getByRole("list", { name: lang === "uk" ? "Автори" : "Contributors" }).getByText("Bohdan Sulyma")).toBeVisible();
     await expect(posterStack.locator('input[type="url"]')).toHaveCount(2);
     await expect(posterStack.locator('input[type="url"]').nth(0)).toHaveValue(posters[0]);
     await expect(posterStack.locator('input[type="url"]').nth(1)).toHaveValue(posters[1]);
@@ -173,6 +183,7 @@ for (const lang of ["uk", "en"] as const) {
     await form.getByRole("button", { name: lang === "uk" ? "Зберегти" : "Save", exact: true }).click();
     await expect.poll(() => writes.length).toBe(3);
     expect(writes[2].contentBlocks).toBeNull();
+    expect(writes[2].contributorIds).toBeUndefined();
     expect(writes[2].posterImages).toEqual(posters.slice(0, 2));
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });

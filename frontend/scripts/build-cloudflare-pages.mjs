@@ -1,4 +1,3 @@
-import { copyFile } from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -28,4 +27,3 @@ run("node", ["frontend/scripts/prerender-public-catalog-routes.mjs"], {
   env: { ...process.env, ...catalogBuildEnvironment },
 });
 run("node", ["frontend/scripts/verify-language-root-routes.mjs"]);
-await copyFile(path.join(frontendDir, "dist", "index.html"), path.join(frontendDir, "dist", "404.html"));

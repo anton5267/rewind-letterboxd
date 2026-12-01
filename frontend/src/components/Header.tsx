@@ -9,6 +9,7 @@ import { getUnreadNotificationCount } from "../api/notifications.api";
 import { UNREAD_COUNTS_CHANGED_EVENT } from "../utils/unreadEvents";
 import { isDocumentVisible } from "../utils/documentVisibility";
 import { toTagSlug } from "../utils/tagSlug";
+import { useSiteConfig } from "../context/SiteConfigContext";
 
 export default function Header() {
   const { user } = useAuth();
@@ -20,6 +21,8 @@ function HeaderContent() {
   const navigate = useNavigate();
   const location = useLocation();
   const { lang, path, t, otherLanguagePath } = useLocale();
+  const { config, loaded: siteConfigLoaded } = useSiteConfig();
+  const journalEnabled = !siteConfigLoaded || config?.journalEnabled !== false;
   const [logoutError, setLogoutError] = useState(false);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
@@ -213,8 +216,8 @@ function HeaderContent() {
       {/* LOGO */}
       <Link to={path("/home")} className={styles.logo}>
         <img
-          src={`${import.meta.env.BASE_URL}logo.png`}
-          alt="REWIND"
+          src={config?.siteLogoUrl ?? `${import.meta.env.BASE_URL}logo.png`}
+          alt={config?.siteName ?? "REWIND"}
           className={styles.logoImage}
         />
       </Link>
@@ -223,7 +226,7 @@ function HeaderContent() {
         <Link to={path("/films/discover")}>{accountLinkHeader ? "Films" : t("films")}</Link>
         <Link to={path("/lists/discover")}>{accountLinkHeader ? "Lists" : t("searchLists")}</Link>
         <Link to={path("/community")}>{accountLinkHeader ? "Members" : t("searchMembers")}</Link>
-        <Link to={path("/journal")}>{accountLinkHeader ? "Journal" : t("journal")}</Link>
+        {journalEnabled && <Link to={path("/journal")}>{accountLinkHeader ? "Journal" : t("journal")}</Link>}
         <div ref={accountAreaRef} className={styles.accountArea}
           onBlurCapture={event => {
             if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setAccountOpen(false);
@@ -293,7 +296,7 @@ function HeaderContent() {
         <NavLink end to={path("/home")} aria-label={t("home")}><MobileNavIcon name="home" /><span className={mobilePopularReviewsHeader ? styles.visuallyHidden : mobileHomeHeader || mobileDetailHeader || mobileListDetailHeader ? undefined : styles.visuallyHidden}>{t("home")}</span></NavLink>
         <NavLink to={path("/search")} aria-label={t("search")}><MobileNavIcon name="search" /><span className={mobilePopularReviewsHeader ? styles.visuallyHidden : mobileHomeHeader || mobileDetailHeader || mobileListDetailHeader ? undefined : styles.visuallyHidden}>{t("search")}</span></NavLink>
         <NavLink to={path("/films")} aria-label={t("add")}><MobileNavIcon name="add" /><span className={mobilePopularReviewsHeader ? styles.visuallyHidden : mobileHomeHeader || mobileDetailHeader || mobileListDetailHeader ? undefined : styles.visuallyHidden}>{t("add")}</span></NavLink>
-        <NavLink to={path("/journal")} aria-label={t("journal")}><MobileNavIcon name="journal" /><span className={mobilePopularReviewsHeader ? styles.visuallyHidden : mobileHomeHeader || mobileDetailHeader || mobileListDetailHeader ? undefined : styles.visuallyHidden}>{t("journal")}</span></NavLink>
+        {journalEnabled && <NavLink to={path("/journal")} aria-label={t("journal")}><MobileNavIcon name="journal" /><span className={mobilePopularReviewsHeader ? styles.visuallyHidden : mobileHomeHeader || mobileDetailHeader || mobileListDetailHeader ? undefined : styles.visuallyHidden}>{t("journal")}</span></NavLink>}
         <NavLink to={path(isAuth ? "/profile" : "/auth")} aria-label={t("profile")}><MobileNavIcon name="profile" /><span className={mobilePopularReviewsHeader ? styles.visuallyHidden : mobileHomeHeader || mobileDetailHeader || mobileListDetailHeader ? undefined : styles.visuallyHidden}>{t("profile")}</span></NavLink>
       </nav>
 

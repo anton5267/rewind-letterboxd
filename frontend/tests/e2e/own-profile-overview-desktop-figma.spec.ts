@@ -145,6 +145,7 @@ test("READY own-profile Overview matches the mobile Figma section anchors", asyn
   await signInHostedFixture(page, "en");
   await page.goto("/en/profile");
   for (const selector of ["#profile-overview", "#profile-activity", "#profile-lists"]) await expect(page.locator(selector)).toHaveAttribute("aria-busy", "false");
+  expect(await page.locator("nav[class*='profileNav'] a:visible").evaluateAll(links => links.map(link => (link as HTMLElement).innerText.trim()))).toEqual(["Profile", "Watched", "Likes", "Lists"]);
   await expect(page.locator("#profile-overview [class*='overviewPosterGrid'] > li")).toHaveCount(4);
   await expect(page.locator("main section[class*='hero'] [class*='heroMetrics'] dt")).toHaveText(["Films", "Following", "Followers"]);
   await expect(page.locator("main section[class*='hero'] [class*='heroMetrics'] dd")).toHaveText(["834", "32", "287"]);
@@ -206,6 +207,17 @@ test("READY own-profile Overview matches the mobile Figma section anchors", asyn
   expect(geometry.documentWidth).toBe(393);
   expect(geometry.documentHeight).toBeGreaterThanOrEqual(2319);
   await page.screenshot({ path: "../artifacts/visual-audit-20261125/profile/rewind-own-overview-en-mobile-393x2319.png" });
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.evaluate(() => window.scrollTo(0, 700));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const navAtPhoneHeight = await page.locator('nav[class*="mobileNav"]').evaluate(element => {
+    const box = element.getBoundingClientRect();
+    return { position: getComputedStyle(element).position, top: box.top, bottom: box.bottom, height: box.height };
+  });
+  expect(navAtPhoneHeight.position).toBe("fixed");
+  expect(navAtPhoneHeight.bottom).toBe(852);
+  expect(navAtPhoneHeight.height).toBe(92);
 });
 
 test("own-profile Overview keeps its mobile layout and localizes in Ukrainian", async ({ context, page }) => {

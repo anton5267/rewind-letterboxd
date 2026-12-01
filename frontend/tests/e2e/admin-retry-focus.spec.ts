@@ -1,10 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 const admin = { id: 91050, username: "retry-admin", role: "ADMIN", displayName: "Retry Admin", email: "retry-admin@example.invalid", avatarUrl: null, isActive: true, isHq: false };
 const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 50 };
 type Target = "reviews" | "comments" | "users" | "dashboard" | "settings" | "movie-details";
 
 async function installFixture(page: Page, target: Target) {
+  await installHostedAuthFixture(page.context());
+  await seedHostedAuthSession(page.context());
   let attempts = 0;
   const endpoint = target === "reviews" ? "/api/admin/reviews"
     : target === "comments" ? "/api/admin/comments"
@@ -34,6 +37,9 @@ async function installFixture(page: Page, target: Target) {
     if (pathname === "/api/users/91050/profile") return route.fulfill({ json: { id: 91050, username: admin.username, displayName: admin.displayName, avatarUrl: null, hq: false, stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 }, ratingDistribution: [], socialLinks: [], lists: [], recentReviews: [] } });
     if (pathname === "/api/admin/movies/tmdb-quality") return route.fulfill({ json: { totalMovies: 0, tmdbLinkedMovies: 0, completeTmdbMovies: 0, missingPoster: 0, missingBackdrop: 0, missingPlot: 0, missingRuntime: 0, missingTrailer: 0, missingTmdbRating: 0, missingOriginalLanguage: 0, linkedCoveragePercent: 0, metadataCompletenessPercent: 0 } });
     if (pathname === "/api/genres") return route.fulfill({ json: [] });
+    if (["/api/movies/search", "/api/reviews/popular", "/api/reviews/recent", "/api/lists/public/popular", "/api/activity/recent-watched", "/api/activity/following", "/api/journal/articles"].includes(pathname)) return route.fulfill({ json: emptyPage });
+    if (["/api/users/popular-reviewers", "/api/tags/popular"].includes(pathname)) return route.fulfill({ json: [] });
+    if (pathname === "/api/stats/watched-films") return route.fulfill({ json: { count: 0 } });
     return route.fulfill({ json: emptyPage });
   });
   return () => attempts;
@@ -84,6 +90,8 @@ for (const target of ["dashboard", "settings"] as const) {
 }
 
 test("Admin Settings save Retry focuses the new Retry after repeated failure and Save after recovery", async ({ page }) => {
+  await installHostedAuthFixture(page.context());
+  await seedHostedAuthSession(page.context());
   let writes = 0;
   await page.route(/^https?:\/\/[^/]+\/api\//, async route => {
     const pathname = new URL(route.request().url()).pathname;
@@ -97,6 +105,9 @@ test("Admin Settings save Retry focuses the new Retry after repeated failure and
       if (writes < 3) return route.fulfill({ status: 503, json: {} });
       return route.fulfill({ json: { key: "site_name", value: (route.request().postDataJSON() as { value: string }).value } });
     }
+    if (["/api/movies/search", "/api/reviews/popular", "/api/reviews/recent", "/api/lists/public/popular", "/api/activity/recent-watched", "/api/activity/following", "/api/journal/articles"].includes(pathname)) return route.fulfill({ json: emptyPage });
+    if (["/api/users/popular-reviewers", "/api/tags/popular", "/api/genres"].includes(pathname)) return route.fulfill({ json: [] });
+    if (pathname === "/api/stats/watched-films") return route.fulfill({ json: { count: 0 } });
     return route.fulfill({ json: [] });
   });
   await page.setViewportSize({ width: 393, height: 844 });

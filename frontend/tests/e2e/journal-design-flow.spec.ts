@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
@@ -26,21 +27,115 @@ const communityFeed = [
   ["Divine Diane", "This piece explores the many personas of Diane Keaton, one of American cinema’s most distinctive and influential performers.", "Anna Petrova", "2025-10-17T12:00:00Z"],
 ] as const;
 
+const communityCoverFiles = [
+  "community/community-first-time.png",
+  "community/community-tis-the-season.png",
+  "community/community-unconditional-power.png",
+  "community/community-cruise-control.png",
+  "community/community-divine-diane.png",
+] as const;
+
+const podcastCoverFiles = [
+  "podcast/podcast-international-feature.png",
+  "podcast/podcast-sundance.png",
+  "podcast/podcast-oscar-nominations-1.png",
+  "podcast/podcast-oscar-nominations-2.png",
+  "podcast/podcast-oscar-nominations-3.png",
+  "podcast/podcast-soundscapes.png",
+  "podcast/podcast-year-wrap.png",
+] as const;
+
+const communityPosterFilesByArticle = [
+  ["community/posters/community-first-lawrence.png", "community/posters/community-first-casablanca.png"],
+  ["community/posters/community-tis-elf.png", "community/posters/community-tis-love-actually.png", "community/posters/community-tis-home-alone.png"],
+  ["community/posters/community-unconditional-1.png", "community/posters/community-unconditional-2.png", "community/posters/community-unconditional-3.png"],
+  ["community/posters/community-cruise-jerry-maguire.png", "community/posters/community-cruise-mission-impossible.png", "community/posters/community-cruise-top-gun.png"],
+  ["community/posters/community-diane-somethings-gotta-give.png", "community/posters/community-diane-manhattan.png", "community/posters/community-diane-annie-hall.png"],
+] as const;
+
+const podcastPosterFilesByArticle = [
+  ["podcast/posters/podcast-feature-intouchables.png", "podcast/posters/podcast-feature-perfect-days.png"],
+  ["podcast/posters/podcast-sundance-florida-project.png", "podcast/posters/podcast-sundance-didi.png", "podcast/posters/podcast-sundance-kneecap.png"],
+  ["podcast/posters/podcast-oscars-storyboards.png", "podcast/posters/podcast-oscars-toy-story.png", "podcast/posters/podcast-oscars-spider-verse.png"],
+  ["podcast/posters/podcast-soundscapes-zone-of-interest.png", "podcast/posters/podcast-soundscapes-society-of-snow.png", "podcast/posters/podcast-soundscapes-poor-things.png"],
+  ["podcast/posters/podcast-wrap-spider-verse.png", "podcast/posters/podcast-wrap-barbie.png", "podcast/posters/podcast-wrap-oppenheimer.png"],
+] as const;
+
+const interviewCoverFiles = [
+  "interview-cover-01.png",
+  "interview-cover-02.png",
+  "interview-cover-03.png",
+  "interview-cover-04.png",
+  "interview-cover-05.png",
+] as const;
+
+const interviewPosterFilesByArticle = [
+  ["interview-poster-01-1.png", "interview-poster-01-2.png"],
+  ["interview-poster-02-1.png", "interview-poster-02-2.png", "interview-poster-02-3.png"],
+  ["interview-poster-03-1.png", "interview-poster-03-2.png", "interview-poster-03-3.png"],
+  ["interview-poster-04-1.png", "interview-poster-04-2.png", "interview-poster-04-3.png"],
+  ["interview-poster-05-1.png", "interview-poster-05-2.png", "interview-poster-05-3.png"],
+] as const;
+
+const platformCoverFilesByArticle = [
+  ["platform-cover-01-left.png", "platform-cover-01-center.png", "platform-cover-01-right.png"],
+  ["platform-cover-02.png"],
+  ["platform-cover-03.png"],
+  ["platform-cover-04.png"],
+  ["platform-cover-05.png"],
+] as const;
+
+const platformPosterFilesByArticle = [
+  ["platform-poster-01-1.png", "platform-poster-01-2.png", "platform-poster-01-3.png"],
+  ["platform-poster-02-1.png", "platform-poster-02-2.png", "platform-poster-02-3.png"],
+  ["platform-poster-03-1.png", "platform-poster-03-2.png", "platform-poster-03-3.png"],
+  ["platform-poster-04-1.png", "platform-poster-04-2.png", "platform-poster-04-3.png"],
+  ["platform-poster-05-1.png", "platform-poster-05-2.png", "platform-poster-05-3.png"],
+] as const;
+
+const mixedCoverFilesByArticle = [
+  ["mixed-cover-01-left.png", "mixed-cover-01-center.png", "mixed-cover-01-right.png"],
+  ["mixed-cover-02.png"],
+  ["mixed-cover-03.png"],
+  ["mixed-cover-04-year.svg"],
+  ["mixed-cover-05-left.png", "mixed-cover-05-center.png", "mixed-cover-05-right.png"],
+] as const;
+
+const mixedPosterFilesByArticle = [
+  ["mixed-poster-01-1.png", "mixed-poster-01-2.png", "mixed-poster-01-3.png"],
+  ["mixed-poster-02-1.png", "mixed-poster-02-2.png", "mixed-poster-02-3.png"],
+  ["mixed-poster-03-1.png", "mixed-poster-03-2.png", "mixed-poster-03-3.png"],
+  ["mixed-poster-04-1.svg", "mixed-poster-04-2.svg", "mixed-poster-04-3.svg"],
+  ["mixed-poster-05-1.png", "mixed-poster-05-2.png", "mixed-poster-05-3.png"],
+] as const;
+
+const mixedFeed = [
+  ['Movies "Christmas Adventures"', "A look at memorable holiday films and the stories behind them.", "Sulyma Bohdan", "2025-12-28T12:00:00Z"],
+  ["Best Films 2025", "A year-end selection of films that stayed with us.", "Anna Petrova", "2025-12-23T12:00:00Z"],
+  ["Remembering Robert Reiner", "Remembering the filmmaker and performances that shaped generations.", "Rewind Crew", "2025-12-18T12:00:00Z"],
+  ["2025 Year in Review FAQ", "Answers to questions about the films and trends of 2025.", "Alex Goncharenko", "2025-12-13T12:00:00Z"],
+  ["The Rise of Sci‑Fi in 2025", "A closer look at the new wave of science fiction cinema.", "Anna Petrova", "2025-12-08T12:00:00Z"],
+] as const;
+
+function journalFixtureUrl(file: string): string {
+  return `https://cdn.example.invalid/journal-figma/${file}`;
+}
+
+async function routeJournalFixtureAssets(page: Page, files: readonly string[], folder = "journal-figma"): Promise<void> {
+  await Promise.all(files.map(file => page.route(journalFixtureUrl(file), route => route.fulfill({
+    path: resolve(process.cwd(), "tests/e2e/fixtures", folder, file),
+  }))));
+}
+
 const otherEditorialFeeds = [
   { name: "platform", category: "Platform", titles: ["Richard Linklater Curates (December 2025)", "Physical Media Isn’t Going Anywhere", "Lost and Found", "Unreleased Gems", "There’s a List for That!"] },
   { name: "awards", category: "Awards", titles: ["Best in Show: Streaming Giants", "Voices of Animation", "Documentary Dreams", "Best in Show: British & American Cinema", "Best in Show: Musical Moments"] },
-  { name: "mixed", category: "Cinemascope", titles: ['Movies "Christmas Adventures"', "Best Films 2025", "Remembering Robert Reiner", "2025 Year in Review FAQ", "The Rise of Sci‑Fi in 2025"] },
 ] as const;
 
 test("journal renders the dark editorial feed with cover art", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.route("https://cdn.example.invalid/rewind-cover.jpg", async route => {
-    await route.fulfill({
-      status: 200,
-      contentType: "image/jpeg",
-      body: Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAEFAqf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/Aaf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAECAQE/Aaf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAY/Aqf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAE/IV//2gAMAwEAAgADAAAAEP/EABQRAQAAAAAAAAAAAAAAAAAAABD/2gAIAQMBAT8QH//EABQRAQAAAAAAAAAAAAAAAAAAABD/2gAIAQIBAT8QH//EABQQAQAAAAAAAAAAAAAAAAAAABD/2gAIAQEAAT8QH//Z", "base64"),
-    });
-  });
+  await routeJournalFixtureAssets(page, [...interviewCoverFiles, ...interviewPosterFilesByArticle.flat()], "journal-interview-figma");
   await page.route("**/api/journal/articles?*", async route => {
     await route.fulfill({
       status: 200,
@@ -54,7 +149,8 @@ test("journal renders the dark editorial feed with cover art", async ({ page }) 
           title,
           excerpt,
           content: excerpt,
-          coverUrl: "https://cdn.example.invalid/rewind-cover.jpg",
+          coverUrl: journalFixtureUrl(interviewCoverFiles[index]),
+          posterImages: interviewPosterFilesByArticle[index].map(journalFixtureUrl),
           audioUrl: null,
           authorName,
           publishedAt,
@@ -74,12 +170,26 @@ test("journal renders the dark editorial feed with cover art", async ({ page }) 
   await expect(page.getByRole("heading", { name: "Imperial Wasteland", level: 3 })).toBeVisible();
   await expect(page.getByText("Sulyma Bohdan", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Read" }).first()).toHaveAttribute("href", "/en/journal/design-journal-fixture");
-  await expect(page.locator('a[href="/en/journal/design-journal-fixture"] img').first()).toHaveAttribute("src", "https://cdn.example.invalid/rewind-cover.jpg");
+  await expect(page.locator('a[href="/en/journal/design-journal-fixture"] img').first()).toHaveAttribute("src", journalFixtureUrl(interviewCoverFiles[0]));
   await expect(page.locator("main")).toHaveCSS("background-color", "rgb(31, 31, 31)");
 
   const feature = page.locator("article").first();
   const cover = feature.locator('a[href="/en/journal/design-journal-fixture"]').first();
   await expect(cover).toHaveCSS("border-radius", "30px");
+  await expect(page.locator("article")).toHaveCount(5);
+  expect(await page.locator("article [data-journal-poster-stack]").evaluateAll(stacks => stacks.map(stack => stack.querySelectorAll("img").length))).toEqual([2, 3, 3, 3, 3]);
+  await expect(page.locator('article [class*="cover"] img')).toHaveCount(5);
+  await expect(page.locator('article [class*="cover"] img, article [data-journal-poster-stack] img')).toHaveCount(19);
+  const articles = page.locator("article");
+  for (let articleIndex = 0; articleIndex < interviewFeed.length; articleIndex += 1) {
+    const article = articles.nth(articleIndex);
+    await article.scrollIntoViewIfNeeded();
+    const artwork = article.locator('[class*="cover"] img, [data-journal-poster-stack] img');
+    for (let imageIndex = 0; imageIndex < await artwork.count(); imageIndex += 1) {
+      await expect.poll(() => artwork.nth(imageIndex).evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    }
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
   const intro = await page.locator('[class*="intro"]').boundingBox();
   expect(intro?.x).toBe(0);
   expect(intro?.width).toBe(1440);
@@ -116,16 +226,15 @@ test("journal renders the dark editorial feed with cover art", async ({ page }) 
 
 test("READY Journal podcast feed matches the desktop Figma frame", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.route("https://cdn.example.invalid/rewind-cover.jpg", route => route.fulfill({
-    status: 200,
-    contentType: "image/jpeg",
-    body: Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAEFAqf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/Aaf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAECAQE/Aaf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAY/Aqf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAE/IV//2gAMAwEAAgADAAAAEP/EABQRAQAAAAAAAAAAAAAAAAAAABD/2gAIAQMBAT8QH//EABQRAQAAAAAAAAAAAAAAAAAAABD/2gAIAQIBAT8QH//EABQQAQAAAAAAAAAAAAAAAAAAABD/2gAIAQEAAT8QH//Z", "base64"),
-  }));
+  await routeJournalFixtureAssets(page, [...podcastCoverFiles, ...podcastPosterFilesByArticle.flat()]);
   await page.route("**/api/journal/articles?*", route => route.fulfill({ json: {
     content: podcastFeed.map(([title, excerpt, authorName, publishedAt], index) => ({
       id: 920001 + index, slug: `podcast-figma-${index + 1}`, language: "en", category: "PODCAST",
       title, excerpt, content: excerpt,
-      coverUrl: "https://cdn.example.invalid/rewind-cover.jpg", audioUrl: null, authorName, publishedAt,
+      coverUrl: journalFixtureUrl(podcastCoverFiles[index === 2 ? 2 : index < 2 ? index : index + 2]),
+      coverImages: index === 2 ? podcastCoverFiles.slice(2, 5).map(journalFixtureUrl) : [],
+      posterImages: podcastPosterFilesByArticle[index].map(journalFixtureUrl),
+      audioUrl: null, authorName, publishedAt,
     })),
     totalPages: 1, totalElements: podcastFeed.length,
   } }));
@@ -133,6 +242,23 @@ test("READY Journal podcast feed matches the desktop Figma frame", async ({ page
   await page.goto("/en/journal");
   await expect(page.getByRole("heading", { name: "International Feature Spotlight with Juliette Binoche", level: 3 })).toBeVisible();
   await expect(page.locator("article")).toHaveCount(5);
+  const podcastPosterCounts = await page.locator("article [data-journal-poster-stack]").evaluateAll(stacks =>
+    stacks.map(stack => stack.querySelectorAll("img").length),
+  );
+  expect(podcastPosterCounts).toEqual([2, 3, 3, 3, 3]);
+  const podcastCoverSources = await page.locator("article").evaluateAll(articles =>
+    articles.map(article => article.querySelector('[class*="cover"] img')?.getAttribute("src")),
+  );
+  expect(new Set(podcastCoverSources).size).toBe(5);
+  const podcastCoverImages = page.locator('article [class*="cover"] img');
+  await expect(podcastCoverImages).toHaveCount(7);
+  const podcastArtworkImages = page.locator('article [class*="cover"] img, article [data-journal-poster-stack] img');
+  await expect(podcastArtworkImages).toHaveCount(21);
+  for (const image of await podcastArtworkImages.all()) {
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
   const leadCover = await page.locator("article").first().locator('[class*="cover"]').boundingBox();
   const nextCover = await page.locator("article").nth(1).locator('[class*="cover"]').boundingBox();
   const footer = await page.locator("footer").boundingBox();
@@ -147,16 +273,14 @@ test("READY Journal podcast feed matches the desktop Figma frame", async ({ page
 
 test("READY Journal community feed matches its desktop Figma frame", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.route("https://cdn.example.invalid/rewind-cover.jpg", route => route.fulfill({
-    status: 200,
-    contentType: "image/jpeg",
-    body: Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAEFAqf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/Aaf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAECAQE/Aaf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAY/Aqf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAE/IV//2gAMAwEAAgADAAAAEP/EABQRAQAAAAAAAAAAAAAAAAAAABD/2gAIAQMBAT8QH//EABQRAQAAAAAAAAAAAAAAAAAAABD/2gAIAQIBAT8QH//EABQQAQAAAAAAAAAAAAAAAAAAABD/2gAIAQEAAT8QH//Z", "base64"),
-  }));
+  await routeJournalFixtureAssets(page, [...communityCoverFiles, ...communityPosterFilesByArticle.flat()]);
   await page.route("**/api/journal/articles?*", route => route.fulfill({ json: {
     content: communityFeed.map(([title, excerpt, authorName, publishedAt], index) => ({
       id: 930001 + index, slug: `community-figma-${index + 1}`, language: "en", category: "COMMUNITY",
       title, excerpt, content: excerpt,
-      coverUrl: "https://cdn.example.invalid/rewind-cover.jpg", audioUrl: null, authorName, publishedAt,
+      coverUrl: journalFixtureUrl(communityCoverFiles[index]),
+      posterImages: communityPosterFilesByArticle[index].map(journalFixtureUrl),
+      audioUrl: null, authorName, publishedAt,
     })),
     totalPages: 1, totalElements: communityFeed.length,
   } }));
@@ -167,6 +291,23 @@ test("READY Journal community feed matches its desktop Figma frame", async ({ pa
   await expect(page.locator("article").first().locator("time")).toHaveAttribute("datetime", "2025-12-20T12:00:00Z");
   await expect(page.getByRole("heading", { name: "Divine Diane", level: 3 })).toBeVisible();
   await expect(page.locator("article")).toHaveCount(5);
+  const communityPosterCounts = await page.locator("article [data-journal-poster-stack]").evaluateAll(stacks =>
+    stacks.map(stack => stack.querySelectorAll("img").length),
+  );
+  expect(communityPosterCounts).toEqual([2, 3, 3, 3, 3]);
+  const communityCoverSources = await page.locator("article").evaluateAll(articles =>
+    articles.map(article => article.querySelector('[class*="cover"] img')?.getAttribute("src")),
+  );
+  expect(new Set(communityCoverSources).size).toBe(5);
+  const communityCoverImages = page.locator('article [class*="cover"] img');
+  await expect(communityCoverImages).toHaveCount(5);
+  const communityArtworkImages = page.locator('article [class*="cover"] img, article [data-journal-poster-stack] img');
+  await expect(communityArtworkImages).toHaveCount(19);
+  for (const image of await communityArtworkImages.all()) {
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
   const leadCover = await page.locator("article").first().locator('[class*="cover"]').boundingBox();
   const nextCover = await page.locator("article").nth(1).locator('[class*="cover"]').boundingBox();
   const footer = await page.locator("footer").boundingBox();
@@ -209,26 +350,124 @@ for (const feed of otherEditorialFeeds) {
   });
 }
 
+test("READY Journal mixed feed uses its exact Figma covers and poster stacks", async ({ page }) => {
+  const fixtureFiles = [...mixedCoverFilesByArticle.flat(), ...mixedPosterFilesByArticle.flat()];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await routeJournalFixtureAssets(page, fixtureFiles, "journal-mixed-figma");
+  await page.route("**/api/journal/articles?*", route => route.fulfill({ json: {
+    content: mixedFeed.map(([title, excerpt, authorName, publishedAt], index) => {
+      const covers = mixedCoverFilesByArticle[index].map(journalFixtureUrl);
+      return {
+        id: 945000 + index, slug: `mixed-figma-${index + 1}`, language: "en", category: "CINEMASCOPE",
+        title, excerpt, content: excerpt,
+        coverUrl: covers[0], coverImages: covers.length > 1 ? covers : [],
+        posterImages: mixedPosterFilesByArticle[index].map(journalFixtureUrl),
+        audioUrl: null, authorName, publishedAt,
+      };
+    }),
+    totalPages: 1, totalElements: mixedFeed.length,
+  } }));
+  await page.route("**/api/journal/articles/archive?*", route => route.fulfill({ json: [] }));
+  await page.goto("/en/journal");
+
+  const articles = page.locator("article");
+  await expect(articles).toHaveCount(5);
+  for (let index = 0; index < mixedFeed.length; index += 1) {
+    await expect(articles.nth(index).locator("h3")).toHaveText(mixedFeed[index][0]);
+  }
+  await expect(articles.first().locator('[class*="cover"] [data-journal-cover="3"]')).toBeVisible();
+  await expect(articles.nth(4).locator('[class*="cover"] [data-journal-cover="3"]')).toBeVisible();
+  await expect(articles.locator('[class*="cover"] img')).toHaveCount(9);
+  await expect(articles.locator("[data-journal-poster-stack] img")).toHaveCount(15);
+  const artwork = articles.locator('[class*="cover"] img, [data-journal-poster-stack] img');
+  await expect(artwork).toHaveCount(24);
+  for (let articleIndex = 0; articleIndex < mixedFeed.length; articleIndex += 1) {
+    const article = articles.nth(articleIndex);
+    await article.scrollIntoViewIfNeeded();
+    const images = article.locator('[class*="cover"] img, [data-journal-poster-stack] img');
+    for (let imageIndex = 0; imageIndex < await images.count(); imageIndex += 1) {
+      await expect.poll(() => images.nth(imageIndex).evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    }
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const leadCover = await articles.first().locator('[class*="cover"]').boundingBox();
+  const secondCover = await articles.nth(1).locator('[class*="cover"]').boundingBox();
+  const footer = await page.locator("footer").boundingBox();
+  const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+  expect(leadCover).toMatchObject({ x: 120, y: 212, width: 514, height: 293 });
+  expect(secondCover).toMatchObject({ x: 120, y: 995, width: 444, height: 408 });
+  expect(Math.abs((footer?.y ?? -1) - 3295)).toBeLessThanOrEqual(4);
+  expect(Math.abs(pageHeight - 3560)).toBeLessThanOrEqual(4);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await expect(page.getByRole("heading", { name: "Archive", level: 2 })).toHaveCount(0);
+  await page.screenshot({ path: "../artifacts/visual-audit-20261201/journal/rewind-mixed-feed-en-desktop-1440x3560.png", fullPage: true });
+  await page.setViewportSize({ width: 393, height: 852 });
+  await expect(articles.first().locator('[class*="cover"]')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+});
+
 test("journal article keeps its cover and content in the editorial frame", async ({ page }) => {
+  const articleAsset = (file: string) => `https://journal-article-fixture.invalid/${file}`;
+  await page.route("https://journal-article-fixture.invalid/**", async route => {
+    const filename = new URL(route.request().url()).pathname.slice(1);
+    const body = await readFile(resolve(process.cwd(), "tests/e2e/fixtures/journal-article-christmas-figma", filename));
+    return route.fulfill({ contentType: "image/png", body });
+  });
   await page.route("**/api/journal/articles/editorial-frame-fixture**", route => route.fulfill({ json: {
     id: 910002,
     slug: "editorial-frame-fixture",
     language: "en",
     category: "Cinemascope",
     title: "Movies \"Christmas Adventures\"",
-    excerpt: "A long form editorial introduction that remains readable below the hero image.",
+    excerpt: "When Christmas Adventure arrives in theaters, legendary Macaulay Culkin recalls how he turned his own nostalgia into a holiday tale, while Mark Wahlberg and Will Ferrell share how their improvisational humor and playful rivalry transformed the story into a comedic spectacle.",
+    creditLine: "Directed by Bohdan Sulyma",
     content: "The complete editorial text.",
-    coverUrl: null,
+    coverUrl: articleAsset("christmas-cover-left.png"),
+    coverImages: ["christmas-cover-left.png", "christmas-cover-center.png", "christmas-cover-right.png"].map(articleAsset),
     audioUrl: null,
-    authorName: "Sulima Bohdan",
+    authorName: "Sulyma Bohdan",
     publishedAt: "2025-12-22T12:00:00Z",
+    contentBlocks: [
+      { type: "heading", level: 2, text: "Christmas Adventure: Laughter, Nostalgia, and the Magic of Winter Nights" },
+      { type: "paragraph", text: "When Christmas Adventure arrives in theaters, legendary Macaulay Culkin recalls how he turned his own nostalgia into a holiday tale, while Mark Wahlberg and Will Ferrell share how their improvisational humor and playful rivalry transformed the story into a comedic spectacle. Together they reflect on why laughter and surprise are just as essential to Christmas cinema as the warmth of family traditions and the magic of winter nights." },
+      { type: "heading", level: 2, text: "Introduction: Christmas Cinema as a Cultural Phenomenon" },
+      { type: "paragraph", text: "Christmas films have long been an inseparable part of global culture. They not only create a festive atmosphere but also allow audiences to relive childhood memories, feel the warmth of family gatherings, and believe in miracles. Humor, sentimentality, and magic coexist in this genre." },
+      { type: "paragraph", text: "Christmas Adventure continues this tradition, blending nostalgia, comedy, and genuine emotion. To understand its place in history, we must revisit the classics — Home Alone, Elf, and Daddy’s Home 2." },
+      { type: "heading", level: 2, text: "Home Alone: Nostalgia and the Archetype of Childhood Wonder" },
+      { type: "image", url: articleAsset("home-alone-aside.png"), alt: "A scene from Home Alone", caption: null, layout: "aside" },
+      { type: "paragraph", text: "Chris Columbus’s Home Alone (1990) became a symbol of the Christmas era. Macaulay Culkin as Kevin McCallister gave audiences the image of a child who faces chaos but finds strength and wit." },
+      { type: "paragraph", text: "This film is not just a comedy about burglars and traps. It is about a child learning to cope with loneliness and a family learning to value each other. That is why Home Alone remains a must-watch every holiday season." },
+      { type: "paragraph", text: "In Christmas Adventure, Culkin returns to his roots, now as a narrator who shares memories and connects generations of viewers." },
+      { type: "heading", level: 2, text: "Elf (2003): The Magic of Naivety and the Power of Laughter" },
+      { type: "image", url: articleAsset("elf-aside.png"), alt: "A scene from Elf", caption: null, layout: "aside" },
+      { type: "paragraph", text: "Jon Favreau’s Elf starring Will Ferrell is a hymn to childlike innocence and joy. Ferrell’s character Buddy grows up among elves and enters the human world, where his sincerity clashes with cynicism." },
+      { type: "paragraph", text: "Elf shows that Christmas magic lives in simple things: the ability to rejoice, the belief in kindness, and the power of laughter. Ferrell in Christmas Adventure continues this line — his comedic energy turns every scene into a celebration." },
+      { type: "heading", level: 2, text: "Daddy’s Home 2: Family Conflicts and Humor" },
+      { type: "image", url: articleAsset("daddys-home-2-aside.png"), alt: "A scene from Daddy’s Home 2", caption: null, layout: "aside" },
+      { type: "paragraph", text: "Sean Anders’s Daddy’s Home 2 (2017), starring Mark Wahlberg and Will Ferrell, is about how different parenting styles collide in one family. Add Christmas, grandparents, and holiday chaos — and you get an explosive mix of humor and warmth." },
+      { type: "paragraph", text: "This film shows that the holiday is not only joy but also a test for family relationships. Wahlberg in Christmas Adventure brings the same energy: his charisma and seriousness contrast with Ferrell’s comedic style, creating the perfect duet." },
+      { type: "heading", level: 2, text: "Christmas Adventure: A Synthesis of Traditions" },
+      { type: "paragraph", text: "The new film unites three threads:" },
+      { type: "list", items: [
+        "The nostalgia of Home Alone — Culkin as a symbol of childhood and family values.",
+        "The comedic magic of Elf — Ferrell as the embodiment of joy and absurdity.",
+        "The family conflicts of Daddy’s Home 2 — Wahlberg as the voice of seriousness and structure.",
+      ] },
+      { type: "paragraph", text: "Together they create a story where laughter and tears intertwine, giving the audience not only entertainment but also a reason to reflect on what makes Christmas special." },
+    ],
   } }));
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en/journal/editorial-frame-fixture");
 
   await expect(page.getByRole("heading", { level: 1, name: 'Movies "Christmas Adventures"' })).toBeVisible();
-  await expect(page.getByText("Sulima Bohdan", { exact: true })).toBeVisible();
+  await expect(page.getByText("Sulyma Bohdan", { exact: true })).toBeVisible();
+  const creditLine = page.getByText("Directed by Bohdan Sulyma", { exact: true });
+  await expect(creditLine).toBeVisible();
+  await expect(creditLine).toHaveCSS("font-size", "22px");
+  await expect(creditLine).toHaveCSS("font-weight", "700");
+  await expect(creditLine).toHaveCSS("text-align", "right");
+  await expect(page.locator('[class*="articleContent"] [class*="body"] p').first()).toHaveCSS("font-weight", "400");
   const metadata = page.locator('[class*="eyebrow"]');
   await expect(metadata).toContainText("Cinemascope");
   await expect(metadata.locator("time")).toHaveText("Dec 22, 2025");
@@ -255,6 +494,11 @@ test("journal article keeps its cover and content in the editorial frame", async
 
   const hero = page.locator('[class*="coverHero"]');
   await expect(hero).toHaveCSS("border-radius", "30px");
+  await expect(hero.locator("img")).toHaveCount(3);
+  expect(await hero.locator("img").evaluateAll(images => images.map(image => new URL((image as HTMLImageElement).src).pathname.split("/").at(-1)))).toEqual([
+    "christmas-cover-left.png", "christmas-cover-center.png", "christmas-cover-right.png",
+  ]);
+  await expect.poll(() => hero.locator("img").evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
   const heroBox = await hero.boundingBox();
   expect(heroBox?.x).toBeCloseTo(120, 0);
   expect(heroBox!.y).toBeCloseTo(433, 0);
@@ -264,9 +508,53 @@ test("journal article keeps its cover and content in the editorial frame", async
 
   const content = await page.locator('[class*="articleContent"]').boundingBox();
   expect(content!.y).toBeGreaterThanOrEqual(heroBox!.y + heroBox!.height - 1);
+  const articleImages = page.locator('[class*="articleContent"] figure[class*="figure"] img');
+  await expect(articleImages).toHaveCount(3);
+  expect(await articleImages.first().evaluate(image => image.closest("figure")?.previousElementSibling?.textContent?.trim())).toBe("Home Alone: Nostalgia and the Archetype of Childhood Wonder");
+  expect(await articleImages.nth(1).evaluate(image => image.closest("figure")?.previousElementSibling?.textContent?.trim())).toBe("Elf (2003): The Magic of Naivety and the Power of Laughter");
+  expect(await articleImages.nth(2).evaluate(image => image.closest("figure")?.previousElementSibling?.textContent?.trim())).toBe("Daddy’s Home 2: Family Conflicts and Humor");
+  expect(await articleImages.evaluateAll(images => images.map(image => new URL((image as HTMLImageElement).src).pathname.split("/").at(-1)))).toEqual([
+    "home-alone-aside.png", "elf-aside.png", "daddys-home-2-aside.png",
+  ]);
+  for (const image of await articleImages.all()) {
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).complete && (node as HTMLImageElement).naturalWidth > 0)).toBe(true);
+  }
+  await expect(page.locator('[class*="articleContent"] h2')).toHaveCount(6);
+  await expect(page.locator('[class*="articleContent"] ul li')).toHaveCount(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  const articleGeometry = await page.evaluate(() => {
+    const box = (element: Element | null) => {
+      if (!element) return null;
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y: y + window.scrollY, width, height };
+    };
+    return {
+      header: box(document.querySelector('[class*="articleHeader"]')),
+      title: box(document.querySelector("h1")),
+      byline: box(document.querySelector('[class*="byline"]')),
+      hero: box(document.querySelector('[class*="coverHero"]')),
+      excerpt: box(document.querySelector('[class*="excerpt"]')),
+      creditLine: box(document.querySelector('[class*="creditLine"]')),
+      body: box(document.querySelector('[class*="articleContent"] [class*="body"]')),
+      headings: Array.from(document.querySelectorAll('[class*="articleContent"] h2')).map(element => box(element)),
+      asideImages: Array.from(document.querySelectorAll('[class*="articleContent"] figure[class*="aside"]')).map(element => box(element)),
+      footer: box(document.querySelector("footer")),
+      height: document.documentElement.scrollHeight,
+    };
+  });
+  console.log("JOURNAL_CHRISTMAS_ARTICLE_FIGMA_GEOMETRY", JSON.stringify(articleGeometry));
+  expect(Math.abs(articleGeometry.headings[2]!.y - 1785)).toBeLessThanOrEqual(10);
+  expect(Math.abs(articleGeometry.asideImages[0]!.y - 1828)).toBeLessThanOrEqual(10);
+  expect(Math.abs(articleGeometry.footer!.y - 2855)).toBeLessThanOrEqual(10);
+  const captureDirectory = resolve(process.cwd(), "../artifacts/visual-audit-20261201/journal");
+  mkdirSync(captureDirectory, { recursive: true });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: resolve(captureDirectory, "rewind-christmas-article-en-desktop-1440.png"), fullPage: true });
   await page.setViewportSize({ width: 393, height: 852 });
-  await expect(page.getByText("Sulima Bohdan", { exact: true })).toBeVisible();
+  await expect(page.getByText("Sulyma Bohdan", { exact: true })).toBeVisible();
+  await expect(page.locator('[class*="coverHero"] img')).toHaveCount(3);
+  await expect(page.locator('[class*="articleContent"] figure[class*="figure"] img')).toHaveCount(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
@@ -391,4 +679,54 @@ test("empty Journal skips unusable filters and archive and offers a useful next 
   await page.goto("/en/journal");
   await expect(page.getByText("No published articles yet.", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("READY Platform feed renders the exact Figma cover collage and poster stacks", async ({ page }) => {
+  test.setTimeout(60_000);
+  const titles = [
+    "Richard Linklater Curates (December 2025)",
+    "Physical Media Isn’t Going Anywhere",
+    "Lost and Found",
+    "Unreleased Gems",
+    "There’s a List for That!",
+  ];
+  const platformAssets = [...platformCoverFilesByArticle.flat(), ...platformPosterFilesByArticle.flat()];
+  await Promise.all(platformAssets.map(file => page.route(journalFixtureUrl(file), route => route.fulfill({
+    path: resolve(process.cwd(), "tests/e2e/fixtures/journal-platform-figma", file),
+  }))));
+  await page.route("**/api/journal/articles?*", route => route.fulfill({ json: {
+    content: titles.map((title, index) => ({
+      id: 948000 + index, slug: `platform-source-${index + 1}`, language: "en", category: "PLATFORM",
+      title, excerpt: `Platform fixture ${index + 1}.`, content: `Platform fixture ${index + 1}.`,
+      coverUrl: journalFixtureUrl(platformCoverFilesByArticle[index][0]),
+      coverImages: platformCoverFilesByArticle[index].map(journalFixtureUrl),
+      posterImages: platformPosterFilesByArticle[index].map(journalFixtureUrl), audioUrl: null,
+      authorName: ["Sulyma Bohdan", "Anna Petrova", "Rewind Crew", "Alex Goncharenko", "Anna Petrova"][index],
+      publishedAt: `2025-12-${String(17 - index * 2).padStart(2, "0")}T12:00:00Z`,
+    })), totalPages: 1, totalElements: titles.length,
+  } }));
+  await page.route("**/api/journal/articles/archive?*", route => route.fulfill({ json: [] }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/journal");
+
+  const lead = page.locator("article").first();
+  await expect(lead.getByRole("heading", { name: titles[0] })).toBeVisible();
+  await expect(lead.locator('[class*="cover"] img')).toHaveCount(3);
+  await expect(lead.locator('[class*="posterLayer"]')).toHaveCount(3);
+  expect(await lead.locator('[class*="cover"]').boundingBox()).toMatchObject({ x: 120, y: 212, width: 514, height: 293 });
+  expect(await page.locator('article [class*="cover"] img, article [data-journal-poster-stack] img').count()).toBe(22);
+  const articles = page.locator("article");
+  for (let articleIndex = 0; articleIndex < titles.length; articleIndex += 1) {
+    const article = articles.nth(articleIndex);
+    await expect(article.locator('[class*="posterLayer"]')).toHaveCount(3);
+    await article.scrollIntoViewIfNeeded();
+    const images = article.locator('[class*="cover"] img, [data-journal-poster-stack] img');
+    for (let imageIndex = 0; imageIndex < await images.count(); imageIndex += 1) {
+      const image = images.nth(imageIndex);
+      await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    }
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  expect(await page.locator("article").nth(1).locator('[class*="cover"]').boundingBox()).toMatchObject({ x: 120, y: 995, width: 444, height: 408 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
 });

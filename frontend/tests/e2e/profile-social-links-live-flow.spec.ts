@@ -34,7 +34,7 @@ test("profile social links save, reload, and clear through the live API", async 
     const form = page.locator("form#settings-form-connections");
     await expect(form).toBeVisible();
     await form.getByText("Інші посилання", { exact: true }).click();
-    await form.getByRole("button", { name: "Підключити Instagram" }).click();
+    await form.getByRole("button", { name: "Додати посилання Instagram" }).click();
     await form.locator("#social-link-website").fill(website);
     await form.locator("#social-link-instagram").fill(instagram);
     const saveLinks = page.waitForResponse(response => new URL(response.url()).pathname === "/api/profile/me/social-links" && response.request().method() === "PUT");

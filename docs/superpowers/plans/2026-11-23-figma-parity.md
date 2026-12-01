@@ -175,7 +175,7 @@
 ## Featured Lists — desktop Figma audit — 24 November 2026
 
 - READY frame `1480:5839` (1440×3565) maps to `/lists/discover?feed=featured`. The existing route has desktop card geometry checks for the 572px hero and compact poster-led cards; its focused E2E predates this source-content audit.
-- The Figma frame groups cards under “Rewind community,” “Other Top Film Lists,” and “Filmmaker Recommendations.” The production `PublicList` response is a flat page and has no category/curation-group field. I recorded this as an API gap instead of assigning groups from fixture data or guessing based on user tags. Grouped section parity remains open; no production data or API was changed.
+- The Figma frame groups cards under “Rewind community,” “Other Top Film Lists,” and “Filmmaker Recommendations.” This initially exposed a missing curation field; that API/schema gap is now closed by migration `20261127174731_featured_list_categories`, category-aware public/admin list responses, and Admin category assignment/reordering. The grouped route matches the source geometry in fixture-backed `public-lists-featured-figma.spec.ts` (2/2). A fresh production GET returned 200 and read-only aggregate SQL confirmed the column exists, but there are currently zero public featured lists. The live content/artwork membership therefore remains unverified; do not fabricate records.
 
 ## Popular Lists — mobile Figma audit — 24 November 2026
 
@@ -237,7 +237,7 @@ iew=reported-review&reportId=..., linked from Content Reports. Rating, film, dat
 ## Global Search / expanded mobile — 26 November 2026
 
 - READY frame `1480:8934` (393×2801) now has deterministic local source-art fixtures and geometry checks. Matched poster rail, four review titles/artworks, three DunaX rows with 38/15 network counts, seven tags, both five-poster collages, three journal cards, section anchors and total page height. Full `global-search-responsive.spec.ts` passes 22/22. Evidence: `artifacts/visual-audit-20261126/search-expanded-mobile/rewind-search-expanded-dune-en-mobile-393x2801.png`.
-- Fixture is English sample content; user names/counts and localized live responses remain runtime/API-driven. Desktop expanded visual source artwork and the remaining search states/audit are still open. No production data or Supabase changes.
+- Fixture is English sample content; user names/counts and localized live responses remain runtime/API-driven. Desktop expanded source artwork/composition is now accepted at 1440×4188 with exact source fixtures and a clean, unfocused capture; the test also asserts keyboard focus moves to the first revealed section after expansion. The remaining Search states and full route audit are still open. No production data or Supabase changes.
 
 ## Global Search / mobile review results — 26 November 2026
 
@@ -246,8 +246,7 @@ iew=reported-review&reportId=..., linked from Content Reports. Rating, film, dat
 
 ## Global Search / mobile film results — 26 November 2026
 
-- Current Figma frame `1480:8594` (393×852) is visible but blank beneath the “dune” match heading. Local `/search?tab=films` renders six results in a 4×2 poster grid using API-backed content. The focused fixture test covers grid geometry and image load; it does not prove current source artwork parity. Treat as an incomplete/ambiguous READY source and keep the grid as our inferred functional fallback.
-- The English Dune response remains a deterministic test fixture; live search responses are unchanged. No production data or Supabase changes.
+- Reopened current Figma node `1480:8594` on 30 Nov: the frame is populated with six visible Dune posters in a 4+2 grid, “Showing matches for dune,” a “Show results for” selector, and fixed bottom navigation. The earlier blank capture was taken before Figma finished loading and is withdrawn. The local 393×852 `/en/search?q=dune&tab=films` screenshot shows the same six source posters, order and grid coordinates; focused Playwright passes 1/1 and confirms all six images load, 79×116 geometry, no horizontal overflow, and the TMDB selector. Figma's query field is visually empty while local runtime keeps the typed query; this is a state difference, not a poster/grid discrepancy. Runtime results remain API-driven, and deterministic English response fixtures are not production data. Fresh source/runtime comparison: `artifacts/visual-audit-20261126/search-results-mobile/rewind-search-films-dune-en-mobile-393x852.png`. No production data or Supabase changes.
 
 ## Global Search / mobile lists and journal — 26 November 2026
 
@@ -313,9 +312,9 @@ iew=reported-review&reportId=..., linked from Content Reports. Rating, film, dat
 - [x] Reclassified unmarked nodes `1480:6809`, `1480:6687`, `1480:6674`, `1480:6624`, and `1480:6373` as current shared component sets, not standalone routes; exact current variants and geometry are recorded in the matrix and handoff.
 
 - [x] Ranked/unranked desktop list details (`1480:6134`, `1480:6071`): reopened both READY frames; the ranked My Top frame shows its eight ranked posters and one unranked extra, and the unranked Nolan list shows all 12 posters. `public-list-detail-figma.spec.ts` checks source titles/order and loaded local poster exports; the recorded responsive/detail suite passed 8/8. The former blank capture was an image-loading artifact. Runtime list contents remain API-backed; fixture data stays local.
-- [x] Featured Lists desktop and phone (`1480:5839`, `1480:8012`) were live-reviewed 26 Nov: desktop 1440×3565 with 21 poster cards across three groups; phone 393×2019 with 20 cards across the corresponding groups. Artwork renders after Figma finishes loading. `public-lists-featured-figma.spec.ts` passes 2/2. Audit is complete; the flat API still lacks curation-group metadata, so implementation/data-contract work remains open and production membership must not be fabricated.
+- [x] Featured Lists desktop and phone (`1480:5839`, `1480:8012`) were live-reviewed 26 Nov: desktop 1440×3565 with 21 poster cards across three groups; phone 393×2019 with 20 cards across the corresponding groups. Artwork renders after Figma finishes loading. Category schema, public grouping, and Admin category assignment are implemented; `public-lists-featured-figma.spec.ts` passes 2/2. Fresh hosted GET returned 200 and aggregate SQL confirmed the category column, with **0** published featured lists. UI/API behavior and empty state are accepted; live curated membership/artwork cannot be compared until real lists exist, and none were fabricated.
 
-- [x] Rechecked current READY desktop Auth Entry `605:2173` and Create Account `605:2176`: both screenshots now render their expected complete screens. Auth Entry shows welcome copy, film strip, and Create Account/Log In links; Create Account shows username/email/password form. Local `/auth` and `/register` routes already match their intended roles; the existing `register-desktop-design-proposal.spec.ts` verifies the registration shell geometry and localized error/success states (5/5 recorded). Earlier contradictory captures were transient Figma render state; no production changes needed.
+- [x] Rechecked current READY desktop Auth Entry `605:2173` and Create Account `605:2176`: both screenshots render their expected complete screens. Auth Entry shows welcome copy, film strip, and Create Account/Log In links; Create Account shows username/email/password form. Local `/auth` and `/register` routes match their intended roles; `register-desktop-figma-parity.spec.ts` verifies source geometry and localized error/success states. Earlier contradictory captures were transient Figma render state; no production changes needed.
 
 
 ### Members directory — current Figma source — 26 November 2026
@@ -331,3 +330,8 @@ iew=reported-review&reportId=..., linked from Content Reports. Rating, film, dat
 ### Person pages — live mobile source recheck — 26 November 2026
 - [x] READY James Cameron collapsed `731:1085` is visible at x=-5357.01/y=20276, 393×1601; expanded `736:1339` is visible at x=-5807.51/y=20276, 393×2029. The difference is the expanded biography; both show director filmography sections.
 - [x] READY Brad Pitt actor `721:1085` is visible at x=-4879.01/y=20276, 393×1601, with starring and produced filmography sections. All map to the existing `people/:type/:id` route. `director-ready-figma.spec.ts`, `person-ready-figma.spec.ts` and `person-biography.spec.ts` pass 5/5. Their fixtures are local and do not prove same-record hosted content or artwork parity.
+
+
+### Public-route responsive and accessibility baseline — 29 November 2026
+- Local Vite `release-responsive-matrix.spec.ts` passed **1/1** across 14 routes × 7 widths (320, 360, 393, 720, 768, 1024, 1440px). Four public accessibility checks passed **4/4** across their 18-route scope, including WCAG 2 A/AA axe, keyboard reachability, names, landmarks, heading order, and image alternatives. The Vite security-header assertion was excluded because response headers are host configuration; production Cloudflare evidence is separate.
+- This is runtime/responsive evidence only. It does not replace current-source Figma screenshot comparison or close the full screen-to-route audit above.

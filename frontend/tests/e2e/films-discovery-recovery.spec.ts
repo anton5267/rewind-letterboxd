@@ -96,6 +96,14 @@ test("Films Discovery recovers API failures, applies filters and keeps retry key
   await expect(crew.getByRole("link", { name: "Recovered crew film" })).toBeVisible();
   const genreRetry = page.getByRole("button", { name: "Спробувати ще" });
   await expect(genreRetry).toBeVisible();
+  const genreNoticeBox = await page.locator("[class*=genreRetry]").boundingBox();
+  const desktopFiltersBox = await page.locator("[class*=filterControls]").boundingBox();
+  const firstSectionHeadingBox = await page.locator("#popular-films-title").boundingBox();
+  expect(genreNoticeBox).not.toBeNull();
+  expect(desktopFiltersBox).not.toBeNull();
+  expect(firstSectionHeadingBox).not.toBeNull();
+  expect(genreNoticeBox!.y).toBeGreaterThanOrEqual(desktopFiltersBox!.y + desktopFiltersBox!.height);
+  expect(genreNoticeBox!.y + genreNoticeBox!.height).toBeLessThanOrEqual(firstSectionHeadingBox!.y);
   await genreRetry.click();
   const genre = page.getByRole("combobox", { name: "Жанр" });
   await expect(genre).toBeEnabled();

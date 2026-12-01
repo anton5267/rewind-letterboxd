@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 const evidenceDir = resolve(process.cwd(), "../artifacts/visual-audit-20261127/auth-register-implementation");
 
-test("desktop registration proposal keeps the auth shell anchors at the Figma canvas size", async ({ page }) => {
+test("desktop registration matches the READY Figma auth shell anchors", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 1614 });
   await page.goto("/en/register");

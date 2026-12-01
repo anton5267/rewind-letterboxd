@@ -1,7 +1,7 @@
 import AdminLoading from "./AdminLoading";
 import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { deleteAdminList, dismissAdminListReport, getAdminLists, getAdminReportedLists, moveAdminListFeatured, setAdminListFeatured, setAdminListVisibility, type AdminList, type AdminReportedList } from "../api/admin.api";
+import { deleteAdminList, dismissAdminListReport, getAdminLists, getAdminReportedLists, moveAdminListFeatured, publishAdminList, setAdminListFeatured, setAdminListVisibility, type AdminList, type AdminReportedList } from "../api/admin.api";
 import type { FeaturedListCategory } from "../api/lists.api";
 import type { Page } from "../api/types";
 import { useAuth } from "../context/AuthContext";
@@ -19,10 +19,11 @@ export default function AdminLists() {
   const [data, setData] = useState<Page<AdminList | AdminReportedList> | null>(null);
   const [page, setPage] = useState(0);
   const reportedOnly = searchParams.get("reported") === "true";
+  const pendingOnly = !reportedOnly && searchParams.get("pending") === "true";
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [actionError, setActionError] = useState<"visibility" | "featured" | "featuredBoundary" | "delete" | "report" | null>(null);
+  const [actionError, setActionError] = useState<"visibility" | "featured" | "featuredBoundary" | "delete" | "report" | "publish" | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ list: AdminList; trigger: HTMLButtonElement } | null>(null);
   const deleteDialog = useRef<HTMLDialogElement>(null);
@@ -65,7 +66,7 @@ export default function AdminLists() {
       setBusyId(null);
     }
     currentActor.current = actor;
-  }, [page, lang, actor, reportedOnly]);
+  }, [page, lang, actor, reportedOnly, pendingOnly]);
 
   useEffect(() => {
     if (!pendingDelete || !deleteDialog.current) return;
@@ -106,7 +107,7 @@ export default function AdminLists() {
     setLoading(true);
     setError(false);
     setData(null);
-    (reportedOnly ? getAdminReportedLists(page) : getAdminLists(page))
+    (reportedOnly ? getAdminReportedLists(page) : getAdminLists(page, pendingOnly ? true : undefined))
       .then(({ data: response }) => {
         if (!isCurrent()) return;
         const lastPage = Math.max(0, response.totalPages - 1);
@@ -121,7 +122,7 @@ export default function AdminLists() {
       .catch(() => { if (isCurrent()) setError(true); })
       .finally(() => { if (isCurrent()) setLoading(false); });
     return () => { current = false; };
-  }, [page, revision, lang, actor, reportedOnly]);
+  }, [page, revision, lang, actor, reportedOnly, pendingOnly]);
 
   const toggleVisibility = async (list: AdminList, origin: HTMLButtonElement) => {
     if (list.listType !== "CUSTOM" || mutationToken.current !== null) return;
@@ -147,6 +148,31 @@ export default function AdminLists() {
     } finally {
       if (sameActor()) { mutationToken.current = null; setBusyId(null); }
     }
+  };
+
+  const publishList = async (list: AdminList, origin: HTMLButtonElement) => {
+    if (!list.publicationPending || list.listType !== "CUSTOM" || mutationToken.current !== null) return;
+    const token = {};
+    mutationToken.current = token;
+    const scope = scopeGeneration.current;
+    const sameActor = () => mounted.current && currentActor.current === actor && mutationToken.current === token;
+    const sameQuery = () => sameActor() && scopeGeneration.current === scope;
+    setBusyId(list.id);
+    setActionError(null);
+    try {
+      const { data: updated } = await publishAdminList(list.id);
+      if (!sameActor()) return;
+      if (!sameQuery()) { setRevision(value => value + 1); return; }
+      setData(current => current ? { ...current, content: pendingOnly
+        ? current.content.filter(item => item.id !== updated.id)
+        : current.content.map(item => item.id === updated.id ? { ...item, ...updated } : item) } : current);
+      if (pendingOnly) window.requestAnimationFrame(() => heading.current?.focus());
+      else pendingFocus.current = { scope, origin, target: "visibility", id: list.id };
+    } catch {
+      if (!sameActor()) return;
+      setActionError("publish");
+      pendingFocus.current = { scope, origin, target: "error" };
+    } finally { if (sameActor()) { mutationToken.current = null; setBusyId(null); } }
   };
 
   const toggleFeatured = async (list: AdminList, origin: HTMLButtonElement) => {
@@ -305,17 +331,27 @@ export default function AdminLists() {
 
   return <section ref={sectionRef} className={`${styles.section} ${styles.listsSection}`} aria-label={t("adminAllLists")} aria-busy={loading || busyId !== null}>
     <h2 className={styles.title} ref={heading} tabIndex={-1}>{t("adminAllLists")}</h2>
-    {actionError && <p className={`${styles.error} ${styles.listActionFocus}`} ref={mutationAlert} tabIndex={-1} role="alert">{t(actionError === "visibility" ? "adminListVisibilityError" : actionError === "featuredBoundary" ? "adminListFeaturedBoundary" : actionError === "featured" ? "adminListFeaturedError" : actionError === "report" ? "adminReviewReportDismissError" : "adminListDeleteError")}</p>}
+    {actionError && <p className={`${styles.error} ${styles.listActionFocus}`} ref={mutationAlert} tabIndex={-1} role="alert">{t(actionError === "publish" ? "adminPublishError" : actionError === "visibility" ? "adminListVisibilityError" : actionError === "featuredBoundary" ? "adminListFeaturedBoundary" : actionError === "featured" ? "adminListFeaturedError" : actionError === "report" ? "adminReviewReportDismissError" : "adminListDeleteError")}</p>}
     <button type="button" aria-pressed={reportedOnly} onClick={() => {
       setLoading(true);
       setPage(0);
       setSearchParams(current => {
         const next = new URLSearchParams(current);
         if (reportedOnly) next.delete("reported");
-        else next.set("reported", "true");
+        else { next.set("reported", "true"); next.delete("pending"); }
         return next;
       });
     }}>{reportedOnly ? t("allVisibilityStates") : t("reportedOnly")}</button>
+    <button type="button" aria-pressed={pendingOnly} disabled={reportedOnly} onClick={() => {
+      setLoading(true);
+      setPage(0);
+      setSearchParams(current => {
+        const next = new URLSearchParams(current);
+        if (pendingOnly) next.delete("pending");
+        else { next.set("pending", "true"); next.delete("reported"); }
+        return next;
+      });
+    }}>{pendingOnly ? t("allVisibilityStates") : t("publicationPendingOnly")}</button>
     {loading && <AdminLoading label={t("loading")} layout="lists" />}
     {error && <RetryNotice className={styles.error} message={t("adminLoadError")} retryLabel={t("retry")} disabled={loading} busy={loading} onRetry={() => {
       pendingFocus.current = { scope: scopeGeneration.current, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, target: "retry" };
@@ -329,6 +365,7 @@ export default function AdminLists() {
           <strong className={styles.listIdentity}>{editorialText(list.name, t("lists"))}</strong>
           <p className={styles.listMeta}>{getUserName({ username: list.username }, t("someone"))} · {formatMovieCount(list.itemCount, lang)}</p>
           {list.description?.trim() && <p className={styles.listDescription}>{list.description}</p>}
+          {list.publicationPending && <p className={styles.listStatus}>{t("publicationPendingStatus")}</p>}
         </div>
         {reportedOnly && "reportId" in list ? <>
           <div className={styles.reportedListDate} data-testid="reported-list-date">
@@ -351,6 +388,7 @@ export default function AdminLists() {
             <summary>{t("moreActions")}</summary>
             <div className={styles.rowActions}>
               <button type="button" aria-busy={busyId === list.id} disabled={busyId !== null} onClick={event => void dismissReport(list, event.currentTarget)}>{busyId === list.id ? t("loading") : t("dismissReport")}</button>
+              {list.publicationPending && <button type="button" aria-busy={busyId === list.id} disabled={busyId !== null} onClick={event => void publishList(list, event.currentTarget)}>{busyId === list.id ? t("loading") : t("publishPendingContent")}</button>}
               {list.listType === "CUSTOM" && <button ref={button => { if (button) visibilityButtons.current.set(list.id, button); else visibilityButtons.current.delete(list.id); }} type="button" aria-busy={busyId === list.id} disabled={busyId !== null} onClick={event => void toggleVisibility(list, event.currentTarget)}>{busyId === list.id ? t("loading") : list.isPublic ? t("hideList") : t("publishList")}</button>}
               {list.listType === "CUSTOM" && <button ref={button => { if (button) featuredButtons.current.set(list.id, button); else featuredButtons.current.delete(list.id); }} type="button" aria-busy={busyId === list.id} disabled={busyId !== null || (!list.isPublic && list.featuredPosition === null)} onClick={event => void toggleFeatured(list, event.currentTarget)}>{busyId === list.id ? t("loading") : t(list.featuredPosition === null ? "featureList" : "unfeatureList")}</button>}
               {list.listType === "CUSTOM" && list.featuredPosition !== null && <>
@@ -366,6 +404,7 @@ export default function AdminLists() {
             <time dateTime={list.createdAt}>{formatReviewDate(list.createdAt, lang)}</time>
           </div>
           <p className={styles.listStatus}>{list.isPublic ? t("publicList") : t("hiddenList")}</p>
+          {list.publicationPending && <p className={styles.listStatus}>{t("publicationPendingStatus")}</p>}
           {list.featuredPosition !== null && <p className={styles.listStatus}>{t("featuredPositionLabel")} {list.featuredPosition + 1}</p>}
           {list.listType === "CUSTOM" && list.featuredPosition !== null && <label className={styles.featuredCategoryControl}>
             <span>{t("featuredCategory")}</span>
@@ -377,6 +416,7 @@ export default function AdminLists() {
           </label>}
           <div className={styles.rowActions}>
             {list.listType === "CUSTOM" && <Link to={`${path("/admin")}?view=list-detail&listId=${list.id}`}>{t("adminListOpenEditor")}</Link>}
+            {list.publicationPending && <button type="button" aria-busy={busyId === list.id} disabled={busyId !== null} onClick={event => void publishList(list, event.currentTarget)}>{busyId === list.id ? t("loading") : t("publishPendingContent")}</button>}
             {list.listType === "CUSTOM" && <button ref={button => { if (button) visibilityButtons.current.set(list.id, button); else visibilityButtons.current.delete(list.id); }} type="button" aria-busy={busyId === list.id} disabled={busyId !== null} onClick={event => void toggleVisibility(list, event.currentTarget)}>{busyId === list.id ? t("loading") : list.isPublic ? t("hideList") : t("publishList")}</button>}
             {list.listType === "CUSTOM" && <button ref={button => { if (button) featuredButtons.current.set(list.id, button); else featuredButtons.current.delete(list.id); }} type="button" aria-busy={busyId === list.id} disabled={busyId !== null || (!list.isPublic && list.featuredPosition === null)} onClick={event => void toggleFeatured(list, event.currentTarget)}>{busyId === list.id ? t("loading") : t(list.featuredPosition === null ? "featureList" : "unfeatureList")}</button>}
             {list.listType === "CUSTOM" && list.featuredPosition !== null && <>

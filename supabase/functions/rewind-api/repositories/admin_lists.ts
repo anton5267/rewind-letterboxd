@@ -20,6 +20,7 @@ export const adminListsRepository: Pick<RewindApiRepository,
   | "updateAdminListDetails"
   | "addAdminListMovie"
   | "setAdminListVisibility"
+  | "publishAdminList"
   | "setAdminListFeatured"
   | "moveAdminListFeatured"
   | "deleteAdminList"
@@ -86,27 +87,68 @@ export const adminListsRepository: Pick<RewindApiRepository,
     } finally { connection.release(); }
   },
 
-  async getAdminLists(authUser, page, size) {
+  async getAdminLists(authUser, page, size, pending = null) {
     const { connection } = await beginAdminTransaction(authUser);
     try {
+      const where = pending === null ? "" : " WHERE l.publication_pending=$1";
+      const args = pending === null ? [] : [pending];
       const [count, rows] = await Promise.all([
-        connection.queryObject<{ total: string }>({ text: "SELECT COUNT(*)::text AS total FROM rewind.lists" }),
+        connection.queryObject<{ total: string }>({ text: `SELECT COUNT(*)::text AS total FROM rewind.lists l${where}`, args }),
         connection.queryObject<{
           id: string; user_id: string; username: string; name: string; description: string | null;
           list_type: AdminListResponse["listType"]; is_public: boolean; item_count: string;
           created_at: string; updated_at: string; featured_position: number | null; featured_category: AdminListResponse["featuredCategory"];
+          publication_pending: boolean;
         }>({
           text: `SELECT l.id::text AS id, l.user_id::text AS user_id, u.username, l.name, l.description,
-                        l.list_type, l.is_public, COUNT(li.id)::text AS item_count,
+                        l.list_type, l.is_public, l.publication_pending, COUNT(li.id)::text AS item_count,
                         l.created_at::text AS created_at, l.updated_at::text AS updated_at, l.featured_position, l.featured_category
                  FROM rewind.lists l JOIN rewind.users u ON u.id=l.user_id
                  LEFT JOIN rewind.list_items li ON li.list_id=l.id
-                 GROUP BY l.id, u.username ORDER BY l.updated_at DESC, l.id DESC LIMIT $1 OFFSET $2`,
-          args: [size, page * size],
+                 ${where} GROUP BY l.id, u.username ORDER BY l.updated_at DESC, l.id DESC LIMIT $${args.length + 1} OFFSET $${args.length + 2}`,
+          args: [...args, size, page * size],
         }),
       ]);
       await connection.queryObject("COMMIT");
       return pageResult(rows.rows.map(toAdminList), count.rows[0]?.total ?? "0", page, size);
+    } catch (error) {
+      try { await connection.queryObject("ROLLBACK"); } catch { /* transaction may already be closed */ }
+      throw error;
+    } finally { connection.release(); }
+  },
+
+  async publishAdminList(authUser, id) {
+    const { connection, userId } = await beginAdminTransaction(authUser);
+    try {
+      const updated = await connection.queryObject<{ id: string; user_id: string; is_public: boolean }>({
+        text: `UPDATE rewind.lists
+               SET is_public=publication_requested_public, publication_pending=FALSE, updated_at=CURRENT_TIMESTAMP
+               WHERE id=$1 AND list_type='CUSTOM' AND publication_pending=TRUE
+               RETURNING id::text AS id, user_id::text AS user_id, is_public`, args: [id],
+      });
+      const row = updated.rows[0];
+      if (!row) { await connection.queryObject("COMMIT"); return null; }
+      if (row.is_public) {
+        await connection.queryObject({
+          text: `INSERT INTO rewind.user_activities (user_id, activity_type, list_id)
+                 VALUES ($1, 'LIST', $2) ON CONFLICT DO NOTHING`, args: [row.user_id, id],
+        });
+      }
+      await recordAdminAudit(connection, userId, "LIST_PUBLISHED", "LIST", id, null);
+      const details = await connection.queryObject<{
+        id: string; user_id: string; username: string; name: string; description: string | null;
+        list_type: AdminListResponse["listType"]; is_public: boolean; item_count: string;
+        created_at: string; updated_at: string; featured_position: number | null; featured_category: AdminListResponse["featuredCategory"];
+        publication_pending: boolean;
+      }>({
+        text: `SELECT l.id::text AS id, l.user_id::text AS user_id, u.username, l.name, l.description,
+                     l.list_type, l.is_public, l.publication_pending, COUNT(li.id)::text AS item_count,
+                     l.created_at::text AS created_at, l.updated_at::text AS updated_at, l.featured_position, l.featured_category
+              FROM rewind.lists l JOIN rewind.users u ON u.id=l.user_id LEFT JOIN rewind.list_items li ON li.list_id=l.id
+              WHERE l.id=$1 GROUP BY l.id, u.username`, args: [id],
+      });
+      await connection.queryObject("COMMIT");
+      return details.rows[0] ? toAdminList(details.rows[0]) : null;
     } catch (error) {
       try { await connection.queryObject("ROLLBACK"); } catch { /* transaction may already be closed */ }
       throw error;

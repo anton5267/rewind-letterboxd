@@ -1,7 +1,7 @@
 import AdminLoading from "./AdminLoading";
 import { Link } from "react-router-dom";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { deleteAdminReview, dismissAdminReviewReport, getAdminReportedReviews, getAdminReviews, setAdminReviewHidden, updateAdminReviewContent, type AdminReportedReview, type AdminReview } from "../api/admin.api";
+import { deleteAdminReview, dismissAdminReviewReport, getAdminReportedReviews, getAdminReviews, publishAdminReview, setAdminReviewHidden, updateAdminReviewContent, type AdminReportedReview, type AdminReview } from "../api/admin.api";
 import type { Page } from "../api/types";
 import { useAuth } from "../context/AuthContext";
 import Pagination from "./Pagination";
@@ -12,9 +12,9 @@ import styles from "./AdminShared.module.css";
 import editorStyles from "./AdminReviewEditor.module.css";
 import dialogStyles from "./AdminConfirmDialog.module.css";
 
-type VisibilityFilter = "all" | "visible" | "hidden" | "reported";
+type VisibilityFilter = "all" | "visible" | "hidden" | "pending" | "reported";
 
-const hiddenValue = (filter: VisibilityFilter) => filter === "all" ? undefined : filter === "hidden";
+const hiddenValue = (filter: VisibilityFilter) => filter === "all" || filter === "pending" ? undefined : filter === "hidden";
 export default function AdminReviews() {
   const { t, lang, path } = useLocale();
   const { user } = useAuth();
@@ -24,7 +24,7 @@ export default function AdminReviews() {
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [actionError, setActionError] = useState<"moderate" | "delete" | "report" | "edit" | false>(false);
+  const [actionError, setActionError] = useState<"moderate" | "delete" | "report" | "edit" | "publish" | false>(false);
   const [dismissedReports, setDismissedReports] = useState(0);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ review: AdminReview; trigger: HTMLButtonElement } | null>(null);
@@ -126,7 +126,7 @@ export default function AdminReviews() {
     setLoading(true);
     setError(false);
     setData(null);
-    (filter === "reported" ? getAdminReportedReviews(page) : getAdminReviews(page, hiddenValue(filter)))
+    (filter === "reported" ? getAdminReportedReviews(page) : getAdminReviews(page, hiddenValue(filter), filter === "pending" ? true : undefined))
       .then(({ data: response }) => {
         if (!current) return;
         const lastPage = Math.max(0, response.totalPages - 1);
@@ -196,6 +196,28 @@ export default function AdminReviews() {
     } finally {
       if (isCurrentActor()) { mutationToken.current = null; setBusyId(null); }
     }
+  };
+
+  const publishReview = async (review: AdminReview, origin: HTMLButtonElement) => {
+    if (!review.publicationPending || busyId !== null || currentActor.current !== actor) return;
+    const token = {};
+    mutationToken.current = token;
+    const isCurrentActor = () => mounted.current && currentActor.current === actor && mutationToken.current === token;
+    const generation = queryGeneration.current;
+    setBusyId(review.id);
+    setActionError(false);
+    try {
+      await publishAdminReview(review.id);
+      if (!isCurrentActor()) return;
+      if (queryGeneration.current !== generation) { setRevision(value => value + 1); return; }
+      reloadFocusOrigin.current = origin;
+      focusAfterReload.current = true;
+      if (filter === "pending" && data?.content.length === 1 && page > 0) setPage(value => value - 1);
+      else setRevision(value => value + 1);
+    } catch {
+      if (!isCurrentActor()) return;
+      setActionError("publish");
+    } finally { if (isCurrentActor()) { mutationToken.current = null; setBusyId(null); } }
   };
 
   const deleteReview = async (review: AdminReview, origin: HTMLButtonElement) => {
@@ -357,7 +379,7 @@ export default function AdminReviews() {
   return <section ref={sectionRef} className={`${styles.section} ${styles.reviewsSection}`} aria-label={t("adminReviews")} aria-busy={loading || busyId !== null}>
     <h2 className={styles.title} ref={headingRef} tabIndex={-1}>{t("adminReviewsTitle")}</h2>
     {dismissedReports > 0 && <p className={styles.reviewStatus} role="status">{t("adminReviewReportDismissedSuccess")} ({dismissedReports})</p>}
-    {actionError && <p className={styles.error} role="alert">{t(actionError === "delete" ? "adminReviewDeleteError" : actionError === "report" ? "adminReviewReportDismissError" : actionError === "edit" ? "adminReviewEditError" : "adminReviewModerationError")}</p>}
+    {actionError && <p className={styles.error} role="alert">{t(actionError === "publish" ? "adminPublishError" : actionError === "delete" ? "adminReviewDeleteError" : actionError === "report" ? "adminReviewReportDismissError" : actionError === "edit" ? "adminReviewEditError" : "adminReviewModerationError")}</p>}
     <div className={styles.reviewToolbar}>
       <Link className={styles.reportedReviewsLink} to={`${path("/admin")}?view=reported-reviews`}>{t("viewReportedReviews")}</Link>
       <label className={styles.filter}>{t("adminVisibilityFilter")}{" "}
@@ -365,6 +387,7 @@ export default function AdminReviews() {
           <option value="all">{t("allVisibilityStates")}</option>
           <option value="visible">{t("visibleOnly")}</option>
           <option value="hidden">{t("hiddenOnly")}</option>
+          <option value="pending">{t("publicationPendingOnly")}</option>
           <option value="reported">{t("reportedOnly")}</option>
         </select>
       </label>
@@ -387,6 +410,7 @@ export default function AdminReviews() {
               <span>{getUserName({ username: review.username }, t("someone"))}</span>
             </div>
             <p className={styles.reviewText}>{review.content}</p>
+            {review.publicationPending && <p className={styles.reviewStatus}>{t("publicationPendingStatus")}</p>}
             {editingReview?.rowKey === rowKey && <form className={editorStyles.editor} onSubmit={event => { event.preventDefault(); void saveReviewContent(); }}>
               <label htmlFor={`admin-review-content-${rowKey}`}>{t("adminReviewContent")}</label>
               <textarea id={`admin-review-content-${rowKey}`} autoFocus required minLength={1} maxLength={5000} value={editDraft}
@@ -420,6 +444,7 @@ export default function AdminReviews() {
                 {t("adminEditReview")}
               </button>
               {report && <button type="button" aria-busy={busyId === review.id} disabled={busyId !== null} onClick={event => void dismissReport(review, report, event.currentTarget)}>{busyId === review.id ? t("loading") : t("dismissReport")}</button>}
+              {review.publicationPending && <button type="button" aria-busy={busyId === review.id} disabled={busyId !== null} onClick={event => void publishReview(review, event.currentTarget)}>{busyId === review.id ? t("loading") : t("publishPendingContent")}</button>}
               <button type="button" aria-busy={busyId === review.id} disabled={busyId !== null} onClick={event => void toggleHidden(review, event.currentTarget)}>{busyId === review.id ? t("loading") : review.isHidden ? t("unhideReview") : t("hideReview")}</button>
               <button type="button" aria-busy={busyId === review.id} disabled={busyId !== null} onClick={event => requestDelete(review, event.currentTarget)}>{busyId === review.id ? t("loading") : t("deleteReview")}</button>
             </div>

@@ -1,5 +1,6 @@
 import { createRewindApiHandler, parseSafeCount, RewindApiError, type AdminJournalArticleRequest, type InternalWorkerHandler, type RewindApiRepository, type RewindAuthVerifier } from "./handler.ts";
 import type { AdminListResponse } from "./contracts/admin.ts";
+import type { TmdbMovie } from "./tmdb.ts";
 
 const pagesOrigin = "https://anton5267.github.io";
 
@@ -68,6 +69,48 @@ Deno.test("public TMDB discovery validates filters, returns cached-public data, 
     if (invalid.status !== 400) throw new Error(`Invalid discovery filter ${query} returned ${invalid.status}`);
   }
   if (discoveryCalls.length !== 1 || imports !== 0) throw new Error("Invalid or read-only discovery called a provider import");
+});
+
+Deno.test("public TMDB movie preview validates inputs, returns localized cached data, and never imports", async () => {
+  const calls: unknown[] = [];
+  let imports = 0;
+  const movie: TmdbMovie = {
+    tmdbId: 55, imdbId: "tt55", originalLanguage: "uk", title: "Фільм", runtime: 120, releaseDate: "2025-01-02",
+    overview: "Опис", posterUrl: "https://image.tmdb.org/t/p/w500/poster.jpg", backdropUrl: null,
+    trailerUrl: null, voteAverage: 8.4, voteCount: 900, genres: [{ tmdbId: 18, name: "Drama" }],
+    cast: [], directors: [], producers: [], similarTmdbIds: [],
+  };
+  const handler = handlerWith({
+    getTmdbMoviePreview: async (tmdbId, language) => { calls.push([tmdbId, language]); return movie; },
+    importTmdbCatalogMovie: async () => { imports++; return { movieId: 5, title: "Фільм" }; },
+  });
+  const response = await handler(new Request("https://project.supabase.co/api/tmdb/movies/55?language=uk", {
+    headers: { Origin: pagesOrigin },
+  }));
+  const body = await response.json();
+  if (response.status !== 200 || body.tmdbId !== 55 || body.title !== "Фільм"
+    || response.headers.get("Cache-Control") !== "public, max-age=300, stale-while-revalidate=600"
+    || response.headers.get("Access-Control-Allow-Origin") !== pagesOrigin
+    || JSON.stringify(calls) !== JSON.stringify([[55, "uk"]]) || imports !== 0) {
+    throw new Error(`TMDB preview contract failed: ${JSON.stringify({ status: response.status, body, cache: response.headers.get("Cache-Control"), calls, imports })}`);
+  }
+  for (const path of ["/api/tmdb/movies/0", "/api/tmdb/movies/not-a-number", "/api/tmdb/movies/9007199254740992", "/api/tmdb/movies/55?language=fr"]) {
+    const invalid = await handler(new Request(`https://project.supabase.co${path}`));
+    if (invalid.status !== 400) throw new Error(`Invalid preview request ${path} returned ${invalid.status}`);
+  }
+  const wrongMethod = await handler(new Request("https://project.supabase.co/api/tmdb/movies/55", { method: "POST" }));
+  if (wrongMethod.status !== 405 || calls.length !== 1 || imports !== 0) throw new Error("Invalid preview request reached the provider or import path");
+});
+
+Deno.test("TMDB preview maps provider not-found to a sanitized 404", async () => {
+  const handler = handlerWith({
+    getTmdbMoviePreview: async () => { throw new RewindApiError(404, "TMDB movie not found"); },
+  });
+  const response = await handler(new Request("https://project.supabase.co/api/tmdb/movies/55"));
+  const body = await response.json();
+  if (response.status !== 404 || body.message !== "TMDB movie not found" || JSON.stringify(body).includes("api_key")) {
+    throw new Error(`TMDB preview 404 was not sanitized: ${JSON.stringify({ status: response.status, body })}`);
+  }
 });
 
 Deno.test("public TMDB routes accept app page 1250 and forward it unchanged", async () => {
@@ -147,6 +190,28 @@ Deno.test("GET /api/users/me requires confirmed email before creating a profile"
     headers: { Authorization: "Bearer valid-token" },
   }));
   if (response.status !== 401 || provisioned) throw new Error("Unconfirmed email must not provision a REWIND profile");
+});
+
+Deno.test("GET /api/profile/me/usage returns only the confirmed account's private monthly caps", async () => {
+  const calls: string[] = [];
+  const usage = { monthlyReviewLimit: 12, reviewsUsed: 3, reviewsRemaining: 9, monthlyListLimit: 8, listsUsed: 2, listsRemaining: 6, contentCharacterLimit: 500 };
+  const handler = authHandler({
+    async getMyContentUsage(actor) { calls.push(actor.id); return usage; },
+  });
+  const response = await handler(new Request("https://project.supabase.co/api/profile/me/usage", {
+    headers: { Authorization: "Bearer valid-token" },
+  }));
+  if (response.status !== 200 || response.headers.get("Cache-Control") !== "no-store"
+    || JSON.stringify(await response.json()) !== JSON.stringify(usage) || JSON.stringify(calls) !== JSON.stringify(["supabase-uuid"])) {
+    throw new Error(`Private usage response was not scoped or uncached: ${JSON.stringify({ status: response.status, cache: response.headers.get("Cache-Control"), calls })}`);
+  }
+  const unauthenticated = await handler(new Request("https://project.supabase.co/api/profile/me/usage"));
+  const unconfirmed = await authHandler({ async getMyContentUsage() { throw new Error("must not be called"); } }, true, false)(new Request("https://project.supabase.co/api/profile/me/usage", {
+    headers: { Authorization: "Bearer valid-token" },
+  }));
+  if (unauthenticated.status !== 401 || unconfirmed.status !== 401 || calls.length !== 1) {
+    throw new Error(`Private usage endpoint accepted an unauthenticated account: ${JSON.stringify({ unauthenticated: unauthenticated.status, unconfirmed: unconfirmed.status, calls })}`);
+  }
 });
 
 Deno.test("GET /api/users/popular-reviewers can return 24 accounts for the reviewer table and member rail", async () => {
@@ -1510,7 +1575,7 @@ Deno.test("conversation routes validate identity/body and preserve unread/read a
 Deno.test("journal routes preserve language fallback, archive filters, paging, and public access", async () => {
   const calls: unknown[] = [];
   const article = { id: 21, slug: "uk-only", language: "uk", category: "Essays", title: "Українська стаття",
-    excerpt: null, content: "Текст", coverUrl: null, audioUrl: null, publishedAt: "2025-03-12T10:00:00Z" };
+    excerpt: null, creditLine: null, content: "Текст", coverUrl: null, audioUrl: null, publishedAt: "2025-03-12T10:00:00Z" };
   const handler = handlerWith({
     async getJournal(language, category, year, month, page, size) {
       calls.push(["list", language, category, year, month, page, size]);
@@ -1557,7 +1622,7 @@ Deno.test("newsletter subscription requires confirmed identity and accepts only 
 Deno.test("admin journal routes validate fields, preserve admin-only methods, and ignore privilege fields", async () => {
   const calls: unknown[] = [];
   const saved = { id: 25, slug: "managed", language: "en", category: "Film", title: "Managed", excerpt: null,
-    content: "Body", coverUrl: null, audioUrl: null, publishedAt: null };
+    creditLine: null, content: "Body", coverUrl: null, audioUrl: null, publishedAt: null };
   const handler = authHandler({
     async getAdminJournalArticles(_user, page, size) {
       calls.push(["list", page, size]);
@@ -1626,10 +1691,12 @@ Deno.test("admin moderation routes preserve filters, status codes, audit payload
       calls.push(["reviews", filters, page, size]);
       return { content: [review], totalPages: 1, totalElements: 1, number: page };
     },
+    async publishAdminReview(_user, id) { calls.push(["review-publish", id]); return { ...review, isHidden: false, publicationPending: false }; },
     async updateAdminReviewContent(_user, id, content) { calls.push(["review-edit", id, content]); return { ...review, id, content }; },
     async setAdminReviewHidden(_user, id, hidden, reason) { calls.push(["review-hidden", id, hidden, reason]); return { ...review, id, isHidden: hidden, moderatedReason: reason }; },
     async deleteAdminReview(_user, id) { calls.push(["review-delete", id]); return id === 21; },
-    async getAdminComments(_user, hidden, page, size) { calls.push(["comments", hidden, page, size]); return { content: [comment], totalPages: 1, totalElements: 1, number: page }; },
+    async getAdminComments(_user, hidden, pending, page, size) { calls.push(["comments", hidden, pending, page, size]); return { content: [comment], totalPages: 1, totalElements: 1, number: page }; },
+    async publishAdminComment(_user, id) { calls.push(["comment-publish", id]); return { ...comment, publicationPending: false }; },
     async setAdminCommentHidden(_user, id, hidden, reason) { calls.push(["comment-hidden", id, hidden, reason]); return { ...comment, id, isHidden: hidden, moderatedReason: reason }; },
     async deleteAdminComment(_user, id) { calls.push(["comment-delete", id]); return id === 31; },
     async getAdminModerationQueue(_user, type, query, page, size) { calls.push(["queue", type, query, page, size]); return { content: [queueItem], totalPages: 1, totalElements: 1, number: page }; },
@@ -1639,6 +1706,10 @@ Deno.test("admin moderation routes preserve filters, status codes, audit payload
   const headers = { Authorization: "Bearer valid-token", "Content-Type": "application/json" };
   const denied = await authHandler({})(new Request("https://project.supabase.co/api/admin/reviews"));
   const reviewList = await handler(new Request("https://project.supabase.co/api/admin/reviews?movieId=7&userId=3&hidden=true&page=-2&size=100", { headers }));
+  const pendingReviewList = await handler(new Request("https://project.supabase.co/api/admin/reviews?pending=true", { headers }));
+  const publishReview = await handler(new Request("https://project.supabase.co/api/admin/reviews/21/publish", { method: "POST", headers }));
+  const pendingCommentList = await handler(new Request("https://project.supabase.co/api/admin/comments?pending=true", { headers }));
+  const publishComment = await handler(new Request("https://project.supabase.co/api/admin/comments/31/publish", { method: "POST", headers }));
   const invalidList = await handler(new Request("https://project.supabase.co/api/admin/reviews?hidden=perhaps", { headers }));
   const reviewHide = await handler(new Request("https://project.supabase.co/api/admin/reviews/21/hide", { method: "POST", headers, body: JSON.stringify({ reason: " Rule ", role: "ADMIN" }) }));
   const reviewUnhide = await handler(new Request("https://project.supabase.co/api/admin/reviews/21/unhide", { method: "POST", headers: { Authorization: "Bearer valid-token" } }));
@@ -1657,6 +1728,8 @@ Deno.test("admin moderation routes preserve filters, status codes, audit payload
   const reviewListBody = await reviewList.json();
   const queueBody = await queue.json();
   if (denied.status !== 401 || reviewList.status !== 200 || reviewListBody.content[0].movieTitle !== "Film"
+    || pendingReviewList.status !== 200 || publishReview.status !== 200 || (await publishReview.json()).publicationPending !== false
+    || pendingCommentList.status !== 200 || publishComment.status !== 200 || (await publishComment.json()).publicationPending !== false
     || invalidList.status !== 400 || reviewHide.status !== 200 || (await reviewHide.json()).moderatedReason !== " Rule "
     || reviewUnhide.status !== 200 || (await reviewUnhide.json()).moderatedReason !== null
     || reviewEdit.status !== 200 || (await reviewEdit.json()).content !== "Updated review"
@@ -1666,7 +1739,9 @@ Deno.test("admin moderation routes preserve filters, status codes, audit payload
     || queueHide.status !== 200 || (await queueHide.text()) !== "" || bulk.status !== 200 || (await bulk.json()).hidden !== 2
     || invalidBulk.status !== 400 || forbiddenList.status !== 403
     || JSON.stringify(calls) !== JSON.stringify([
-      ["reviews", { movieId: 7, userId: 3, hidden: true }, 0, 50], ["review-hidden", 21, true, " Rule "],
+      ["reviews", { movieId: 7, userId: 3, hidden: true, pending: null }, 0, 50],
+      ["reviews", { movieId: null, userId: null, hidden: null, pending: true }, 0, 20], ["review-publish", 21],
+      ["comments", null, true, 0, 20], ["comment-publish", 31], ["review-hidden", 21, true, " Rule "],
       ["review-hidden", 21, false, null], ["review-edit", 21, "Updated review"], ["review-delete", 21], ["comment-delete", 99],
       ["queue", "COMMENT", " name ", 1, 50], ["queue-hide", "COMMENT", 31, "Spam"],
       ["bulk", [{ type: "REVIEW", id: 22 }, { type: "COMMENT", id: 32 }], "Repeated abuse"],
@@ -1684,7 +1759,7 @@ Deno.test("admin user routes preserve paging, fields, validation, active/HQ acti
     async getAdminUser(_auth, id) { calls.push(["get", id]); return id === 8 ? user : null; },
     async getAdminUserOverview(_auth, id) {
       calls.push(["overview", id]);
-      return id === 8 ? { stats: { watched: 3, reviews: 2, ratings: 4, watchlist: 5, favorites: 6, comments: 7, likesReceived: 8, followers: 9, customLists: 1 }, adminHistory: [] } : null;
+      return id === 8 ? { stats: { watched: 3, reviews: 2, ratings: 4, watchlist: 5, favorites: 6, comments: 7, likesReceived: 8, followers: 9, customLists: 1 }, lastActivityAt: null, adminHistory: [] } : null;
     },
     async updateAdminUser(_auth, id, update) { calls.push(["update", id, update]); return id === 8 ? { ...user, ...update } : null; },
     async setAdminUserActive(_auth, id, active) { calls.push(["active", id, active]); return id === 8; },
@@ -1728,7 +1803,8 @@ Deno.test("admin list routes preserve paging, visibility updates, deletion guard
   const list = { id: 19, userId: 4, username: "member", name: "Favorites", description: "Films",
     listType: "CUSTOM" as const, isPublic: true, itemCount: 3, createdAt: "2026-11-01T10:00:00Z", updatedAt: "2026-11-09T10:00:00Z", featuredPosition: null as number | null, featuredCategory: null as AdminListResponse["featuredCategory"] };
   const handler = authHandler({
-    async getAdminLists(_auth, page, size) { calls.push(["list", page, size]); return { content: [list], totalPages: 1, totalElements: 1, number: page }; },
+    async getAdminLists(_auth, page, size, pending) { calls.push(["list", page, size, pending]); return { content: [list], totalPages: 1, totalElements: 1, number: page }; },
+    async publishAdminList(_auth, id) { calls.push(["publish", id]); return id === 19 ? { ...list, isPublic: true, publicationPending: false } : null; },
     async setAdminListVisibility(_auth, id, visible) { calls.push(["visibility", id, visible]); return id === 19 ? { ...list, isPublic: visible } : null; },
     async setAdminListFeatured(_auth, id, featured) { calls.push(["featured", id, featured]); return id === 19 ? { ...list, featuredPosition: featured ? 0 : null } : id === 21 ? "NOT_ELIGIBLE" : null; },
     async moveAdminListFeatured(_auth, id, direction) { calls.push(["move-featured", id, direction]); return id === 19 ? "OK" : id === 20 ? "BOUNDARY" : id === 21 ? "NOT_ELIGIBLE" : "NOT_FOUND"; },
@@ -1737,6 +1813,8 @@ Deno.test("admin list routes preserve paging, visibility updates, deletion guard
   const headers = { Authorization: "Bearer valid-token" };
   const unauthenticated = await authHandler({})(new Request("https://project.supabase.co/api/admin/lists"));
   const page = await handler(new Request("https://project.supabase.co/api/admin/lists?page=-1&size=500", { headers }));
+  const pendingPage = await handler(new Request("https://project.supabase.co/api/admin/lists?pending=true", { headers }));
+  const publish = await handler(new Request("https://project.supabase.co/api/admin/lists/19/publish", { method: "POST", headers }));
   const invalidPage = await handler(new Request("https://project.supabase.co/api/admin/lists?page=bad", { headers }));
   const hide = await handler(new Request("https://project.supabase.co/api/admin/lists/19/visibility?visible=false", { method: "PUT", headers }));
   const invalidVisibility = await handler(new Request("https://project.supabase.co/api/admin/lists/19/visibility?visible=yes", { method: "PUT", headers }));
@@ -1754,13 +1832,14 @@ Deno.test("admin list routes preserve paging, visibility updates, deletion guard
   const deleted = await handler(new Request("https://project.supabase.co/api/admin/lists/19", { method: "DELETE", headers }));
   const systemDelete = await handler(new Request("https://project.supabase.co/api/admin/lists/20", { method: "DELETE", headers }));
   if (unauthenticated.status !== 401 || page.status !== 200 || (await page.json()).content[0].itemCount !== 3
+    || pendingPage.status !== 200 || publish.status !== 200 || (await publish.json()).publicationPending !== false
     || invalidPage.status !== 400 || hide.status !== 200 || (await hide.json()).isPublic !== false
     || invalidVisibility.status !== 400 || missing.status !== 404 || systemVisibility.status !== 404 || deleted.status !== 204
     || featured.status !== 200 || (await featured.json()).featuredPosition !== 0
     || unfeatured.status !== 200 || (await unfeatured.json()).featuredPosition !== null || invalidFeatured.status !== 400 || ineligibleFeatured.status !== 409
     || reordered.status !== 204 || invalidDirection.status !== 400 || boundary.status !== 409 || ineligibleReorder.status !== 409 || missingReorder.status !== 404
     || systemDelete.status !== 400 || JSON.stringify(calls) !== JSON.stringify([
-      ["list", 0, 100], ["visibility", 19, false], ["visibility", 99, true], ["visibility", 20, true],
+      ["list", 0, 100, null], ["list", 0, 50, true], ["publish", 19], ["visibility", 19, false], ["visibility", 99, true], ["visibility", 20, true],
       ["featured", 19, true], ["featured", 19, false], ["featured", 21, true],
       ["move-featured", 19, "up"], ["move-featured", 20, "down"],
       ["move-featured", 21, "up"], ["move-featured", 99, "up"], ["delete", 19], ["delete", 20],
@@ -1781,7 +1860,7 @@ Deno.test("admin dashboard, audit, and site settings preserve authorization and 
     },
     async getAdminAuditLogs(_auth, page, size) { calls.push(["audit", page, size]); return { content: [{ id: 2, adminId: 8, action: "SITE_SETTING_UPDATED", targetType: "SITE_SETTING", targetId: null, metadata: "default_locale", createdAt: setting.updatedAt }], totalPages: 1, totalElements: 1, number: page }; },
     async getAdminSettings() { calls.push(["settings"]); return [setting]; },
-    async updateAdminSetting(_auth, key, value) { calls.push(["update", key, value]); return key === setting.key ? { ...setting, value } : null; },
+    async updateAdminSetting(_auth, key, value) { calls.push(["update", key, value]); return key === setting.key || key === "theme_colors" ? { ...setting, key, value } : null; },
   });
   const headers = { Authorization: "Bearer valid-token", "Content-Type": "application/json" };
   const dashboard = await handler(new Request("https://project.supabase.co/api/admin/dashboard", { headers }));
@@ -1792,15 +1871,130 @@ Deno.test("admin dashboard, audit, and site settings preserve authorization and 
   const settings = await handler(new Request("https://project.supabase.co/api/admin/settings", { headers }));
   const update = await handler(new Request("https://project.supabase.co/api/admin/settings/default_locale", { method: "PUT", headers, body: JSON.stringify({ value: " UK " }) }));
   const invalidValue = await handler(new Request("https://project.supabase.co/api/admin/settings/maintenance_mode", { method: "PUT", headers, body: JSON.stringify({ value: "sometimes" }) }));
+  const validThemeColors = JSON.stringify({ teal: "#5A8A90", stone: "#938D7D", amber: "#D69251", background: "#000000", surface: "#FFFFFF" });
+  const themeColors = await handler(new Request("https://project.supabase.co/api/admin/settings/theme_colors", { method: "PUT", headers, body: JSON.stringify({ value: validThemeColors }) }));
+  const invalidThemeColors = await handler(new Request("https://project.supabase.co/api/admin/settings/theme_colors", { method: "PUT", headers, body: JSON.stringify({ value: JSON.stringify({ teal: "red" }) }) }));
+  const invalidSiteName = await handler(new Request("https://project.supabase.co/api/admin/settings/site_name", { method: "PUT", headers, body: JSON.stringify({ value: "x".repeat(81) }) }));
   const invalidKey = await handler(new Request("https://project.supabase.co/api/admin/settings/role", { method: "PUT", headers, body: JSON.stringify({ value: "ADMIN" }) }));
   const unauthenticated = await authHandler({})(new Request("https://project.supabase.co/api/admin/dashboard"));
   if (dashboard.status !== 200 || (await dashboard.json()).hiddenReviews !== 1 || activity.status !== 200
     || activityBody.users[0].email !== "latest@example.invalid" || activityBody.metrics.averageSessionMinutes !== null
     || wrongActivityMethod.status !== 405 || audit.status !== 200 || (await audit.json()).content[0].metadata !== "default_locale"
     || settings.status !== 200 || (await settings.json())[0].value !== "en" || update.status !== 200 || (await update.json()).value !== "UK"
-    || invalidValue.status !== 400 || invalidKey.status !== 400 || unauthenticated.status !== 401
-    || JSON.stringify(calls) !== JSON.stringify([["dashboard"], ["activity"], ["audit", 0, 100], ["settings"], ["update", "default_locale", "UK"]])) {
-    throw new Error(`Admin dashboard/settings contract changed: ${JSON.stringify({ calls, statuses: [dashboard.status, activity.status, wrongActivityMethod.status, audit.status, settings.status, update.status, invalidValue.status, invalidKey.status, unauthenticated.status] })}`);
+    || invalidValue.status !== 400 || themeColors.status !== 200 || (await themeColors.json()).value !== validThemeColors
+    || invalidThemeColors.status !== 400 || invalidSiteName.status !== 400 || invalidKey.status !== 400 || unauthenticated.status !== 401
+    || JSON.stringify(calls) !== JSON.stringify([["dashboard"], ["activity"], ["audit", 0, 100], ["settings"], ["update", "default_locale", "UK"], ["update", "theme_colors", validThemeColors]])) {
+    throw new Error(`Admin dashboard/settings contract changed: ${JSON.stringify({ calls, statuses: [dashboard.status, activity.status, wrongActivityMethod.status, audit.status, settings.status, update.status, invalidValue.status, invalidSiteName.status, invalidKey.status, unauthenticated.status] })}`);
+  }
+});
+
+Deno.test("admin site policy setting writes validate every new key before persistence", async () => {
+  const updates: Array<[string, string]> = [];
+  const handler = authHandler({
+    async updateAdminSetting(_auth, key, value) { updates.push([key, value]); return { key, value, updatedBy: 8, updatedAt: "2026-12-01T00:00:00Z" }; },
+  });
+  const valid = [
+    ["site_timezone", "Europe/Kyiv"], ["site_font", "inter"], ["publication_policy", "manual"],
+    ["monthly_review_limit", "999"], ["monthly_list_limit", "1"], ["content_character_limit", "500"],
+    ["catalog_refresh_frequency", "weekly"],
+  ] as const;
+  for (const [key, value] of valid) {
+    const response = await handler(new Request(`https://project.supabase.co/api/admin/settings/${key}`, {
+      method: "PUT", headers: { Authorization: "Bearer valid-token", "Content-Type": "application/json" }, body: JSON.stringify({ value }),
+    }));
+    if (response.status !== 200 || (await response.json()).value !== value) throw new Error(`${key} was not saved as a validated setting`);
+  }
+  const invalid = [
+    ["site_timezone", "Mars/Olympus"], ["site_font", "remote-font"], ["publication_policy", "automatic-ish"],
+    ["monthly_review_limit", "1000"], ["monthly_list_limit", "0"], ["content_character_limit", "1.5"],
+    ["catalog_refresh_frequency", "hourly"],
+  ] as const;
+  for (const [key, value] of invalid) {
+    const response = await handler(new Request(`https://project.supabase.co/api/admin/settings/${key}`, {
+      method: "PUT", headers: { Authorization: "Bearer valid-token", "Content-Type": "application/json" }, body: JSON.stringify({ value }),
+    }));
+    if (response.status !== 400) throw new Error(`${key} accepted invalid value ${value}`);
+  }
+  const unauthenticated = await handler(new Request("https://project.supabase.co/api/admin/settings/site_font", {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: "inter" }),
+  }));
+  if (unauthenticated.status !== 401 || JSON.stringify(updates) !== JSON.stringify(valid)) {
+    throw new Error(`Setting validation/auth contract failed: ${JSON.stringify({ unauthenticated: unauthenticated.status, updates })}`);
+  }
+});
+
+Deno.test("admin site logo upload is confirmed-auth only, bounded image-only, and resettable", async () => {
+  const calls: unknown[] = [];
+  const handler = authHandler({
+    async setAdminSiteLogo(_auth, image) {
+      calls.push([image?.contentType ?? null, image?.extension ?? null]);
+      return { key: "site_logo_url", value: image ? "site/logo" : "", updatedBy: 8, updatedAt: "2026-12-01T00:00:00Z" };
+    },
+  });
+  const headers = { Authorization: "Bearer valid-token", "Content-Type": "image/png" };
+  const uploaded = await handler(new Request("https://project.supabase.co/api/admin/site-logo", {
+    method: "POST", headers, body: Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jB6kAAAAASUVORK5CYII="), c => c.charCodeAt(0)),
+  }));
+  const reset = await handler(new Request("https://project.supabase.co/api/admin/site-logo", {
+    method: "DELETE", headers: { Authorization: "Bearer valid-token" },
+  }));
+  const wrongMethod = await handler(new Request("https://project.supabase.co/api/admin/site-logo", { headers: { Authorization: "Bearer valid-token" } }));
+  const unsupported = await handler(new Request("https://project.supabase.co/api/admin/site-logo", {
+    method: "POST", headers: { ...headers, "Content-Type": "image/svg+xml" }, body: "<svg/>",
+  }));
+  const unauthenticated = await handler(new Request("https://project.supabase.co/api/admin/site-logo", { method: "POST", headers: { "Content-Type": "image/png" }, body: new Uint8Array([1]) }));
+  const forbidden = await authHandler({ async setAdminSiteLogo() { throw new RewindApiError(403, "Administrator access required"); } })(
+    new Request("https://project.supabase.co/api/admin/site-logo", { method: "DELETE", headers: { Authorization: "Bearer valid-token" } }),
+  );
+  if (uploaded.status !== 200 || (await uploaded.json()).value !== "site/logo"
+    || reset.status !== 200 || (await reset.json()).value !== ""
+    || wrongMethod.status !== 405 || unsupported.status !== 415 || unauthenticated.status !== 401 || forbidden.status !== 403
+    || JSON.stringify(calls) !== JSON.stringify([["image/png", "png"], [null, null]])) {
+    throw new Error(`Admin logo authorization/input contract failed: ${JSON.stringify({ statuses: [uploaded.status, reset.status, wrongMethod.status, unsupported.status, unauthenticated.status, forbidden.status], calls })}`);
+  }
+});
+
+Deno.test("public site config exposes safe settings and a validated palette without authentication", async () => {
+  const handler = handlerWith({
+    getPublicSiteConfig: async () => ({ defaultLocale: "en", journalEnabled: false, maintenanceMode: true, siteName: "Festival Rewind",
+      siteTimezone: "Europe/London", siteFont: "inter",
+      siteLogoUrl: "https://project.supabase.co/storage/v1/object/public/rewind-profile-media/site/logo?v=1796083200000",
+      themeColors: { teal: "#5A8A90", stone: "#938D7D", amber: "#D69251", background: "#000000", surface: "#FFFFFF" }, secretSetting: "must stay private" }),
+  } as Partial<RewindApiRepository>);
+  const response = await handler(new Request("https://project.supabase.co/api/site/config", {
+    headers: { Origin: pagesOrigin },
+  }));
+  const body = await response.json();
+  if (body.siteTimezone !== "Europe/London" || body.siteFont !== "inter"
+    || body.siteLogoUrl !== "https://project.supabase.co/storage/v1/object/public/rewind-profile-media/site/logo?v=1796083200000"
+    || "secretSetting" in body) {
+    throw new Error(`Validated public display settings were not included safely: ${JSON.stringify(body)}`);
+  }
+  const wrongMethod = await handler(new Request("https://project.supabase.co/api/site/config", { method: "POST" }));
+  if (response.status !== 200 || JSON.stringify(body) !== JSON.stringify({ defaultLocale: "en", journalEnabled: false, maintenanceMode: true, siteName: "Festival Rewind",
+    siteTimezone: "Europe/London", siteFont: "inter",
+    siteLogoUrl: "https://project.supabase.co/storage/v1/object/public/rewind-profile-media/site/logo?v=1796083200000",
+    themeColors: { teal: "#5A8A90", stone: "#938D7D", amber: "#D69251", background: "#000000", surface: "#FFFFFF" } })
+    || response.headers.get("Cache-Control") !== "no-store"
+    || response.headers.get("Access-Control-Allow-Origin") !== pagesOrigin
+    || wrongMethod.status !== 405) {
+    throw new Error(`Public site config contract failed: ${JSON.stringify({ status: response.status, body, cache: response.headers.get("Cache-Control"), wrongMethod: wrongMethod.status })}`);
+  }
+});
+
+Deno.test("public site config falls back to the full palette when stored colors are invalid", async () => {
+  const handler = handlerWith({
+    getPublicSiteConfig: async () => ({ defaultLocale: "uk", journalEnabled: true, maintenanceMode: false, siteName: "REWIND",
+      siteTimezone: "Invalid/Zone", siteFont: "unknown",
+      siteLogoUrl: "https://evil.example/logo.png",
+      themeColors: { teal: "#FF0000" } as never }),
+  } as Partial<RewindApiRepository>);
+  const response = await handler(new Request("https://project.supabase.co/api/site/config"));
+  const body = await response.json();
+  const fallback = { teal: "#5A8A90", stone: "#938D7D", amber: "#D69251", background: "#000000", surface: "#FFFFFF" };
+  if (response.status !== 200 || JSON.stringify(body.themeColors) !== JSON.stringify(fallback)
+    || body.siteTimezone !== "Europe/Kyiv" || body.siteFont !== "sf-pro-display" || body.siteLogoUrl !== null) {
+    throw new Error(`Invalid stored display configuration was not replaced with the full fallback: ${JSON.stringify(body)}`);
   }
 });
 

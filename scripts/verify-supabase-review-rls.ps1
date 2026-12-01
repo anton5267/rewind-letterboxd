@@ -10,6 +10,22 @@ $functionName = "rewind-review-edge-$runId"
 $authMockPath = Join-Path ([IO.Path]::GetTempPath()) "rewind-review-auth-$runId.ts"
 $postgresImage = 'postgres:17-alpine'
 $denoImage = 'denoland/deno:alpine'
+$denoCacheBase = if ($env:LOCALAPPDATA) {
+    $env:LOCALAPPDATA
+} elseif ($env:XDG_CACHE_HOME) {
+    $env:XDG_CACHE_HOME
+} elseif ($env:HOME) {
+    Join-Path $env:HOME '.cache'
+} else {
+    throw 'Could not locate the host cache directory for Deno.'
+}
+$denoCachePath = Join-Path $denoCacheBase 'deno'
+$denoCacheMount = @()
+if (Test-Path -LiteralPath $denoCachePath) {
+    # Reuse the host's verified Deno/JSR cache so the isolated Edge container can
+    # start even when Docker has no direct access to jsr.io.
+    $denoCacheMount = @('--mount', "type=bind,source=$denoCachePath,target=/root/.cache/deno,readonly", '-e', 'DENO_DIR=/root/.cache/deno')
+}
 $pagesOrigin = 'https://anton5267.github.io'
 $createdNetwork = $false
 $startedPostgres = $false
@@ -132,6 +148,15 @@ CREATE ROLE authenticated NOLOGIN;
         Assert-DockerSuccess "$name apply"
     }
 
+    foreach ($verifierName in @('verify-rls-initplan.sql', 'verify-rls-policy-consolidation.sql')) {
+        $source = Join-Path $repoRoot "scripts/$verifierName"
+        $target = "/tmp/$verifierName"
+        docker cp $source "${postgresName}:$target" | Out-Null
+        Assert-DockerSuccess "$verifierName copy"
+        docker exec $postgresName psql -v ON_ERROR_STOP=1 -U postgres -d rewind_test -f $target | Out-Null
+        Assert-DockerSuccess "$verifierName run"
+    }
+
     Invoke-Postgres 'CREATE ROLE rewind_edge_test LOGIN; GRANT rewind_edge_reader, rewind_edge_app TO rewind_edge_test;' 'test role setup' | Out-Null
 
     $seedOwners = @'
@@ -188,6 +213,13 @@ INSERT INTO rewind.list_items(list_id,movie_id,position) VALUES (5,4,1);
 INSERT INTO rewind.notification_preferences(user_id,review_likes_enabled) VALUES (1,FALSE);
 UPDATE rewind.reviews SET is_hidden=TRUE WHERE id=2;
 INSERT INTO rewind.comments(review_id,user_id,content,is_hidden) VALUES (2,1,'hidden comment',TRUE);
+INSERT INTO rewind.reviews(user_id,movie_id,content,rating,publication_pending)
+VALUES (1,4,'pending review',4,TRUE);
+INSERT INTO rewind.comments(review_id,user_id,content,publication_pending)
+VALUES (1,1,'pending comment',TRUE);
+INSERT INTO rewind.lists(id,user_id,name,list_type,is_public,publication_pending)
+VALUES (99,1,'Pending public list','CUSTOM',TRUE,TRUE);
+INSERT INTO rewind.list_items(list_id,movie_id,position) VALUES (99,4,1);
 '@ 'moderation fixtures' | Out-Null
 
     $actorCheck = Invoke-Postgres @'
@@ -197,14 +229,35 @@ SELECT set_config('rewind.supabase_user_id','22222222-2222-4222-8222-22222222222
 SELECT set_config('rewind.user_id','2',true);
 WITH hidden_review AS (SELECT COUNT(*) AS n FROM rewind.reviews WHERE id=2),
      hidden_comment AS (SELECT COUNT(*) AS n FROM rewind.comments WHERE id=2),
+     pending_review AS (SELECT COUNT(*) AS n FROM rewind.reviews WHERE id=4),
+     pending_comment AS (SELECT COUNT(*) AS n FROM rewind.comments WHERE id=3),
+     pending_list AS (SELECT COUNT(*) AS n FROM rewind.lists WHERE id=99),
+     pending_list_item AS (SELECT COUNT(*) AS n FROM rewind.list_items WHERE list_id=99),
      foreign_update AS (UPDATE rewind.comments SET content='tampered' WHERE id=1 RETURNING id),
      foreign_delete AS (DELETE FROM rewind.comments WHERE id=1 RETURNING id)
 SELECT (SELECT n FROM hidden_review)||'|'||(SELECT n FROM hidden_comment)||'|'
+    ||(SELECT n FROM pending_review)||'|'||(SELECT n FROM pending_comment)||'|'
+    ||(SELECT n FROM pending_list)||'|'||(SELECT n FROM pending_list_item)||'|'
     ||(SELECT COUNT(*) FROM foreign_update)||'|'||(SELECT COUNT(*) FROM foreign_delete);
 COMMIT;
 '@ 'owner isolation RLS check'
-    if ($actorCheck -notmatch '(^|\r?\n)0\|0\|0\|0($|\r?\n)') {
-        throw "Hidden rows or another user's comment escaped RLS: $actorCheck"
+    if ($actorCheck -notmatch '(^|\r?\n)0\|0\|0\|0\|0\|0\|0\|0($|\r?\n)') {
+        throw "Hidden/pending rows or another user's comment escaped RLS: $actorCheck"
+    }
+
+    $pendingOwnerCheck = Invoke-Postgres @'
+BEGIN;
+SET LOCAL ROLE rewind_edge_app;
+SELECT set_config('rewind.supabase_user_id','11111111-1111-4111-8111-111111111111',true);
+SELECT set_config('rewind.user_id','1',true);
+SELECT (SELECT COUNT(*) FROM rewind.reviews WHERE id=4)||'|'
+    ||(SELECT COUNT(*) FROM rewind.comments WHERE id=3)||'|'
+    ||(SELECT COUNT(*) FROM rewind.lists WHERE id=99)||'|'
+    ||(SELECT COUNT(*) FROM rewind.list_items WHERE list_id=99);
+ROLLBACK;
+'@ 'pending owner visibility check'
+    if ($pendingOwnerCheck -notmatch '(^|\r?\n)1\|1\|1\|1($|\r?\n)') {
+        throw "Authors could not read their own pending content: $pendingOwnerCheck"
     }
 
     $preferenceCheck = Invoke-Postgres @'
@@ -296,7 +349,7 @@ Deno.serve({ port: 8001 }, (request) => {
 
     $supabaseUrlForTest = "SUPABASE_URL=http://${authMockName}:8001"
     docker run -d --name $functionName --network $networkName `
-        -p 127.0.0.1::8000 `
+        --publish '127.0.0.1::8000/tcp' `
         --mount "type=bind,source=$(Join-Path $repoRoot 'supabase/functions/rewind-api'),target=/app" -w /app `
         -e "SUPABASE_DB_URL=postgres://rewind_edge_test@${postgresName}:5432/rewind_test" `
         -e $supabaseUrlForTest `
@@ -306,6 +359,7 @@ Deno.serve({ port: 8001 }, (request) => {
         -e 'TMDB_API_KEY=local-review-tmdb-fixture' `
         -e "TMDB_API_BASE_URL=http://${authMockName}:8001/3" `
         -e "REWIND_ALLOWED_ORIGINS=$pagesOrigin" `
+        @denoCacheMount `
         $denoImage deno run --frozen-lockfile --allow-net --allow-env=SUPABASE_DB_URL,SUPABASE_URL,SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY,PUBLIC_BASE_URL,REWIND_ALLOWED_ORIGINS,TMDB_API_KEY,TMDB_API_BASE_URL index.ts | Out-Null
     Assert-DockerSuccess 'local Edge Function start'
     $startedFunction = $true
@@ -390,6 +444,16 @@ SELECT (SELECT COUNT(*) FROM rewind.movies WHERE tmdb_id=900005)::text
         throw "Global search failed to return its public result groups or seeded visible matches: $($globalSearchResponse.Content)"
     }
 
+    $genresResponse = Invoke-Edge 'GET' '/api/genres' ''
+    $genres = $genresResponse.Content | ConvertFrom-Json
+    $watchedFilmsResponse = Invoke-Edge 'GET' '/api/stats/watched-films' ''
+    $watchedFilms = $watchedFilmsResponse.Content | ConvertFrom-Json
+    if ($genresResponse.StatusCode -ne 200 -or $genres.Count -lt 1 -or
+        $watchedFilmsResponse.StatusCode -ne 200 -or $watchedFilms.count -ne 1) {
+        throw "Catalog-reader role leaked into public watched-film aggregate: genres=$($genresResponse.StatusCode)/$($genres.Count); stats=$($watchedFilmsResponse.StatusCode)/$($watchedFilmsResponse.Content)"
+    }
+    Write-Output 'Public watched-film aggregate succeeds immediately after catalog read on the shared single-connection pool.'
+
     $reviewPageResponse = Invoke-Edge 'GET' '/api/movies/1/reviews?page=0&size=5' ''
     $reviewPage = $reviewPageResponse.Content | ConvertFrom-Json
     if ($reviewPageResponse.StatusCode -ne 200 -or $reviewPage.totalElements -lt 1 -or $reviewPage.content[0].id -ne 1) {
@@ -473,6 +537,26 @@ FROM rewind.lists WHERE id=$publicListId;
         $actorPublicProfile.socialLinks[0].platform -ne 'website') {
         throw "Profile social links failed: save=$($socialLinksSave.StatusCode) $($socialLinksSave.Content); get=$($socialLinksGet.StatusCode) $($socialLinksGet.Content); public=$($actorPublicProfile | ConvertTo-Json -Depth 4 -Compress)"
     }
+    $actorProfile = (Invoke-Edge 'GET' '/api/profile/me' 'actor-token').Content | ConvertFrom-Json
+    $profileWebsiteSave = Invoke-Edge 'PATCH' '/api/profile/me' 'actor-token' @{ website = ' https://example.test/updated-actor ' }
+    $profileWebsite = (Invoke-Edge 'GET' '/api/profile/me' 'actor-token').Content | ConvertFrom-Json
+    $profileWebsitePublic = (Invoke-Edge 'GET' '/api/users/2/profile' '').Content | ConvertFrom-Json
+    $profileWebsiteRow = Invoke-Postgres "SELECT user_id||'|'||url FROM rewind.user_social_links WHERE platform='website';" 'profile Website owner row'
+    if ($actorProfile.website -ne 'https://example.test/actor' -or $profileWebsiteSave.StatusCode -ne 200 -or
+        $profileWebsite.website -ne 'https://example.test/updated-actor' -or
+        $profileWebsitePublic.socialLinks[0].url -ne 'https://example.test/updated-actor' -or
+        $profileWebsiteRow -ne '2|https://example.test/updated-actor') {
+        throw "Profile Website round-trip/owner scope failed: initial=$($actorProfile.website); save=$($profileWebsiteSave.StatusCode)/$($profileWebsiteSave.Content); own=$($profileWebsite.website); public=$($profileWebsitePublic.socialLinks | ConvertTo-Json -Compress); row=$profileWebsiteRow"
+    }
+    $profileWebsiteClear = Invoke-Edge 'PATCH' '/api/profile/me' 'actor-token' @{ website = '' }
+    $profileWebsiteAfterClear = (Invoke-Edge 'GET' '/api/profile/me' 'actor-token').Content | ConvertFrom-Json
+    $profileWebsiteRowsAfterClear = Invoke-Postgres "SELECT COUNT(*) FROM rewind.user_social_links WHERE user_id=2 AND platform='website';" 'clear profile Website row'
+    if ($profileWebsiteClear.StatusCode -ne 200 -or $profileWebsiteAfterClear.website -ne $null -or $profileWebsiteRowsAfterClear -ne '0') {
+        throw "Profile Website clear failed: save=$($profileWebsiteClear.StatusCode)/$($profileWebsiteClear.Content); own=$($profileWebsiteAfterClear.website); rows=$profileWebsiteRowsAfterClear"
+    }
+    $invalidProfileWebsite = Invoke-Edge 'PATCH' '/api/profile/me' 'actor-token' @{ website = 'javascript:alert(1)' }
+    if ($invalidProfileWebsite.StatusCode -ne 400) { throw 'Profile Website accepted an unsafe URL.' }
+    Write-Output 'Profile Website owner-scoped read/write, public profile reflection, explicit clearing, and unsafe URL rejection passed against disposable PostgreSQL.'
     $invalidSocialLink = Invoke-Edge 'PUT' '/api/profile/me/social-links' 'actor-token' '[{"platform":"website","url":"javascript:alert(1)"}]'
     if ($invalidSocialLink.StatusCode -ne 400) { throw 'An unsafe social link was accepted.' }
     $followResponse = Invoke-Edge 'POST' '/api/users/1/follow' 'actor-token'
@@ -543,8 +627,8 @@ FROM rewind.lists WHERE id=$publicListId;
     $adminListResponse = Invoke-Edge 'GET' '/api/admin/journal/articles?page=0&size=50' 'admin-token'
     $adminList = $adminListResponse.Content | ConvertFrom-Json
     $adminCreateResponse = Invoke-Edge 'POST' '/api/admin/journal/articles' 'admin-token' @{
-        slug = 'admin-created'; language = 'en'; category = 'Films'; title = 'Admin created article'; excerpt = 'Reviewable draft';
-        content = 'Managed article body'; coverUrl = $null; audioUrl = 'https://example.invalid/audio.mp3'; published = $true; authorId = 1; role = 'USER'
+        slug = 'admin-created'; language = 'en'; category = 'Films'; title = 'Admin created article'; excerpt = 'Reviewable draft'; creditLine = '  Directed by Bohdan Sulyma  ';
+        content = 'Managed article body'; coverUrl = $null; audioUrl = 'https://example.invalid/audio.mp3'; published = $true; authorId = 1; role = 'USER'; contributorIds = @(1, 2, 3)
     }
     $adminCreatedArticle = $adminCreateResponse.Content | ConvertFrom-Json
     if ($adminCreateResponse.StatusCode -ne 200) {
@@ -552,12 +636,20 @@ FROM rewind.lists WHERE id=$publicListId;
         throw "Admin article creation failed before row checks: $($adminCreateResponse.StatusCode) $($adminCreateResponse.Content)`n$($edgeFailureLog -join "`n")"
     }
     $adminAuthor = Invoke-Postgres "SELECT author_id::text FROM rewind.journal_articles WHERE id=$($adminCreatedArticle.id);" 'journal admin author assignment'
+    $adminContributorPositions = Invoke-Postgres "SELECT string_agg(user_id::text || ':' || position::text, ',' ORDER BY position) FROM rewind.journal_article_contributors WHERE article_id=$($adminCreatedArticle.id);" 'journal contributor ordering'
+    $publicContributorArticle = Invoke-Edge 'GET' '/api/journal/articles/admin-created?language=en' ''
+    $publicContributorData = $publicContributorArticle.Content | ConvertFrom-Json
     $adminAuditAfterCreate = Invoke-Postgres "SELECT COUNT(*) FROM rewind.admin_audit_logs WHERE admin_id=3 AND action='JOURNAL_ARTICLE_CREATED' AND target_id=$($adminCreatedArticle.id);" 'journal create audit event'
     $adminUpdateResponse = Invoke-Edge 'PUT' "/api/admin/journal/articles/$($adminCreatedArticle.id)" 'admin-token' @{
         slug = 'admin-created'; language = 'en'; category = 'Films'; title = 'Admin updated article'; excerpt = 'Updated';
-        content = 'Updated body'; coverUrl = $null; audioUrl = $null; published = $false
+        content = 'Updated body'; coverUrl = $null; audioUrl = $null; published = $false; contributorIds = @(2, 1)
     }
     $adminUpdatedArticle = $adminUpdateResponse.Content | ConvertFrom-Json
+    $adminClearResponse = Invoke-Edge 'PUT' "/api/admin/journal/articles/$($adminCreatedArticle.id)" 'admin-token' @{
+        slug = 'admin-created'; language = 'en'; category = 'Films'; title = 'Admin updated article'; excerpt = 'Updated'; creditLine = $null;
+        content = 'Updated body'; coverUrl = $null; audioUrl = $null; published = $false; contributorIds = @(2, 1)
+    }
+    $adminClearedArticle = $adminClearResponse.Content | ConvertFrom-Json
     $adminUnpublishedDetail = Invoke-Edge 'GET' '/api/journal/articles/admin-created?language=en' ''
     $adminAuditAfterUpdate = Invoke-Postgres "SELECT COUNT(*) FROM rewind.admin_audit_logs WHERE admin_id=3 AND target_id=$($adminCreatedArticle.id) AND action IN ('JOURNAL_ARTICLE_CREATED','JOURNAL_ARTICLE_UPDATED');" 'journal update audit events'
     $regularAdminCreate = Invoke-Edge 'POST' '/api/admin/journal/articles' 'owner-token' @{
@@ -565,10 +657,15 @@ FROM rewind.lists WHERE id=$publicListId;
     }
     if ($unauthenticatedAdminList.StatusCode -ne 401 -or $regularAdminList.StatusCode -ne 403 -or
         $adminListResponse.StatusCode -ne 200 -or $adminList.totalElements -ne 5 -or
-        $adminCreateResponse.StatusCode -ne 200 -or $adminCreatedArticle.publishedAt -eq $null -or $adminAuthor -ne '3' -or $adminAuditAfterCreate -ne '1' -or
-        $adminUpdateResponse.StatusCode -ne 200 -or $adminUpdatedArticle.title -ne 'Admin updated article' -or $adminUpdatedArticle.publishedAt -ne $null -or
-        $adminUnpublishedDetail.StatusCode -ne 404 -or $adminAuditAfterUpdate -ne '2' -or $regularAdminCreate.StatusCode -ne 403) {
-        throw "Admin journal authorization/CRUD/audit flow failed: unauth=$($unauthenticatedAdminList.StatusCode); regular=$($regularAdminList.StatusCode); list=$($adminListResponse.Content); create=$($adminCreateResponse.Content); author=$adminAuthor; auditCreate=$adminAuditAfterCreate; update=$($adminUpdateResponse.Content); hidden=$($adminUnpublishedDetail.StatusCode); auditUpdate=$adminAuditAfterUpdate; regularCreate=$($regularAdminCreate.StatusCode)"
+        $adminCreateResponse.StatusCode -ne 200 -or $adminCreatedArticle.publishedAt -eq $null -or $adminCreatedArticle.creditLine -ne 'Directed by Bohdan Sulyma' -or $adminAuthor -ne '3' -or $adminAuditAfterCreate -ne '1' -or
+        $adminContributorPositions -ne '1:0,2:1,3:2' -or $adminCreatedArticle.contributors.Count -ne 3 -or
+        $publicContributorArticle.StatusCode -ne 200 -or $publicContributorData.contributors.Count -ne 3 -or
+        ($publicContributorData.contributors[0].PSObject.Properties.Name -contains 'email') -or
+        $adminUpdateResponse.StatusCode -ne 200 -or $adminUpdatedArticle.title -ne 'Admin updated article' -or $adminUpdatedArticle.publishedAt -ne $null -or $adminUpdatedArticle.creditLine -ne 'Directed by Bohdan Sulyma' -or
+        $adminClearResponse.StatusCode -ne 200 -or $null -ne $adminClearedArticle.creditLine -or
+        $adminUpdatedArticle.contributors.Count -ne 2 -or $adminUpdatedArticle.contributors[0].id -ne 2 -or
+        $adminUnpublishedDetail.StatusCode -ne 404 -or $adminAuditAfterUpdate -ne '3' -or $regularAdminCreate.StatusCode -ne 403) {
+        throw "Admin journal authorization/CRUD/audit flow failed: unauth=$($unauthenticatedAdminList.StatusCode); regular=$($regularAdminList.StatusCode); list=$($adminListResponse.Content); create=$($adminCreateResponse.Content); author=$adminAuthor; auditCreate=$adminAuditAfterCreate; update=$($adminUpdateResponse.Content); clear=$($adminClearResponse.Content); hidden=$($adminUnpublishedDetail.StatusCode); auditUpdate=$adminAuditAfterUpdate; regularCreate=$($regularAdminCreate.StatusCode)"
     }
     $initialNewsletter = Invoke-Edge 'GET' '/api/newsletter/subscription' 'owner-token'
     $newsletterState = $initialNewsletter.Content | ConvertFrom-Json
@@ -698,14 +795,116 @@ FROM rewind.lists WHERE id=$publicListId;
     $ownerCommentDelete = Invoke-Edge 'DELETE' "/api/comments/$($createdComment.id)" 'actor-token'
     if ($ownerCommentDelete.StatusCode -ne 204) { throw "Comment owner delete should return 204, got $($ownerCommentDelete.StatusCode)." }
 
+    Invoke-Postgres "UPDATE rewind.site_settings SET setting_value='5' WHERE setting_key='content_character_limit';" 'set isolated content limit policy' | Out-Null
+    $oversizedReviewComment = Invoke-Edge 'POST' '/api/reviews/1/comments' 'actor-token' @{ text = '123456' }
+    if ($oversizedReviewComment.StatusCode -ne 400) { throw "Over-limit comment was not rejected: $($oversizedReviewComment.StatusCode) $($oversizedReviewComment.Content)" }
+    Invoke-Postgres "UPDATE rewind.site_settings SET setting_value='999' WHERE setting_key='content_character_limit';" 'restore content limit policy after comment check' | Out-Null
+
+    Invoke-Postgres "UPDATE rewind.site_settings SET setting_value='1' WHERE setting_key='monthly_review_limit';" 'set isolated review quota' | Out-Null
     $createdReviewResponse = Invoke-Edge 'POST' '/api/movies/4/reviews' 'actor-token' @{ content = "new review`nsecond line"; rating = 4; userId = 1; role = 'ADMIN' }
     $createdReview = $createdReviewResponse.Content | ConvertFrom-Json
     if ($createdReviewResponse.StatusCode -ne 200 -or $createdReview.userId -ne 2 -or $createdReview.rating -ne 4) {
         throw "Review create HTTP response mismatch: $($createdReviewResponse.Content)"
     }
+    Invoke-Postgres "UPDATE rewind.site_settings SET setting_value='1' WHERE setting_key='monthly_list_limit';" 'set isolated list cap for usage response' | Out-Null
+    $actorUsageResponse = Invoke-Edge 'GET' '/api/profile/me/usage' 'actor-token'
+    $actorUsage = $actorUsageResponse.Content | ConvertFrom-Json
+    $anonymousUsageResponse = Invoke-Edge 'GET' '/api/profile/me/usage' ''
+    if ($actorUsageResponse.StatusCode -ne 200 -or $actorUsage.monthlyReviewLimit -ne 1 -or $actorUsage.reviewsUsed -ne 1 -or $actorUsage.reviewsRemaining -ne 0 -or
+        $actorUsage.monthlyListLimit -ne 1 -or $actorUsage.listsUsed -ne 1 -or $actorUsage.listsRemaining -ne 0 -or
+        $actorUsageResponse.Headers['Cache-Control'] -notmatch 'no-store' -or $anonymousUsageResponse.StatusCode -ne 401) {
+        throw "Authenticated usage response must expose only the actor's current UTC-month counts and never be cached: $($actorUsageResponse.Content); anonymous=$($anonymousUsageResponse.StatusCode)"
+    }
+    $reviewQuotaDenied = Invoke-Edge 'POST' '/api/movies/5/reviews' 'actor-token' @{ content = 'quota denied'; rating = 4 }
+    Invoke-Postgres "UPDATE rewind.site_settings SET setting_value='5' WHERE setting_key='content_character_limit';" 'set review edit character policy' | Out-Null
+    $reviewEditTooLong = Invoke-Edge 'PATCH' "/api/reviews/$($createdReview.id)" 'actor-token' @{ content = '123456' }
+    $reviewRatingEdit = Invoke-Edge 'PATCH' "/api/reviews/$($createdReview.id)" 'actor-token' @{ rating = 5 }
+    Invoke-Postgres "UPDATE rewind.site_settings SET setting_value='999' WHERE setting_key='content_character_limit'; UPDATE rewind.site_settings SET setting_value='999' WHERE setting_key='monthly_review_limit';" 'restore review policy after quota checks' | Out-Null
+    if ($reviewQuotaDenied.StatusCode -ne 429 -or $reviewQuotaDenied.Content -notmatch 'monthly_review_limit_reached' -or
+        $reviewEditTooLong.StatusCode -ne 400 -or $reviewEditTooLong.Content -notmatch 'content_character_limit_exceeded' -or
+        $reviewRatingEdit.StatusCode -ne 200 -or $reviewRatingEdit.Content -notmatch '"rating":5') {
+        throw "Review quota/character policy mismatch: quota=$($reviewQuotaDenied.StatusCode) $($reviewQuotaDenied.Content); long-edit=$($reviewEditTooLong.StatusCode) $($reviewEditTooLong.Content); rating-edit=$($reviewRatingEdit.StatusCode) $($reviewRatingEdit.Content)"
+    }
     $activityCount = Invoke-Postgres "SELECT COUNT(*) FROM rewind.user_activities WHERE user_id=2 AND review_id=$($createdReview.id) AND activity_type='REVIEW';" 'review activity side effect'
-    $ratingCount = Invoke-Postgres "SELECT COUNT(*) FROM rewind.ratings WHERE user_id=2 AND movie_id=4 AND rating=4;" 'review rating side effect'
+    $ratingCount = Invoke-Postgres "SELECT COUNT(*) FROM rewind.ratings WHERE user_id=2 AND movie_id=4 AND rating=5;" 'review rating side effect after allowed rating-only edit'
     if ($activityCount -ne '1' -or $ratingCount -ne '1') { throw 'Review create did not persist its rating/activity side effects.' }
+
+    Invoke-Postgres "UPDATE rewind.site_settings SET setting_value='1' WHERE setting_key='monthly_list_limit'; UPDATE rewind.site_settings SET setting_value='5' WHERE setting_key='content_character_limit';" 'set isolated list/content policy' | Out-Null
+    $listQuotaDenied = Invoke-Edge 'POST' '/api/lists' 'actor-token' @{ name = 'Quota denied'; description = 'short'; isPublic = $false; movieIds = @(6) }
+    $listDescriptionTooLong = Invoke-Edge 'PATCH' '/api/lists/5' 'actor-token' @{ description = '123456' }
+    Invoke-Postgres "UPDATE rewind.site_settings SET setting_value='999' WHERE setting_key='monthly_list_limit'; UPDATE rewind.site_settings SET setting_value='999' WHERE setting_key='content_character_limit';" 'restore list/content policy after quota checks' | Out-Null
+    if ($listQuotaDenied.StatusCode -ne 429 -or $listQuotaDenied.Content -notmatch 'monthly_list_limit_reached' -or
+        $listDescriptionTooLong.StatusCode -ne 400 -or $listDescriptionTooLong.Content -notmatch 'content_character_limit_exceeded') {
+        throw "List quota/description policy mismatch: quota=$($listQuotaDenied.StatusCode) $($listQuotaDenied.Content); long-description=$($listDescriptionTooLong.StatusCode) $($listDescriptionTooLong.Content)"
+    }
+
+    Invoke-Postgres "UPDATE rewind.site_settings SET setting_value='manual' WHERE setting_key='publication_policy';" 'enable isolated manual publication policy' | Out-Null
+    $pendingReviewResponse = Invoke-Edge 'POST' '/api/movies/5/reviews' 'owner-token' @{ content = 'Review awaiting approval'; rating = 4 }
+    $pendingReview = $pendingReviewResponse.Content | ConvertFrom-Json
+    $ownerPendingReviewResponse = Invoke-Edge 'GET' '/api/movies/5/reviews/me' 'owner-token'
+    $ownerPendingReview = $ownerPendingReviewResponse.Content | ConvertFrom-Json
+    $publicPendingReviewResponse = Invoke-Edge 'GET' "/api/reviews/$($pendingReview.id)" ''
+    $adminPendingReviewsResponse = Invoke-Edge 'GET' '/api/admin/reviews?pending=true&page=0&size=50' 'admin-token'
+    $adminPendingReviews = $adminPendingReviewsResponse.Content | ConvertFrom-Json
+    $reviewIsQueued = @($adminPendingReviews.content | Where-Object { $_.id -eq $pendingReview.id }).Count -eq 1
+    $publishPendingReview = Invoke-Edge 'POST' "/api/admin/reviews/$($pendingReview.id)/publish" 'admin-token'
+    $publishedReviewResponse = Invoke-Edge 'GET' "/api/reviews/$($pendingReview.id)" ''
+
+    $pendingCommentResponse = Invoke-Edge 'POST' '/api/reviews/1/comments' 'actor-token' @{ text = 'Comment awaiting approval' }
+    $pendingComment = $pendingCommentResponse.Content | ConvertFrom-Json
+    $publicPendingCommentsResponse = Invoke-Edge 'GET' '/api/reviews/1/comments?page=0&size=20' ''
+    $publicPendingComments = $publicPendingCommentsResponse.Content | ConvertFrom-Json
+    $ownerPendingCommentsResponse = Invoke-Edge 'GET' '/api/reviews/1/comments?page=0&size=20' 'actor-token'
+    $ownerPendingComments = $ownerPendingCommentsResponse.Content | ConvertFrom-Json
+    $otherUserPendingCommentsResponse = Invoke-Edge 'GET' '/api/reviews/1/comments?page=0&size=20' 'owner-token'
+    $otherUserPendingComments = $otherUserPendingCommentsResponse.Content | ConvertFrom-Json
+    $adminPendingCommentsResponse = Invoke-Edge 'GET' '/api/admin/comments?pending=true&page=0&size=50' 'admin-token'
+    $adminPendingComments = $adminPendingCommentsResponse.Content | ConvertFrom-Json
+    $commentIsQueued = @($adminPendingComments.content | Where-Object { $_.id -eq $pendingComment.id }).Count -eq 1
+    $publishPendingComment = Invoke-Edge 'POST' "/api/admin/comments/$($pendingComment.id)/publish" 'admin-token'
+    $publishedCommentsResponse = Invoke-Edge 'GET' '/api/reviews/1/comments?page=0&size=20' ''
+    $publishedComments = $publishedCommentsResponse.Content | ConvertFrom-Json
+
+    $pendingListResponse = Invoke-Edge 'POST' '/api/lists' 'owner-token' @{ name = 'List awaiting approval'; description = 'A public list'; isPublic = $true; movieIds = @(5) }
+    $pendingList = $pendingListResponse.Content | ConvertFrom-Json
+    $ownerPendingListsResponse = Invoke-Edge 'GET' '/api/lists/my' 'owner-token'
+    $ownerPendingLists = $ownerPendingListsResponse.Content | ConvertFrom-Json
+    $ownerPendingList = @($ownerPendingLists | Where-Object { $_.id -eq $pendingList.id }) | Select-Object -First 1
+    $publicPendingListResponse = Invoke-Edge 'GET' "/api/lists/public/$($pendingList.id)" ''
+    $adminPendingListsResponse = Invoke-Edge 'GET' '/api/admin/lists?pending=true&page=0&size=50' 'admin-token'
+    $adminPendingLists = $adminPendingListsResponse.Content | ConvertFrom-Json
+    $listIsQueued = @($adminPendingLists.content | Where-Object { $_.id -eq $pendingList.id }).Count -eq 1
+    $publishPendingList = Invoke-Edge 'POST' "/api/admin/lists/$($pendingList.id)/publish" 'admin-token'
+    $publishedListResponse = Invoke-Edge 'GET' "/api/lists/public/$($pendingList.id)" ''
+    Invoke-Postgres "UPDATE rewind.site_settings SET setting_value='automatic' WHERE setting_key='publication_policy';" 'restore automatic publication policy' | Out-Null
+    if ($pendingReviewResponse.StatusCode -ne 200 -or -not $pendingReview.publicationPending -or
+        $ownerPendingReviewResponse.StatusCode -ne 200 -or -not $ownerPendingReview.publicationPending -or
+        $publicPendingReviewResponse.StatusCode -ne 404 -or -not $reviewIsQueued -or
+        $publishPendingReview.StatusCode -ne 200 -or ($publishPendingReview.Content | ConvertFrom-Json).publicationPending -ne $false -or
+        $publishedReviewResponse.StatusCode -ne 200 -or
+        $pendingCommentResponse.StatusCode -ne 200 -or -not $pendingComment.publicationPending -or
+        $publicPendingCommentsResponse.StatusCode -ne 200 -or $publicPendingComments.totalElements -ne 1 -or -not $commentIsQueued -or
+        $ownerPendingCommentsResponse.StatusCode -ne 200 -or $ownerPendingComments.totalElements -ne 2 -or
+        -not (@($ownerPendingComments.content | Where-Object { $_.id -eq $pendingComment.id -and $_.publicationPending }).Count -eq 1) -or
+        (@($ownerPendingComments.content | Where-Object { $_.text -eq 'pending comment' }).Count -ne 0) -or
+        $otherUserPendingCommentsResponse.StatusCode -ne 200 -or $otherUserPendingComments.totalElements -ne 2 -or
+        (@($otherUserPendingComments.content | Where-Object { $_.id -eq $pendingComment.id }).Count -ne 0) -or
+        (@($otherUserPendingComments.content | Where-Object { $_.text -eq 'pending comment' -and $_.publicationPending }).Count -ne 1) -or
+        $publishPendingComment.StatusCode -ne 200 -or ($publishPendingComment.Content | ConvertFrom-Json).publicationPending -ne $false -or
+        $publishedCommentsResponse.StatusCode -ne 200 -or $publishedComments.totalElements -ne 2 -or
+        $pendingListResponse.StatusCode -ne 200 -or -not $pendingList.publicationPending -or -not $pendingList.isPublic -or
+        $ownerPendingList -eq $null -or -not $ownerPendingList.publicationPending -or -not $ownerPendingList.isPublic -or
+        $publicPendingListResponse.StatusCode -ne 404 -or -not $listIsQueued -or
+        $publishPendingList.StatusCode -ne 200 -or ($publishPendingList.Content | ConvertFrom-Json).publicationPending -ne $false -or
+        $publishedListResponse.StatusCode -ne 200) {
+        throw "Manual publication flow failed: review=$($pendingReviewResponse.StatusCode)/$($ownerPendingReviewResponse.StatusCode)/$($publicPendingReviewResponse.StatusCode)/$($publishPendingReview.StatusCode)/$($publishedReviewResponse.StatusCode); comment=$($pendingCommentResponse.StatusCode)/$($publicPendingComments.totalElements)/owner:$($ownerPendingCommentsResponse.StatusCode):$($ownerPendingComments.totalElements)/other:$($otherUserPendingCommentsResponse.StatusCode):$($otherUserPendingComments.totalElements)/$($publishPendingComment.StatusCode)/$($publishedComments.totalElements); list=$($pendingListResponse.StatusCode)/$($ownerPendingList | ConvertTo-Json -Compress)/$($publicPendingListResponse.StatusCode)/$($publishPendingList.StatusCode)/$($publishedListResponse.StatusCode)"
+    }
+    $cleanupPublishedReview = Invoke-Edge 'DELETE' "/api/reviews/$($pendingReview.id)" 'owner-token'
+    $cleanupPublishedComment = Invoke-Edge 'DELETE' "/api/comments/$($pendingComment.id)" 'actor-token'
+    $cleanupPublishedList = Invoke-Edge 'DELETE' "/api/lists/$($pendingList.id)" 'owner-token'
+    if ($cleanupPublishedReview.StatusCode -ne 204 -or $cleanupPublishedComment.StatusCode -ne 204 -or $cleanupPublishedList.StatusCode -ne 204) {
+        throw "Manual publication fixture cleanup failed: review=$($cleanupPublishedReview.StatusCode); comment=$($cleanupPublishedComment.StatusCode); list=$($cleanupPublishedList.StatusCode)"
+    }
 
     $adminReviewsUnauthenticated = Invoke-Edge 'GET' '/api/admin/reviews' ''
     $adminReviewsForbidden = Invoke-Edge 'GET' '/api/admin/reviews' 'owner-token'
@@ -879,7 +1078,7 @@ SELECT
     $adminListDeleteState = Invoke-Postgres "SELECT (SELECT COUNT(*) FROM rewind.lists WHERE id=5)::text||'|'||(SELECT COUNT(*) FROM rewind.list_items WHERE list_id=5)::text||'|'||(SELECT COUNT(*) FROM rewind.lists WHERE id=1)::text;" 'admin list delete cascade and system guard'
     $adminListAudit = Invoke-Postgres "SELECT COUNT(*) FROM rewind.admin_audit_logs WHERE admin_id=3 AND target_type='LIST' AND target_id IN (4,5) AND action IN ('LIST_PUBLISHED','LIST_HIDDEN','LIST_DELETED');" 'admin list audit events'
     if ($adminListsUnauthenticated.StatusCode -ne 401 -or $adminListsForbidden.StatusCode -ne 403 -or
-        $adminListsResponse.StatusCode -ne 200 -or $adminListsPage.totalElements -ne 5 -or $adminListsPage.content.Count -ne 2 -or
+        $adminListsResponse.StatusCode -ne 200 -or $adminListsPage.totalElements -ne 6 -or $adminListsPage.content.Count -ne 2 -or
         $adminListHide.StatusCode -ne 200 -or ($adminListHide.Content | ConvertFrom-Json).isPublic -ne $false -or
         $adminListRepublish.StatusCode -ne 200 -or ($adminListRepublish.Content | ConvertFrom-Json).itemCount -ne 1 -or
         $adminSystemListDelete.StatusCode -ne 400 -or $adminCustomListDelete.StatusCode -ne 204 -or
@@ -953,24 +1152,64 @@ SELECT
     $dashboardObserved = "$($dashboardActual.users)|$($dashboardActual.activeUsers)|$($dashboardActual.hqUsers)|$($dashboardActual.movies)|$($dashboardActual.reviews)|$($dashboardActual.hiddenReviews)"
     $adminSettingsInitial = Invoke-Edge 'GET' '/api/admin/settings' 'admin-token'
     $adminSettingsList = $adminSettingsInitial.Content | ConvertFrom-Json
+    $adminSiteTimezoneUpdate = Invoke-Edge 'PUT' '/api/admin/settings/site_timezone' 'admin-token' @{ value = 'Europe/London' }
+    $adminSiteFontInvalid = Invoke-Edge 'PUT' '/api/admin/settings/site_font' 'admin-token' @{ value = 'remote-font' }
+    $adminBackupFrequencyInvalid = Invoke-Edge 'PUT' '/api/admin/settings/backup_frequency' 'admin-token' @{ value = 'monthly' }
+    $adminBackupFrequencyUpdate = Invoke-Edge 'PUT' '/api/admin/settings/backup_frequency' 'admin-token' @{ value = 'weekly' }
+    $themeColorsJson = '{"teal":"#5A8A91","stone":"#938D7D","amber":"#D69251","background":"#000000","surface":"#FFFFFF"}'
+    $adminThemeColorsUpdate = Invoke-Edge 'PUT' '/api/admin/settings/theme_colors' 'admin-token' @{ value = $themeColorsJson }
+    $adminThemeColorsInvalid = Invoke-Edge 'PUT' '/api/admin/settings/theme_colors' 'admin-token' @{ value = '{"teal":"#000000"}' }
     $adminSettingInvalid = Invoke-Edge 'PUT' '/api/admin/settings/maintenance_mode' 'admin-token' @{ value = 'sometimes' }
     $adminSettingUpdate = Invoke-Edge 'PUT' '/api/admin/settings/default_locale' 'admin-token' @{ value = 'en' }
     $adminSettingAfter = Invoke-Edge 'GET' '/api/admin/settings' 'admin-token'
+    $publicSiteConfig = Invoke-Edge 'GET' '/api/site/config' ''
+    $publicSiteConfigBody = $publicSiteConfig.Content | ConvertFrom-Json
+    $publicSettingRowsOutput = Invoke-Postgres "BEGIN; SET LOCAL ROLE rewind_edge_test; SELECT COUNT(*) FROM rewind.site_settings; ROLLBACK;" 'public site settings row policy'
+    $publicSettingRows = @($publicSettingRowsOutput -split "`r?`n" | Where-Object { $_ -match '^\d+$' } | Select-Object -Last 1)[0]
+    $privatePolicyRowsOutput = Invoke-Postgres "BEGIN; SET LOCAL ROLE rewind_edge_test; SELECT COUNT(*) FROM rewind.site_settings WHERE setting_key IN ('backup_frequency','publication_policy','monthly_review_limit','monthly_list_limit','content_character_limit','catalog_refresh_frequency'); ROLLBACK;" 'private policy settings row policy'
+    $privatePolicyRows = @($privatePolicyRowsOutput -split "`r?`n" | Where-Object { $_ -match '^\d+$' } | Select-Object -Last 1)[0]
+    $internalPolicyRowsOutput = Invoke-Postgres "BEGIN; SET LOCAL ROLE rewind_edge_app; SELECT set_config('rewind.internal_site_policy_read','true',true); SELECT COUNT(*) FROM rewind.site_settings WHERE setting_key IN ('publication_policy','monthly_review_limit','monthly_list_limit','content_character_limit','catalog_refresh_frequency'); ROLLBACK;" 'transaction-local internal policy settings row policy'
+    $internalPolicyRows = @($internalPolicyRowsOutput -split "`r?`n" | Where-Object { $_ -match '^\d+$' } | Select-Object -Last 1)[0]
+    $readerSettingsPrivilege = Invoke-Postgres "SELECT has_table_privilege('rewind_edge_reader','rewind.site_settings','SELECT')::text;" 'catalog reader settings table privilege'
     $adminSettingsForbidden = Invoke-Edge 'GET' '/api/admin/settings' 'owner-token'
     $adminSettingsUnauthenticated = Invoke-Edge 'GET' '/api/admin/settings' ''
     $adminAuditResponse = Invoke-Edge 'GET' '/api/admin/audit-logs?page=0&size=10' 'admin-token'
     $adminAuditPage = $adminAuditResponse.Content | ConvertFrom-Json
     $adminSettingAudit = Invoke-Postgres "SELECT COUNT(*) FROM rewind.admin_audit_logs WHERE admin_id=3 AND action='SITE_SETTING_UPDATED' AND target_type='SITE_SETTING' AND metadata='default_locale';" 'site setting audit event'
+    $adminThemeColorsAudit = Invoke-Postgres "SELECT COUNT(*) FROM rewind.admin_audit_logs WHERE admin_id=3 AND action='SITE_SETTING_UPDATED' AND target_type='SITE_SETTING' AND metadata='theme_colors';" 'theme color audit event'
     if ($dashboardAdmin.StatusCode -ne 200 -or $dashboardObserved -ne $dashboardExpected -or $dashboardRegular.StatusCode -ne 403 -or $dashboardUnauthenticated.StatusCode -ne 401 -or
-        $adminSettingsInitial.StatusCode -ne 200 -or $adminSettingsList.Count -ne 4 -or $adminSettingsList[0].key -ne 'default_locale' -or
+        $adminSettingsInitial.StatusCode -ne 200 -or $adminSettingsList.Count -ne 14 -or
+        -not ($adminSettingsList | Where-Object { $_.key -eq 'default_locale' -and $_.value -eq 'uk' }) -or
+        -not ($adminSettingsList | Where-Object { $_.key -eq 'backup_frequency' -and $_.value -eq 'daily' }) -or
+        -not ($adminSettingsList | Where-Object { $_.key -eq 'site_timezone' -and $_.value -eq 'Europe/Kyiv' }) -or
+        -not ($adminSettingsList | Where-Object { $_.key -eq 'site_font' -and $_.value -eq 'sf-pro-display' }) -or
+        -not ($adminSettingsList | Where-Object { $_.key -eq 'site_logo_url' -and $_.value -eq '' }) -or
+        -not ($adminSettingsList | Where-Object { $_.key -eq 'publication_policy' -and $_.value -eq 'automatic' }) -or
+        -not ($adminSettingsList | Where-Object { $_.key -eq 'monthly_review_limit' -and $_.value -eq '999' }) -or
+        -not ($adminSettingsList | Where-Object { $_.key -eq 'monthly_list_limit' -and $_.value -eq '999' }) -or
+        -not ($adminSettingsList | Where-Object { $_.key -eq 'content_character_limit' -and $_.value -eq '999' }) -or
+        -not ($adminSettingsList | Where-Object { $_.key -eq 'catalog_refresh_frequency' -and $_.value -eq 'daily' }) -or
+        $adminSiteTimezoneUpdate.StatusCode -ne 200 -or $adminSiteFontInvalid.StatusCode -ne 400 -or
+        -not ($adminSettingsList | Where-Object { $_.key -eq 'theme_colors' -and $_.value -match '"teal":"#5A8A90"' }) -or
+        $adminBackupFrequencyInvalid.StatusCode -ne 400 -or $adminBackupFrequencyUpdate.StatusCode -ne 200 -or
+        -not ($adminSettingAfter.Content | ConvertFrom-Json | Where-Object { $_.key -eq 'backup_frequency' -and $_.value -eq 'weekly' }) -or
+        -not ($adminSettingAfter.Content | ConvertFrom-Json | Where-Object { $_.key -eq 'theme_colors' -and $_.value -eq $themeColorsJson }) -or
+        $adminThemeColorsUpdate.StatusCode -ne 200 -or ($adminThemeColorsUpdate.Content | ConvertFrom-Json).value -ne $themeColorsJson -or
+        $adminThemeColorsInvalid.StatusCode -ne 400 -or
         $adminSettingInvalid.StatusCode -ne 400 -or $adminSettingUpdate.StatusCode -ne 200 -or ($adminSettingUpdate.Content | ConvertFrom-Json).updatedBy -ne 3 -or
+        $publicSiteConfig.StatusCode -ne 200 -or $publicSiteConfigBody.defaultLocale -ne 'en' -or
+        $publicSiteConfigBody.siteTimezone -ne 'Europe/London' -or $publicSiteConfigBody.siteFont -ne 'sf-pro-display' -or
+        $publicSiteConfigBody.themeColors.teal -ne '#5A8A91' -or $publicSiteConfigBody.themeColors.surface -ne '#FFFFFF' -or
+        $null -ne $publicSiteConfigBody.PSObject.Properties['backupFrequency'] -or $publicSettingRows -ne '8' -or
+        $privatePolicyRows -ne '0' -or $internalPolicyRows -ne '5' -or $readerSettingsPrivilege -ne 'false' -or
         $adminSettingsForbidden.StatusCode -ne 403 -or $adminSettingsUnauthenticated.StatusCode -ne 401 -or
-        $adminAuditResponse.StatusCode -ne 200 -or $adminAuditPage.content[0].metadata -ne 'default_locale' -or $adminSettingAudit -ne '1' -or
+        $adminAuditResponse.StatusCode -ne 200 -or $adminAuditPage.content[0].metadata -ne 'default_locale' -or $adminSettingAudit -ne '1' -or $adminThemeColorsAudit -ne '1' -or
         -not ($adminSettingAfter.Content | ConvertFrom-Json | Where-Object { $_.key -eq 'default_locale' -and $_.value -eq 'en' })) {
         $edgeFailureLog = docker logs $functionName 2>&1
-        throw "Admin dashboard/settings/audit flow failed: dashboard=$dashboardObserved/$dashboardExpected; auth=$($dashboardUnauthenticated.StatusCode)/$($dashboardRegular.StatusCode); settings=$($adminSettingsInitial.Content); invalid=$($adminSettingInvalid.StatusCode); update=$($adminSettingUpdate.Content); settingsAuth=$($adminSettingsUnauthenticated.StatusCode)/$($adminSettingsForbidden.StatusCode); audit=$($adminAuditResponse.Content); auditRows=$adminSettingAudit`n$($edgeFailureLog -join "`n")"
+        throw "Admin dashboard/settings/audit/public site config flow failed: dashboard=$dashboardObserved/$dashboardExpected; auth=$($dashboardUnauthenticated.StatusCode)/$($dashboardRegular.StatusCode); settings=$($adminSettingsInitial.Content); policyUpdate=$($adminSiteTimezoneUpdate.Content); invalid=$($adminSiteFontInvalid.StatusCode)/$($adminSettingInvalid.StatusCode); update=$($adminSettingUpdate.Content); publicConfig=$($publicSiteConfig.Content); publicRows=$publicSettingRows; privateRows=$privatePolicyRows; internalRows=$internalPolicyRows; readerPrivilege=$readerSettingsPrivilege; settingsAuth=$($adminSettingsUnauthenticated.StatusCode)/$($adminSettingsForbidden.StatusCode); audit=$($adminAuditResponse.Content); auditRows=$adminSettingAudit/$adminThemeColorsAudit`n$($edgeFailureLog -join "`n")"
     }
     Invoke-Postgres "UPDATE rewind.site_settings SET setting_value='uk', updated_by=NULL WHERE setting_key='default_locale';" 'reset test locale setting' | Out-Null
+    Invoke-Postgres "UPDATE rewind.site_settings SET setting_value='Europe/Kyiv', updated_by=NULL WHERE setting_key='site_timezone';" 'reset test site timezone' | Out-Null
 
     Invoke-Postgres @'
 INSERT INTO rewind.users(username,email,password_hash,supabase_user_id)
@@ -1053,6 +1292,59 @@ SELECT (SELECT COUNT(*) FROM rewind.announcement_campaigns WHERE id=$($announcem
         throw "Admin announcement isolated flow failed: audience=$($announcementAudience.Content)/$($announcementActiveAudience.Content); forbidden=$($announcementAudienceForbidden.StatusCode)/$($announcementSendForbidden.StatusCode); send=$($announcementSentResponse.Content); retry=$($announcementRetryResponse.Content); conflict=$($announcementConflict.StatusCode); inbox=$($announcementInboxResponse.Content); persisted=$announcementDeliveryState`n$($edgeFailureLog -join "`n")"
     }
     Write-Output 'Isolated admin announcement audience, active-user targeting, role denial, transactional delivery, idempotent retry, conflict protection, localized inbox, and audit checks passed.'
+
+    $targetedNoticeKey = [guid]::NewGuid().ToString()
+    $targetedNoticeBody = @{
+        reason = 'COMPLAINT'; idempotencyKey = $targetedNoticeKey;
+        titleUk = 'Зауваження'; bodyUk = 'Перевір текст у відгуку.';
+        titleEn = 'A note'; bodyEn = 'Please review your entry.'
+    }
+    $targetedNoticeDenied = Invoke-Edge 'POST' '/api/admin/users/1/notice' 'owner-token' $targetedNoticeBody
+    $targetedNoticeResponse = Invoke-Edge 'POST' '/api/admin/users/1/notice' 'admin-token' $targetedNoticeBody
+    $targetedNotice = $targetedNoticeResponse.Content | ConvertFrom-Json
+    $targetedNoticeRetryResponse = Invoke-Edge 'POST' '/api/admin/users/1/notice' 'admin-token' $targetedNoticeBody
+    $targetedNoticeRetry = $targetedNoticeRetryResponse.Content | ConvertFrom-Json
+    $targetedNoticeConflictBody = $targetedNoticeBody.Clone()
+    $targetedNoticeConflictBody.bodyEn = 'Changed copy'
+    $targetedNoticeConflict = Invoke-Edge 'POST' '/api/admin/users/1/notice' 'admin-token' $targetedNoticeConflictBody
+    Invoke-Postgres "UPDATE rewind.users SET is_active=FALSE WHERE id=2;" 'deactivate isolated targeted-notice recipient' | Out-Null
+    try {
+        $inactiveTargetedNotice = Invoke-Edge 'POST' '/api/admin/users/2/notice' 'admin-token' @{
+            reason = 'BLOCKING'; idempotencyKey = [guid]::NewGuid().ToString();
+            titleUk = 'Доступ обмежено'; bodyUk = 'Звернись до підтримки.';
+            titleEn = 'Access limited'; bodyEn = 'Contact support.'
+        }
+    } finally {
+        Invoke-Postgres "UPDATE rewind.users SET is_active=TRUE WHERE id=2;" 'restore isolated targeted-notice recipient' | Out-Null
+    }
+    $targetedNoticeState = Invoke-Postgres @"
+SELECT (SELECT COUNT(*) FROM rewind.announcement_campaigns WHERE created_by=3 AND idempotency_key='$targetedNoticeKey'::uuid AND campaign_kind='COMPLAINT')::text
+ || '|' || (SELECT COUNT(*) FROM rewind.notifications n JOIN rewind.announcement_campaigns c ON c.id=n.campaign_id WHERE c.idempotency_key='$targetedNoticeKey'::uuid AND n.recipient_id=1 AND n.notification_type='ANNOUNCEMENT')::text
+ || '|' || (SELECT COUNT(*) FROM rewind.admin_audit_logs WHERE admin_id=3 AND action='USER_NOTICE_SENT' AND target_type='USER' AND target_id=1)::text;
+"@ 'targeted notice idempotency, recipient scope, and audit persistence'
+    if ($targetedNoticeDenied.StatusCode -ne 403 -or $targetedNoticeResponse.StatusCode -ne 200 -or
+        $targetedNoticeRetryResponse.StatusCode -ne 200 -or $targetedNotice.notificationId -ne $targetedNoticeRetry.notificationId -or
+        $targetedNotice.recipientId -ne 1 -or $targetedNoticeConflict.StatusCode -ne 409 -or
+        $inactiveTargetedNotice.StatusCode -ne 409 -or $targetedNoticeState -ne '1|1|1') {
+        $edgeFailureLog = docker logs $functionName 2>&1
+        throw "Admin targeted notice flow failed: denied=$($targetedNoticeDenied.StatusCode); send=$($targetedNoticeResponse.Content); retry=$($targetedNoticeRetryResponse.Content); conflict=$($targetedNoticeConflict.StatusCode); inactive=$($inactiveTargetedNotice.StatusCode); persisted=$targetedNoticeState`n$($edgeFailureLog -join "`n")"
+    }
+    Write-Output 'Admin targeted bilingual notice, admin-only authorization, active-recipient guard, exact single-recipient delivery, idempotent retry, conflict protection, and audit checks passed.'
+
+    $adminSelfDelete = Invoke-Edge 'DELETE' '/api/admin/users/3' 'admin-token'
+    $adminDeleteMissing = Invoke-Edge 'DELETE' '/api/admin/users/999' 'admin-token'
+    $adminDeleteTarget = Invoke-Edge 'DELETE' '/api/admin/users/2' 'admin-token'
+    $adminDeleteState = Invoke-Postgres @'
+SELECT (SELECT COUNT(*) FROM rewind.users WHERE id=2)::text
+ || '|' || (SELECT COUNT(*) FROM rewind.supabase_identity_deletion_outbox WHERE supabase_user_id='22222222-2222-4222-8222-222222222222')::text
+ || '|' || (SELECT COUNT(*) FROM rewind.admin_audit_logs WHERE admin_id=3 AND action='USER_DELETED' AND target_type='USER' AND target_id=2)::text;
+'@ 'admin profile deletion, durable Auth cleanup queue, and audit persistence'
+    if ($adminSelfDelete.StatusCode -ne 400 -or $adminDeleteMissing.StatusCode -ne 404 -or
+        $adminDeleteTarget.StatusCode -ne 204 -or $adminDeleteState -ne '0|1|1') {
+        $edgeFailureLog = docker logs $functionName 2>&1
+        throw "Admin user deletion flow failed: self=$($adminSelfDelete.StatusCode)/$($adminSelfDelete.Content); missing=$($adminDeleteMissing.StatusCode); target=$($adminDeleteTarget.StatusCode); persisted=$adminDeleteState`n$($edgeFailureLog -join "`n")"
+    }
+    Write-Output 'Admin user deletion self-protection, missing-user response, profile cascade, queued hosted Auth cleanup, and audit checks passed.'
 
     Write-Output 'Local Deno Edge API completed global search, confirmed-password account deletion/outbox cleanup, inactive-account rejection, admin dashboard/settings/audit/lists/users/movies/TMDB sync-import-discovery, announcements, communication and review/comment moderation, admin journal, public journal, newsletter, review, social profile, notifications, conversations, messages, follow/block, activity, likes/comments, ownership, and public-user HTTP flows against PostgreSQL 17 with local Auth/TMDB mocks.'
 

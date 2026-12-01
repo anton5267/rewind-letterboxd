@@ -13,6 +13,7 @@ export interface ProfileResponse {
   bannerUrl?: string | null;
   bio?: string | null;
   location?: string | null;
+  website?: string | null;
   pronoun?: string | null;
   replyPreference?: ReplyPreference;
   supabaseLinked: boolean;
@@ -29,6 +30,16 @@ export interface ProfileCollectionResult {
   number: number;
 }
 
+export interface MyContentUsageResponse {
+  monthlyReviewLimit: number;
+  reviewsUsed: number;
+  reviewsRemaining: number;
+  monthlyListLimit: number;
+  listsUsed: number;
+  listsRemaining: number;
+  contentCharacterLimit: number;
+}
+
 export interface ProfileUpdateRequest {
   pinnedListId?: number | null;
   givenName?: string;
@@ -37,6 +48,7 @@ export interface ProfileUpdateRequest {
   avatarUrl?: string;
   bio?: string;
   location?: string;
+  website?: string;
   pronoun?: string;
   replyPreference?: ReplyPreference;
 }

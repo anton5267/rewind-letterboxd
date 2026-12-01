@@ -5,6 +5,7 @@ import { confirmedAuthUser, json, repositoryFailure } from "../response.ts";
 const SEARCH_PATH = "/api/tmdb/movies/search";
 const DISCOVER_PATH = "/api/tmdb/movies/discover";
 const IMPORT_PATH = "/api/tmdb/movies/import";
+const MOVIE_PATH = /^\/api\/tmdb\/movies\/([^/]+)$/;
 
 export async function handleTmdbCatalogRoutes(context: HttpRouteContext): Promise<Response | null> {
   const { request, path, query, corsHeaders, repository, authVerifier } = context;
@@ -79,6 +80,27 @@ export async function handleTmdbCatalogRoutes(context: HttpRouteContext): Promis
       return json(await repository.importTmdbCatalogMovie(authUser, tmdbId, rawAddToWatchlist === true), 200, corsHeaders);
     } catch (error) {
       return repositoryFailure(error, "Unable to add this movie", corsHeaders);
+    }
+  }
+
+  const movieMatch = path.match(MOVIE_PATH);
+  if (movieMatch) {
+    if (request.method !== "GET") {
+      corsHeaders.set("Allow", "GET, OPTIONS");
+      return json({ message: "Method not allowed" }, 405, corsHeaders);
+    }
+    const tmdbId = optionalPositiveInteger(movieMatch[1]);
+    const language = query.get("language") ?? "en";
+    if (tmdbId === null || (language !== "uk" && language !== "en")) {
+      return json({ message: "Invalid TMDB movie preview parameters" }, 400, corsHeaders);
+    }
+    try {
+      if (!repository.getTmdbMoviePreview) return json({ message: "TMDB movie preview is unavailable" }, 503, corsHeaders);
+      const result = await repository.getTmdbMoviePreview(tmdbId, language);
+      corsHeaders.set("Cache-Control", "public, max-age=300, stale-while-revalidate=600");
+      return json(result, 200, corsHeaders);
+    } catch (error) {
+      return repositoryFailure(error, "Unable to load TMDB movie", corsHeaders);
     }
   }
 

@@ -34,16 +34,19 @@
   position: sticky;
   top: 0;
   display: grid;
-  min-height: 96px;
+  min-height: 102px;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: start;
-  padding: 8px 16px 0;
+  padding: 58px 16px 0;
   background: #191919;
 }
 .toolbar h2 { margin: 12px 0 0; font-size: 16px; font-weight: 700; line-height: 1.12; }
 .toolbar button {
+  display: flex;
   min-width: 44px;
   min-height: 44px;
+  align-items: center;
+  justify-content: flex-start;
   justify-self: start;
   border: 0;
   padding: 0;
@@ -55,10 +58,10 @@
 .toolbar button:last-child { justify-self: end; color: var(--rewind-brand-amber); font-weight: 700; }
 .editor {
   display: block;
-  width: calc(100% - 68px);
+  width: calc(100% - 69px);
   min-height: 160px;
   height: calc(100dvh - 170px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  margin: 13px 34px 0;
+  margin: 57px 35px 0 34px;
   border: 0;
   border-radius: 0;
   padding: 0;

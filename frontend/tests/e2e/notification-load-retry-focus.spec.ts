@@ -14,7 +14,7 @@ async function installFixture(context: import("@playwright/test").BrowserContext
   let failThroughAttempt = target === "unread" ? Number.MAX_SAFE_INTEGER : 2;
   await installHostedAuthFixture(context);
   await page.route("**/api/notifications/stream", route => route.abort());
-  await page.route(url => url.pathname.includes("/api/"), async (route: Route) => {
+  await page.route(url => url.pathname.startsWith("/api/") || url.pathname.includes("/functions/v1/rewind-api/api/"), async (route: Route) => {
     const url = new URL(route.request().url());
     const apiPath = url.pathname.slice(url.pathname.indexOf("/api/"));
     if (apiPath === "/api/notifications/stream") return route.abort();

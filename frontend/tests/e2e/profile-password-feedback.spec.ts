@@ -45,6 +45,57 @@ for (const lang of ["uk", "en"] as const) {
     ? { change: "Змінити пароль", error: "Перевірте поточний і новий пароль.", changed: "Пароль змінено. Увійдіть знову." }
     : { change: "Change password", error: "Check your current and new passwords.", changed: "Password changed. Please log in again." };
 
+  test(`password visibility controls work independently without submitting in ${lang}`, async ({ page }) => {
+    await installHostedAuthFixture(page.context());
+    let passwordRequests = 0;
+    await installFixture(page, async route => {
+      passwordRequests += 1;
+      return route.fulfill({ status: 503, json: { message: "Visibility control must not submit the form" } });
+    });
+    await page.setViewportSize({ width: 393, height: 900 });
+    await signInHostedFixture(page, lang);
+    await page.goto(`/${lang}/profile?settings=authentication`);
+
+    const form = page.locator("#settings-form-authentication");
+    const fields = [
+      form.locator("#profile-current-password"),
+      form.locator("#profile-new-password"),
+      form.locator("#profile-confirm-new-password"),
+    ];
+    for (const field of fields) await expect(field).toHaveAttribute("type", "password");
+    await fields[0].fill(currentPassword);
+    await fields[1].fill(newPassword);
+    await fields[2].fill(newPassword);
+
+    const showLabel = lang === "uk" ? "Показати пароль" : "Show password";
+    const hideLabel = lang === "uk" ? "Приховати пароль" : "Hide password";
+    const visibilityButtons = form.locator('button[type="button"]');
+    await expect(visibilityButtons).toHaveCount(3);
+    const first = visibilityButtons.nth(0);
+    const second = visibilityButtons.nth(1);
+    const third = visibilityButtons.nth(2);
+    for (const button of [first, second, third]) await expect(button).toHaveAttribute("type", "button");
+
+    await first.click();
+    await expect(fields[0]).toHaveAttribute("type", "text");
+    await expect(first).toHaveAttribute("aria-pressed", "true");
+    await expect(first).toHaveAccessibleName(hideLabel);
+    await expect(fields[1]).toHaveAttribute("type", "password");
+    await expect(fields[2]).toHaveAttribute("type", "password");
+
+    await second.click();
+    await expect(fields[1]).toHaveAttribute("type", "text");
+    await expect(second).toHaveAttribute("aria-pressed", "true");
+    await third.click();
+    await expect(fields[2]).toHaveAttribute("type", "text");
+    await first.click();
+    await expect(fields[0]).toHaveAttribute("type", "password");
+    await expect(first).toHaveAttribute("aria-pressed", "false");
+    await expect(fields[1]).toHaveAttribute("type", "text");
+    await expect(fields[2]).toHaveAttribute("type", "text");
+    expect(passwordRequests).toBe(0);
+  });
+
   test(`password settings retry focuses action error and signs out after success in ${lang}`, async ({ page }) => {
     await installHostedAuthFixture(page.context());
     const passwordBodies: Record<string, unknown>[] = [];

@@ -1,11 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { resolve } from "node:path";
-import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
-
-function appApiPath(pathname: string) {
-  const apiStart = pathname.indexOf("/api/");
-  return apiStart < 0 ? "" : pathname.slice(apiStart);
-}
+import { appApiPath, installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 test("admin all reported comments matches the three-card Figma page and pagination", async ({ context, page }) => {
   await installHostedAuthFixture(context);

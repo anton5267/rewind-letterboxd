@@ -86,10 +86,11 @@
 
 @media (max-width: 767px) {
   .informationBackdrop { padding-bottom: calc(30px + env(safe-area-inset-bottom)); }
+  .informationLikes { padding-bottom: 17px; }
   .informationHeading { padding-bottom: 9px; }
   .informationHeading h2 { line-height: 1.12; }
   .informationHeading p { line-height: 1.2; }
-  .informationTags { padding-block: 13.5px; }
+  .informationTags { padding-block: 13.5px 8px; }
   .informationTagLinks { display: flex; max-width: 100%; justify-content: center; gap: 5px 6px; }
   .informationTagLinks a { display: flex; box-sizing: border-box; min-height: 22px; align-items: center; border-radius: 37px; padding: 3px 14px; line-height: 1.12; white-space: nowrap; }
   .informationTagLinks a:nth-child(1) { width: 121px; }
@@ -251,12 +252,12 @@
   }
   .page[data-list-ranked="true"] .movieGrid { row-gap: 19px; }
   .page[data-list-ranked="false"] .hero,
-  .page[data-list-ranked="false"] .heroInner { min-height: 381.5px; }
+  .page[data-list-ranked="false"] .heroInner { min-height: 502px; }
   .page[data-list-ranked="false"] .heroInner { padding-bottom: 30px; }
 
   /* Figma unranked mobile detail layouts; empty and populated states share the same hero. */
   .page[data-list-ranked="false"] .hero,
-  .page[data-list-ranked="false"] .heroInner { height: 381.5px; min-height: 381.5px; }
+  .page[data-list-ranked="false"] .heroInner { height: 502px; min-height: 502px; }
   .page[data-list-ranked="false"] .hero { background: #000; }
   .page[data-list-ranked="false"] .hero::after {
     display: block;
