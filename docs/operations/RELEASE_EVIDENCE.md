@@ -2,6 +2,14 @@
 
 Reviewed 1 December 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## Contact desktop lead alignment — 1 December 2026
+
+- Reproduced the small visual gap on READY Figma frame `1122:2497` at 1440px: the title ends at y=345, the source lead begins at y=357, while the local lead began at y=352.95 because the shared desktop title margin was 8px.
+- Added a Contact-only desktop margin of 12px and an exact lead-anchor assertion. The `READY Contact, Help and HQ Accounts match their Figma desktop geometry` Playwright check failed at 352.95 before the change, then passed **1/1** after it. It also confirms the intro, email, three section headings, closing copy, footer and full page height remain aligned.
+- The run used local Vite at `127.0.0.1:3035`; API proxy and Supabase URL were loopback and Auth was disabled. The routes in this scenario are static service content. No production service, hosted Supabase, Figma write, or deploy was used.
+- `npm run verify:build` passed after the CSS and assertion changes: TypeScript check and Vite production build, 441 modules.
+- This closes the measured desktop Contact lead offset only; it is not overall Figma acceptance or release approval.
+
 ## Guest Home READY local regression — 1 December 2026
 
 - Re-ran `frontend/tests/e2e/home-guest-hero-figma.spec.ts` against a fresh Vite server bound to `127.0.0.1:3019`; the focused test passed **1/1** in 38.5 seconds.

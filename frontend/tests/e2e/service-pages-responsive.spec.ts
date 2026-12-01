@@ -51,6 +51,7 @@ test("READY Contact, Help and HQ Accounts match their Figma desktop geometry", a
   const contactTitleLocator = page.locator("main > div[class*='hero'] h1");
   await expect(contactTitleLocator).toBeVisible();
   const contactTitle = await contactTitleLocator.evaluate(node => node.getBoundingClientRect().toJSON());
+  const contactLead = await page.locator("main > div[class*='hero'] p[class*='lead']").boundingBox();
   const contactIntro = await page.locator('main > article [class*="editorialIntro"] > p').first().boundingBox();
   const contactEmail = await page.locator('main > article [class*="contactAvailability"] a').boundingBox();
   const contactSections = page.locator('main > article [class*="editorialSection"]');
@@ -66,6 +67,7 @@ test("READY Contact, Help and HQ Accounts match their Figma desktop geometry", a
   expect(contactTitle.y).toBeCloseTo(280, 0);
   expect(contactTitle.width).toBeCloseTo(547, 0);
   expect(contactTitle.height).toBeCloseTo(65, 0);
+  expect(contactLead?.y).toBeCloseTo(357, 0);
   expect(contactIntro).toMatchObject({ x: 120, y: 713, width: 1126, height: 66 });
   expect(contactEmail?.y).toBeCloseTo(790, 0);
   for (const [index, y] of [883, 1050, 1239].entries()) expect(contactAnchors[index].heading?.y).toBeCloseTo(y, 0);

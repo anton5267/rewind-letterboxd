@@ -101,6 +101,7 @@
 
   .heroCopy .eyebrow { display: none; }
   .title { margin: 0 auto 8px; color: #fff; font-size: 58px; line-height: 1.12; letter-spacing: 0; }
+  .contactPage .heroCopy .title { margin-bottom: 12px; }
   /* Keep the 534px Figma title on one line with the available Arial fallback. */
   .faqTitle:lang(en) { letter-spacing: -.013em; }
   .lead { max-width: 547px; margin-inline: auto; color: #aaa; font-size: 24px; line-height: 1.2; }
