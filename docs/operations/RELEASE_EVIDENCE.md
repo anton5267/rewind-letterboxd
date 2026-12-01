@@ -1,6 +1,13 @@
 # REWIND — release evidence
 
-Reviewed 29 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
+Reviewed 1 December 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
+
+## Reset password visibility control — 1 December 2026
+
+- The owner reports that the recovery email and reset flow work; the remaining issue is that the password cannot be revealed while typing. A read-only check of the stable Cloudflare page showed the recovery form without visibility controls. The fake inspection token was expired; no real recovery token was opened or submitted.
+- The release base (`master` at `23ba315`) does not contain the visibility-control change. The isolated candidate reuses localized show/hide labels and the shared accessible eye button for both password inputs.
+- `auth-recovery-figma.spec.ts` passed **15/15** with a local Vite server, Auth disabled, and API routes intercepted by fixtures. An earlier run with hosted Auth enabled failed **5/15** due to incompatible fixture mode; no real Supabase Auth call was intended. `npm run verify:build` and `git diff --check` passed.
+- No production deployment or Supabase/Auth change was made. This isolated branch is prepared for CI and Cloudflare preview review before release.
 
 ## Writer filmography — read-only production acceptance — 29 November 2026
 
