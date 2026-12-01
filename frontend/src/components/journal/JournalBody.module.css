@@ -10,15 +10,17 @@
 }
 
 .body > h2, .body > h3 {
-  clear: both;
   margin: 60px 0 24px;
   color: #fff;
+  font-weight: 700;
   line-height: 1.12;
 }
 
 .body > h2 {
   font-size: 22px;
 }
+
+.body > .aside + h2 { margin-top: 40px; }
 
 .body > h3 {
   font-size: 22px;

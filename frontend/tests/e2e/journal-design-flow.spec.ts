@@ -432,15 +432,16 @@ test("journal article keeps its cover and content in the editorial frame", async
       { type: "paragraph", text: "When Christmas Adventure arrives in theaters, legendary Macaulay Culkin recalls how he turned his own nostalgia into a holiday tale, while Mark Wahlberg and Will Ferrell share how their improvisational humor and playful rivalry transformed the story into a comedic spectacle. Together they reflect on why laughter and surprise are just as essential to Christmas cinema as the warmth of family traditions and the magic of winter nights." },
       { type: "heading", level: 2, text: "Introduction: Christmas Cinema as a Cultural Phenomenon" },
       { type: "paragraph", text: "Christmas films have long been an inseparable part of global culture. They not only create a festive atmosphere but also allow audiences to relive childhood memories, feel the warmth of family gatherings, and believe in miracles. Humor, sentimentality, and magic coexist in this genre.\n\nChristmas Adventure continues this tradition, blending nostalgia, comedy, and genuine emotion. To understand its place in history, we must revisit the classics — Home Alone, Elf, and Daddy’s Home 2." },
-      { type: "heading", level: 2, text: "Home Alone: Nostalgia and the Archetype of Childhood Wonder" },
       { type: "image", url: articleAsset("home-alone-aside.png"), alt: "A scene from Home Alone", caption: null, layout: "aside" },
+      { type: "heading", level: 2, text: "Home Alone: Nostalgia and the Archetype of Childhood Wonder" },
       { type: "paragraph", text: "Chris Columbus’s Home Alone (1990) became a symbol of the Christmas era. Macaulay Culkin as Kevin McCallister gave audiences the image of a child who faces chaos but finds strength and wit.\n\nThis film is not just a comedy about burglars and traps. It is about a child learning to cope with loneliness and a family learning to value each other. That is why Home Alone remains a must-watch every holiday season.\n\nIn Christmas Adventure, Culkin returns to his roots, now as a narrator who shares memories and connects generations of viewers." },
       { type: "heading", level: 2, text: "Elf (2003): The Magic of Naivety and the Power of Laughter" },
       { type: "image", url: articleAsset("elf-aside.png"), alt: "A scene from Elf", caption: null, layout: "aside" },
       { type: "paragraph", text: "Jon Favreau’s Elf starring Will Ferrell is a hymn to childlike innocence and joy. Ferrell’s character Buddy grows up among elves and enters the human world, where his sincerity clashes with cynicism.\n\nElf shows that Christmas magic lives in simple things: the ability to rejoice, the belief in kindness, and the power of laughter. Ferrell in Christmas Adventure continues this line — his comedic energy turns every scene into a celebration." },
       { type: "heading", level: 2, text: "Daddy’s Home 2: Family Conflicts and Humor" },
+      { type: "paragraph", text: "Sean Anders’s Daddy’s Home 2 (2017), starring Mark Wahlberg and Will Ferrell, is about how different parenting styles collide in one family. Add Christmas, grandparents, and holiday chaos — and you get an explosive mix of humor and warmth." },
       { type: "image", url: articleAsset("daddys-home-2-aside.png"), alt: "A scene from Daddy’s Home 2", caption: null, layout: "aside" },
-      { type: "paragraph", text: "Sean Anders’s Daddy’s Home 2 (2017), starring Mark Wahlberg and Will Ferrell, is about how different parenting styles collide in one family. Add Christmas, grandparents, and holiday chaos — and you get an explosive mix of humor and warmth.\n\nThis film shows that the holiday is not only joy but also a test for family relationships. Wahlberg in Christmas Adventure brings the same energy: his charisma and seriousness contrast with Ferrell’s comedic style, creating the perfect duet." },
+      { type: "paragraph", text: "This film shows that the holiday is not only joy but also a test for family relationships. Wahlberg in Christmas Adventure brings the same energy: his charisma and seriousness contrast with Ferrell’s comedic style, creating the perfect duet." },
       { type: "heading", level: 2, text: "Christmas Adventure: A Synthesis of Traditions" },
       { type: "paragraph", text: "The new film unites three threads:" },
       { type: "list", items: [
@@ -462,6 +463,7 @@ test("journal article keeps its cover and content in the editorial frame", async
   await expect(creditLine).toHaveCSS("font-size", "22px");
   await expect(creditLine).toHaveCSS("font-weight", "700");
   await expect(creditLine).toHaveCSS("text-align", "right");
+  await expect(page.locator('[class*="articleContent"] [class*="body"] p').first()).toHaveCSS("font-weight", "400");
   const metadata = page.locator('[class*="eyebrow"]');
   await expect(metadata).toContainText("Cinemascope");
   await expect(metadata.locator("time")).toHaveText("Dec 22, 2025");
@@ -535,6 +537,8 @@ test("journal article keeps its cover and content in the editorial frame", async
     };
   });
   console.log("JOURNAL_CHRISTMAS_ARTICLE_FIGMA_GEOMETRY", JSON.stringify(articleGeometry));
+  expect(Math.abs(articleGeometry.headings[2]!.y - 1785)).toBeLessThanOrEqual(10);
+  expect(Math.abs(articleGeometry.asideImages[0]!.y - 1771)).toBeLessThanOrEqual(10);
   const captureDirectory = resolve(process.cwd(), "../artifacts/visual-audit-20261201/journal");
   mkdirSync(captureDirectory, { recursive: true });
   await page.evaluate(() => window.scrollTo(0, 0));
