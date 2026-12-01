@@ -162,7 +162,7 @@ export const adminOperationsRepository: Pick<RewindApiRepository,
       }>({
         text: `SELECT setting_key, setting_value, updated_by::text AS updated_by, updated_at::text AS updated_at
                FROM rewind.site_settings WHERE setting_key = ANY($1::text[]) ORDER BY setting_key`,
-        args: [["default_locale", "journal_enabled", "maintenance_mode", "site_name"]],
+        args: [["backup_frequency", "default_locale", "journal_enabled", "maintenance_mode", "site_name", "theme_colors"]],
       });
       await connection.queryObject("COMMIT");
       return result.rows.map((row): AdminSettingResponse => ({

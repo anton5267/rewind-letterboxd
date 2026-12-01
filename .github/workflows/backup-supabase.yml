@@ -1,6 +1,8 @@
 name: Encrypted Supabase application backup
 
 on:
+  schedule:
+    - cron: "17 2 * * *"
   workflow_dispatch:
     inputs:
       operation:
@@ -24,8 +26,51 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  schedule_policy:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      should_backup: ${{ steps.policy.outputs.should_backup }}
+    steps:
+      - name: Read configured backup frequency
+        id: policy
+        shell: bash
+        env:
+          PGHOST: ${{ secrets.SUPABASE_BACKUP_HOST }}
+          PGUSER: ${{ secrets.SUPABASE_BACKUP_USER }}
+          PGPASSWORD: ${{ secrets.SUPABASE_BACKUP_PASSWORD }}
+          PGPORT: "5432"
+          PGDATABASE: postgres
+          PGSSLMODE: require
+          PGCONNECT_TIMEOUT: "30"
+        run: |
+          set -euo pipefail
+          for name in PGHOST PGUSER PGPASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required backup setting $name"
+              exit 1
+            fi
+          done
+          frequency="$(docker run --rm --network host \
+            -e PGHOST -e PGUSER -e PGPASSWORD -e PGPORT -e PGDATABASE \
+            -e PGSSLMODE -e PGCONNECT_TIMEOUT postgres:17.11 \
+            psql --no-password --no-psqlrc --tuples-only --no-align \
+              --command "SELECT COALESCE((SELECT setting_value FROM rewind.site_settings WHERE setting_key='backup_frequency'), 'daily')")"
+          case "$frequency" in
+            daily) should_backup=true ;;
+            weekly)
+              if [[ "$(date -u +%u)" == "1" ]]; then should_backup=true; else should_backup=false; fi
+              ;;
+            manual) should_backup=false ;;
+            *) echo "::error::Invalid backup_frequency value: $frequency"; exit 1 ;;
+          esac
+          echo "frequency=$frequency"
+          echo "should_backup=$should_backup" >> "$GITHUB_OUTPUT"
+
   backup:
-    if: inputs.operation == 'backup'
+    needs: schedule_policy
+    if: always() && ((github.event_name == 'workflow_dispatch' && github.event.inputs.operation == 'backup') || needs.schedule_policy.outputs.should_backup == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -165,7 +210,7 @@ jobs:
           if-no-files-found: error
 
   restore:
-    if: inputs.operation == 'restore'
+    if: github.event.inputs.operation == 'restore'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

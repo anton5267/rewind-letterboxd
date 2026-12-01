@@ -206,6 +206,17 @@ test("READY own-profile Overview matches the mobile Figma section anchors", asyn
   expect(geometry.documentWidth).toBe(393);
   expect(geometry.documentHeight).toBeGreaterThanOrEqual(2319);
   await page.screenshot({ path: "../artifacts/visual-audit-20261125/profile/rewind-own-overview-en-mobile-393x2319.png" });
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.evaluate(() => window.scrollTo(0, 700));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const navAtPhoneHeight = await page.locator('nav[class*="mobileNav"]').evaluate(element => {
+    const box = element.getBoundingClientRect();
+    return { position: getComputedStyle(element).position, top: box.top, bottom: box.bottom, height: box.height };
+  });
+  expect(navAtPhoneHeight.position).toBe("fixed");
+  expect(navAtPhoneHeight.bottom).toBe(852);
+  expect(navAtPhoneHeight.height).toBe(92);
 });
 
 test("own-profile Overview keeps its mobile layout and localizes in Ukrainian", async ({ context, page }) => {

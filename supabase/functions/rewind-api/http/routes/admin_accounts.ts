@@ -2,6 +2,7 @@ import type { HttpRouteContext } from "../context.ts";
 import { parseAdminPage, parseRouteId } from "../parsers/query.ts";
 import { parseAdminUserNotice, parseAdminUserUpdate } from "../parsers/admin.ts";
 import { confirmedAuthUser, json, repositoryFailure } from "../response.ts";
+import { parseThemeColors } from "../../theme_colors.ts";
 
 const ADMIN_USERS_PATH = "/api/admin/users";
 const ADMIN_USER_PATTERN = /^\/api\/admin\/users\/(\d+)(?:\/(overview|activate|deactivate|hq|notice))?$/;
@@ -51,12 +52,15 @@ export async function handleAdminAccountRoutes(context: HttpRouteContext): Promi
       if (typeof value !== "string" || value.trim().length < 1 || value.length > 255) return json({ message: "Invalid setting value" }, 400, corsHeaders);
       let key: string;
       try { key = decodeURIComponent(adminSettingMatch![1]); } catch { return json({ message: "Invalid setting key" }, 400, corsHeaders); }
-      const allowedKeys = new Set(["site_name", "default_locale", "maintenance_mode", "journal_enabled"]);
-      const normalized = value.trim();
+      const allowedKeys = new Set(["site_name", "default_locale", "maintenance_mode", "journal_enabled", "backup_frequency", "theme_colors"]);
+      const themeColors = key === "theme_colors" ? parseThemeColors(value) : null;
+      const normalized = themeColors ? JSON.stringify(themeColors) : value.trim();
       if (!allowedKeys.has(key)
+        || (key === "theme_colors" && !themeColors)
         || (key === "site_name" && normalized.length > 80)
         || ((key === "maintenance_mode" || key === "journal_enabled") && !/^(true|false)$/i.test(normalized))
-        || (key === "default_locale" && !/^(uk|en)$/i.test(normalized))) return json({ message: "Invalid setting" }, 400, corsHeaders);
+        || (key === "default_locale" && !/^(uk|en)$/i.test(normalized))
+        || (key === "backup_frequency" && !/^(daily|weekly|manual)$/.test(normalized))) return json({ message: "Invalid setting" }, 400, corsHeaders);
       if (!repository.updateAdminSetting) return json({ message: "Not found" }, 404, corsHeaders);
       const result = await repository.updateAdminSetting(authUser, key, normalized);
       return result ? json(result, 200, corsHeaders) : json({ message: "Site setting not found" }, 404, corsHeaders);

@@ -6,12 +6,13 @@ import type { FeaturedListCategory } from "./lists.ts";
 import type { FavoriteMoveRequest, ProfileCollectionResult, ProfileResponse, ProfileUpdateRequest, PublicProfileResponse } from "./profile.ts";
 import type { ActivityResponse, BlockStatusResponse, ConversationResponse, FollowStatusResponse, MessageResponse, NotificationPreferencesResponse, NotificationResponse, PopularReviewerPageResponse, PopularReviewerResponse, PublicSocialUser, CommunityUserResponse, SocialLinkResponse } from "./social.ts";
 import type { AdminJournalArticleRequest, JournalArchiveEntry, JournalArticleResponse, NewsletterDeliveryStatusResponse, NewsletterQueueResponse, NewsletterSubscriptionResponse } from "./journal.ts";
+import type { ThemeColors } from "../theme_colors.ts";
 import type { CommentPageResponse, CommentResponse, CreateCommentResult, ReviewDetailsResponse, ReviewFeedResponse, ReviewMutationRequest, ReviewPageResponse, ReviewReportReason, ReviewReportResponse, ReviewReportStatusResponse, ReviewResponse } from "./reviews.ts";
 import type { CreateMyListRequest, ListLikeStatusResponse, MyListItemResponse, MyListPageResponse, MyListResponse, PopularTagResponse, PublicListDetailsResponse, PublicListPageResponse, UpdateMyListRequest } from "./lists.ts";
 import type { AdminActivityOverviewResponse, AdminAnnouncementRequest, AdminAnnouncementResult, AdminAuditLogResponse, AdminCommentResponse, AdminConversationResponse, AdminCreateNotificationRequest, AdminDashboardResponse, AdminListDetailsResponse, AdminListResponse, AdminListTextUpdateRequest, AdminModerationQueueItem, AdminModerationTarget, AdminMovieCatalogResponse, AdminMovieResponse, AdminMovieWriteRequest, AdminNotificationResponse, AdminReportedCommentResponse, AdminReportedListResponse, AdminReportedReviewResponse, AdminReviewResponse, AdminSettingResponse, AdminTmdbBatchResponse, AdminTmdbDiscoveryInput, AdminTmdbDiscoveryResponse, AdminTmdbMovieCandidate, AdminTmdbQualityReport, AdminTmdbSyncInput, AdminTmdbSyncResponse, AdminUserNoticeRequest, AdminUserNoticeResult, AdminUserOverviewResponse, AdminUserResponse, AdminUserUpdateRequest } from "./admin.ts";
 
 export interface RewindApiRepository {
-  getPublicSiteConfig?(): Promise<{ defaultLocale: "uk" | "en"; journalEnabled: boolean; maintenanceMode: boolean; siteName: string }>;
+  getPublicSiteConfig?(): Promise<{ defaultLocale: "uk" | "en"; journalEnabled: boolean; maintenanceMode: boolean; siteName: string; themeColors?: ThemeColors | null }>;
   searchTmdbCatalog?(query: string, year: number | null, page: number, language: "uk" | "en"): Promise<TmdbMovieSearchResponse>;
   discoverTmdbCatalog?(input: TmdbMovieDiscoveryInput): Promise<TmdbMovieSearchResponse>;
   getTmdbMoviePreview?(tmdbId: number, language: "uk" | "en"): Promise<TmdbMovie>;

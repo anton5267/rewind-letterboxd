@@ -3,6 +3,7 @@ import type { ProfileResponse } from "./contracts/profile.ts";
 import type { RewindApiRepository } from "./contracts/repository.ts";
 import { parseProfileUpdate } from "./http/parsers/profile.ts";
 import { getProfileDetails, saveProfileDetails } from "./repositories/shared/profile_details.ts";
+import { getProfileWebsite, saveProfileWebsite } from "./repositories/shared/profile_website.ts";
 
 function equal(actual: unknown, expected: unknown) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(`Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
@@ -19,6 +20,15 @@ Deno.test("optional profile names trim Unicode text, clear explicitly and preser
   }
 });
 
+Deno.test("profile website is normalized, accepts explicit clearing, and rejects unsafe values", () => {
+  equal(parseProfileUpdate({ website: "  https://example.test/profile  " }), { website: "https://example.test/profile" });
+  equal(parseProfileUpdate({ website: "" }), { website: "" });
+  equal(parseProfileUpdate({ website: null }), { website: "" });
+  for (const website of [false, 42, "javascript:alert(1)", "https://example.test/\nnext", "https://example.test/" + "a".repeat(250)]) {
+    equal(parseProfileUpdate({ website }), null);
+  }
+});
+
 Deno.test("profile details skip legacy writes, bind only the server profile ID and default old accounts to null", async () => {
   const calls: unknown[] = [];
   const connection = {
@@ -31,11 +41,31 @@ Deno.test("profile details skip legacy writes, bind only the server profile ID a
   equal(await getProfileDetails(connection, 7), { givenName: null, familyName: null });
 });
 
+Deno.test("profile Website reads and writes only the signed-in user's website social-link row", async () => {
+  const calls: unknown[] = [];
+  const connection = {
+    async queryObject(options: unknown) {
+      calls.push(options);
+      return { rows: [{ url: "https://example.test/profile" }] };
+    },
+  } as unknown as Parameters<typeof saveProfileWebsite>[0];
+  await saveProfileWebsite(connection, 7, undefined);
+  equal(calls, []);
+  await saveProfileWebsite(connection, 7, "https://example.test/profile");
+  equal(calls, [
+    { text: "DELETE FROM rewind.user_social_links WHERE user_id = $1 AND platform = 'website'", args: [7] },
+    { text: "INSERT INTO rewind.user_social_links (user_id, platform, url) VALUES ($1, 'website', $2)", args: [7, "https://example.test/profile"] },
+  ]);
+  equal(await getProfileWebsite(connection, 7), "https://example.test/profile");
+  await saveProfileWebsite(connection, 7, "");
+  equal(calls[3], { text: "DELETE FROM rewind.user_social_links WHERE user_id = $1 AND platform = 'website'", args: [7] });
+});
+
 Deno.test("authenticated profile API reads and saves personal names with confirmed UUID identity", async () => {
   const empty = { content: [], number: 0, totalElements: 0, totalPages: 0 };
   const profile: ProfileResponse = {
     id: 7, username: "reader", displayName: "Reader", email: "fixture@example.invalid", role: "USER", avatarUrl: null,
-    givenName: null, familyName: null, supabaseLinked: true,
+    givenName: null, familyName: null, website: null, supabaseLinked: true,
     stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 }, lists: [], recentRatings: [], recentReviews: [],
   };
   const updates: unknown[] = [];
@@ -46,6 +76,7 @@ Deno.test("authenticated profile API reads and saves personal names with confirm
       equal(actor.id, "auth-7"); updates.push(update);
       if (update.givenName !== undefined) profile.givenName = update.givenName || null;
       if (update.familyName !== undefined) profile.familyName = update.familyName || null;
+      if (update.website !== undefined) profile.website = update.website || null;
     },
     async getMyProfile(actor) { equal(actor.id, "auth-7"); return profile; },
   };
@@ -59,7 +90,15 @@ Deno.test("authenticated profile API reads and saves personal names with confirm
   equal(saved.status, 200); equal((await saved.json()).givenName, "Антон");
   const cleared = await api(request({ familyName: null }));
   const data = await cleared.json(); equal(data.familyName, null); equal(data.givenName, "Антон");
+  const websiteSaved = await api(request({ website: " https://example.test/profile " }));
+  equal((await websiteSaved.json()).website, "https://example.test/profile");
+  const websiteCleared = await api(request({ website: "" }));
+  equal((await websiteCleared.json()).website, null);
   equal((await api(request({ givenName: false }))).status, 400);
+  equal((await api(request({ website: "javascript:alert(1)" }))).status, 400);
   equal((await api(request({ givenName: "Name" }, "unconfirmed"))).status, 401);
-  equal(updates, [{ givenName: "Антон", familyName: "Листва" }, { familyName: "" }]);
+  equal(updates, [
+    { givenName: "Антон", familyName: "Листва" }, { familyName: "" },
+    { website: "https://example.test/profile" }, { website: "" },
+  ]);
 });

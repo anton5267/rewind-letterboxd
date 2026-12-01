@@ -1,6 +1,55 @@
 # REWIND — release evidence
 
-Reviewed 30 November 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
+Reviewed 1 December 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
+
+## Admin Color Scheme local end-to-end — 1 December 2026
+
+- Implemented the five READY frame `1404:4076` colors as the `theme_colors` setting in the existing `rewind.site_settings` table. Migration `20261201013631_admin_theme_colors.sql` was created through pinned Supabase CLI 3.0.0 and replayed only against the disposable PostgreSQL 17 verifier.
+- The authenticated Admin route validates the exact five-key HEX object, canonicalizes values to uppercase, and rejects malformed/unknown/low-contrast palettes. The Admin page provides five UK/EN color inputs, contrast feedback, reset and save controls; the additional controls start collapsed on mobile and preserve the existing five primary settings fields.
+- Public site config exposes only the validated palette. Invalid persisted values fall back atomically to the full Figma defaults. `SiteConfigProvider` applies the palette to the five existing root CSS variables; the UI test confirms save refreshes the active site theme.
+- TDD evidence: before implementation, the admin route returned 400 for a valid palette, and the public CSS test remained on the default teal instead of the supplied custom color. After implementation: Deno theme-color + handler tests **89/89**; focused Admin save/color and public config Playwright **2/2**; adjacent mobile loading/error-state tests **3/3**; site config consumers (locale redirect, maintenance, Journal, site name, and TMDB preview/import) **15/15**; `deno check index.ts`, `npm run verify:build`, full `scripts/verify-supabase-review-rls.ps1` replay on disposable PostgreSQL 17, and `git diff --check` all passed.
+- The full disposable verifier also confirms the seeded default appears in the Admin-only settings list, a valid custom palette saves and reaches public config, an invalid palette is rejected, public `rewind_edge_test` row visibility is limited to five allowlisted settings, and no backup-frequency or admin metadata leaks through public config. Test containers were removed automatically.
+- Reviewed the captured 1440×2378 desktop Settings page at the top and the full settings card. The five color controls appear together in one labeled disclosure with the expected teal, stone, amber, black, and white defaults; Reset and Save sit directly below the swatches, with no overlap or clipping. Capture: `artifacts/visual-audit-20261125/admin-settings-mobile/admin-settings-en-desktop-color-scheme-1440.png`. This is a local fixture-backed visual review, not production acceptance.
+- This remains a local release candidate. Hosted Supabase, production Pages, GitHub Actions, user data, and Figma were not changed. The other READY controls for publication policy, limits, cache interval, time zone, logo, and font remain outside this color setting's contract. The full route-by-route design and release gates are still open.
+
+## Admin backup frequency mobile UI regression — 1 December 2026
+
+- The mobile Admin Settings E2E previously used the old API-only session fixture; against the current Supabase Auth build it redirected before the settings route rendered. Replaced that setup with the shared hosted-Auth session fixture and kept all API calls local/intercepted.
+- The adjacent loading/error-state suite had the same legacy Auth setup. Both test files now install the shared hosted-Auth fixture and intercept every `/api/*` request, including background reads, so no hosted API traffic is needed.
+- The UK/EN check verifies the four source fields plus the fifth local `backup_frequency` candidate, preserves the source geometry assertions, then saves `backup_frequency=weekly` and checks the value returned by the Admin API fixture. The save scenario passed **1/1** across both locales; loading, load-error and save-error scenarios passed **3/3** across UK/EN. Combined: **4/4** focused Admin Settings mobile tests.
+- This verifies local UI/API wiring only. The migration and candidate are not merged or applied to hosted Supabase; no production setting was changed.
+
+## Mobile owner-profile navigation after scroll — 1 December 2026
+
+- Extended `own-profile-overview-desktop-figma.spec.ts` to shrink the mobile viewport from the full Figma frame to 393×852, scroll the page, and assert that the 92px bottom navigation remains fixed to the viewport edge.
+- The focused Playwright check passed **1/1** against a fresh local Vite server. This verifies the app's expected phone behavior; Figma's full-page frame itself does not establish whether the navigation is viewport-fixed.
+- No production, Supabase, account, or Figma state changed.
+
+## Password visibility local regression — 1 December 2026
+
+- Rechecked the visible eye control after increasing its contrast. Focused UK/EN Playwright scenarios for reset-password independence, profile password independence, and mobile login state passed **5/5** on the full local app.
+- The tests verify each eye button remains a separate 44×44 control and toggles only its associated password field; the CSS adds a dark circular surface, border, white icon, and visible keyboard focus.
+- `npm run verify:build` passed TypeScript and the production Vite build (436 modules); `git diff --check` passed.
+- The local Spring proxy on port 8081 was unavailable for `/api/site/config`; the app used its documented default config fallback. Auth/API changes in the scenarios were intercepted with local fixtures. No production, Supabase, or user-account state changed.
+
+## Password visibility affordance contrast — 30 November 2026
+
+- The owner confirmed the recovery email arrives and reported that the eye control was not noticeable while entering a password. The reset, login, and registration forms already had independent show/hide buttons, but the shared button was transparent with muted icon color.
+- Updated the shared auth control with a dark circular surface, visible border, full-white icon, foreground stacking, and cyan keyboard-focus outline. This makes the existing control easier to find and keeps its behavior and 44px target unchanged across all three forms.
+- `git diff --check` passed. No tests were run for this visual-only CSS adjustment. It remains a local PR-candidate change; production and Supabase were not modified.
+
+## Popular Lists live preview data check — 30 November 2026
+
+- Read-only preview review of `/en/lists/discover/?feed=popular` returned HTTP 200 from both `/api/lists/public/popular?page=0&size=4` and `/api/tags/popular?size=30`.
+- After loading, the route correctly displayed “No public lists yet.” The response is a real empty-state result, not a route/API failure. With no hosted public lists available for Figma sample comparison, no content was seeded or imported.
+- No Auth, Supabase, production data, or deployment changes were made.
+
+## TMDB discovery-to-Watchlist local flow — 30 November 2026
+
+- The first Playwright attempt was pointed at a pre-existing public-catalog-only app on port 3000, which intentionally has no TMDB preview route. I left that process untouched and started this worktree's full application on a separate port.
+- The isolated tests verify anonymous localized TMDB detail/retry behavior, do not import without user action, then explicitly import/add to Watchlist and navigate to the REWIND film page. Discovery is loaded automatically, filter/page parameters are shareable through page 1,250, and the authenticated selection flow is covered with local API/Auth fixtures.
+- Result: `tmdb-movie-preview.spec.ts`, `films-tmdb-disclosure.spec.ts`, and `films-tmdb-continuous-pagination.spec.ts` passed **9/9** against the full local app. All mutations in these tests are intercepted by Playwright fixtures; no production account or database was used. The local Spring proxy on port 8081 was unavailable for `/api/site/config`, so the app exercised its documented safe public-config fallback during these tests.
+- No production, Supabase, or deployment changes were made.
 
 ## Hosted-target E2E write isolation audit — 30 November 2026
 
@@ -1779,3 +1828,88 @@ Figma prototype read-back, 29 Nov: controls `736:1101` (Director) and `736:1104`
 - The desktop fixture E2E passed **1/1** against this worktree's Vite server on port 3037. Both views render 16 rows at 110px cadence; all 16 avatar tops align with their row tops from y=1529.5 to y=3179.5, the first identity is at y=1543.5 (Figma y=1542), pagination begins at y=3370.5, and the footer at y=3598.5. The avatar fixture covers both source portraits and missing-image silhouettes; the page has no horizontal overflow at 1440px.
 - The focused Followers/Following mobile fixture suite passed **2/2** at 393×852 after adding the hosted-auth fixture setup it lacked; no production auth was used. `npm run verify:build` passed TypeScript and Vite production build (436 modules).
 - An initial run used the unrelated Vite process on port 3000 from `rewind-release-review`; reruns explicitly targeted port 3037 for this worktree. No external Vite process was stopped. No deployment, Supabase, Auth account or production data changed.
+
+## Global Search READY route/state recheck — 30 November 2026
+
+- Against this worktree's Vite server on port 3037, `global-search-responsive.spec.ts` passed **24/24**. Coverage includes UK/EN mobile landing and empty states, condensed and expanded All results, separate Films/Reviews/People/Tags/Lists/Journal categories, desktop category layouts, quick-add behavior, keyboard focus, 393–1440px overflow checks, and source-backed fixture artwork.
+- Supporting desktop/no-match/alignment/populated-Journal specs passed **15/15**, and `search-controls.spec.ts` passed **18/18**, including loading, query errors/retry, stale responses, focus return, mobile filter keyboard behavior and the explicit TMDB search handoff without importing a film. Total focused search checks: **57/57**.
+- The first supporting run found five failures in stale test selectors that expected `article > a`. The current `GlobalSearch` markup wraps the link in `.posterFrame`; updated only the two E2E selectors to target `.posterLink` inside each article. The rerun passed **15/15**. No product UI or API code changed.
+- All result content and imagery in these source-parity checks came from deterministic Playwright fixtures; no production result-set or artwork parity is claimed. No Supabase write, deployment or production change occurred.
+
+## Search category picker Figma parity — 30 November 2026
+
+- The visible shared component `1480:6217` specifies an in-page dark popup (`#282828`, `#4d4d4d` border, 20px radius, 160×250px source panel). The previous invisible native `<select>` delegated its open UI to the browser/OS. Replaced it with a localized keyboard-operable listbox anchored to the existing category prompt; the mobile filter icon opens the same popup. Product-specific Users, TMDB People, and the explicit TMDB catalog action remain available; the menu scrolls within the Figma 250px height cap.
+- Six focused E2E files passed **58/58**: `search-controls.spec.ts`, `global-search-alignment.spec.ts`, `global-search-responsive.spec.ts`, `global-search-desktop-figma.spec.ts`, `global-search-no-match-responsive.spec.ts`, and `global-search-journal-populated.spec.ts`. They verify 393px popup geometry/color/radius, unchanged result position, no horizontal overflow, UK/EN options and counts, arrow/Home/End selection, Enter, Escape/focus return, outside click, URL history, and TMDB navigation without any film import. The category trigger has a 44px mobile hit target; its focused regression passed 1/1 after first failing against the former 24px control.
+- This verifies the Figma shared component at its 393px viewport and local fixture behavior. The extra product options beyond Figma's seven categories intentionally scroll inside the same panel; no exact artwork or production data is involved. No Figma source, production frontend, Supabase, or user data changed.
+
+## Owner-confirmed hosted recovery and current PR status — 1 December 2026
+
+- The owner confirmed the complete recovery flow: the email arrived, its link worked, and the new password was saved. This is owner-reported acceptance; no real recovery token or password was captured in this session.
+- GitHub currently reports PR #78 open and unmerged at head `86aa36ef29bc07ebbdba8cd444bcca9042717eb6`. At that exact revision Cloudflare Pages Preview, both `verify` jobs, and both isolated PostgreSQL migration-replay jobs succeeded. Supabase Preview is skipped because the PR is not linked to a Supabase branch.
+- Local password-visibility contrast and Search listbox edits are not part of that pushed revision and have not yet been deployed to the preview. Stable production remains unchanged.
+
+## Admin backup frequency and deployment runbook correction — 1 December 2026
+
+- The READY Admin Settings frame shows Backup Frequency = Everyday. Added private admin setting `backup_frequency` with `daily` default, `weekly` (Monday UTC), and `manual` choices; the Admin API validates it, and the UK/EN settings UI saves it through the existing authenticated route. The workflow retains its daily 02:17 UTC trigger and reads this setting before scheduled runs; missing rows default to daily during rollout, while query errors/invalid values fail visibly. Manual backup always runs, independent of this value; restore remains a separate explicit dispatch. This is a local candidate only: GitHub scheduled events run only from the default branch and have not started because the workflow is unmerged. The time avoids the top of the hour; GitHub documents that scheduled runs can be delayed during high load. Standard GitHub-hosted runner usage is free for public repositories.
+- Updated `docs/operations/DEPLOYMENT_POSTGRESQL.md` to reflect the latest recorded hosting/Auth configuration: stable production and Supabase Auth Site URL are Cloudflare Pages; GitHub Pages is the fallback. The prior runbook incorrectly called GitHub Pages canonical.
+- Read-only Supabase MCP recheck confirmed `rewind-api` ACTIVE at v78 and 73 hosted migrations, latest `20261130111632_consolidate_public_site_settings_read_policy`. This implementation's migration has not been applied to production; no hosted function, setting, or data changed.
+- No workflow was dispatched, no backup artifact was created, and no production/Supabase setting or data changed in this local edit. The migration and code are unmerged; the local frontend build does not validate the Edge runtime, workflow YAML, hosted migration or schedule behavior. [GitHub schedule behavior](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows) · [GitHub Actions billing](https://docs.github.com/en/actions/concepts/billing-and-usage).
+
+## Admin backup frequency and password visibility local build — 1 December 2026
+
+- `npm run verify:build` passed in `frontend/`: TypeScript typecheck and Vite production build (436 modules transformed). `npx --yes deno@2.9.6 check index.ts` also passed in `supabase/functions/rewind-api`, type-checking the Edge entry point and imports. Neither check validates the migration against hosted PostgreSQL, the GitHub Actions workflow syntax/runtime, or hosted behavior.
+- The recovery form contains independently labeled show/hide controls for the new-password and confirmation fields. Contrast/focus styling is in the local worktree, explaining the owner's report that the current production page still lacks a visible eye; this worktree revision has not been published.
+- Updated the Figma handoff to distinguish the local Admin `backup_frequency` candidate from the four settings supported by the older deployed revision. The other Admin controls still need product contracts. `git diff --check` passes; only line-ending normalization warnings were reported.
+- PR #78 remains open and production remains unchanged. No Supabase migration was applied, no workflow dispatched, no artifact created, and no Auth/password/account data was read or changed. The local backup-frequency candidate still needs CI validation, safe migration deployment and release acceptance before it can affect users.
+## Create List READY mobile source review — 30 November 2026
+
+Fetched current Figma context and screenshot for `1480:9542` (393×894). It confirms the empty Create List screen includes the complete form, settings, tags, film-add action, empty state, Cancel/Save row, and home indicator. Existing E2E assertions cover the principal source dimensions and vertical anchors, disable Save until a film is selected, and check responsive overflow; the test was not rerun during this review. This is source/code review evidence, not a fresh local runtime pass. No production, Supabase, or Figma content changed.
+
+## Create List READY mobile populated state — 30 November 2026
+
+Fetched current Figma context and screenshot for `1480:9606` (393×852). Four loaded source posters are visible below Add a film, each 79×116px, followed by title/year/rating and remove/reorder controls. This confirms the local source-fixture expectations in `list-create-draft.spec.ts`; its 7/7 pass is from 29 Nov and was not rerun in this review. The previous handoff sentence claiming the mobile frame had no posters was stale and has been corrected. No runtime, production, Supabase, or Figma content changed.
+
+## TMDB Oppenheimer on-demand preview — 1 December 2026
+
+- Reopened `https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev/uk/films/tmdb/872585` in a read-only guest browser session. The page rendered the localized Oppenheimer title, 2023 metadata, synopsis, genres, cast, director/crew, trailer and TMDB attribution without an error state.
+- The Edge request `GET /api/tmdb/movies/872585?language=uk` returned **200**. The TMDB poster loaded from `image.tmdb.org` at 500×750. The only dynamic API requests were read-only `GET /api/site/config` and the TMDB details request; no import, Auth, list or database write occurred.
+- This confirms users can open an Oppenheimer TMDB result without an Oppenheimer row in the REWIND catalog. It does not claim that a database-backed `/films/:id` page exists or that the TMDB image is pixel-identical to the test-only Figma export. The production catalog remains untouched.
+
+## Password-eye contrast fix — preview reproduction and local verification — 1 December 2026
+
+- Reproduced the owner's observation on the branch preview recovery form. Both accessible “Показати пароль” buttons were present, but computed styles used 68%-opacity white on a transparent background with no visible border. This made the eye affordance hard to notice against the dark input.
+- The current local worktree renders a 44×44px control with solid white icon, a dark translucent circular background, a visible border, and a cyan keyboard-focus outline. In the local browser, clicking the first control changed only the new-password input to `type=text`; the confirmation remained `type=password`, and the label changed to “Приховати пароль”.
+- No password was entered and no form was submitted. Production remains unchanged; the contrast fix is still local and will become public with the release candidate.
+
+## Profile website round-trip and password visibility regression — 1 December 2026
+
+- The desktop profile settings form already sent `website` to `PATCH /api/profile/me`, but the Edge parser/repository previously ignored the field. Added validated HTTP(S) parsing, authenticated reads from `rewind.user_social_links` where `platform='website'`, and transactional owner-scoped delete/insert using the existing table and RLS grants. An empty value explicitly removes the website row; omitted values leave it unchanged. No schema migration or new table is required.
+- Updated the UK/EN profile settings E2E to edit Website, assert it is sent in the API body, and confirm the saved value returns after reload. `profile-settings-layout.spec.ts`: **2/2**. Edge `profile_names_test.ts`: **5/5**, including URL validation/clear and signed-in owner SQL scoping; Deno 2.9.6 `check index.ts` passed.
+- Added a password recovery eye regression for both fields. The check against a pre-existing server on port 3000 failed because its rendered app was stale and lacked current button markup. Re-running on a fresh Vite server for this worktree on port 4321 passed **1/1**: both 44×44 controls are visible, have a dark background, and only the selected password input changes to text. The stale server was left untouched.
+- `git diff --check` passed, with only existing CRLF normalization notices. These source and test changes remain local; no PR update, production deploy, Supabase write, or production password operation occurred.
+- The complete `scripts/verify-supabase-review-rls.ps1` disposable integration run then passed on PostgreSQL 17 with local Auth/TMDB mocks. It replayed the current migration chain and verified Website owner read/write, public profile reflection, clear, unsafe URL rejection; Admin Settings now returns the five private rows, seeds `backup_frequency=daily`, rejects `monthly`, accepts `weekly`, and does not expose frequency through public config. The test harness had assumed four settings and a fixed first-key order; those checks now assert keys/values independent of order. Temporary test containers were cleaned up. Hosted Supabase, Auth accounts and production data were untouched.
+
+## Profile Settings direct Figma source/runtime recheck — 1 December 2026
+
+- Re-fetched direct Figma context and screenshots for READY desktop `251:430` (1440×2819) and phone `1043:2125` (393×1900); compared them to current local settings captures. Both present the same major profile/favorites/avatar/banner/Connections sections and responsive order. The phone frame keeps Cancel, Settings and Save at the top; current local flow does the same.
+- The source shows four favorite-film sample posters while the local fixture has an empty favorites state. This reflects missing account records, not a component defect; no fake data was added. Hosted account favorites and exact production artwork remain unverified.
+- The source desktop back action is arrow-only; the current UI includes a localized visible “Back to profile” label next to the same 30×30 icon. Kept for clear navigation while retaining the visual/source icon. The profile Website field now round-trips through the existing social-link row and is also read by Connections.
+- No additional actionable UI mismatch was found in this comparison. Figma itself was read-only. The screenshot review is source/runtime evidence for these two frames only; it does not close the whole-site Figma audit or production data acceptance.
+
+## Own list settings mobile Figma alignment — 1 December 2026
+
+- Re-fetched high-fidelity design context and screenshot for READY `1033:6171` (393×852). It shows eight posters, tags, and Cancel/Save at y=760 without a visible list reply-preference control.
+- In the hosted-auth UI that preference previously rendered inline above the primary actions, pushing them 142px below the design. Moved it into a collapsed “More profile settings” disclosure below Cancel/Save, matching the existing desktop editor pattern and preserving the API-backed preference.
+- Focused local Playwright `own-list-edit-entries-figma.spec.ts` passed **3/3**. The settings geometry matches the source anchors: tags y=617, action row y=740.67, Save y=760.67; posters at y=360/482, viewport width 393, and the reply preference remains reachable after expanding the disclosure. All Auth/API calls used local fixtures. No production or Supabase data was changed; no deployment was made.
+
+## Stable production public accessibility and security smoke — 1 December 2026
+
+- Against `https://rewind-site-preview.pages.dev/`, Playwright `accessibility.spec.ts` passed **2/2** for the baseline security-header response and axe WCAG 2 A/AA audit on all **18** listed public UK/EN routes.
+- The tested Home response includes `nosniff`, `X-Frame-Options: DENY`, strict-origin referrer policy, and CSP `frame-ancestors 'none'`. No form was submitted and no account, Supabase row, or production setting was changed.
+- This verifies only the tested public routes on the current stable deployment. It does not cover private account flows, changed local files, or a full release acceptance.
+
+## PR #78 current base and CI status — 1 December 2026
+
+- Read-only GitHub REST confirmed PR #78 is open, mergeable, and targets `master`. Head `86aa36ef29bc07ebbdba8cd444bcca9042717eb6` matches the local branch base; `master` is `23ba31556ab40fba6e1cb26a2fb29aa3676f8454`.
+- At that head, Cloudflare Pages completed successfully, both push and pull-request `verify` checks and both isolated PostgreSQL migration-replay checks succeeded. Supabase Preview was skipped because no Supabase branch is linked.
+- Current local changes are uncommitted and are not represented in those CI or preview results. No branch push, merge, or deployment was made during this check.

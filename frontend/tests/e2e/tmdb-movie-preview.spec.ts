@@ -13,6 +13,7 @@ const movie = {
 test("TMDB preview is localized, readable without account and imports only after explicit action", async ({ page }) => {
   const writes: string[] = [];
   await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
+  await page.route("**/api/site/config", route => route.fulfill({ json: { defaultLocale: "uk", journalEnabled: true, maintenanceMode: false, siteName: "REWIND" } }));
   await page.route("**/api/auth/csrf", route => route.fulfill({ json: { token: "preview-csrf" } }));
   await page.route("**/api/*/unread-count", route => route.fulfill({ json: { count: 0 } }));
   await page.route("**/api/tmdb/movies/550?**", route => route.fulfill({ json: movie }));
@@ -34,6 +35,7 @@ test("TMDB preview is localized, readable without account and imports only after
 test("TMDB preview recovers from a missing film after an accessible retry", async ({ page }) => {
   let attempts = 0;
   await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
+  await page.route("**/api/site/config", route => route.fulfill({ json: { defaultLocale: "en", journalEnabled: true, maintenanceMode: false, siteName: "REWIND" } }));
   await page.route("**/api/*/unread-count", route => route.fulfill({ json: { count: 0 } }));
   await page.route("**/api/tmdb/movies/550?**", route => {
     attempts += 1;
@@ -57,6 +59,7 @@ test("signed-in user explicitly imports TMDB film and lands on the REWIND film p
   await page.route(url => appApiPath(url.pathname) !== "", async route => {
     const url = new URL(route.request().url());
     const pathname = appApiPath(url.pathname);
+    if (pathname === "/api/site/config") return route.fulfill({ json: { defaultLocale: "en", journalEnabled: true, maintenanceMode: false, siteName: "REWIND" } });
     if (pathname === "/api/users/me") return route.fulfill({ json: { id: 11, username: "member", role: "USER", displayName: "Member", isActive: true } });
     if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "tmdb-import-csrf" } });
     if (pathname.includes("unread-count")) return route.fulfill({ json: { count: 0 } });

@@ -483,6 +483,26 @@ FROM rewind.lists WHERE id=$publicListId;
         $actorPublicProfile.socialLinks[0].platform -ne 'website') {
         throw "Profile social links failed: save=$($socialLinksSave.StatusCode) $($socialLinksSave.Content); get=$($socialLinksGet.StatusCode) $($socialLinksGet.Content); public=$($actorPublicProfile | ConvertTo-Json -Depth 4 -Compress)"
     }
+    $actorProfile = (Invoke-Edge 'GET' '/api/profile/me' 'actor-token').Content | ConvertFrom-Json
+    $profileWebsiteSave = Invoke-Edge 'PATCH' '/api/profile/me' 'actor-token' @{ website = ' https://example.test/updated-actor ' }
+    $profileWebsite = (Invoke-Edge 'GET' '/api/profile/me' 'actor-token').Content | ConvertFrom-Json
+    $profileWebsitePublic = (Invoke-Edge 'GET' '/api/users/2/profile' '').Content | ConvertFrom-Json
+    $profileWebsiteRow = Invoke-Postgres "SELECT user_id||'|'||url FROM rewind.user_social_links WHERE platform='website';" 'profile Website owner row'
+    if ($actorProfile.website -ne 'https://example.test/actor' -or $profileWebsiteSave.StatusCode -ne 200 -or
+        $profileWebsite.website -ne 'https://example.test/updated-actor' -or
+        $profileWebsitePublic.socialLinks[0].url -ne 'https://example.test/updated-actor' -or
+        $profileWebsiteRow -ne '2|https://example.test/updated-actor') {
+        throw "Profile Website round-trip/owner scope failed: initial=$($actorProfile.website); save=$($profileWebsiteSave.StatusCode)/$($profileWebsiteSave.Content); own=$($profileWebsite.website); public=$($profileWebsitePublic.socialLinks | ConvertTo-Json -Compress); row=$profileWebsiteRow"
+    }
+    $profileWebsiteClear = Invoke-Edge 'PATCH' '/api/profile/me' 'actor-token' @{ website = '' }
+    $profileWebsiteAfterClear = (Invoke-Edge 'GET' '/api/profile/me' 'actor-token').Content | ConvertFrom-Json
+    $profileWebsiteRowsAfterClear = Invoke-Postgres "SELECT COUNT(*) FROM rewind.user_social_links WHERE user_id=2 AND platform='website';" 'clear profile Website row'
+    if ($profileWebsiteClear.StatusCode -ne 200 -or $profileWebsiteAfterClear.website -ne $null -or $profileWebsiteRowsAfterClear -ne '0') {
+        throw "Profile Website clear failed: save=$($profileWebsiteClear.StatusCode)/$($profileWebsiteClear.Content); own=$($profileWebsiteAfterClear.website); rows=$profileWebsiteRowsAfterClear"
+    }
+    $invalidProfileWebsite = Invoke-Edge 'PATCH' '/api/profile/me' 'actor-token' @{ website = 'javascript:alert(1)' }
+    if ($invalidProfileWebsite.StatusCode -ne 400) { throw 'Profile Website accepted an unsafe URL.' }
+    Write-Output 'Profile Website owner-scoped read/write, public profile reflection, explicit clearing, and unsafe URL rejection passed against disposable PostgreSQL.'
     $invalidSocialLink = Invoke-Edge 'PUT' '/api/profile/me/social-links' 'actor-token' '[{"platform":"website","url":"javascript:alert(1)"}]'
     if ($invalidSocialLink.StatusCode -ne 400) { throw 'An unsafe social link was accepted.' }
     $followResponse = Invoke-Edge 'POST' '/api/users/1/follow' 'actor-token'
@@ -963,6 +983,11 @@ SELECT
     $dashboardObserved = "$($dashboardActual.users)|$($dashboardActual.activeUsers)|$($dashboardActual.hqUsers)|$($dashboardActual.movies)|$($dashboardActual.reviews)|$($dashboardActual.hiddenReviews)"
     $adminSettingsInitial = Invoke-Edge 'GET' '/api/admin/settings' 'admin-token'
     $adminSettingsList = $adminSettingsInitial.Content | ConvertFrom-Json
+    $adminBackupFrequencyInvalid = Invoke-Edge 'PUT' '/api/admin/settings/backup_frequency' 'admin-token' @{ value = 'monthly' }
+    $adminBackupFrequencyUpdate = Invoke-Edge 'PUT' '/api/admin/settings/backup_frequency' 'admin-token' @{ value = 'weekly' }
+    $themeColorsJson = '{"teal":"#5A8A91","stone":"#938D7D","amber":"#D69251","background":"#000000","surface":"#FFFFFF"}'
+    $adminThemeColorsUpdate = Invoke-Edge 'PUT' '/api/admin/settings/theme_colors' 'admin-token' @{ value = $themeColorsJson }
+    $adminThemeColorsInvalid = Invoke-Edge 'PUT' '/api/admin/settings/theme_colors' 'admin-token' @{ value = '{"teal":"#000000"}' }
     $adminSettingInvalid = Invoke-Edge 'PUT' '/api/admin/settings/maintenance_mode' 'admin-token' @{ value = 'sometimes' }
     $adminSettingUpdate = Invoke-Edge 'PUT' '/api/admin/settings/default_locale' 'admin-token' @{ value = 'en' }
     $adminSettingAfter = Invoke-Edge 'GET' '/api/admin/settings' 'admin-token'
@@ -975,15 +1000,26 @@ SELECT
     $adminAuditResponse = Invoke-Edge 'GET' '/api/admin/audit-logs?page=0&size=10' 'admin-token'
     $adminAuditPage = $adminAuditResponse.Content | ConvertFrom-Json
     $adminSettingAudit = Invoke-Postgres "SELECT COUNT(*) FROM rewind.admin_audit_logs WHERE admin_id=3 AND action='SITE_SETTING_UPDATED' AND target_type='SITE_SETTING' AND metadata='default_locale';" 'site setting audit event'
+    $adminThemeColorsAudit = Invoke-Postgres "SELECT COUNT(*) FROM rewind.admin_audit_logs WHERE admin_id=3 AND action='SITE_SETTING_UPDATED' AND target_type='SITE_SETTING' AND metadata='theme_colors';" 'theme color audit event'
     if ($dashboardAdmin.StatusCode -ne 200 -or $dashboardObserved -ne $dashboardExpected -or $dashboardRegular.StatusCode -ne 403 -or $dashboardUnauthenticated.StatusCode -ne 401 -or
-        $adminSettingsInitial.StatusCode -ne 200 -or $adminSettingsList.Count -ne 4 -or $adminSettingsList[0].key -ne 'default_locale' -or
+        $adminSettingsInitial.StatusCode -ne 200 -or $adminSettingsList.Count -ne 6 -or
+        -not ($adminSettingsList | Where-Object { $_.key -eq 'default_locale' -and $_.value -eq 'uk' }) -or
+        -not ($adminSettingsList | Where-Object { $_.key -eq 'backup_frequency' -and $_.value -eq 'daily' }) -or
+        -not ($adminSettingsList | Where-Object { $_.key -eq 'theme_colors' -and $_.value -match '"teal":"#5A8A90"' }) -or
+        $adminBackupFrequencyInvalid.StatusCode -ne 400 -or $adminBackupFrequencyUpdate.StatusCode -ne 200 -or
+        -not ($adminSettingAfter.Content | ConvertFrom-Json | Where-Object { $_.key -eq 'backup_frequency' -and $_.value -eq 'weekly' }) -or
+        -not ($adminSettingAfter.Content | ConvertFrom-Json | Where-Object { $_.key -eq 'theme_colors' -and $_.value -eq $themeColorsJson }) -or
+        $adminThemeColorsUpdate.StatusCode -ne 200 -or ($adminThemeColorsUpdate.Content | ConvertFrom-Json).value -ne $themeColorsJson -or
+        $adminThemeColorsInvalid.StatusCode -ne 400 -or
         $adminSettingInvalid.StatusCode -ne 400 -or $adminSettingUpdate.StatusCode -ne 200 -or ($adminSettingUpdate.Content | ConvertFrom-Json).updatedBy -ne 3 -or
-        $publicSiteConfig.StatusCode -ne 200 -or $publicSiteConfigBody.defaultLocale -ne 'en' -or $publicSettingRows -ne '4' -or
+        $publicSiteConfig.StatusCode -ne 200 -or $publicSiteConfigBody.defaultLocale -ne 'en' -or
+        $publicSiteConfigBody.themeColors.teal -ne '#5A8A91' -or $publicSiteConfigBody.themeColors.surface -ne '#FFFFFF' -or
+        $null -ne $publicSiteConfigBody.PSObject.Properties['backupFrequency'] -or $publicSettingRows -ne '5' -or
         $adminSettingsForbidden.StatusCode -ne 403 -or $adminSettingsUnauthenticated.StatusCode -ne 401 -or
-        $adminAuditResponse.StatusCode -ne 200 -or $adminAuditPage.content[0].metadata -ne 'default_locale' -or $adminSettingAudit -ne '1' -or
+        $adminAuditResponse.StatusCode -ne 200 -or $adminAuditPage.content[0].metadata -ne 'default_locale' -or $adminSettingAudit -ne '1' -or $adminThemeColorsAudit -ne '1' -or
         -not ($adminSettingAfter.Content | ConvertFrom-Json | Where-Object { $_.key -eq 'default_locale' -and $_.value -eq 'en' })) {
         $edgeFailureLog = docker logs $functionName 2>&1
-        throw "Admin dashboard/settings/audit/public site config flow failed: dashboard=$dashboardObserved/$dashboardExpected; auth=$($dashboardUnauthenticated.StatusCode)/$($dashboardRegular.StatusCode); settings=$($adminSettingsInitial.Content); invalid=$($adminSettingInvalid.StatusCode); update=$($adminSettingUpdate.Content); publicConfig=$($publicSiteConfig.Content); publicRows=$publicSettingRows; settingsAuth=$($adminSettingsUnauthenticated.StatusCode)/$($adminSettingsForbidden.StatusCode); audit=$($adminAuditResponse.Content); auditRows=$adminSettingAudit`n$($edgeFailureLog -join "`n")"
+        throw "Admin dashboard/settings/audit/public site config flow failed: dashboard=$dashboardObserved/$dashboardExpected; auth=$($dashboardUnauthenticated.StatusCode)/$($dashboardRegular.StatusCode); settings=$($adminSettingsInitial.Content); invalid=$($adminSettingInvalid.StatusCode); update=$($adminSettingUpdate.Content); publicConfig=$($publicSiteConfig.Content); publicRows=$publicSettingRows; settingsAuth=$($adminSettingsUnauthenticated.StatusCode)/$($adminSettingsForbidden.StatusCode); audit=$($adminAuditResponse.Content); auditRows=$adminSettingAudit/$adminThemeColorsAudit`n$($edgeFailureLog -join "`n")"
     }
     Invoke-Postgres "UPDATE rewind.site_settings SET setting_value='uk', updated_by=NULL WHERE setting_key='default_locale';" 'reset test locale setting' | Out-Null
 

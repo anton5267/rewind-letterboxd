@@ -1,22 +1,45 @@
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
-test("mobile Admin Settings matches the UK and EN Figma frames", async ({ page }) => {
+test("mobile Admin Settings renders UK/EN controls and saves the backup policy", async ({ context, page }) => {
+  await installHostedAuthFixture(context);
+  await seedHostedAuthSession(context);
   await page.setViewportSize({ width: 393, height: 852 });
-  await page.route("**/api/users/me", route => route.fulfill({ json: {
-    id: 900010, username: "admin-fixture", role: "ADMIN", displayName: "Lola James",
-    avatarUrl: "https://images.example.invalid/lola-james.png", isHq: true,
-  } }));
   await page.route("https://images.example.invalid/lola-james.png", route => route.fulfill({ path: resolve(process.cwd(), "tests/e2e/fixtures/admin-user-profile-figma/lola-james.png"), contentType: "image/png" }));
-  await page.route("**/api/auth/refresh", route => route.fulfill({ status: 401, json: {} }));
-  await page.route("**/api/admin/settings", route => {
-    return route.fulfill({ json: [
+  const backupWrites: string[] = [];
+  const paletteWrites: string[] = [];
+  let currentPalette = { teal: "#5A8A90", stone: "#938D7D", amber: "#D69251", background: "#000000", surface: "#FFFFFF" };
+  await page.route(/^https?:\/\/[^/]+\/api\//, async route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/users/me") return route.fulfill({ json: {
+      id: 900010, username: "admin-fixture", role: "ADMIN", displayName: "Lola James",
+      avatarUrl: "https://images.example.invalid/lola-james.png", isHq: true,
+    } });
+    if (pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
+    if (pathname === "/api/site/config") return route.fulfill({ json: { defaultLocale: "uk", journalEnabled: true, maintenanceMode: false, siteName: "REWIND", themeColors: currentPalette } });
+    if (pathname === "/api/notifications/unread-count" || pathname === "/api/conversations/unread-count") return route.fulfill({ json: { count: 0 } });
+    if (pathname === "/api/admin/settings" && route.request().method() === "GET") return route.fulfill({ json: [
       { key: "site_name", value: "Rewind", updatedBy: null, updatedAt: null },
       { key: "default_locale", value: "uk", updatedBy: null, updatedAt: null },
       { key: "maintenance_mode", value: "false", updatedBy: null, updatedAt: null },
       { key: "journal_enabled", value: "true", updatedBy: null, updatedAt: null },
+      { key: "backup_frequency", value: "daily", updatedBy: null, updatedAt: null },
+      { key: "theme_colors", value: JSON.stringify({ teal: "#5A8A90", stone: "#938D7D", amber: "#D69251", background: "#000000", surface: "#FFFFFF" }), updatedBy: null, updatedAt: null },
     ] });
+    if (pathname === "/api/admin/settings/backup_frequency" && route.request().method() === "PUT") {
+      const body = route.request().postDataJSON() as { value: string };
+      backupWrites.push(body.value);
+      return route.fulfill({ json: { key: "backup_frequency", value: body.value, updatedBy: 900010, updatedAt: "2026-12-01T00:00:00Z" } });
+    }
+    if (pathname === "/api/admin/settings/theme_colors" && route.request().method() === "PUT") {
+      const body = route.request().postDataJSON() as { value: string };
+      paletteWrites.push(body.value);
+      currentPalette = JSON.parse(body.value) as typeof currentPalette;
+      return route.fulfill({ json: { key: "theme_colors", value: body.value, updatedBy: 900010, updatedAt: "2026-12-01T00:00:00Z" } });
+    }
+    return route.fulfill({ json: [] });
   });
 
   const captureDirectory = resolve(process.cwd(), "../artifacts/visual-audit-20261125/admin-settings-mobile");
@@ -26,7 +49,7 @@ test("mobile Admin Settings matches the UK and EN Figma frames", async ({ page }
     await page.goto(`/${locale}/admin?view=settings`);
     const section = page.locator('section[aria-labelledby="admin-settings-title"]');
     await expect(section).toHaveAttribute("aria-busy", "false");
-    await expect(section.locator("input, select")).toHaveCount(4);
+    await expect(section.locator("ul input, ul select")).toHaveCount(5);
     const hero = page.locator("main > header");
     await expect(hero.getByRole("heading", { level: 1, name: "Lola James" })).toBeVisible();
     const portrait = hero.locator("img").first();
@@ -47,5 +70,40 @@ test("mobile Admin Settings matches the UK and EN Figma frames", async ({ page }
     expect((await section.locator("input, select").first().boundingBox())?.y).toBeCloseTo(368, 0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);
     await page.screenshot({ path: resolve(captureDirectory, `admin-settings-${locale}-393x852.png`), fullPage: false });
+
+    const frequencyLabel = locale === "uk" ? "Частота резервного копіювання" : "Backup frequency";
+    const frequency = section.getByLabel(frequencyLabel);
+    await expect(frequency).toHaveValue("daily");
+    await frequency.selectOption("weekly");
+    const saveLabel = locale === "uk" ? "Зберегти" : "Save";
+    await frequency.locator("xpath=../..").getByRole("button", { name: saveLabel, exact: true }).click();
+    await expect.poll(() => backupWrites.length).toBe(locale === "uk" ? 1 : 2);
+    expect(backupWrites.at(-1)).toBe("weekly");
+    await expect(frequency).toHaveValue("weekly");
+
+    const palette = section.locator("details");
+    await expect(palette).toHaveCount(1);
+    await expect(palette).not.toHaveAttribute("open", "");
+    await palette.getByText(locale === "uk" ? "Кольорова схема" : "Color scheme", { exact: true }).click();
+    const colorInputs = palette.locator('input[type="color"]');
+    await expect(colorInputs).toHaveCount(5);
+    await expect(colorInputs.nth(0)).toHaveValue("#5a8a90");
+    await colorInputs.nth(0).fill("#5b8b91");
+    await palette.getByRole("button", { name: locale === "uk" ? "Зберегти кольори" : "Save colors" }).click();
+    await expect.poll(() => paletteWrites.length).toBe(locale === "uk" ? 1 : 2);
+    expect(JSON.parse(paletteWrites.at(-1)!)).toMatchObject({ teal: "#5B8B91", amber: "#D69251" });
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--rewind-brand-teal").trim())).toBe("#5B8B91");
+    await colorInputs.nth(0).fill("#000000");
+    await expect(palette.getByRole("alert")).toContainText(locale === "uk" ? "Контраст кольору недостатній" : "Color contrast is too low");
+    await expect(palette.getByRole("button", { name: locale === "uk" ? "Зберегти кольори" : "Save colors" })).toBeDisabled();
+    await palette.getByRole("button", { name: locale === "uk" ? "Скинути кольори" : "Reset colors" }).click();
+    await expect(colorInputs.nth(0)).toHaveValue("#5a8a90");
   }
+
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await expect(page.locator('section[aria-labelledby="admin-settings-title"] details')).toHaveAttribute("open", "");
+  await expect(page.locator('section[aria-labelledby="admin-settings-title"] input[type="color"]')).toHaveCount(5);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: resolve(captureDirectory, "admin-settings-en-desktop-color-scheme-1440.png"), fullPage: true });
 });

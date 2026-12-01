@@ -133,17 +133,58 @@ test("a stale empty Films response cannot redirect a newer search", async ({ pag
   }
 });
 
-test("global search opens the full TMDB catalog from its result category picker", async ({ page }) => {
+test("category picker keeps the explicit TMDB catalog action", async ({ page }) => {
   await page.route("**/api/search/global?**", route => route.fulfill({ json: {
     ...emptyGlobalResults,
     films: { content: [{ id: 42, title: "Dune", releaseDate: "2021-10-22", rating: 8, photoUrl: null }], number: 0, totalElements: 1, totalPages: 1, size: 6 },
   } }));
 
   await page.goto("/en/search?q=dune&tab=films");
-  const categories = page.getByRole("combobox", { name: "Show results for", exact: true });
-  await expect(categories).toBeVisible();
-  await categories.selectOption("tmdb");
+  const trigger = page.locator("main [class*=categoryPicker] button");
+  await expect(trigger).toHaveAccessibleName("Show results for");
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+  const listbox = page.getByRole("listbox", { name: "Show results for", exact: true });
+  await expect(listbox).toBeVisible();
+  await listbox.getByRole("option", { name: "Search all TMDB films", exact: true }).click();
   await expect(page).toHaveURL("/en/films?q=dune");
+});
+
+test("category picker opens as a stable overlay and closes with Escape", async ({ page }) => {
+  await page.route("**/api/search/global?**", route => route.fulfill({ json: {
+    ...emptyGlobalResults,
+    films: { content: [{ id: 42, title: "Dune", releaseDate: "2021-10-22", rating: 8, photoUrl: null }], number: 0, totalElements: 1, totalPages: 1, size: 6 },
+  } }));
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/uk/search?q=dune&tab=films");
+  const trigger = page.locator("main [class*=categoryPicker] button");
+  await expect(trigger).toHaveAccessibleName("Показати результати");
+  expect((await trigger.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  const results = page.locator("#global-search-results");
+  const resultsBefore = await results.boundingBox();
+  await trigger.click();
+
+  const listbox = page.getByRole("listbox", { name: "Показати результати", exact: true });
+  await expect(listbox).toBeVisible();
+  await expect(listbox.getByRole("option")).toHaveCount(9);
+  const bounds = await listbox.boundingBox();
+  expect(bounds?.width).toBeGreaterThanOrEqual(160);
+  expect(bounds?.height).toBeLessThanOrEqual(250);
+  expect(await listbox.evaluate(element => getComputedStyle(element).backgroundColor)).toBe("rgb(40, 40, 40)");
+  expect(await listbox.evaluate(element => getComputedStyle(element).borderRadius)).toBe("20px");
+  expect(await results.boundingBox()).toEqual(resultsBefore);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+
+  await page.keyboard.press("Escape");
+  await expect(listbox).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await trigger.click();
+  await expect(listbox).toBeVisible();
+  await page.locator("#global-search-query").click();
+  await expect(listbox).toBeHidden();
+  await expect(page).toHaveURL("/uk/search?q=dune&tab=films");
 });
 
 test("global search keeps loading and empty category content inside the selected keyboard panel", async ({ page }) => {

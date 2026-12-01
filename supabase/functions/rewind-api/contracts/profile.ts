@@ -13,6 +13,7 @@ export interface ProfileResponse {
   bannerUrl?: string | null;
   bio?: string | null;
   location?: string | null;
+  website?: string | null;
   pronoun?: string | null;
   replyPreference?: ReplyPreference;
   supabaseLinked: boolean;
@@ -37,6 +38,7 @@ export interface ProfileUpdateRequest {
   avatarUrl?: string;
   bio?: string;
   location?: string;
+  website?: string;
   pronoun?: string;
   replyPreference?: ReplyPreference;
 }

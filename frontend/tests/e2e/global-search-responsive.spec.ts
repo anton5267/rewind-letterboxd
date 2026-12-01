@@ -499,7 +499,10 @@ test("mobile Search film results render six poster fixtures in the 393px grid", 
 
   const posters = page.locator("#films article [class*=posterLink]");
   await expect(posters).toHaveCount(6);
-  await expect(page.getByRole("combobox", { name: "Show results for", exact: true }).locator('option[value="tmdb"]')).toHaveText("Search all TMDB films");
+  const categoryTrigger = page.locator("main [class*=categoryPicker] button");
+  await categoryTrigger.click();
+  await expect(page.getByRole("listbox").getByRole("option", { name: "Search all TMDB films", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   const boxes = await posters.evaluateAll(elements => elements.map(element => {
     const box = element.getBoundingClientRect();
     return { x: box.x, y: box.y, width: box.width, height: box.height };
@@ -912,13 +915,14 @@ test("desktop categories remain visible and keyboard tabs reveal their focused c
         await page.setViewportSize({ width, height: 900 });
         await page.goto(`/${locale}/search?q=cinema`);
         await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
-        const select = page.getByRole("combobox", { name: locale === "uk" ? "Показати результати" : "Show results for", exact: true });
-        await expect(select).toBeVisible();
-        await select.selectOption("journal");
+        const categoryTrigger = page.locator("main [class*=categoryPicker] button");
+        await expect(categoryTrigger).toBeVisible();
+        await categoryTrigger.click();
+        await page.getByRole("listbox").getByRole("option", { name: locale === "uk" ? "Журнал (3)" : "Journal (3)", exact: true }).click();
         await expect(page).toHaveURL(/tab=journal/);
         await expect(page.locator("#journal")).toBeVisible();
         await expect(page.locator("#films")).toHaveCount(0);
-        await select.focus();
+        await categoryTrigger.focus();
         await page.keyboard.press("Tab");
         const journal = page.getByRole("tab", { name: locale === "uk" ? "Журнал" : "Journal", exact: true });
         const tabs = page.getByRole("tablist");
@@ -934,7 +938,7 @@ test("desktop categories remain visible and keyboard tabs reveal their focused c
         await expect(page).toHaveURL(/tab=reviews/);
         await page.keyboard.press("Tab");
         await expect(page.getByRole("tabpanel")).toBeFocused();
-        await expect(select).toBeVisible();
+        await expect(categoryTrigger).toBeVisible();
         await expectNoPageOverflow(page);
       });
     }

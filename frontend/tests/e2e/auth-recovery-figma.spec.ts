@@ -10,6 +10,30 @@ const forgotError = {
 };
 const resetMismatch = { uk: "Паролі не збігаються.", en: "Passwords do not match." };
 
+test("reset password form shows a visible eye control for both password fields", async ({ page }) => {
+  await installApi(page);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/uk/reset-password?token=eye-control-fixture");
+
+  const password = page.locator("#reset-password");
+  const confirm = page.locator("#reset-password-confirm");
+  const eyes = page.getByRole("button", { name: "Показати пароль" });
+  await expect(eyes).toHaveCount(2);
+  for (const eye of await eyes.all()) {
+    await expect(eye).toBeVisible();
+    await expect(eye).toHaveCSS("width", "44px");
+    await expect(eye).toHaveCSS("height", "44px");
+    await expect(eye).toHaveCSS("background-color", "rgba(18, 18, 18, 0.62)");
+  }
+
+  await password.fill("Visible-password-123!");
+  await eyes.nth(0).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(confirm).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Приховати пароль" }).first().click();
+  await expect(password).toHaveAttribute("type", "password");
+});
+
 async function installApi(page: Page, authenticated = false) {
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
     const { pathname } = new URL(route.request().url());

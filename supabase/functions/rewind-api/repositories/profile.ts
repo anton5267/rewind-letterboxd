@@ -1,5 +1,6 @@
 import { listItemOrder } from "./shared/list_order.ts";
 import { getProfileDetails, saveProfileDetails } from "./shared/profile_details.ts";
+import { getProfileWebsite, saveProfileWebsite } from "./shared/profile_website.ts";
 import { getProfilePinnedListId, saveProfilePinnedList } from "./shared/profile_pin.ts";
 import type { MovieCardResponse } from "../contracts/catalog.ts";
 import type { PublicListCardResponse } from "../contracts/lists.ts";
@@ -386,6 +387,7 @@ export const profileRepository: Pick<RewindApiRepository,
       });
       const user = userResult.rows[0];
       const details = await getProfileDetails(connection, userId);
+      const website = await getProfileWebsite(connection, userId);
       const pinnedListId = await getProfilePinnedListId(connection, userId);
       if (!user) throw new Error("The REWIND profile is unavailable.");
       const [statsResult, listsResult, ratingsResult, reviewsResult] = await Promise.all([
@@ -443,6 +445,7 @@ export const profileRepository: Pick<RewindApiRepository,
         bannerUrl: user.banner_url,
         bio: user.bio,
         location: user.location,
+        website,
         pronoun: user.pronoun,
         replyPreference: user.reply_preference,
         supabaseLinked: true,
@@ -500,6 +503,7 @@ export const profileRepository: Pick<RewindApiRepository,
           Object.hasOwn(update, "replyPreference"), update.replyPreference ?? null,
         ],
       });
+      await saveProfileWebsite(connection, userId, update.website);
       await saveProfileDetails(connection, userId, update);
       await saveProfilePinnedList(connection, userId, update);
       await connection.queryObject("COMMIT");

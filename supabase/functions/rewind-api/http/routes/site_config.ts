@@ -1,5 +1,6 @@
 import type { HttpRouteContext } from "../context.ts";
 import { json } from "../response.ts";
+import { DEFAULT_THEME_COLORS, parseThemeColors } from "../../theme_colors.ts";
 
 const SITE_CONFIG_PATH = "/api/site/config";
 
@@ -19,6 +20,7 @@ export async function handleSiteConfigRoute(context: HttpRouteContext): Promise<
       journalEnabled: config.journalEnabled !== false,
       maintenanceMode: config.maintenanceMode === true,
       siteName: !rawSiteName || rawSiteName.toLowerCase() === "rewind" ? "REWIND" : rawSiteName,
+      themeColors: parseThemeColors(config.themeColors) ?? DEFAULT_THEME_COLORS,
     };
     corsHeaders.set("Cache-Control", "no-store");
     return json(publicConfig, 200, corsHeaders);

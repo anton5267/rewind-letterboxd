@@ -1824,7 +1824,7 @@ Deno.test("admin dashboard, audit, and site settings preserve authorization and 
     },
     async getAdminAuditLogs(_auth, page, size) { calls.push(["audit", page, size]); return { content: [{ id: 2, adminId: 8, action: "SITE_SETTING_UPDATED", targetType: "SITE_SETTING", targetId: null, metadata: "default_locale", createdAt: setting.updatedAt }], totalPages: 1, totalElements: 1, number: page }; },
     async getAdminSettings() { calls.push(["settings"]); return [setting]; },
-    async updateAdminSetting(_auth, key, value) { calls.push(["update", key, value]); return key === setting.key ? { ...setting, value } : null; },
+    async updateAdminSetting(_auth, key, value) { calls.push(["update", key, value]); return key === setting.key || key === "theme_colors" ? { ...setting, key, value } : null; },
   });
   const headers = { Authorization: "Bearer valid-token", "Content-Type": "application/json" };
   const dashboard = await handler(new Request("https://project.supabase.co/api/admin/dashboard", { headers }));
@@ -1835,6 +1835,9 @@ Deno.test("admin dashboard, audit, and site settings preserve authorization and 
   const settings = await handler(new Request("https://project.supabase.co/api/admin/settings", { headers }));
   const update = await handler(new Request("https://project.supabase.co/api/admin/settings/default_locale", { method: "PUT", headers, body: JSON.stringify({ value: " UK " }) }));
   const invalidValue = await handler(new Request("https://project.supabase.co/api/admin/settings/maintenance_mode", { method: "PUT", headers, body: JSON.stringify({ value: "sometimes" }) }));
+  const validThemeColors = JSON.stringify({ teal: "#5A8A90", stone: "#938D7D", amber: "#D69251", background: "#000000", surface: "#FFFFFF" });
+  const themeColors = await handler(new Request("https://project.supabase.co/api/admin/settings/theme_colors", { method: "PUT", headers, body: JSON.stringify({ value: validThemeColors }) }));
+  const invalidThemeColors = await handler(new Request("https://project.supabase.co/api/admin/settings/theme_colors", { method: "PUT", headers, body: JSON.stringify({ value: JSON.stringify({ teal: "red" }) }) }));
   const invalidSiteName = await handler(new Request("https://project.supabase.co/api/admin/settings/site_name", { method: "PUT", headers, body: JSON.stringify({ value: "x".repeat(81) }) }));
   const invalidKey = await handler(new Request("https://project.supabase.co/api/admin/settings/role", { method: "PUT", headers, body: JSON.stringify({ value: "ADMIN" }) }));
   const unauthenticated = await authHandler({})(new Request("https://project.supabase.co/api/admin/dashboard"));
@@ -1842,26 +1845,42 @@ Deno.test("admin dashboard, audit, and site settings preserve authorization and 
     || activityBody.users[0].email !== "latest@example.invalid" || activityBody.metrics.averageSessionMinutes !== null
     || wrongActivityMethod.status !== 405 || audit.status !== 200 || (await audit.json()).content[0].metadata !== "default_locale"
     || settings.status !== 200 || (await settings.json())[0].value !== "en" || update.status !== 200 || (await update.json()).value !== "UK"
-    || invalidValue.status !== 400 || invalidSiteName.status !== 400 || invalidKey.status !== 400 || unauthenticated.status !== 401
-    || JSON.stringify(calls) !== JSON.stringify([["dashboard"], ["activity"], ["audit", 0, 100], ["settings"], ["update", "default_locale", "UK"]])) {
+    || invalidValue.status !== 400 || themeColors.status !== 200 || (await themeColors.json()).value !== validThemeColors
+    || invalidThemeColors.status !== 400 || invalidSiteName.status !== 400 || invalidKey.status !== 400 || unauthenticated.status !== 401
+    || JSON.stringify(calls) !== JSON.stringify([["dashboard"], ["activity"], ["audit", 0, 100], ["settings"], ["update", "default_locale", "UK"], ["update", "theme_colors", validThemeColors]])) {
     throw new Error(`Admin dashboard/settings contract changed: ${JSON.stringify({ calls, statuses: [dashboard.status, activity.status, wrongActivityMethod.status, audit.status, settings.status, update.status, invalidValue.status, invalidSiteName.status, invalidKey.status, unauthenticated.status] })}`);
   }
 });
 
-Deno.test("public site config exposes only the four safe settings without authentication", async () => {
+Deno.test("public site config exposes safe settings and a validated palette without authentication", async () => {
   const handler = handlerWith({
-    getPublicSiteConfig: async () => ({ defaultLocale: "en", journalEnabled: false, maintenanceMode: true, siteName: "Festival Rewind", secretSetting: "must stay private" }),
+    getPublicSiteConfig: async () => ({ defaultLocale: "en", journalEnabled: false, maintenanceMode: true, siteName: "Festival Rewind",
+      themeColors: { teal: "#5A8A90", stone: "#938D7D", amber: "#D69251", background: "#000000", surface: "#FFFFFF" }, secretSetting: "must stay private" }),
   } as Partial<RewindApiRepository>);
   const response = await handler(new Request("https://project.supabase.co/api/site/config", {
     headers: { Origin: pagesOrigin },
   }));
   const body = await response.json();
   const wrongMethod = await handler(new Request("https://project.supabase.co/api/site/config", { method: "POST" }));
-  if (response.status !== 200 || JSON.stringify(body) !== JSON.stringify({ defaultLocale: "en", journalEnabled: false, maintenanceMode: true, siteName: "Festival Rewind" })
+  if (response.status !== 200 || JSON.stringify(body) !== JSON.stringify({ defaultLocale: "en", journalEnabled: false, maintenanceMode: true, siteName: "Festival Rewind",
+    themeColors: { teal: "#5A8A90", stone: "#938D7D", amber: "#D69251", background: "#000000", surface: "#FFFFFF" } })
     || response.headers.get("Cache-Control") !== "no-store"
     || response.headers.get("Access-Control-Allow-Origin") !== pagesOrigin
     || wrongMethod.status !== 405) {
     throw new Error(`Public site config contract failed: ${JSON.stringify({ status: response.status, body, cache: response.headers.get("Cache-Control"), wrongMethod: wrongMethod.status })}`);
+  }
+});
+
+Deno.test("public site config falls back to the full palette when stored colors are invalid", async () => {
+  const handler = handlerWith({
+    getPublicSiteConfig: async () => ({ defaultLocale: "uk", journalEnabled: true, maintenanceMode: false, siteName: "REWIND",
+      themeColors: { teal: "#FF0000" } as never }),
+  } as Partial<RewindApiRepository>);
+  const response = await handler(new Request("https://project.supabase.co/api/site/config"));
+  const body = await response.json();
+  const fallback = { teal: "#5A8A90", stone: "#938D7D", amber: "#D69251", background: "#000000", surface: "#FFFFFF" };
+  if (response.status !== 200 || JSON.stringify(body.themeColors) !== JSON.stringify(fallback)) {
+    throw new Error(`Invalid stored palette was not replaced atomically: ${JSON.stringify(body)}`);
   }
 });
 

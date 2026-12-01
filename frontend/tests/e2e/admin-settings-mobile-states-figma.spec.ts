@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 const settings = [
   { key: "site_name", value: "REWIND", updatedBy: null, updatedAt: null },
@@ -10,11 +11,18 @@ const settings = [
 ];
 
 async function authFixture(page: Page) {
-  await page.route("**/api/users/me", route => route.fulfill({ json: {
-    id: 900010, username: "Lola James", role: "ADMIN", displayName: "Lola James",
-    avatarUrl: null, isHq: true,
-  } }));
-  await page.route("**/api/auth/refresh", route => route.fulfill({ status: 401, json: {} }));
+  await installHostedAuthFixture(page.context());
+  await seedHostedAuthSession(page.context());
+  await page.route(/^https?:\/\/[^/]+\/api\//, async route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/users/me") return route.fulfill({ json: {
+      id: 900010, username: "Lola James", role: "ADMIN", displayName: "Lola James",
+      avatarUrl: null, isHq: true,
+    } });
+    if (pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
+    if (pathname === "/api/notifications/unread-count" || pathname === "/api/conversations/unread-count") return route.fulfill({ json: { count: 0 } });
+    return route.fulfill({ json: [] });
+  });
 }
 
 const captures = resolve(process.cwd(), "../artifacts/visual-audit-20261125/admin-settings-mobile-states");

@@ -7,7 +7,7 @@ for (const language of ["uk", "en"] as const) {
     const profile = {
       id: 7, username: "layout-fixture", displayName: "Profile reader", email: "fixture@example.invalid",
       role: "USER", avatarUrl: null, bannerUrl: null, givenName: "Reader", familyName: "Fixture",
-      bio: "Initial biography", location: "Berlin", pronoun: "They / their", replyPreference: "ANYONE",
+      bio: "Initial biography", location: "Berlin", website: "https://example.invalid/reader", pronoun: "They / their", replyPreference: "ANYONE",
       pinnedListId: null, supabaseLinked: true, lists: [], recentRatings: [], recentReviews: [],
       stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 },
     };
@@ -144,6 +144,7 @@ for (const language of ["uk", "en"] as const) {
     await form.locator("#profile-display-name").fill("Updated reader");
     await expect(pronounExample).toContainText("Updated reader");
     await form.locator('input[autocomplete="given-name"]').fill("Updated given name");
+    await form.locator("#settings-profile-website").fill("https://example.invalid/updated-reader");
     await form.locator("textarea").fill("Saved across viewport changes");
     for (const width of [1024, 768]) {
       await page.setViewportSize({ width, height: 900 });
@@ -205,10 +206,11 @@ for (const language of ["uk", "en"] as const) {
     }
     await page.locator('button[form="settings-form-profile"]').click();
     await expect.poll(() => writes.length).toBe(1);
-    expect(writes[0]).toMatchObject({ displayName: "Updated reader", givenName: "Updated given name", familyName: "Fixture", bio: "Saved across viewport changes", location: "Berlin", pronoun: "She / her", replyPreference: "ANYONE" });
+    expect(writes[0]).toMatchObject({ displayName: "Updated reader", givenName: "Updated given name", familyName: "Fixture", bio: "Saved across viewport changes", location: "Berlin", website: "https://example.invalid/updated-reader", pronoun: "She / her", replyPreference: "ANYONE" });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.reload();
     await expect(form.locator("#profile-display-name")).toHaveValue("Updated reader");
+    await expect(form.locator("#settings-profile-website")).toHaveValue("https://example.invalid/updated-reader");
     await expect(form.locator("textarea")).toHaveValue("Saved across viewport changes");
   });
 }

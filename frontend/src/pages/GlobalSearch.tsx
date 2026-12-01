@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { searchGlobal, type GlobalSearchResponse } from "../api/search.api";
 import { setMovieFlag } from "../api/movies.api";
@@ -54,7 +54,12 @@ export default function GlobalSearch() {
     && window.matchMedia("(max-width: 767px)").matches);
   const [expandedQuery, setExpandedQuery] = useState<string | null>(null);
   const [expansionFocusPending, setExpansionFocusPending] = useState(false);
-  const categorySelectRef = useRef<HTMLSelectElement>(null);
+  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
+  const [activeCategoryIndex, setActiveCategoryIndex] = useState(0);
+  const categoryPickerRef = useRef<HTMLDivElement>(null);
+  const categoryTriggerRef = useRef<HTMLButtonElement>(null);
+  const categoryMenuOriginRef = useRef<HTMLElement | null>(null);
+  const categoryOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const resultsPanelRef = useRef<HTMLDivElement>(null);
   const retryFocus = useRef<{ query: string; lang: string; origin: Element | null } | null>(null);
   const expandedResults = expandedQuery === query;
@@ -184,6 +189,8 @@ export default function GlobalSearch() {
   };
 
   const selectCategory = (value: string) => {
+    setCategoryMenuOpen(false);
+    (categoryMenuOriginRef.current ?? categoryTriggerRef.current)?.focus({ preventScroll: true });
     if (value === "tmdb") {
       navigate(path(`/films?q=${encodeURIComponent(query)}`));
       return;
@@ -191,16 +198,11 @@ export default function GlobalSearch() {
     selectTab(value as SearchTab);
   };
 
-  const focusCategorySelect = () => {
-    const select = categorySelectRef.current;
-    if (!select) return;
-    select.focus({ preventScroll: true });
-    select.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  };
-
   const { setTabRef, handleKeyDown } = useRovingTabs(visibleSearchTabs, selectTab);
 
   const tabLabel = (item: SearchTab) => item === "all" ? t("allSearchResults") : item === "films" ? t("films") : item === "users" ? t("users") : item === "lists" ? t("searchLists") : item === "tags" ? t("searchTags") : item === "people" ? t("searchPeople") : item === "reviews" ? t("searchReviews") : t("journal");
+  const categoryOptions = ["tmdb", ...visibleSearchTabs];
+  const categoryOptionLabel = (value: string) => value === "tmdb" ? t("tmdbSearchTitle") : `${tabLabel(value as SearchTab)}${value !== "all" && resultCounts ? ` (${resultCounts[value as Exclude<SearchTab, "all">]})` : ""}`;
   const resultCounts: Record<Exclude<SearchTab, "all">, number> | null = !loading && !error && results ? {
     films: results.films.totalElements,
     users: results.users.totalElements,
@@ -210,6 +212,35 @@ export default function GlobalSearch() {
     reviews: results.reviews.totalElements,
     journal: results.journal.totalElements,
   } : null;
+  const openCategoryPicker = (origin: HTMLElement = categoryTriggerRef.current!) => {
+    const selectedIndex = categoryOptions.indexOf(tab);
+    categoryMenuOriginRef.current = origin;
+    setActiveCategoryIndex(selectedIndex < 0 ? 0 : selectedIndex);
+    setCategoryMenuOpen(true);
+  };
+  const closeCategoryPicker = (restoreFocus = false) => {
+    setCategoryMenuOpen(false);
+    if (restoreFocus) (categoryMenuOriginRef.current ?? categoryTriggerRef.current)?.focus({ preventScroll: true });
+  };
+  const moveActiveCategory = (nextIndex: number) => {
+    const index = Math.max(0, Math.min(categoryOptions.length - 1, nextIndex));
+    setActiveCategoryIndex(index);
+    window.requestAnimationFrame(() => categoryOptionRefs.current[index]?.focus({ preventScroll: true }));
+  };
+  useEffect(() => {
+    if (!categoryMenuOpen) return;
+    const frame = window.requestAnimationFrame(() => categoryOptionRefs.current[activeCategoryIndex]?.focus({ preventScroll: true }));
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && !categoryPickerRef.current?.contains(event.target)
+        && !document.querySelector("[data-global-search-mobile-filter]")?.contains(event.target)) closeCategoryPicker();
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+    };
+  }, [categoryMenuOpen, activeCategoryIndex]);
+  useLayoutEffect(() => { setCategoryMenuOpen(false); }, [location.key, query]);
   const isEmptyState = !loading && !shouldFallbackToTmdb && !error && Boolean(query) && !hasVisibleResults;
   const hasMoreAllResults = Boolean(results && (
     results.films.totalElements > 6
@@ -222,10 +253,34 @@ export default function GlobalSearch() {
   ));
   const hasVisibleAllPreview = Boolean(results && (results.films.content.length > 0 || results.reviews.content.length > 0));
   const collapsedAllPreview = tab === "all" && !expandedResults && hasVisibleAllPreview;
-  const categorySelect = <select ref={categorySelectRef} className={styles.categorySelect} aria-label={t("showSearchResultsFor")} aria-controls="global-search-results" value={tab} onChange={event => selectCategory(event.target.value)}>
-    <option value="tmdb">{t("tmdbSearchTitle")}</option>
-    {visibleSearchTabs.map(item => <option value={item} key={item}>{tabLabel(item)}{item !== "all" && resultCounts ? ` (${resultCounts[item]})` : ""}</option>)}
-  </select>;
+  const categoryPicker = <div ref={categoryPickerRef} className={`${styles.categoryPicker} ${categoryMenuOpen ? styles.categoryPickerOpen : ""}`}>
+    <button ref={categoryTriggerRef} className={styles.categoryTrigger} type="button" aria-label={t("showSearchResultsFor")} aria-haspopup="listbox" aria-expanded={categoryMenuOpen} aria-controls={categoryMenuOpen ? "global-search-category-options" : undefined} onClick={event => categoryMenuOpen ? closeCategoryPicker() : openCategoryPicker(event.currentTarget)} onKeyDown={event => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); openCategoryPicker(event.currentTarget); }
+    }}>
+      <span>{t("showSearchResultsFor")}</span><span className={styles.categoryChevron} aria-hidden="true">⌄</span>
+    </button>
+    {categoryMenuOpen && <div id="global-search-category-options" className={styles.categoryMenu} role="listbox" aria-label={t("showSearchResultsFor")}>
+      {categoryOptions.map((value, index) => <button
+        key={value}
+        ref={element => { categoryOptionRefs.current[index] = element; }}
+        className={`${styles.categoryOption} ${value === "tmdb" ? styles.categoryOptionTmdb : ""}`}
+        type="button"
+        role="option"
+        id={`global-search-category-${value}`}
+        aria-selected={value === tab}
+        tabIndex={activeCategoryIndex === index ? 0 : -1}
+        onFocus={() => setActiveCategoryIndex(index)}
+        onClick={() => selectCategory(value)}
+        onKeyDown={event => {
+          if (event.key === "ArrowDown") { event.preventDefault(); moveActiveCategory(index + 1); }
+          else if (event.key === "ArrowUp") { event.preventDefault(); moveActiveCategory(index - 1); }
+          else if (event.key === "Home") { event.preventDefault(); moveActiveCategory(0); }
+          else if (event.key === "End") { event.preventDefault(); moveActiveCategory(categoryOptions.length - 1); }
+          else if (event.key === "Escape") { event.preventDefault(); closeCategoryPicker(true); }
+        }}
+      >{categoryOptionLabel(value)}</button>)}
+    </div>}
+  </div>;
 
   return <main className={`${styles.page} ${tab === "films" ? styles.filmsOnly : ""} ${tab === "reviews" ? styles.reviewsOnly : ""} ${tab === "lists" ? styles.listsOnly : ""}`} data-global-search-empty={isEmptyState ? "true" : undefined} aria-labelledby="global-search-title" aria-busy={loading || shouldFallbackToTmdb}>
     <div className={styles.shell}>
@@ -236,7 +291,9 @@ export default function GlobalSearch() {
             <p className={styles.eyebrow}>{t("discoverEyebrow")}</p>
             <h1 id="global-search-title">{t("globalSearch")}</h1>
           </div>
-          {query && <button className={styles.mobileFilter} type="button" aria-label={t("showSearchResultsFor")} onClick={focusCategorySelect}>
+          {query && <button data-global-search-mobile-filter className={styles.mobileFilter} type="button" aria-label={t("showSearchResultsFor")} aria-haspopup="listbox" aria-expanded={categoryMenuOpen} aria-controls={categoryMenuOpen ? "global-search-category-options" : undefined} onClick={event => categoryMenuOpen ? closeCategoryPicker() : openCategoryPicker(event.currentTarget)} onKeyDown={event => {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); openCategoryPicker(event.currentTarget); }
+          }}>
             <img src="/images/search-filter.png" width={25} height={25} alt="" aria-hidden="true" />
           </button>}
         </div>
@@ -252,8 +309,7 @@ export default function GlobalSearch() {
       {query && <div className={styles.matchesHeading}>
         <h2>{t("showingSearchMatches")} “{query}”</h2>
         <div className={styles.categoryPicker}>
-          <span className={styles.categoryPrompt} aria-hidden="true">{t("showSearchResultsFor")} <span>⌄</span></span>
-          {categorySelect}
+          {categoryPicker}
         </div>
       </div>}
 
