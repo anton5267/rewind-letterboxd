@@ -2033,7 +2033,7 @@ The current frontend also passed `npm run verify:build` (TypeScript check and Vi
 
 - Exported exact READY `604:848` image layers to `frontend/tests/e2e/fixtures/journal-mixed-figma/`; its README maps each file to the Figma node. Local SVG fixtures recreate the simple Year-in-Review tile/placeholders only.
 - The mixed feed E2E verifies all five stories, 24 loaded cover/poster images, source order, the lead cover at 514×293 and x/y 120/212, second cover, full desktop frame and mobile overflow. It passes **1/1** against this worktree's Vite server (`127.0.0.1:3001`); the complete `journal-design-flow.spec.ts` passes **10/10**. The Playwright default port 3000 served a different worktree and was not used for acceptance.
-- Figma has three contributor avatars on the lead story, but current Journal API/editor data has a single `authorName`; this visible parity gap remains open. Hosted feed remains empty; all records/art are fixtures. No production, Supabase, Figma source, or deployment changed.
+- At this route-regression checkpoint, the three Figma contributor avatars exposed a single-author Journal API/editor gap. The follow-up section [Journal multi-contributor Figma parity](#journal-multi-contributor-figma-parity--1-december-2026) records the implementation and isolated verification that now address it. Hosted feed remains empty; no production, Supabase, Figma source, or deployment changed.
 
 ## Figma route regression recheck — 1 December 2026
 
