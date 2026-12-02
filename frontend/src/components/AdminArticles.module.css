@@ -51,6 +51,16 @@
   color: #ff9a9a;
 }
 
+.saveReceipt {
+  margin: 0;
+  color: var(--rewind-cyan);
+}
+
+.saveReceipt:empty {
+  position: absolute;
+}
+
+.saveReceipt:focus,
 .newsletterStatus:focus {
   outline: 2px solid var(--rewind-cyan);
   outline-offset: 4px;

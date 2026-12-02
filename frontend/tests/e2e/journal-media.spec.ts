@@ -157,7 +157,10 @@ test("Journal Admin locks the submitted fields until a save finishes", async ({ 
   await expect(title).toBeEnabled();
   await expect(title).toHaveValue("Updated headline");
   await expect(publish).toBeEnabled();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).press("Enter");
+  const receipt = page.getByRole("status").filter({ hasText: "Article saved." });
+  await expect(receipt).toBeVisible();
+  await expect(receipt).toBeFocused();
   await expect(page.getByRole("button", { name: "Edit article: Updated headline", exact: true })).toBeVisible();
   expect(writes.map(write => write.title)).toEqual(["Updated headline", "Updated headline"]);
 });
@@ -210,6 +213,7 @@ for (const lang of ["uk", "en"] as const) {
     await create.click(); await expect(page.getByRole("alert")).toBeVisible();
     await expect(form.getByLabel(lang === "uk" ? "Абзац" : "Paragraph", { exact: true })).toHaveValue("First paragraph");
     await create.click(); await expect.poll(() => writes.length).toBe(2);
+    await expect(form.getByRole("status").filter({ hasText: lang === "uk" ? "Статтю створено." : "Article created." })).toBeVisible();
     expect(writes[1].coverImages).toEqual(covers.slice(0, 2));
     expect(writes[1].contributorIds).toEqual([24]);
     expect(writes[1].posterImages).toEqual(posters.slice(0, 2));

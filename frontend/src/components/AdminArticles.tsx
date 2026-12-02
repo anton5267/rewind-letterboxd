@@ -51,6 +51,9 @@ export default function AdminArticles() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [saveReceipt, setSaveReceipt] = useState<"adminArticleCreated" | "adminArticleSaved" | null>(null);
+  const saveReceiptRef = useRef<HTMLParagraphElement>(null);
+  const saveOrigin = useRef<Element | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const retryFocusScope = JSON.stringify([lang, page]);
@@ -58,6 +61,13 @@ export default function AdminArticles() {
   const newsletterRetryFocus = useRef<{ articleId: number; scope: string; origin: HTMLElement | null } | null>(null);
   const currentNewsletterScope = useRef(retryFocusScope);
   currentNewsletterScope.current = retryFocusScope;
+
+  useEffect(() => {
+    if (!saveReceipt) return;
+    const active = document.activeElement;
+    if (active === document.body || active === saveOrigin.current) saveReceiptRef.current?.focus();
+    saveOrigin.current = null;
+  }, [saveReceipt]);
 
   useEffect(() => {
     const query = contributorQuery.trim();
@@ -143,6 +153,7 @@ export default function AdminArticles() {
 
   const editArticle = (item: AdminArticle, trigger: HTMLButtonElement) => {
     editingTrigger.current = trigger;
+    setSaveReceipt(null);
     const nextArticle: typeof emptyArticle = {
       slug: item.slug,
       language: item.language === "en" ? "en" : "uk",
@@ -207,8 +218,10 @@ export default function AdminArticles() {
   const saveArticle = async (event: React.FormEvent) => {
     event.preventDefault();
     if (creating || !article.slug.trim() || !article.category.trim() || !article.title.trim() || !article.content.trim()) return;
+    const origin = document.activeElement;
     setCreating(true);
     setActionError("");
+    setSaveReceipt(null);
     try {
       const { coverImages, posterImages, contentBlocks, ...fields } = article;
       const request = {
@@ -231,6 +244,8 @@ export default function AdminArticles() {
       if (editingId === null) await createAdminArticle(request);
       else await updateAdminArticle(editingId, request);
       resetEditor();
+      saveOrigin.current = origin;
+      setSaveReceipt(editingId === null ? "adminArticleCreated" : "adminArticleSaved");
       if (page === 0) setRevision(value => value + 1); else setPage(0);
     } catch {
       setActionError(t(editingId === null ? "adminArticleCreateError" : "adminArticleSaveError"));
@@ -321,6 +336,7 @@ export default function AdminArticles() {
       <label className={styles.publishToggle}><input type="checkbox" disabled={creating} checked={article.published} onChange={event => setArticle({ ...article, published: event.target.checked })} /> {t("publishArticle")}</label>
       <button type="submit" aria-busy={creating} disabled={creating || !article.slug.trim() || !article.category.trim() || !article.title.trim() || !article.content.trim()}>{creating ? t("loading") : t(editingId === null ? "create" : "save")}</button>
       {editingId !== null && <button type="button" disabled={creating} onClick={event => requestEditorChange(null, event.currentTarget)}>{t("cancel")}</button>}
+      <p className={styles.saveReceipt} ref={saveReceiptRef} role="status" tabIndex={-1}>{saveReceipt && t(saveReceipt)}</p>
     </form>
     {loading && <AdminLoading label={t("loading")} layout="logs" />}
     {error && <RetryNotice className={styles.error} message={t("adminLoadError")} retryLabel={t("retry")} disabled={loading} busy={loading} onRetry={retryLoad} />}
