@@ -12,6 +12,7 @@ import { useAuth } from "../context/AuthContext";
 import styles from "./GlobalSearch.module.css";
 
 type SearchTab = "all" | "films" | "users" | "lists" | "tags" | "people" | "reviews" | "journal";
+type WatchlistAction = "pending" | "added" | "failed";
 const searchTabs = ["all", "films", "users", "lists", "tags", "people", "reviews", "journal"] as const satisfies readonly SearchTab[];
 
 const searchShortcuts = [
@@ -30,7 +31,8 @@ function Poster({ src, alt, fallback }: { src: string | null; alt: string; fallb
 export default function GlobalSearch() {
   const { lang, path, t } = useLocale();
   const { config, loaded: siteConfigLoaded } = useSiteConfig();
-  const { isAuth, ready: authReady } = useAuth();
+  const { isAuth, ready: authReady, user } = useAuth();
+  const watchlistActor = isAuth ? user?.id ?? null : null;
   const journalEnabled = !siteConfigLoaded || config?.journalEnabled !== false;
   const navigate = useNavigate();
   const location = useLocation();
@@ -46,9 +48,8 @@ export default function GlobalSearch() {
   const [loading, setLoading] = useState(Boolean(query));
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [watchlistBusyIds, setWatchlistBusyIds] = useState<Set<number>>(() => new Set());
-  const [watchlistAddedIds, setWatchlistAddedIds] = useState<Set<number>>(() => new Set());
-  const [watchlistErrorIds, setWatchlistErrorIds] = useState<Set<number>>(() => new Set());
+  const [watchlistActions, setWatchlistActions] = useState<Map<number, WatchlistAction>>(() => new Map());
+  const watchlistScope = useRef(0);
   const [compactPhone, setCompactPhone] = useState(() => typeof window !== "undefined"
     && typeof window.matchMedia === "function"
     && window.matchMedia("(max-width: 767px)").matches);
@@ -65,21 +66,29 @@ export default function GlobalSearch() {
   const expandedResults = expandedQuery === query;
   const searchRequestKey = JSON.stringify([query, lang, retry]);
 
+  useLayoutEffect(() => {
+    setWatchlistActions(current => current.size ? new Map() : current);
+    return () => { watchlistScope.current += 1; };
+  }, [watchlistActor]);
+
   const addToWatchlist = async (movieId: number) => {
     if (!authReady) return;
     if (!isAuth) {
       navigate(path("/login"), { state: { returnTo: `${location.pathname}${location.search}${location.hash}` } });
       return;
     }
-    setWatchlistBusyIds(current => new Set(current).add(movieId));
-    setWatchlistErrorIds(current => { const next = new Set(current); next.delete(movieId); return next; });
+    const action = watchlistActions.get(movieId);
+    if (action === "pending" || action === "added") return;
+    const scope = watchlistScope.current;
+    const updateAction = (next: WatchlistAction) => {
+      if (scope === watchlistScope.current) setWatchlistActions(current => new Map(current).set(movieId, next));
+    };
+    updateAction("pending");
     try {
       await setMovieFlag(movieId, "watchlist");
-      setWatchlistAddedIds(current => new Set(current).add(movieId));
+      updateAction("added");
     } catch {
-      setWatchlistErrorIds(current => new Set(current).add(movieId));
-    } finally {
-      setWatchlistBusyIds(current => { const next = new Set(current); next.delete(movieId); return next; });
+      updateAction("failed");
     }
   };
 
@@ -375,19 +384,22 @@ export default function GlobalSearch() {
             if (event.target instanceof HTMLElement) event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
           }}>{results.films.content.map(movie => {
             const movieTitle = editorialText(movie.title, t("untitledFilm"));
+            const watchlistAction = watchlistActions.get(movie.id);
+            const watchlistAdded = watchlistAction === "added";
+            const watchlistBusy = watchlistAction === "pending";
             return <article className={`${styles.filmCard} rewindMotionSurface`} key={movie.id}>
               <div className={styles.posterFrame}>
                 <Link to={path(`/films/${movie.id}`)} className={styles.posterLink} aria-label={`${movieTitle} ${t("poster")}`} aria-describedby={`global-search-film-meta-${movie.id}`} title={movieTitle}>
                   <Poster src={movie.photoUrl} alt={movieTitle} fallback={movieTitle} />
                 </Link>
-                <button className={`${styles.quickWatchlist} ${watchlistAddedIds.has(movie.id) ? styles.quickWatchlistAdded : ""}`} type="button"
-                  aria-label={t(watchlistAddedIds.has(movie.id) ? "filmAddedToWatchlist" : "addFilmToWatchlist").replace("{title}", movieTitle)}
-                  aria-busy={watchlistBusyIds.has(movie.id)} disabled={!authReady || watchlistBusyIds.has(movie.id) || watchlistAddedIds.has(movie.id)}
+                <button className={`${styles.quickWatchlist} ${watchlistAdded ? styles.quickWatchlistAdded : ""}`} type="button"
+                  aria-label={t(watchlistAdded ? "filmAddedToWatchlist" : "addFilmToWatchlist").replace("{title}", movieTitle)}
+                  aria-busy={watchlistBusy} disabled={!authReady || watchlistBusy || watchlistAdded}
                   onClick={() => void addToWatchlist(movie.id)}>
-                  <i className={`fa-solid ${watchlistAddedIds.has(movie.id) ? "fa-check" : "fa-plus"}`} aria-hidden="true" />
+                  <i className={`fa-solid ${watchlistAdded ? "fa-check" : "fa-plus"}`} aria-hidden="true" />
                 </button>
-                {watchlistErrorIds.has(movie.id) && <span className={styles.quickWatchlistStatus} role="alert">{t("watchlistQuickAddError")}</span>}
-                {watchlistAddedIds.has(movie.id) && <span className={styles.visuallyHidden} role="status">{t("filmAddedToWatchlist").replace("{title}", movieTitle)}</span>}
+                {watchlistAction === "failed" && <span className={styles.quickWatchlistStatus} role="alert">{t("watchlistQuickAddError")}</span>}
+                {watchlistAdded && <span className={styles.visuallyHidden} role="status">{t("filmAddedToWatchlist").replace("{title}", movieTitle)}</span>}
               </div>
               <h3><Link to={path(`/films/${movie.id}`)}>{movieTitle}</Link></h3>
               <p id={`global-search-film-meta-${movie.id}`}>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.rating != null ? ` · ★ ${movie.rating}` : ""}</p>

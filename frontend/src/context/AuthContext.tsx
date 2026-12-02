@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { getCurrentUser, login as loginApi, logout as logoutApi, type CurrentUser } from "../api/auth.api";
-import { getSupabaseClient, isSupabaseAuthConfigured, usesHostedSupabaseAuth } from "../api/supabaseClient";
+import { getSupabaseAuthStorageKey, getSupabaseClient, isSupabaseAuthConfigured, usesHostedSupabaseAuth } from "../api/supabaseClient";
 
 interface AuthContextType {
   isAuth: boolean;
@@ -11,6 +11,15 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
+
+function storedSessionUserId(value: string | null): string | null {
+  try {
+    const id = value ? JSON.parse(value)?.user?.id : null;
+    return typeof id === "string" ? id : null;
+  } catch {
+    return null;
+  }
+}
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [isAuth, setIsAuth] = useState(false);
@@ -26,6 +35,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         return;
       }
       const client = getSupabaseClient();
+      const storageKey = getSupabaseAuthStorageKey();
       let alive = true;
       const refreshProfile = (requestId: number) => {
         void getCurrentUser()
@@ -43,6 +53,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             if (alive && requestId === authRequest.current) setReady(true);
           });
       };
+      const scheduleProfileRefresh = (requestId: number) => {
+        // Defer SDK calls until after the auth callback releases its session work.
+        window.setTimeout(() => { if (alive && requestId === authRequest.current) refreshProfile(requestId); }, 0);
+      };
+      const onStoredSessionChange = (event: StorageEvent) => {
+        if (event.key !== storageKey || event.storageArea !== window.localStorage) return;
+        const nextUserId = storedSessionUserId(event.newValue);
+        if (!nextUserId || nextUserId === storedSessionUserId(event.oldValue)) return;
+        // A sign-in broadcast can be delivered before the new session is readable in this tab.
+        scheduleProfileRefresh(++authRequest.current);
+      };
+      window.addEventListener("storage", onStoredSessionChange);
       const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
         if (event === "TOKEN_REFRESHED") return;
         const requestId = ++authRequest.current;
@@ -54,8 +76,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           return;
         }
         if (event === "INITIAL_SESSION" || event === "SIGNED_IN" || event === "USER_UPDATED" || event === "PASSWORD_RECOVERY") {
-          // Do not await another Supabase operation from inside this callback.
-          window.setTimeout(() => { if (alive && requestId === authRequest.current) refreshProfile(requestId); }, 0);
+          scheduleProfileRefresh(requestId);
         } else {
           setReady(true);
         }
@@ -63,6 +84,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       return () => {
         alive = false;
         authRequest.current += 1;
+        window.removeEventListener("storage", onStoredSessionChange);
         subscription.unsubscribe();
       };
     }
