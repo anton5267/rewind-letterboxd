@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { getPopularReviewers, getPopularReviewersPage, type PopularReviewer, type PopularReviewerPage } from "../api/social.api";
 import UserFollowRow from "../components/UserFollowRow";
 import { FollowActionsProvider } from "../context/FollowActionsContext";
 import RetryNotice from "../components/RetryNotice";
 import { formatReviewCount, useLocale } from "../i18n";
+import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { getUserIdentity, getUserInitial } from "../utils/userIdentity";
 import styles from "./PopularReviewers.module.css";
 
@@ -12,26 +13,40 @@ const PAGE_SIZE = 10;
 const API_SIZE = 24;
 
 type PageItem = number | "ellipsis";
-type DirectoryRequest = { page: number; query: string; debounce: boolean };
 
 function getPageItems(currentPage: number, totalPages: number): PageItem[] {
-  if (totalPages <= 4) return Array.from({ length: totalPages }, (_, index) => index);
-  if (currentPage <= 2) return [0, 1, 2, "ellipsis", totalPages - 1];
-  if (currentPage >= totalPages - 3) return [0, "ellipsis", totalPages - 3, totalPages - 2, totalPages - 1];
-  return [0, "ellipsis", currentPage - 1, currentPage, currentPage + 1, "ellipsis", totalPages - 1];
+  const lastPage = totalPages - 1;
+  if (totalPages <= 5) return Array.from({ length: totalPages }, (_, index) => index);
+  if (currentPage <= 1) return [0, 1, 2, "ellipsis", lastPage];
+  if (currentPage >= lastPage - 1) return [0, "ellipsis", lastPage - 2, lastPage - 1, lastPage];
+
+  const items: PageItem[] = [0];
+  if (currentPage > 2) items.push("ellipsis");
+  items.push(currentPage - 1, currentPage, currentPage + 1);
+  if (currentPage < lastPage - 2) items.push("ellipsis");
+  items.push(lastPage);
+  return items;
 }
 
 export default function PopularReviewers() {
   const { lang, path, t } = useLocale();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = searchParams.get("q")?.trim().slice(0, 80) ?? "";
+  const requestedPage = Number(searchParams.get("page") ?? 1);
+  const pageIndex = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage - 1 : 0;
   const [reviewers, setReviewers] = useState<PopularReviewer[]>([]);
-  const [reviewersPage, setReviewersPage] = useState<PopularReviewerPage | null>(null);
+  const [results, setResults] = useState<{ query: string; page: PopularReviewerPage } | null>(null);
+  const reviewersPage = results?.query === query ? results.page : null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [request, setRequest] = useState<DirectoryRequest>({ page: 0, query: "", debounce: false });
+  const [retryAttempt, setRetryAttempt] = useState(0);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [filterQuery, setFilterQuery] = useState("");
+  const [filterDraft, setFilterDraft] = useState({ query, value: query });
+  const filterValue = filterDraft.query === query ? filterDraft.value : query;
+  const debounceQuery = useRef<string | null>(null);
   const loadedMembersLang = useRef<string | null>(null);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
+  const desktopFilterRef = useRef<HTMLButtonElement>(null);
   const resultsRef = useRef<HTMLElement>(null);
   const retryFocus = useRef<{ origin: HTMLElement; lang: string } | null>(null);
 
@@ -58,57 +73,91 @@ export default function PopularReviewers() {
     if (document.activeElement instanceof HTMLElement) retryFocus.current = { origin: document.activeElement, lang };
     setLoading(true);
     setError(false);
-    setRequest(current => ({ ...current, debounce: false }));
+    setRetryAttempt(attempt => attempt + 1);
   };
 
   useEffect(() => {
     let current = true;
+    let redirected = false;
     setLoading(true);
     setError(false);
     const fetchDirectory = () => {
       const members = loadedMembersLang.current === lang ? null : getPopularReviewers(API_SIZE);
-      Promise.all([members, getPopularReviewersPage(request.page, PAGE_SIZE, request.query)])
+      Promise.all([members, getPopularReviewersPage(pageIndex, PAGE_SIZE, query)])
         .then(([membersResponse, pageResponse]) => {
           if (!current) return;
           if (membersResponse) {
             setReviewers(membersResponse.data);
             loadedMembersLang.current = lang;
           }
-          setReviewersPage(pageResponse.data);
+          const data = pageResponse.data;
+          if (isPageOutOfRange(pageIndex, data.totalPages)) {
+            redirected = true;
+            setSearchParams(params => {
+              const next = new URLSearchParams(params);
+              const last = getLastPageIndex(data.totalPages);
+              if (last === 0) next.delete("page");
+              else next.set("page", String(last + 1));
+              return next;
+            }, { replace: true });
+            return;
+          }
+          setResults({ query, page: data });
         })
         .catch(() => { if (current) setError(true); })
-        .finally(() => { if (current) setLoading(false); });
+        .finally(() => { if (current && !redirected) setLoading(false); });
     };
-    const timer = request.debounce ? window.setTimeout(fetchDirectory, 250) : undefined;
-    if (!request.debounce) fetchDirectory();
+    const debounce = debounceQuery.current === query;
+    debounceQuery.current = null;
+    const timer = debounce ? window.setTimeout(fetchDirectory, 250) : undefined;
+    if (!debounce) fetchDirectory();
     return () => {
       current = false;
       window.clearTimeout(timer);
     };
-  }, [lang, request]);
+  }, [lang, pageIndex, query, retryAttempt, setSearchParams]);
 
   const changeFilter = (value: string) => {
-    setFilterQuery(value);
-    const query = value.trim();
-    if (query === request.query) return;
+    const nextQuery = value.trim();
+    setFilterDraft({ query: nextQuery, value });
+    if (nextQuery === query) return;
     retryFocus.current = null;
     setLoading(true);
-    setRequest({ page: 0, query, debounce: true });
+    debounceQuery.current = nextQuery;
+    setSearchParams(params => {
+      const next = new URLSearchParams(params);
+      if (nextQuery) next.set("q", nextQuery);
+      else next.delete("q");
+      next.delete("page");
+      return next;
+    }, { replace: true });
   };
 
   const page = reviewersPage?.number ?? 0;
   const loadPage = (nextPage: number) => {
     if (nextPage === page || loading) return;
     setLoading(true);
-    setRequest({ page: nextPage, query: request.query, debounce: false });
+    setSearchParams(params => {
+      const next = new URLSearchParams(params);
+      if (nextPage === 0) next.delete("page");
+      else next.set("page", String(nextPage + 1));
+      return next;
+    }, { replace: true });
   };
-  const showSkeleton = loading && (!reviewersPage || request.debounce || retryFocus.current !== null);
+  const showSkeleton = loading && (!reviewersPage || retryFocus.current !== null);
   const visibleReviewers = reviewersPage?.content ?? [];
 
   const closeFilter = () => {
     setFilterOpen(false);
     changeFilter("");
-    window.requestAnimationFrame(() => filterButtonRef.current?.focus());
+    window.requestAnimationFrame(() => {
+      const button = window.matchMedia("(max-width: 767px)").matches ? filterButtonRef.current : desktopFilterRef.current;
+      button?.focus();
+    });
+  };
+  const toggleFilter = () => {
+    if (filterOpen) closeFilter();
+    else setFilterOpen(true);
   };
 
   return <FollowActionsProvider><main className={styles.page} aria-labelledby="popular-reviewers-title" aria-busy={loading}>
@@ -116,18 +165,8 @@ export default function PopularReviewers() {
       <div className={styles.toolbar}>
         <Link className={styles.toolbarButton} to={path("/community")} aria-label={t("community")}><img className={styles.toolbarBackIcon} src="/images/popular-reviewers-back.png" alt="" /></Link>
         <span className={styles.toolbarTitle} aria-hidden="true">{t("popularReviewers")}</span>
-        <button ref={filterButtonRef} className={styles.toolbarButton} type="button" aria-label={t("filterReviewers")} aria-expanded={filterOpen} aria-controls={filterOpen ? "reviewer-filter-panel" : undefined} onClick={() => {
-          if (filterOpen) closeFilter();
-          else setFilterOpen(true);
-        }}><img className={styles.toolbarFilterIcon} src="/images/popular-reviewers-filter.png" alt="" /></button>
+        <button ref={filterButtonRef} className={styles.toolbarButton} type="button" aria-label={t("filterReviewers")} aria-expanded={filterOpen} aria-controls={filterOpen ? "reviewer-filter-panel" : undefined} onClick={toggleFilter}><img className={styles.toolbarFilterIcon} src="/images/popular-reviewers-filter.png" alt="" /></button>
       </div>
-      {filterOpen && <div id="reviewer-filter-panel" className={styles.filterPanel} role="search">
-        <label className="srOnly" htmlFor="popular-reviewers-filter">{t("searchReviewersOnPage")}</label>
-        <input id="popular-reviewers-filter" type="search" maxLength={80} autoFocus value={filterQuery} placeholder={t("searchReviewersOnPage")} onChange={event => changeFilter(event.target.value)} onKeyDown={event => {
-          if (event.key === "Escape") { event.preventDefault(); closeFilter(); }
-        }} />
-        <p>{t("searchReviewersCurrentPage")}</p>
-      </div>}
       <div className={styles.heroCopy}>
         <h1 id="popular-reviewers-title">{t("popularReviewers")}</h1>
         <p>{t("popularReviewersIntro")}</p>
@@ -135,10 +174,23 @@ export default function PopularReviewers() {
     </header>
 
     <section ref={resultsRef} className={styles.shell} aria-labelledby="popular-reviewers-title" aria-busy={loading} tabIndex={-1}>
-      <div className={styles.sectionHeading}><h2>{t("popularReviewers")}</h2><span>{t("sortByPopularity")}</span></div>
+      <div className={styles.sectionHeading}>
+        <h2>{t("popularReviewers")}</h2>
+        <div className={styles.desktopControls}>
+          <span>{t("sortByPopularity")}</span>
+          <button ref={desktopFilterRef} className={styles.desktopFilter} type="button" aria-expanded={filterOpen} aria-controls={filterOpen ? "reviewer-filter-panel" : undefined} onClick={toggleFilter}>{t("filterReviewers")}</button>
+        </div>
+      </div>
+      {filterOpen && <div id="reviewer-filter-panel" className={styles.filterPanel} role="search">
+        <label className="srOnly" htmlFor="popular-reviewers-filter">{t("searchReviewersOnPage")}</label>
+        <input id="popular-reviewers-filter" type="search" maxLength={80} autoFocus value={filterValue} placeholder={t("searchReviewersOnPage")} onChange={event => changeFilter(event.target.value)} onKeyDown={event => {
+          if (event.key === "Escape") { event.preventDefault(); closeFilter(); }
+        }} />
+        <p>{t("searchReviewersCurrentPage")}</p>
+      </div>}
       {showSkeleton && <><p className="srOnly" role="status">{t("loading")}</p><div className={styles.table} aria-hidden="true">{Array.from({ length: PAGE_SIZE }, (_, item) => <div className={styles.skeletonRow} key={item}><div className={styles.skeletonAvatar} /><div className={styles.skeletonLine} /></div>)}</div></>}
       {!loading && error && <RetryNotice className={styles.status} message={t("loadCommunityError")} retryLabel={t("retry")} onRetry={retryLoad} />}
-      {!loading && !error && reviewersPage?.totalElements === 0 && <p className={styles.empty}>{request.query ? t("noReviewerMatches") : t("noPopularReviewers")}</p>}
+      {!loading && !error && reviewersPage?.totalElements === 0 && <p className={styles.empty}>{query ? t("noReviewerMatches") : t("noPopularReviewers")}</p>}
       {!showSkeleton && !error && visibleReviewers.length > 0 && <div className={styles.table}>
         <div className={styles.columnHeadings} aria-hidden="true"><span>{t("name")}</span><span>{t("watched")}</span><span>{t("searchLists")}</span><span>{t("likes")}</span><span /></div>
         <ul id="reviewer-list" className={styles.list}>
@@ -160,7 +212,7 @@ export default function PopularReviewers() {
           ? <span aria-hidden="true" key={`ellipsis-${index}`}>…</span>
           : <button key={item} type="button" aria-current={page === item ? "page" : undefined} aria-disabled={loading || undefined} onClick={() => loadPage(item)}>{item + 1}</button>)}
       </nav>}
-      {!showSkeleton && !error && !request.query && reviewers.length > PAGE_SIZE && <section className={styles.popularMembers} aria-labelledby="popular-members-title">
+      {!showSkeleton && !error && !query && reviewers.length > PAGE_SIZE && <section className={styles.popularMembers} aria-labelledby="popular-members-title">
         <div className={styles.popularMembersHeading}><h2 id="popular-members-title">{t("popularMembers")}</h2><Link to={path("/community")}>{t("homeMore")}</Link></div>
         <div className={styles.popularMembersRail}>
           {reviewers.slice(PAGE_SIZE, API_SIZE).map(member => <Link key={member.id} to={path(`/users/${member.id}`)} aria-label={getUserIdentity(member, t("someone"))}>

@@ -124,4 +124,17 @@ test("popular reviewers mobile matches the Figma row layout", async ({ page }) =
   await pageButtons.nth(0).click();
   await expect.poll(() => pageRequests.at(-1)?.searchParams.get("page")).toBe("0");
   await page.screenshot({ path: path.join(evidenceDir, "rewind-popular-reviewers-en-desktop-1440x2850.png"), fullPage: true });
+
+  const pagination = page.getByRole("navigation", { name: "Community user pages" });
+  await pagination.getByRole("button", { name: "3", exact: true }).click();
+  await expect(pagination.getByRole("button", { name: "3", exact: true })).toHaveAttribute("aria-current", "page");
+  const fourth = pagination.getByRole("button", { name: "4", exact: true });
+  await expect(fourth).toBeVisible();
+  await fourth.click();
+  await expect(fourth).toHaveAttribute("aria-current", "page");
+  await pagination.getByRole("button", { name: "40", exact: true }).click();
+  await expect(pagination.getByRole("button", { name: "40", exact: true })).toHaveAttribute("aria-current", "page");
+  await pagination.getByRole("button", { name: "38", exact: true }).click();
+  await expect(pagination.getByRole("button", { name: "38", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(pagination.getByRole("button", { name: "37", exact: true })).toBeVisible();
 });

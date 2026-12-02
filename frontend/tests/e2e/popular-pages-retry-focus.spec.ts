@@ -173,6 +173,56 @@ test("reviewer directory retries the same search and page after a temporary fail
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
+test("reviewer search and page are restored after visiting a profile and remain editable on desktop", async ({ page }) => {
+  const member = { ...reviewers[0], displayName: "Cinema reviewer" };
+  const emptyPage: ApiReply = route => route.fulfill({ json: { content: [], number: 0, totalPages: 0, totalElements: 0 } });
+  await installApi(page, {
+    ...Object.fromEntries(["collections/watched", "collections/favorites", "followers", "following", "activity", "lists", "liked-reviews"]
+      .map(section => [`/api/users/${member.id}/${section}`, emptyPage])),
+    "/api/users/popular-reviewers": route => route.fulfill({ json: reviewers }),
+    "/api/users/popular-reviewers/page": route => {
+      const { searchParams } = new URL(route.request().url());
+      const number = Number(searchParams.get("page") ?? 0);
+      const query = searchParams.get("q");
+      const content = query && number === 1 ? [member] : reviewers;
+      return route.fulfill({ json: { content, number, size: 10, totalPages: 2, totalElements: 11 } });
+    },
+    [`/api/users/${member.id}/profile`]: route => route.fulfill({ json: {
+      ...member, hq: false, ratingDistribution: [], socialLinks: [], lists: [], recentReviews: [],
+      stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 },
+    } }),
+  });
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/en/community/reviewers");
+  const filter = page.getByRole("button", { name: "Filter reviewers", exact: true });
+  await filter.click();
+  const query = page.getByRole("searchbox", { name: "Search reviewers" });
+  await query.fill("Cinema");
+  await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
+  const pages = page.getByRole("navigation", { name: "Community user pages" });
+  await pages.getByRole("button", { name: "2", exact: true }).click();
+  const result = page.locator("#reviewer-list").getByRole("link", { name: "Cinema reviewer", exact: true });
+  await result.click();
+  await expect(page.getByRole("heading", { name: "Cinema reviewer", exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(result).toBeVisible();
+  await expect(page).toHaveURL("/en/community/reviewers?q=Cinema&page=2");
+  await page.reload();
+  await expect(result).toBeVisible();
+  await expect(pages.getByRole("button", { name: "2", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await filter.press("Enter");
+  await expect(query).toHaveValue("Cinema");
+  await expect(query).toBeFocused();
+  await query.press("Escape");
+  await expect(filter).toBeFocused();
+  await expect(page).toHaveURL("/en/community/reviewers");
+  await expect(pages.getByRole("button", { name: "1", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.goto("/en/community/reviewers?q=Cinema&page=12");
+  await expect(page).toHaveURL("/en/community/reviewers?q=Cinema&page=2");
+  await expect(result).toBeVisible();
+});
+
 test("a delayed directory page cannot overwrite a newer reviewer search", async ({ page }) => {
   let releasePage!: () => void;
   const delayedPage = new Promise<void>(resolve => { releasePage = resolve; });
