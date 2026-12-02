@@ -755,8 +755,19 @@
 /* READY Admin editor `1260:4840`: keep the supported edit state inside the
    same broad panel, with the poster, compact metadata columns, then plot. */
 @media (min-width: 1200px) {
-  .editing { padding-bottom: 1605px; }
-  .editing .editorContent { position: relative; left: 9px; width: min(1200px, calc(100vw - 48px)); min-height: 1485px; box-sizing: border-box; margin-top: 145px; padding: 28px 30px 8px; overflow: visible; }
+  :global(main[data-admin-movie-page=true]) .editing .sectionHeader {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  .editing .sectionHeader > .title { grid-area: 1 / 1; }
+  :global(main[data-admin-movie-page=true]) .editing .sectionHeader .editor {
+    position: static;
+    grid-area: 1 / 1;
+    width: 100%;
+    min-width: 0;
+  }
+  .editing .editorContent { position: relative; left: 9px; width: min(1200px, calc(100vw - 48px)); min-height: 1485px; box-sizing: border-box; margin: 145px auto 0; padding: 28px 30px 8px; overflow: visible; }
   .editing .movieForm { position: static; max-width: 890px; grid-template-columns: 275px minmax(0, 1fr); column-gap: 59px; }
   .editing .editorFields { grid-template-columns: 406px 111px; grid-template-rows: 76px 76px; align-content: start; gap: 33px 32px; }
   .editing .movieNameField { grid-column: 1; grid-row: 1; }
@@ -789,6 +800,11 @@
   .editing .additionalMetadata { position: absolute; z-index: 2; bottom: 0; left: 30px; }
   .editing .additionalMetadata > summary { width: fit-content; color: var(--rewind-muted); cursor: pointer; }
   .editing .additionalMetadataFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 32px; padding-top: 18px; }
+  .editing .movieForm:has(.creditsEditor[open], .additionalMetadata[open]) .additionalMetadata {
+    position: static;
+    grid-column: 1 / -1;
+    margin-top: 12px;
+  }
   .editing .editorMetadata { grid-column: 1 / -1; max-width: 848px; grid-template-columns: repeat(3, 225px); column-gap: 34px; margin-top: 10px; }
   .editing .editorCreditsSummary,
   .editing .creditsEditor { grid-column: 1 / -1; max-width: 848px; }
@@ -797,6 +813,9 @@
   .editing .editorCreditsSummary .creditValue { height: 41px; min-height: 41px; box-sizing: border-box; }
   .editing .creditsEditor { font-size: 18px; }
   .editing .deleteAction { position: absolute; top: 1417px; left: 527px; width: 146px; height: 41px; padding: 0; }
+  .editing .movieForm:has(.creditsEditor[open], .additionalMetadata[open]) .deleteAction {
+    position: static;
+  }
   .editing .field { color: var(--rewind-paper); font-size: 24px; line-height: 1.2; }
   .editing .editorMetadata dt { margin-bottom: 13px; color: var(--rewind-paper); font-size: 24px; white-space: nowrap; }
   .editing .editorMetadata dd { display: flex; width: max-content; height: 41px; min-height: 41px; box-sizing: border-box; align-items: center; padding: 6px 8px; border: 3px solid #b4b4b6; border-radius: 38px; color: var(--rewind-paper); line-height: 1; }
@@ -823,6 +842,13 @@
   .editing .editorMetadata dt { color: var(--rewind-paper); font-size: 24px; }
   .editing .editorMetadata dd { color: var(--rewind-muted); line-height: 1.4; }
   .editing .movieForm .actions > button { min-height: 41px; border-radius: 38px; }
+}
+
+@media (min-width: 1200px) and (max-width: 1359px) {
+  .editing .languageField {
+    width: 280px;
+    white-space: normal;
+  }
 }
 
 @media (min-width: 768px) and (max-width: 1100px) {

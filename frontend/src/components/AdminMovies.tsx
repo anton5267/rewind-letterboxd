@@ -780,10 +780,10 @@ export default function AdminMovies({ onTotalChange }: Props) {
                 {editingMovieId === null && <label className={styles.field}>{t("releaseDate")}<input type="date" value={movieDraft.releaseDate ?? ""} onChange={event => setMovieDraft({ ...movieDraft, releaseDate: event.target.value })} /></label>}
               </div>
               {editingMovieId !== null && <div className={styles.posterChange}>
-                <label className={styles.field}>{t("adminMovieChangePoster")}<span className={styles.posterChangeTiles}>
+                <div className={styles.field}><span>{t("adminMovieChangePoster")}</span><div className={styles.posterChangeTiles}>
                   <span className={styles.posterThumbnail}><ResilientImage src={movieDraft.photoUrl} alt={t("adminMoviePosterPreview")} fallback={<span>{editorialText(movieDraft.title, t("untitledFilm"))}</span>} /></span>
                   <details className={styles.posterUrlEditor}><summary className={styles.posterUrlAction}><i className="fa-solid fa-camera" aria-hidden="true" /><span>{t("adminMovieChangePosterUrl")}</span></summary><label className={styles.field}>{t("posterUrl")}<input ref={moviePosterUrlInput} type="url" maxLength={255} value={movieDraft.photoUrl ?? ""} onChange={event => setMovieDraft({ ...movieDraft, photoUrl: event.target.value })} /></label></details>
-                </span></label>
+                </div></div>
               </div>}
               {editingMovieId !== null && <label className={`${styles.field} ${styles.releaseDateField}`}>{t("releaseDate")}<input type="date" value={movieDraft.releaseDate ?? ""} onChange={event => setMovieDraft({ ...movieDraft, releaseDate: event.target.value })} /></label>}
               <AdminMovieGenresField compact={editingMovieId !== null} selectedIds={movieDraft.genreIds ?? []} onChange={genreIds => setMovieDraft(current => ({ ...current, genreIds }))} />

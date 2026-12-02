@@ -205,6 +205,35 @@ test("bulk TMDB sync chunks requests and reports unknown outcomes without auto-r
   expect(writes[1]?.data).toEqual({ movies: [{ movieId: 21, tmdbId: 1020 }], syncSimilar: false });
 });
 
+for (const width of [320, 393, 1200, 1440]) {
+  test(`poster and additional film data remain clickable while expanded at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { movie, movies, writes } = await adminMovieFixture(page);
+    const posterUrl = "https://poster-fixture.invalid/new.webp";
+    await page.route(posterUrl, route => route.abort());
+    await movies.getByRole("listitem").filter({ hasText: movie.title }).getByRole("button", { name: "Edit Film", exact: true }).click();
+    await movies.locator("summary").filter({ hasText: "Change poster URL" }).click();
+    const poster = movies.getByRole("textbox", { name: "Poster URL", exact: true });
+    await poster.click();
+    await poster.fill(posterUrl);
+    const additional = movies.locator("summary").filter({ hasText: "Additional film data" });
+    await additional.click();
+    const imdb = movies.getByRole("textbox", { name: "IMDb ID", exact: true });
+    await imdb.click();
+    await imdb.fill("tt1234567");
+    const save = movies.getByRole("button", { name: "Save", exact: true });
+    const deleteAction = movies.getByRole("button", { name: "Delete", exact: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const additionalBounds = (await additional.locator("..").boundingBox())!;
+    const footerBounds = (await page.getByRole("contentinfo").boundingBox())!;
+    expect(additionalBounds.y + additionalBounds.height).toBeLessThanOrEqual(footerBounds.y);
+    await deleteAction.click({ trial: true, timeout: 5000 });
+    await save.click({ timeout: 5000 });
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0].data).toMatchObject({ photoUrl: posterUrl, imdbId: "tt1234567" });
+  });
+}
+
 for (const width of [320, 1440]) {
   test(`admin film edit focuses the form and cancel returns to its row at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
