@@ -39,6 +39,7 @@
 .hero:not(.memberHero) .eyebrow,
 .hero:not(.memberHero) > p:not(.eyebrow),
 .hero:not(.memberHero) .actions { display: none; }
+.hero:not(.memberHero) .actions[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
 
 .hero:not(.memberHero) h1 {
   max-width: 765px;
