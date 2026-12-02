@@ -81,13 +81,9 @@ test("mobile empty Lists landing keeps cumulative layout shift below 0.1 while f
     history.replaceState(null, "", "/uk/lists/discover?feed=recent&tag=drama");
     document.querySelectorAll('link[rel="preload"][as="image"]').forEach(link => link.remove());
     performance.clearResourceTimings();
-    await new Promise<void>((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "/rewind-lists-hero-preload.js?tagged-route-regression";
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error("Hero preload script failed to load"));
-      document.head.append(script);
-    });
+    const script = document.createElement("script");
+    script.textContent = document.querySelector<HTMLScriptElement>("#rewind-hero-preload")?.textContent ?? "";
+    document.head.append(script);
     return {
       imagePreloads: document.querySelectorAll('link[rel="preload"][as="image"]').length,
       heroRequested: performance.getEntriesByType("resource").some(entry => entry.name.endsWith("search-hero-phone.webp")),

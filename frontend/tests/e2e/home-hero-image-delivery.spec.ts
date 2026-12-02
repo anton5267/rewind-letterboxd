@@ -8,6 +8,10 @@ test("guest Home preloads its hero before stylesheets finish loading", async ({ 
   let notifyStylesheetRequest!: () => void;
   const stylesheetGate = new Promise<void>(resolve => { releaseStylesheet = resolve; });
   const stylesheetRequested = new Promise<void>(resolve => { notifyStylesheetRequest = resolve; });
+  const cspErrors: string[] = [];
+  page.on("console", message => {
+    if (/content security policy|refused to execute inline script/i.test(message.text())) cspErrors.push(message.text());
+  });
   await page.route("**/uk/home", async route => {
     const response = await route.fetch();
     const html = await response.text();
@@ -21,11 +25,11 @@ test("guest Home preloads its hero before stylesheets finish loading", async ({ 
 
   const navigation = page.goto("/uk/home", { waitUntil: "commit" });
   try {
-    await expect(page.locator('head script[src$="rewind-lists-hero-preload.js"]')).toHaveAttribute("async", "");
-    await expect(page.locator('head script[src$="rewind-lists-hero-preload.js"]')).toHaveAttribute("fetchpriority", "high");
+    await expect(page.locator('head script[src$="rewind-lists-hero-preload.js"]')).toHaveCount(0);
     await stylesheetRequested;
     await expect(page.locator('head link[rel="preload"][as="image"]'))
       .toHaveAttribute("href", /home-hero-guest-mobile\.webp$/);
+    expect(cspErrors).toEqual([]);
   } finally {
     releaseStylesheet();
     await navigation;
