@@ -61,6 +61,20 @@ test("Films search preloads the matching desktop and mobile hero image", async (
   expect((await phoneHero.body()).byteLength).toBeLessThan(120_000);
 });
 
+test("TMDB detail routes do not preload the catalogue hero", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const cspErrors: string[] = [];
+  page.on("console", message => {
+    if (/content security policy|refused to execute inline script/i.test(message.text())) cspErrors.push(message.text());
+  });
+  await page.route(url => new URL(url).pathname.includes("/api/"), route =>
+    route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+  await page.goto("/uk/films?tmdb=550", { waitUntil: "commit" });
+
+  await expect(page.locator('head link[rel="preload"][as="image"]')).toHaveCount(0);
+  expect(cspErrors).toEqual([]);
+});
+
 test("guest Home loads a compact hero image on phone and desktop", async ({ page }) => {
   await page.route(url => new URL(url).pathname.startsWith("/api/"), route => {
     const { pathname } = new URL(route.request().url());
