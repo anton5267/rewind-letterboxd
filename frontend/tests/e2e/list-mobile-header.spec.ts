@@ -8,6 +8,7 @@ const emptyPage = { content: [], number: 0, totalPages: 0, totalElements: 0 };
 
 async function listHeaderFixture(page: Page, details: { tags?: string[]; likeCount?: number } = {}) {
   const mutations: string[] = [], unexpectedGets: string[] = [];
+  await page.route("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css", route => route.fulfill({ status: 200, contentType: "text/css", body: "" }));
   await page.route(url => url.pathname.startsWith("/api/"), route => {
     const request = route.request(), endpoint = new URL(request.url()).pathname;
     if (request.method() !== "GET") {
@@ -134,7 +135,7 @@ for (const locale of ["uk", "en"] as const) {
       await expectUnlocked();
       await expect(trigger).toBeFocused();
       await open();
-      await dialog.getByRole("link", { name: "#Science Fiction", exact: true }).click();
+      await dialog.getByRole("link", { name: "Science Fiction", exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/${locale}/lists/discover\\?feed=recent&tag=science-fiction$`));
       await expectUnlocked();
       await assertTaggedListsHeader(page.getByRole("banner"), page.getByRole("main"), locale);
