@@ -25,7 +25,7 @@ Give REWIND maintainers repeatable Lighthouse measurements for public user route
 
 ## Design
 
-Add a dedicated job to the existing GitHub Actions workflow. Build the frontend with the same public Supabase configuration as GitHub Pages, let LHCI serve `frontend/dist` as an SPA, run Lighthouse three times per route, and preserve the HTML/JSON reports as a 30-day workflow artifact even if an assertion fails. Since the repository is public, these reports are also public to repository readers; the audited pages are public and no account-specific data or secret keys are supplied. Initially fail on severe accessibility or best-practice regressions and report performance below 90 as a warning until CI baselines are observed.
+Add a dedicated job to the existing GitHub Actions workflow. Build the frontend with the same public Supabase configuration as GitHub Pages, serve the compiled build with Vite Preview on `http://127.0.0.1:5174` (an origin explicitly allowed by the Edge API), verify the guest home, film catalogue, and public lists pages render successfully with HTTP 200 JSON site config, a nonempty H1, completed page loading, no global retry error, and no non-GET API requests, then run Lighthouse three times on those routes. Use Node 22.19.0 or newer for LHCI 0.16.1. Skip the job for fork pull requests so their code cannot spend production API quota. Preserve HTML/JSON reports as a 30-day workflow artifact even if an assertion fails. Since the repository is public, these reports are public to repository readers; the audited pages are public and no account-specific data or secret keys are supplied. Initially fail on accessibility or best-practice scores below 90 and report performance below 90 as a warning.
 
 ## Constraints
 

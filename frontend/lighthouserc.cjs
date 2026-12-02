@@ -1,13 +1,11 @@
 module.exports = {
   ci: {
     collect: {
-      staticDistDir: "./dist",
-      isSinglePageApplication: true,
       numberOfRuns: 3,
       url: [
-        "http://localhost/uk/",
-        "http://localhost/uk/films/",
-        "http://localhost/uk/lists/",
+        "http://127.0.0.1:5174/uk/home",
+        "http://127.0.0.1:5174/uk/films",
+        "http://127.0.0.1:5174/uk/lists/discover",
       ],
       settings: {
         chromeFlags: "--no-sandbox",
@@ -23,7 +21,7 @@ module.exports = {
     },
     upload: {
       target: "filesystem",
-      outputDir: "./.lighthouseci",
+      outputDir: "./lighthouse-reports",
     },
   },
 };
