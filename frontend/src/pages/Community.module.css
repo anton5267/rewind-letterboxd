@@ -205,7 +205,7 @@
   line-height: 1.12;
 }
 
-.viewMore:disabled { cursor: wait; opacity: .7; }
+.viewMore[aria-disabled="true"] { cursor: wait; opacity: .7; }
 
 .directoryCard .grid > .cardHeading,
 .directoryCard > .cardHeading { display: none; }

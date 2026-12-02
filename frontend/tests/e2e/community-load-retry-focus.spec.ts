@@ -1,4 +1,69 @@
-import { expect, test, type Route } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
+
+async function mockCommunityDirectory(page: Page, directory: (url: URL, route: Route) => Promise<void>, failHq = false) {
+  let hqAttempts = 0;
+  await page.route(/^https?:\/\/[^/]+\/api\//, route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/users/me" || url.pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
+    if (url.pathname === "/api/users/hq") {
+      if (failHq && ++hqAttempts === 1) return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({ json: { content: [], number: 0, totalPages: 0, totalElements: 0 } });
+    }
+    if (url.pathname === "/api/users/directory") return directory(url, route);
+    return route.fulfill({ json: [] });
+  });
+}
+
+function directoryPage(number: number, displayName: string) {
+  return {
+    number, size: 14, totalPages: 3, totalElements: 30,
+    content: [{ id: 700 + number, username: `reader-${number}`, displayName, avatarUrl: null }],
+  };
+}
+
+test("repeating the same community search keeps its matching users visible", async ({ page }) => {
+  await mockCommunityDirectory(page, (url, route) => route.fulfill({
+    json: directoryPage(0, url.searchParams.get("q") === "Cinema" ? "Cinema reader" : "All readers"),
+  }));
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/en/community");
+  const directory = page.getByRole("region", { name: "All users" });
+  await directory.getByRole("button", { name: "Search users", exact: true }).click();
+  const query = directory.getByRole("textbox", { name: "Search users" });
+  await query.fill("Cinema");
+  await query.press("Enter");
+  const reader = directory.getByRole("link", { name: "Cinema reader @reader-0", exact: true });
+  await expect(reader).toBeVisible();
+  await query.press("Enter");
+  await expect(reader).toBeVisible();
+});
+
+test("Community retries an additional page without hiding or appending duplicate results", async ({ page }) => {
+  const requests: number[] = [];
+  await mockCommunityDirectory(page, (url, route) => {
+    const number = Number(url.searchParams.get("page"));
+    requests.push(number);
+    if (number === 1 && requests.length === 2) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ json: directoryPage(number, number === 0 ? "First reader" : "Second reader") });
+  }, true);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/en/community");
+  const directory = page.getByRole("region", { name: "All users" });
+  const firstReader = directory.getByRole("link", { name: "First reader @reader-0", exact: true });
+  const secondReader = directory.getByRole("link", { name: "Second reader @reader-1", exact: true });
+  await directory.getByRole("button", { name: "View More", exact: true }).click();
+  const retry = directory.getByRole("button", { name: "Retry", exact: true });
+  await expect(retry).toBeVisible();
+  await expect(firstReader).toBeVisible();
+  await retry.press("Enter");
+  await expect(secondReader).toBeVisible();
+  expect(requests).toEqual([0, 1, 1]);
+  await page.locator("main > div > p[role='alert']").getByRole("button", { name: "Retry" }).click();
+  await expect(directory).toHaveAttribute("aria-busy", "false");
+  await expect(firstReader).toHaveCount(1);
+  await expect(secondReader).toHaveCount(1);
+  expect(requests).toEqual([0, 1, 1, 1]);
+});
 
 test("Community section Retry returns focus after another failure and after recovery", async ({ page }) => {
   let hqAttempts = 0;

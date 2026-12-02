@@ -16,7 +16,9 @@ export default function Community() {
   const { path, t, lang } = useLocale();
   const [reviewers, setReviewers] = useState<PopularReviewer[]>([]);
   const [hqUsers, setHqUsers] = useState<CommunityUserPage | null>(null);
-  const [directory, setDirectory] = useState<CommunityUserPage | null>(null);
+  const [directoryPages, setDirectoryPages] = useState<CommunityUserPage[]>([]);
+  const directory = directoryPages.at(-1) ?? null;
+  const directoryMembers = [...new Map(directoryPages.flatMap(page => page.content.map(member => [member.id, member] as const))).values()];
   const [directoryPage, setDirectoryPage] = useState(0);
   const [directoryPageSize, setDirectoryPageSize] = useState(() => window.matchMedia("(max-width: 767px)").matches ? 14 : 16);
   const [showDirectorySearch, setShowDirectorySearch] = useState(false);
@@ -45,7 +47,7 @@ export default function Community() {
       if (directoryPageSize === nextSize) return;
       setDirectoryPageSize(nextSize);
       setDirectoryPage(0);
-      setDirectory(null);
+      setDirectoryPages([]);
     };
     media.addEventListener("change", updateDirectoryPageSize);
     return () => media.removeEventListener("change", updateDirectoryPageSize);
@@ -103,7 +105,6 @@ export default function Community() {
     let current = true;
     setSectionLoading(value => ({ ...value, directory: true }));
     setSectionErrors(value => { const next = { ...value }; delete next.directory; return next; });
-    if (directoryPage === 0) setDirectory(null);
     getDirectoryUsers(directorySearch, directoryPage, directoryPageSize)
       .then(({ data }) => {
         if (!current) return;
@@ -111,9 +112,7 @@ export default function Community() {
           setDirectoryPage(getLastPageIndex(data.totalPages));
           return;
         }
-        setDirectory(previous => directoryPage === 0 || previous === null
-          ? data
-          : { ...data, content: [...previous.content, ...data.content] });
+        setDirectoryPages(previous => [...previous.slice(0, directoryPage), data]);
       })
       .catch(() => { if (current) setSectionErrors(value => ({ ...value, directory: true })); })
       .finally(() => { if (current) setSectionLoading(value => ({ ...value, directory: false })); });
@@ -122,19 +121,17 @@ export default function Community() {
 
   const submitDirectorySearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const query = directoryQuery.trim();
+    if (query === directorySearch) return;
     clearRetryFocus();
     setDirectoryPage(0);
-    setDirectory(null);
-    setDirectorySearch(directoryQuery.trim());
+    setDirectoryPages([]);
+    setDirectorySearch(query);
   };
 
   const retrySection = (section: CommunitySection) => {
     clearRetryFocus();
     retryFocus.current = document.activeElement instanceof HTMLElement ? { section, origin: document.activeElement } : null;
-    if (section === "directory" && directoryPage > 0) {
-      setDirectory(null);
-      setDirectoryPage(0);
-    }
     setSectionAttempts(current => ({ ...current, [section]: current[section] + 1 }));
   };
 
@@ -170,8 +167,16 @@ export default function Community() {
             <label htmlFor="community-user-search">{t("searchUsers")}</label>
             <div><input id="community-user-search" aria-label={t("searchUsers")} value={directoryQuery} onChange={event => setDirectoryQuery(event.target.value)} placeholder={t("searchUsers")} /><button type="submit">{t("search")}</button></div>
           </form>}
-          {directory && directory.content.some(member => member.watchedCount !== undefined) && <div className={styles.directoryMetricsHeading} aria-hidden="true"><span>{t("watched")}</span><span>{t("searchLists")}</span><span>{t("likes")}</span></div>}
-          {sectionLoading.directory && !directory ? <p className={styles.loading} role="status">{t("loading")}</p> : sectionErrors.directory ? <RetryNotice className={styles.sectionStatus} message={t("loadCommunityError")} retryLabel={t("retry")} onRetry={() => retrySection("directory")} /> : !directory || directory.content.length === 0 ? <p className={styles.empty}>{t("noUsers")}</p> : <><ul className={styles.list}>{directory.content.map(member => <CommunityMemberCard key={member.id} user={member} />)}</ul>{directoryPage + 1 < directory.totalPages && <button className={styles.viewMore} type="button" aria-busy={sectionLoading.directory} disabled={sectionLoading.directory} onClick={() => { clearRetryFocus(); setDirectoryPage(page => page + 1); }}>{sectionLoading.directory ? t("loading") : t("communityViewMore")}</button>}</>}
+          {directoryMembers.some(member => member.watchedCount !== undefined) && <div className={styles.directoryMetricsHeading} aria-hidden="true"><span>{t("watched")}</span><span>{t("searchLists")}</span><span>{t("likes")}</span></div>}
+          {directoryMembers.length > 0 && <ul className={styles.list}>{directoryMembers.map(member => <CommunityMemberCard key={member.id} user={member} />)}</ul>}
+          {sectionLoading.directory && !directory && <p className={styles.loading} role="status">{t("loading")}</p>}
+          {sectionErrors.directory && <RetryNotice className={styles.sectionStatus} message={t("loadCommunityError")} retryLabel={t("retry")} onRetry={() => retrySection("directory")} />}
+          {!sectionLoading.directory && !sectionErrors.directory && directoryMembers.length === 0 && <p className={styles.empty}>{t("noUsers")}</p>}
+          {!sectionErrors.directory && directory && directory.number + 1 < directory.totalPages && <button className={styles.viewMore} type="button" aria-busy={sectionLoading.directory} aria-disabled={sectionLoading.directory || undefined} onClick={() => {
+            if (sectionLoading.directory) return;
+            clearRetryFocus();
+            setDirectoryPage(directory.number + 1);
+          }}>{sectionLoading.directory ? t("loading") : t("communityViewMore")}</button>}
         </section>
       </div>
     </div>
