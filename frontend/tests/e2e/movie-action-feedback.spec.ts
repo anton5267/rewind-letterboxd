@@ -16,7 +16,7 @@ async function installFixture(page: Page, watched = false) {
   const dateWrites: string[] = [];
   await installHostedAuthFixture(page.context());
   await seedHostedAuthSession(page.context(), "fixture-access-7");
-  await page.route(url => Boolean(appApiPath(url.pathname)), route => {
+  await page.context().route(url => Boolean(appApiPath(url.pathname)), route => {
     const request = route.request();
     const pathname = appApiPath(new URL(request.url()).pathname);
     const method = request.method();
@@ -106,4 +106,54 @@ test("watched date retry resubmits an unsaved date instead of reloading it", asy
 
   await openActions.click();
   await expect(dialog.getByRole("button", { name: "Change watched date: 22 October 2021" })).toBeVisible();
+});
+
+for (const scope of ["accounts", "films"] as const) test(`switching ${scope} discards a pending movie review deletion`, async ({ page, context }) => {
+  await installFixture(page);
+  const deletions: string[] = [];
+  await context.route(url => /\/api\/(users\/me|movies\/3[56]\/(details|reviews\/me)|reviews\/\d+)$/.test(url.pathname), route => {
+    const request = route.request();
+    const pathname = appApiPath(new URL(request.url()).pathname);
+    const id = request.headers().authorization?.endsWith("6") ? 6 : 7;
+    if (pathname === "/api/users/me") return route.fulfill({ json: { id, username: `reviewer-${id}`, role: "USER" } });
+    if (pathname === "/api/movies/35/details") return route.fulfill({ json: film });
+    if (pathname === "/api/movies/36/details") return route.fulfill({ json: { ...film, id: 36, title: "Arrival", similarMovies: [film] } });
+    if (pathname.endsWith("/reviews/me")) {
+      const isDune = pathname.includes("/35/");
+      const reviewId = (isDune ? 700 : 800) + id;
+      if (deletions.includes(`/api/reviews/${reviewId}`)) return route.fulfill({ status: 204 });
+      return route.fulfill({ json: { id: reviewId, content: `${isDune ? "Dune" : "Arrival"} review from account ${id}`, rating: 4 } });
+    }
+    if (request.method() === "DELETE") {
+      deletions.push(pathname);
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: {} });
+  });
+
+  await page.goto(scope === "films" ? "/en/films/36" : "/en/films/35");
+  if (scope === "films") await page.getByRole("link", { name: "Dune", exact: true }).click();
+  await expect(page.getByText("Dune review from account 7", { exact: true })).toBeVisible();
+  const deleteReview = page.getByRole("button", { name: "Delete review", exact: true });
+  await deleteReview.click();
+  const confirmation = page.getByRole("alertdialog", { name: "Delete review", exact: true });
+  await expect(confirmation).toBeVisible();
+
+  if (scope === "accounts") {
+    const other = await context.newPage();
+    await other.goto("/en/email-action/#rewind_action=signup&type=email&token_hash=fixture-next-account");
+    await other.getByRole("button", { name: "Confirm email", exact: true }).click();
+    await expect(other).toHaveURL(/\/en\/films\/?$/);
+    await expect(page.getByText("Dune review from account 6", { exact: true })).toBeVisible();
+  } else {
+    await page.goBack();
+    await expect(page.getByText("Arrival review from account 7", { exact: true })).toBeVisible();
+  }
+  await expect(confirmation).toBeHidden();
+  expect(deletions).toEqual([]);
+
+  await deleteReview.click();
+  await confirmation.getByRole("button", { name: "Delete review", exact: true }).click();
+  await expect.poll(() => deletions).toEqual([scope === "accounts" ? "/api/reviews/706" : "/api/reviews/807"]);
+  await expect(deleteReview).toHaveCount(0);
 });

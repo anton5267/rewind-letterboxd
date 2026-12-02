@@ -24,6 +24,13 @@ import { quotaText } from "../utils/quotaText";
 import Comments from "../components/comments/CommentThread";
 import styles from "./MovieDetails.module.css";
 
+type PendingReviewDeletion = {
+  reviewId: number;
+  movieId: number;
+  actorId: number;
+  trigger: HTMLButtonElement;
+};
+
 function formatExternalRating(source: string, rating: number): string {
   if (/^(imdb|tmdb)$/i.test(source)) return rating.toFixed(1);
   if (/^(rt|rotten tomatoes)$/i.test(source)) return `${Math.round(rating)}%`;
@@ -175,7 +182,7 @@ export default function MovieDetails() {
   const [reviewsLoadError, setReviewsLoadError] = useState(false);
   const [reviewsAttempt, setReviewsAttempt] = useState(0);
   const [mutationBusy, setMutationBusy] = useState<string | null>(null);
-  const [reviewDeleteTrigger, setReviewDeleteTrigger] = useState<HTMLButtonElement | null>(null);
+  const [pendingReviewDeletion, setPendingReviewDeletion] = useState<PendingReviewDeletion | null>(null);
   const [message, setMessage] = useState("");
   const [mobileActionOpen, setMobileActionOpen] = useState(false);
   const [desktopListPickerOpen, setDesktopListPickerOpen] = useState(false);
@@ -352,12 +359,14 @@ export default function MovieDetails() {
     setError("");
     setMessage("");
     setMutationBusy(null);
+    setPendingReviewDeletion(null);
     setMobileActionOpen(false);
   }, [movieId]);
 
   useEffect(() => {
     mutationRequest.current += 1;
     setMutationBusy(null);
+    setPendingReviewDeletion(null);
     setError("");
     setMessage("");
     setMobileActionOpen(false);
@@ -641,12 +650,17 @@ export default function MovieDetails() {
     }
   };
 
-  const deleteReview = async () => {
-    if (!myReview || currentMovieId.current !== movieId) return;
+  const activeReviewDeletion = isAuth && pendingReviewDeletion
+    && pendingReviewDeletion.actorId === user?.id
+    && pendingReviewDeletion.movieId === movieId
+    && pendingReviewDeletion.reviewId === myReview?.id ? pendingReviewDeletion : null;
+
+  const deleteReview = async (target: PendingReviewDeletion) => {
+    if (target.actorId !== currentActorId.current || target.movieId !== currentMovieId.current || myReview?.id !== target.reviewId) return;
     const requestId = startMutation("delete-review");
     if (requestId === null) return;
     try {
-      await deleteReviewRequest(myReview.id);
+      await deleteReviewRequest(target.reviewId);
       if (!isCurrentMutation(requestId)) return;
       setEditingReview(false);
       setReviewComposerOpen(false);
@@ -917,7 +931,10 @@ export default function MovieDetails() {
                 setReviewReplyPreference(myReview.replyPreference ?? null);
                 setEditingReview(true);
               }}>{t("editReview")}</button>
-                <button type="button" disabled={mutationBusy !== null} onClick={event => setReviewDeleteTrigger(event.currentTarget)}>{mutationBusy === "delete-review" ? t("deleting") : t("deleteReview")}</button></div>
+                <button type="button" disabled={mutationBusy !== null} onClick={event => {
+                  if (user?.id == null) return;
+                  setPendingReviewDeletion({ reviewId: myReview.id, movieId, actorId: user.id, trigger: event.currentTarget });
+                }}>{mutationBusy === "delete-review" ? t("deleting") : t("deleteReview")}</button></div>
               <ReviewLikeButton reviewId={myReview.id} />
               <Comments reviewId={myReview.id} />
             </>}
@@ -971,7 +988,10 @@ export default function MovieDetails() {
           <div className={styles.storylineCard}><div className={styles.storylineTitleRow}><h3>{movieTitle}</h3>{movie.id === 35 && <><h4 className={styles.storylineDesktopCategory}>{t("overview")}</h4><h4 className={styles.storylineMobileCategory}>{t("actionEpic")}</h4></>}</div><p className={movie.shortPlot ? undefined : styles.empty}>{movie.shortPlot || t("movieStorylineUnavailable")}</p></div>
         </section>
       </>}
-      <ConfirmDialog open={reviewDeleteTrigger !== null} title={t("deleteReview")} description={t("deleteReviewConfirm")} cancelLabel={t("cancel")} confirmLabel={t("deleteReview")} trigger={reviewDeleteTrigger} onCancel={() => setReviewDeleteTrigger(null)} onConfirm={() => { setReviewDeleteTrigger(null); void deleteReview(); }} />
+      <ConfirmDialog open={activeReviewDeletion !== null} title={t("deleteReview")} description={t("deleteReviewConfirm")} cancelLabel={t("cancel")} confirmLabel={t("deleteReview")} trigger={activeReviewDeletion?.trigger ?? null} onCancel={() => setPendingReviewDeletion(null)} onConfirm={() => {
+        setPendingReviewDeletion(null);
+        if (activeReviewDeletion) void deleteReview(activeReviewDeletion);
+      }} />
     </div>
   </main>;
 }
