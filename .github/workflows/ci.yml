@@ -206,6 +206,7 @@ jobs:
           tests/e2e/route-document-title.spec.ts
           tests/e2e/public-lists-mobile-layout-stability.spec.ts
           tests/e2e/public-lists-empty-feed-cleanup.spec.ts
+          tests/e2e/public-lists-featured-empty-state.spec.ts
           tests/e2e/public-lists-landing-ready.spec.ts
           tests/e2e/global-search-empty-tmdb-action.spec.ts
           tests/e2e/search-controls.spec.ts

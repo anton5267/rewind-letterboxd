@@ -125,6 +125,7 @@ export default function PublicLists() {
   const [landingLoading, setLandingLoading] = useState<Record<LandingFeed, boolean>>(() => createLandingLoading(isLanding));
   const landingActive = useRef(false);
   const landingRequestIds = useRef<Record<LandingFeed, number>>(createLandingRequestIds());
+  const featuredResultsRef = useRef<HTMLDivElement>(null);
   const retryFocus = useRef<{ origin: Element | null; target: string; key: LandingFeed | "tags" | "feed"; route: string } | null>(null);
 
   const rememberRetryFocus = (target: string, key: LandingFeed | "tags" | "feed") => {
@@ -142,7 +143,8 @@ export default function PublicLists() {
       if (pending.route !== location.pathname + location.search) return;
       if (document.activeElement === document.body || document.activeElement === pending.origin) {
         const failed = pending.key === "tags" ? tagsError : pending.key === "feed" ? error : landingErrors[pending.key];
-        const target = document.getElementById(pending.target);
+        const target = document.getElementById(pending.target)
+          ?? (pending.key === "feed" ? featuredResultsRef.current?.querySelector("h2") : null);
         if (failed) target?.closest("section")?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus();
         else if (target?.isConnected) target.focus();
         else document.getElementById("public-lists-title")?.focus();
@@ -446,11 +448,11 @@ export default function PublicLists() {
         })}
         {showLandingEmpty && <div className={styles.landingEmpty}><p>{t("noPublicLists")}</p></div>}
       </section> : <>
-        {feed === "featured" ? <div className={styles.featuredCategorySections} aria-busy={loading}>
+        {feed === "featured" ? <div ref={featuredResultsRef} className={styles.featuredCategorySections} aria-busy={loading}>
           {showTmdbFeaturedFallback && <TmdbFeaturedFallback />}
           {renderedFeaturedGroups.map((group, index) => {
             return <section className={styles.featuredCategorySection} key={group.value} aria-labelledby={`featured-${group.value}-heading`}>
-              <div className={styles.sectionHeading}><h2 id={`featured-${group.value}-heading`}>{t(group.labelKey)}</h2></div>
+              <div className={styles.sectionHeading}><h2 id={`featured-${group.value}-heading`} tabIndex={-1}>{t(group.labelKey)}</h2></div>
               {index === 0 && loading && <div className={styles.grid} aria-label={t("loading")} role="status">{Array.from({ length: 3 }, (_, card) => <div className={styles.skeleton} key={card} />)}</div>}
               {index === 0 && error && <RetryNotice className={styles.alert} message={t("loadPublicListError")} retryLabel={t("retry")} busy={loading} onRetry={() => {
                 rememberRetryFocus(`featured-${group.value}-heading`, "feed");

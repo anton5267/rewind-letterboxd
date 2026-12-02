@@ -91,6 +91,33 @@ test("featured lists omits empty categories when real category data exists", asy
   await expect(main.getByText("No featured lists have been published yet.", { exact: true })).toHaveCount(0);
 });
 
+for (const category of ["REWIND_COMMUNITY", "FILMMAKER_RECOMMENDATIONS"] as const) {
+  test(`featured list retry restores focus when ${category} is returned`, async ({ page }) => {
+    await installCommonResponses(page, emptyPage);
+    let attempts = 0;
+    await page.route("**/api/lists/public/featured**", route => {
+      attempts += 1;
+      if (attempts < 3) return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({ json: {
+        ...emptyPage, totalPages: 1, totalElements: 1,
+        content: [{ id: 21, name: "Recovered list", ownerId: 22, ownerUsername: "Editor", itemCount: 0, likeCount: 0, featuredCategory: category, tags: [], previewMovies: [] }],
+      } });
+    });
+    await page.setViewportSize({ width: 393, height: 900 });
+    await page.goto("/en/lists/discover?feed=featured");
+    const retry = page.getByRole("button", { name: "Retry", exact: true });
+    await expect(retry).toBeVisible();
+    await retry.press("Enter");
+    await expect(retry).toBeFocused();
+    await retry.press("Enter");
+    await expect(page.getByRole("link", { name: "Recovered list", exact: true }).first()).toBeVisible();
+    const heading = page.locator('section[class*="featuredCategorySection"]').getByRole("heading", { name: category === "REWIND_COMMUNITY" ? /rewind community/i : /filmmaker recommendations/i });
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveCSS("outline-style", "solid");
+    expect(attempts).toBe(3);
+  });
+}
+
 test("featured empty status waits for the current view response after landing navigation", async ({ page }) => {
   await page.addInitScript(() => {
     const observedWindow = window as Window & { __featuredEmptyStatusWasShown?: boolean };
