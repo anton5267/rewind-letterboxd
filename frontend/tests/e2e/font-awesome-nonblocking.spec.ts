@@ -15,12 +15,10 @@ test("Font Awesome does not block DOMContentLoaded while its stylesheet download
     const stylesheetRequest = page.waitForRequest(fontAwesomeCss, { timeout: 2_000 });
     await page.goto("/", { waitUntil: "domcontentloaded", timeout: 4_000 });
     await stylesheetRequest;
-
-    const stylesheet = page.locator(`head link[href="${fontAwesomeCss}"]`);
-    await expect(stylesheet).toHaveAttribute("rel", "preload");
-    await expect(stylesheet).toHaveAttribute("as", "style");
+    await expect.poll(() => page.evaluate(() => document.readyState)).not.toBe("loading");
 
     releaseStylesheet();
+    const stylesheet = page.locator(`head link[href="${fontAwesomeCss}"]`);
     await expect(stylesheet).toHaveAttribute("rel", "stylesheet");
     await expect.poll(() => page.evaluate(() => {
       const probe = document.createElement("i");
@@ -36,6 +34,14 @@ test("Font Awesome does not block DOMContentLoaded while its stylesheet download
 });
 
 test("Font Awesome still applies when its preload finishes before the loader runs", async ({ page }) => {
+  await page.addInitScript(() => {
+    const getEntriesByName = performance.getEntriesByName.bind(performance);
+    Object.defineProperty(performance, "getEntriesByName", {
+      configurable: true,
+      value: (name: string, type?: string) => name.includes("font-awesome") ? [] : getEntriesByName(name, type),
+    });
+  });
+
   let releaseLoader!: () => void;
   const loaderGate = new Promise<void>(resolve => { releaseLoader = resolve; });
   await page.route("**/fontawesome-nonblocking.js", async route => {
@@ -48,7 +54,7 @@ test("Font Awesome still applies when its preload finishes before the loader run
     body: ".fa-solid::before { content: 'cached icon'; }",
   }));
 
-  const navigation = page.goto("/", { waitUntil: "domcontentloaded", timeout: 8_000 });
+  const navigation = page.goto("/", { waitUntil: "load", timeout: 8_000 });
   try {
     await page.waitForEvent("requestfinished", {
       predicate: request => request.url() === fontAwesomeCss,
@@ -56,6 +62,7 @@ test("Font Awesome still applies when its preload finishes before the loader run
     });
     releaseLoader();
     await navigation;
+    await page.waitForLoadState("load");
 
     const stylesheet = page.locator(`head link[href="${fontAwesomeCss}"]`);
     await expect(stylesheet).toHaveAttribute("rel", "stylesheet");

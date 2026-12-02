@@ -3,17 +3,15 @@
   if (!(stylesheet instanceof HTMLLinkElement)) return;
 
   const applyStylesheet = () => {
+    if (stylesheet.rel === "stylesheet") return;
     stylesheet.rel = "stylesheet";
     stylesheet.removeAttribute("as");
   };
 
-  const alreadyDownloaded = performance
-    .getEntriesByName(stylesheet.href, "resource")
-    .some(entry => entry.responseEnd > 0);
-
-  if (alreadyDownloaded) {
+  stylesheet.addEventListener("load", applyStylesheet, { once: true });
+  if (document.readyState === "complete") {
     applyStylesheet();
   } else {
-    stylesheet.addEventListener("load", applyStylesheet, { once: true });
+    window.addEventListener("load", applyStylesheet, { once: true });
   }
 })();
