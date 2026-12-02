@@ -74,6 +74,7 @@ test("popular reviewers preserves a user's moved keyboard focus while retry is l
   const secondReply = new Promise<void>(resolve => { releaseSecond = resolve; });
 
   await installApi(page, {
+    "/api/users/popular-reviewers/page": route => route.fulfill({ json: { content: reviewers, number: 0, size: 10, totalPages: 1, totalElements: reviewers.length } }),
     "/api/users/popular-reviewers": async route => {
       reviewerAttempts += 1;
       if (reviewerAttempts === 1) return route.fulfill({ status: 503, json: { message: "Temporary failure" } });

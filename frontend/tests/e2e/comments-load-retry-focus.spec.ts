@@ -1,4 +1,4 @@
-import { expect, test, type Route } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 test("Review comments Retry returns focus after another failure and empty recovery", async ({ page }) => {
   let commentAttempts = 0;
@@ -41,7 +41,50 @@ test("Review comments Retry returns focus after another failure and empty recove
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);
 });
 
+test("comment pagination Retry loads the requested page after a temporary failure", async ({ page }) => {
+  const requestedPages: number[] = [];
+  await page.route(/^https?:\/\/[^/]+\/api\//, route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/users/me" || url.pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
+    if (url.pathname === "/api/reviews/4402") return route.fulfill({ json: {
+      id: 4402, content: "Review with two pages of comments.", rating: 4, createdAt: "2026-10-01T12:00:00Z",
+      author: { id: 4403, username: "reviewer" },
+      movie: { id: 4401, title: "Retry Movie" },
+      likes: 0, likedBy: [],
+    } });
+    if (url.pathname === "/api/reviews/4402/comments") {
+      const number = Number(url.searchParams.get("page") ?? 0);
+      requestedPages.push(number);
+      if (number === 1 && requestedPages.length === 2) return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({ json: {
+        content: [{ id: 4404 + number, reviewId: 4402, userId: 4403, username: "reviewer", text: `Comment from page ${number + 1}.`, createdAt: "2026-10-02T12:00:00Z" }],
+        number, size: 20, totalElements: 21, totalPages: 2,
+      } });
+    }
+    return route.fulfill({ json: [] });
+  });
+
+  await page.setViewportSize({ width: 393, height: 900 });
+  await page.goto("/en/reviews/4402");
+  const comments = page.getByRole("region", { name: "Comments", exact: true });
+  await comments.getByRole("button", { name: "Show comments" }).click();
+  await comments.getByRole("button", { name: "Next", exact: true }).click();
+  const retry = comments.getByRole("button", { name: "Retry", exact: true });
+  await retry.press("Enter");
+  await expect.poll(() => requestedPages).toEqual([0, 1, 1]);
+  await expect(comments.getByText("Comment from page 2.")).toBeVisible();
+  await expect(comments.locator("[data-comments-panel]")).toBeFocused();
+});
+
 test("Review comment edit Retry restores focus after repeated save failure and successful save", async ({ page }) => {
+  await exerciseCommentEdit(page, false);
+});
+
+test("cancelling a failed comment edit removes its Retry action", async ({ page }) => {
+  await exerciseCommentEdit(page, true);
+});
+
+async function exerciseCommentEdit(page: Page, cancelEdit: boolean) {
   const user = { id: 4503, username: "reviewer", role: "USER", displayName: "Reviewer", avatarUrl: null };
   const movie = { id: 4401, title: "Retry Movie", imdbId: null, shortPlot: null, photoUrl: null, backdropUrl: null, releaseDate: "2024-01-01", durationMinutes: 100, ageRating: null, rating: null, trailerUrl: null, genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: [], myFlags: null };
   const review = { id: 4402, content: "A short test review.", rating: 4, createdAt: "2026-10-01T12:00:00Z", author: { id: user.id, username: user.username, displayName: user.displayName, avatarUrl: null }, movie, likes: 0, likedBy: [] };
@@ -80,6 +123,13 @@ test("Review comment edit Retry restores focus after repeated save failure and s
   await panel.getByRole("button", { name: /зберегти/i }).click();
   const retry = panel.getByRole("button", { name: /спробувати ще/i });
   await expect(retry).toBeVisible();
+  if (cancelEdit) {
+    await panel.getByRole("button", { name: "Скасувати", exact: true }).click();
+    await expect(retry).toHaveCount(0);
+    await expect(panel.getByText("Original comment text.", { exact: true })).toBeVisible();
+    expect(saveAttempts).toBe(1);
+    return;
+  }
   await retry.focus();
   await retry.press("Enter");
   await expect.poll(() => saveAttempts).toBe(2);
@@ -91,7 +141,7 @@ test("Review comment edit Retry restores focus after repeated save failure and s
   await expect(panel).toContainText("Updated after retries.");
   expect(commentReads).toBeGreaterThanOrEqual(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);
-});
+}
 
 test("review comments cannot be submitted with whitespace-only text", async ({ page }) => {
   const user = { id: 4503, username: "reviewer", role: "USER", displayName: "Reviewer", avatarUrl: null };

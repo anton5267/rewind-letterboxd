@@ -41,7 +41,7 @@ function CommentThreadContent(props: ThreadTarget) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [text, setText] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
-  const [loadError, setLoadError] = useState("");
+  const [failedPage, setFailedPage] = useState<number | null>(null);
   const [actionError, setActionError] = useState("");
   const [pendingAction, setPendingAction] = useState<CommentAction | null>(null);
   const [loading, setLoading] = useState(false);
@@ -69,7 +69,7 @@ function CommentThreadContent(props: ThreadTarget) {
     setComments([]);
     setText("");
     setEditing(null);
-    setLoadError("");
+    setFailedPage(null);
     setActionError("");
     setPendingAction(null);
     setLoading(false);
@@ -89,11 +89,11 @@ function CommentThreadContent(props: ThreadTarget) {
       if (pending.targetId !== currentReviewId.current) return;
       const active = document.activeElement;
       if (active !== document.body && active !== pending.origin) return;
-      if (loadError) panelRef.current?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus();
+      if (failedPage !== null) panelRef.current?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus();
       else panelRef.current?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [loading, loadError, comments, targetId]);
+  }, [loading, failedPage, comments, targetId]);
 
   useEffect(() => {
     const pending = pendingActionFocus.current;
@@ -111,23 +111,23 @@ function CommentThreadContent(props: ThreadTarget) {
   }, [actionError, comments, loading, mutationBusy, targetId]);
 
   const retryLoad = () => {
+    if (failedPage === null) return;
     pendingLoadFocus.current = { targetId, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null };
-    void load();
+    void load(failedPage);
   };
 
   const load = async (requestedPage = page) => {
     const currentRequest = ++requestId.current;
     setLoading(true);
-    setLoadError("");
+    setFailedPage(null);
     try {
       const { data } = await (isList ? getListComments(targetId, requestedPage) : getComments(targetId, requestedPage));
       if (currentRequest !== requestId.current || currentReviewId.current !== targetId) return;
       setComments(data.content);
       setPage(data.number);
       setTotalPages(data.totalPages);
-      setLoadError("");
     } catch {
-      if (currentRequest === requestId.current && currentReviewId.current === targetId) setLoadError(t("loadCommentsError"));
+      if (currentRequest === requestId.current && currentReviewId.current === targetId) setFailedPage(requestedPage);
     } finally {
       if (currentRequest === requestId.current && currentReviewId.current === targetId) setLoading(false);
     }
@@ -136,7 +136,7 @@ function CommentThreadContent(props: ThreadTarget) {
   const toggle = () => {
     const next = !expanded;
     setExpanded(next);
-    if (next) void load();
+    if (next) void load(failedPage ?? page);
   };
 
   const startMutation = (kind: "save" | "delete") => {
@@ -185,6 +185,16 @@ function CommentThreadContent(props: ThreadTarget) {
     await saveComment(text.trim(), editing);
   };
 
+  const changeDraft = (commentId: number | null, value: string) => {
+    setEditing(commentId);
+    setText(value);
+    if (pendingAction?.type === "save") {
+      setPendingAction(null);
+      setActionError("");
+      pendingActionFocus.current = null;
+    }
+  };
+
   const deleteCommentAction = async (id: number) => {
     const currentMutation = startMutation("delete");
     if (currentMutation === null) return;
@@ -220,9 +230,9 @@ function CommentThreadContent(props: ThreadTarget) {
     <button type="button" onClick={toggle} aria-expanded={expanded}>{expanded ? t("hideComments") : t("showComments")}</button>
     {expanded && <div className={styles.panel} ref={panelRef} tabIndex={-1} data-comments-panel>
       {loading && <p className={styles.loading} role="status">{t("loading")}</p>}
-      {loadError && <CommentErrorNotice message={loadError} compactType={lang === "en" ? "load" : undefined} retryLabel={t("retry")} disabled={loading} busy={loading} onRetry={retryLoad} />}
+      {failedPage !== null && <CommentErrorNotice message={t("loadCommentsError")} compactType={lang === "en" ? "load" : undefined} retryLabel={t("retry")} disabled={loading} busy={loading} onRetry={retryLoad} />}
       {actionError && <CommentErrorNotice message={actionError} compactType={lang === "en" && actionError !== t("listCommentRepliesRestricted") ? "add" : undefined} retryLabel={mutationBusy ? t("loading") : t("retry")} disabled={mutationBusy !== null} busy={mutationBusy !== null} onRetry={retryAction} />}
-      {!loading && !loadError && comments.length === 0 && <p>{t("noComments")}</p>}
+      {!loading && failedPage === null && comments.length === 0 && <p>{t("noComments")}</p>}
       <ul className={styles.list}>
         {comments.map(comment => {
           const canEdit = isAuth && comment.userId === user?.id;
@@ -230,19 +240,19 @@ function CommentThreadContent(props: ThreadTarget) {
           const isEditing = editing === comment.id;
           return <li className={styles.item} key={comment.id}>
             <strong>{getUserName({ username: comment.username }, t("someone"))}</strong>{isEditing ? <form onSubmit={submit} aria-busy={mutationBusy === "save"}>
-              <textarea className={styles.textarea} aria-label={t("editComment")} required maxLength={2000} value={text} disabled={mutationBusy !== null} onChange={event => setText(event.target.value)} />
+              <textarea className={styles.textarea} aria-label={t("editComment")} required maxLength={2000} value={text} disabled={mutationBusy !== null} onChange={event => changeDraft(comment.id, event.target.value)} />
               <button type="submit" aria-busy={mutationBusy === "save"} disabled={mutationBusy !== null || !text.trim()}>{mutationBusy === "save" ? t("saving") : t("save")}</button>{" "}
-              <button type="button" disabled={mutationBusy !== null} onClick={() => { setEditing(null); setText(""); }}>{t("cancel")}</button>
+              <button type="button" disabled={mutationBusy !== null} onClick={() => changeDraft(null, "")}>{t("cancel")}</button>
             </form> : <p className={styles.itemText}>{comment.text}</p>}
             {comment.publicationPending && canEdit && <p role="status">{t("publicationPendingStatus")}</p>}
-            {canDelete && !isEditing && <>{canEdit && <button type="button" disabled={mutationBusy !== null} onClick={() => { setEditing(comment.id); setText(comment.text); }}>{t("editComment")}</button>}{" "}<button type="button" disabled={mutationBusy !== null} aria-busy={mutationBusy === "delete"} onClick={event => remove(comment.id, event.currentTarget)}>{mutationBusy === "delete" ? t("deleting") : t("deleteComment")}</button></>}
+            {canDelete && !isEditing && <>{canEdit && <button type="button" disabled={mutationBusy !== null} onClick={() => changeDraft(comment.id, comment.text)}>{t("editComment")}</button>}{" "}<button type="button" disabled={mutationBusy !== null} aria-busy={mutationBusy === "delete"} onClick={event => remove(comment.id, event.currentTarget)}>{mutationBusy === "delete" ? t("deleting") : t("deleteComment")}</button></>}
             {isAuth && comment.userId !== user?.id && <ContentReportAction key={`${user?.id}:${comment.id}`} type="comment" id={comment.id} />}
           </li>;
         })}
       </ul>
-      {!loading && !loadError && <Pagination className={styles.pagination} page={page} totalPages={totalPages} label={t("commentsPagination")} busy={loading || mutationBusy !== null} onPageChange={requestedPage => void load(requestedPage)} />}
+      {!loading && failedPage === null && <Pagination className={styles.pagination} page={page} totalPages={totalPages} label={t("commentsPagination")} busy={loading || mutationBusy !== null} onPageChange={requestedPage => void load(requestedPage)} />}
       {isAuth ? <form className={styles.form} onSubmit={submit}>
-        <label className={styles.field}>{t("yourComment")}<textarea className={styles.textarea} required maxLength={2000} value={editing === null ? text : ""} disabled={editing !== null || mutationBusy !== null} onChange={event => setText(event.target.value)} /></label>
+        <label className={styles.field}>{t("yourComment")}<textarea className={styles.textarea} required maxLength={2000} value={editing === null ? text : ""} disabled={editing !== null || mutationBusy !== null} onChange={event => changeDraft(null, event.target.value)} /></label>
         {editing === null && <button type="submit" aria-busy={mutationBusy === "save"} disabled={mutationBusy !== null || !text.trim()}>{mutationBusy === "save" ? t("saving") : t("sendComment")}</button>}
       </form> : isList && props.presentation === "public-list" ? <>
         <form className={styles.form} onSubmit={event => event.preventDefault()}>
