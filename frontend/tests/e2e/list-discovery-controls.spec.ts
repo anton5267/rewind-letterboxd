@@ -130,6 +130,47 @@ test("unfiltered public list feed selection maps to the expected API endpoint", 
   }
 });
 
+test("returning from a public list keeps its discovery page and filter", async ({ page }) => {
+  const lists = ["First page list", "Second page list"].map((name, index) => ({
+    id: 986300 + index, name, description: null, ownerId: 986100, ownerUsername: "reader",
+    ownerAvatarUrl: null, tags: [], likeCount: 0, itemCount: 0, previewMovies: [],
+    publishedAt: "2026-11-14T00:00:00Z", movies: [],
+  }));
+  await page.route(/^https?:\/\/[^/]+\/api\//, route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (url.pathname === "/api/lists/public" || url.pathname === "/api/lists/public/popular") {
+      const number = Number(url.searchParams.get("page") ?? 0);
+      return route.fulfill({ json: { content: lists.slice(number, number + 1), number, totalPages: 2, totalElements: 2 } });
+    }
+    const detail = lists.find(list => url.pathname === `/api/lists/public/${list.id}`);
+    return route.fulfill({ json: detail ?? [] });
+  });
+  await page.setViewportSize({ width: 393, height: 900 });
+
+  for (const filter of ["feed=popular", "feed=recent&tag=drama"]) {
+    const discovery = `/en/lists/discover?${filter}`;
+    await page.goto(discovery);
+    await expect(page.getByRole("heading", { name: "First page list" })).toBeVisible();
+    await page.getByRole("navigation", { name: "Public list pages" }).getByRole("button", { name: "Next", exact: true }).click();
+    const secondList = page.getByRole("heading", { level: 2, name: /Second page list/ }).getByRole("link");
+    await secondList.click();
+    await expect(page.getByRole("heading", { level: 1, name: "Second page list" })).toBeVisible();
+    await page.goBack();
+    await expect(secondList).toBeVisible();
+    await expect(page).toHaveURL(`${discovery}&page=2`);
+
+    await secondList.click();
+    await page.getByRole("main").getByRole("link", { name: "Collections", exact: true }).click();
+    await expect(secondList).toBeVisible();
+    await expect(page).toHaveURL(`${discovery}&page=2`);
+  }
+
+  await page.goto("/en/lists/discover?feed=popular&tag=drama&page=9&source=fixture#lists-grid-heading");
+  await expect(page).toHaveURL("/en/lists/discover?feed=recent&tag=drama&page=2&source=fixture#lists-grid-heading");
+  await expect(page.getByRole("heading", { level: 2, name: /Second page list/ })).toBeVisible();
+});
+
 test("public lists landing follows the Figma section layout without a duplicate feed rail", async ({ page }) => {
   const lists = ["Featured", "Popular", "Liked", "Crew"].map((name, index) => ({
     id: 986000 + index,

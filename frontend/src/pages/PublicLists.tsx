@@ -39,6 +39,7 @@ const landingFeedRequests: { key: LandingFeed; feed: Feed }[] = [
   { key: "crew", feed: "team" },
 ];
 const PUBLIC_LISTS_REQUEST_TIMEOUT_MS = 8_000;
+const MAX_LIST_PAGE_NUMBER = 2_147_483_648; // The API accepts a zero-based 32-bit page index.
 
 const createLandingLists = (): Record<LandingFeed, PublicList[]> => ({
   featured: [],
@@ -77,6 +78,7 @@ export default function PublicLists() {
   const tag = rawTag ? toTagSlug(rawTag) : "";
   const filterLabel = rawTag.trim() || tag;
   const feedParam = searchParams.get("feed");
+  const normalizeTaggedFeed = Boolean(tag && feedParam && feedParam !== "recent");
   const feed: Feed = !tag && (feedParam === "popular" || feedParam === "recently-liked" || feedParam === "team" || feedParam === "featured") ? feedParam : "recent";
   const isLanding = !feedParam && !tag;
   const isTagged = Boolean(tag);
@@ -99,7 +101,18 @@ export default function PublicLists() {
   const [tagsLoading, setTagsLoading] = useState(true);
   const [tagsError, setTagsError] = useState(false);
   const [tagsAttempt, setTagsAttempt] = useState(0);
-  const [page, setPage] = useState(0);
+  const requestedPage = Number(searchParams.get("page"));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= MAX_LIST_PAGE_NUMBER
+    ? requestedPage - 1
+    : 0;
+  const discoveryReturn = { publicListsSearch: location.search, publicListsHash: location.hash };
+  const goToPage = useCallback((nextPage: number, replace = false) => {
+    if (nextPage === page) return;
+    const next = new URLSearchParams(searchParams);
+    if (nextPage === 0) next.delete("page");
+    else next.set("page", String(nextPage + 1));
+    navigate({ search: next.toString(), hash: location.hash }, { replace, state: location.state });
+  }, [page, searchParams, navigate, location.hash, location.state]);
   const [totalPages, setTotalPages] = useState(0);
   const [loadedFeedRequestKey, setLoadedFeedRequestKey] = useState<string | null>(null);
   const currentFeedRequestKey = JSON.stringify([feed, tag, page, pageSize, lang, location.key]);
@@ -139,11 +152,11 @@ export default function PublicLists() {
   }, [loading, error, tagsLoading, tagsError, landingLoading, landingErrors, location.pathname, location.search]);
 
   useEffect(() => {
-    if (!tag || !feedParam || feedParam === "recent") return;
+    if (!normalizeTaggedFeed) return;
     const normalized = new URLSearchParams(searchParams);
     normalized.set("feed", "recent");
     navigate({ search: `?${normalized.toString()}`, hash: location.hash }, { replace: true, state: location.state });
-  }, [tag, feedParam, searchParams, navigate, location.hash, location.state]);
+  }, [normalizeTaggedFeed, searchParams, navigate, location.hash, location.state]);
 
   const loadLandingFeed = useCallback((key: LandingFeed) => {
     const request = landingFeedRequests.find(item => item.key === key);
@@ -206,10 +219,6 @@ export default function PublicLists() {
   }, []);
 
   useEffect(() => {
-    setPage(0);
-  }, [tag, feed]);
-
-  useEffect(() => {
     if (isLanding) {
       setLoading(false);
       setError(false);
@@ -218,6 +227,7 @@ export default function PublicLists() {
       setLoadedFeedRequestKey(null);
       return;
     }
+    if (normalizeTaggedFeed) return;
     let current = true;
     setLoading(true);
     setError(false);
@@ -228,7 +238,7 @@ export default function PublicLists() {
       .then(({ data }) => {
         if (!current) return;
         if (isPageOutOfRange(page, data.totalPages)) {
-          setPage(getLastPageIndex(data.totalPages));
+          goToPage(getLastPageIndex(data.totalPages), true);
           return;
         }
         setLists(data.content);
@@ -242,7 +252,7 @@ export default function PublicLists() {
       })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [isLanding, tag, feed, lang, page, pageSize, attempt, location.key, currentFeedRequestKey]);
+  }, [isLanding, normalizeTaggedFeed, tag, feed, lang, page, pageSize, attempt, currentFeedRequestKey, goToPage]);
 
   useEffect(() => {
     if (!isLanding) {
@@ -324,11 +334,11 @@ export default function PublicLists() {
     const cardClass = `${tagged ? styles.taggedCard : landing ? `${styles.card} ${styles.railCard}${variant === "liked" ? ` ${styles.likedCard}` : ""}` : compact ? `${styles.featuredCard}${popularFeedCard ? ` ${styles.popularFeedCard}` : ""}` : `${styles.card}${popularFeedCard ? ` ${styles.popularFeedCard}` : ""}`} rewindMotionSurface`;
     const posterClass = tagged ? styles.taggedPosterLink : landing ? `${styles.posterLink} ${styles.railPosterLink}` : compact ? styles.featuredPosterLink : styles.posterLink;
     return <article className={cardClass} key={list.id}>
-      <Link className={posterClass} to={path(`/lists/public/${list.id}`)} aria-label={listName}>
+      <Link className={posterClass} to={path(`/lists/public/${list.id}`)} state={discoveryReturn} aria-label={listName}>
         <ListPosterStack movies={list.previewMovies ?? []} label={listName} fallbackTitle={t("untitledFilm")} size={compact ? "featured" : "compact"} layout={landing || compact || tagged || featured ? "catalog" : "fan"} />
       </Link>
       <div className={styles.cardBody}>
-        <h2><Link to={path(`/lists/public/${list.id}`)}>{listName}</Link>{tagged && list.itemCount != null && <span className={styles.taggedCount}>{formatMovieCount(list.itemCount, lang)}</span>}{popularFeedCard && list.itemCount != null && <span className={styles.feedCount}>{formatMovieCount(list.itemCount, lang)}</span>}{variant === "liked" && list.itemCount != null && <span className={styles.landingCount}>{formatMovieCount(list.itemCount, lang)}</span>}</h2>
+        <h2><Link to={path(`/lists/public/${list.id}`)} state={discoveryReturn}>{listName}</Link>{tagged && list.itemCount != null && <span className={styles.taggedCount}>{formatMovieCount(list.itemCount, lang)}</span>}{popularFeedCard && list.itemCount != null && <span className={styles.feedCount}>{formatMovieCount(list.itemCount, lang)}</span>}{variant === "liked" && list.itemCount != null && <span className={styles.landingCount}>{formatMovieCount(list.itemCount, lang)}</span>}</h2>
         {feed === "featured" && <p className={styles.featuredCreator}>
           <span className={styles.featuredAvatar} aria-hidden="true">
             <ResilientImage src={list.ownerAvatarUrl} alt="" fallback={<span>{getUserInitial({ username: list.ownerUsername })}</span>} />
@@ -476,13 +486,13 @@ export default function PublicLists() {
         </section>}
 
         {feed === "popular" && totalPages > 1 ? <nav className={`${styles.pagination} ${styles.popularPagination}`} aria-label={t("publicListsPagination")} aria-busy={loading}>
-          <button className={styles.popularPageStep} type="button" disabled={loading || page === 0} onClick={() => setPage(page - 1)}><span aria-hidden="true">‹</span>{t("previous")}</button>
+          <button className={styles.popularPageStep} type="button" disabled={loading || page === 0} onClick={() => goToPage(page - 1)}><span aria-hidden="true">‹</span>{t("previous")}</button>
           {getPopularPageItems(page, totalPages).map((item, index) => item === "ellipsis"
             ? <span className={styles.popularPageNumber} key={`ellipsis-${index}`} aria-hidden="true">…</span>
-            : <button className={styles.popularPageNumber} key={item} type="button" aria-label={`${t("page")} ${item + 1}`} aria-current={item === page ? "page" : undefined} disabled={loading} onClick={() => setPage(item)}>{item + 1}</button>)}
-          <button className={styles.popularPageStep} type="button" disabled={loading || page + 1 >= totalPages} onClick={() => setPage(page + 1)}>{t("next")}<span aria-hidden="true">›</span></button>
+            : <button className={styles.popularPageNumber} key={item} type="button" aria-label={`${t("page")} ${item + 1}`} aria-current={item === page ? "page" : undefined} disabled={loading} onClick={() => goToPage(item)}>{item + 1}</button>)}
+          <button className={styles.popularPageStep} type="button" disabled={loading || page + 1 >= totalPages} onClick={() => goToPage(page + 1)}>{t("next")}<span aria-hidden="true">›</span></button>
           <span className={styles.visuallyHidden} role="status">{t("page")} {page + 1} {t("of")} {totalPages}</span>
-        </nav> : <Pagination className={styles.pagination} page={page} totalPages={totalPages} label={t("publicListsPagination")} busy={loading} onPageChange={setPage} />}
+        </nav> : <Pagination className={styles.pagination} page={page} totalPages={totalPages} label={t("publicListsPagination")} busy={loading} onPageChange={goToPage} />}
         {isFeedView && feed !== "featured" && tagsSection}
       </>}
 

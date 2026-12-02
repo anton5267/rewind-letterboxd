@@ -1,6 +1,6 @@
 import CommentThread from "../components/comments/CommentThread";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { getPublicList, getPublicListLikeStatus, likePublicList, unlikePublicList, type MoviePreview, type PublicListDetails, type PublicListLikeStatus } from "../api/lists.api";
 import ResilientImage from "../components/ResilientImage";
 import RetryButton from "../components/RetryButton";
@@ -20,6 +20,12 @@ function MoviePoster({ movie, fallbackTitle }: { movie: MoviePreview; fallbackTi
 export default function PublicList() {
   const { id } = useParams();
   const { path, t, lang } = useLocale();
+  const { state } = useLocation();
+  const backToDiscovery = {
+    pathname: path("/lists/discover"),
+    search: typeof state?.publicListsSearch === "string" ? new URLSearchParams(state.publicListsSearch).toString() : "",
+    hash: typeof state?.publicListsHash === "string" ? state.publicListsHash : "",
+  };
   const { isAuth, user } = useAuth();
   const listId = Number(id);
   const validListId = Number.isSafeInteger(listId) && listId > 0;
@@ -216,7 +222,7 @@ export default function PublicList() {
         ? <img className={styles.heroBackdrop} src="/images/public-list-empty-backdrop.png" alt="" aria-hidden="true" />
         : <ResilientImage className={styles.heroBackdrop} src={heroImage} alt="" aria-hidden="true" loading="eager" fallback={null} />}
       <div className={styles.mobileToolbar}>
-        <Link className={styles.mobileBack} to={path("/lists/discover")} aria-label={t("lists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
+        <Link className={styles.mobileBack} to={backToDiscovery} aria-label={t("discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
         <span>{t("publicLists")}</span>
         <button type="button" className={styles.mobileMore} aria-label={t("listInformation")} aria-haspopup="dialog" aria-expanded={infoOpen} aria-controls="public-list-information" onClick={event => { event.currentTarget.focus(); setInfoOpen(true); }}><img src="/images/movie-more.png" width={25} height={25} alt="" aria-hidden="true" /></button>
       </div>
