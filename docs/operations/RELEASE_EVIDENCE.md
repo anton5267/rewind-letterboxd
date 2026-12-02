@@ -2,6 +2,13 @@
 
 Reviewed 1 December 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## Supabase list owner and public discovery journey — 2 December 2026
+
+- Started a separate loopback Supabase project and checked that PostgreSQL recorded all 80 repository migrations. Vite proxied the app API and Auth on the browser's own origin so the normal Content Security Policy could stay in effect. The app ran against the real local Edge Function, Auth service, and PostgreSQL using an account created for this check.
+- Signed in from Chromium, opened the 393px create-list form, searched for **The Wrecking Crew** from the migration data, and added it to the draft. Verified focus on return from the film picker, a successful API create response, and a 404 from the public endpoint while the list was private.
+- At 1440px, renamed the list and made it public. Verified the persisted title and tag through the public API, navigation from a conflicting popularity-plus-tag URL to tagged recent results, and browser Back returning to the normalized filter after opening the list.
+- Liked the public list, confirmed the active like after a page reload, and removed the like. Deleted the list through the confirmation dialog and verified the public API returned 404. PostgreSQL had zero remaining audit lists before teardown. Removed the disposable stack and its volumes. This run covers the local Supabase stack and the English browser flow.
+
 ## Journal Christmas article exact source-art local regression — 1 December 2026
 
 - Reopened Figma READY article `844:1547` at 1440×3120 and exported its exact three-panel hero and the three visible Home Alone/Elf/Daddy's Home 2 aside stills into `frontend/tests/e2e/fixtures/journal-article-christmas-figma/`, with Figma node mapping in the fixture README.
