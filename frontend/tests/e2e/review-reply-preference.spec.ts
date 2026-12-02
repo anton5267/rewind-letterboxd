@@ -163,6 +163,10 @@ test("a first-time reviewer can rate and publish from the mobile review form", a
   await expect(rating).toHaveValue("5");
   await publish.click();
   await expect(page.getByRole("link", { name: "My first review of this film.", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "My actions", exact: true }).click();
+  const actions = page.getByRole("dialog");
+  await expect(actions.getByRole("button", { name: "Rate as 5", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(actions.getByRole("button", { name: "Delete rating", exact: true })).toHaveCount(0);
   const submitted = { content: "My first review of this film.", rating: 5, replyPreference: null };
   expect(creates).toEqual([submitted, submitted]);
 });

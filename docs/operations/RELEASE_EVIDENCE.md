@@ -2,6 +2,13 @@
 
 Reviewed 1 December 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## Supabase film review and rating journey — 2 December 2026
+
+- Used Chromium with a disposable confirmed account against local Supabase Auth, the Edge API and a fresh PostgreSQL instance with all 80 migrations. Opened an unrated film at 393px, wrote a review, chose 4/5 in the form and published. Both the owner's rating and the public review could be read from the API.
+- At 1440px, opened the saved review after reload, changed its text, selected 5/5 and restricted replies to the author. A second reload confirmed the owner preference and film rating. The public endpoint returned the edited review.
+- Dismissed the deletion dialog with Escape and verified focus returned to the delete button. Confirmed deletion, then observed an empty owner response and a public 404. The mobile actions panel kept the rating visible after review deletion and allowed its separate removal. A reload confirmed the rating was gone.
+- A regression test reproduces the previous mobile **Delete rating** action on a film with an existing review. The mobile sheet and desktop actions now use the same availability rule. This browser run covered the English interface and discarded the isolated local stack.
+
 ## Supabase list owner and public discovery journey — 2 December 2026
 
 - Started a separate loopback Supabase project and checked that PostgreSQL recorded all 80 repository migrations. Vite proxied the app API and Auth on the browser's own origin so the normal Content Security Policy could stay in effect. The app ran against the real local Edge Function, Auth service, and PostgreSQL using an account created for this check.

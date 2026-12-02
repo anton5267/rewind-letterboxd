@@ -25,7 +25,7 @@ interface MovieActionSheetProps {
   onToggle: (kind: MovieFlag, enabled: boolean) => void;
   onSaveRating: (value: number) => void;
   onRetryRating: () => void;
-  onDeleteRating: () => void;
+  onDeleteRating?: () => void;
   onSelectedListChange: (value: string) => void;
   onAddToList: () => void;
   onRetryLists: () => void;
@@ -191,7 +191,7 @@ export default function MovieActionSheet({
           </div>
           {ratingLoading && <span className={styles.inlineStatus} role="status">{t("loading")}</span>}
           {ratingLoadError && <span className={styles.inlineError} role="alert" data-rating-error="true">{t("loadRatingsError")} <RetryButton label={t("retry")} onClick={onRetryRating} /></span>}
-          {rating > 0 && !ratingLoading && !busy && <button className={styles.removeRating} type="button" onClick={onDeleteRating}>{t("deleteRating")}</button>}
+          {onDeleteRating && rating > 0 && !ratingLoading && !busy && <button className={styles.removeRating} type="button" onClick={onDeleteRating}>{t("deleteRating")}</button>}
         </div>
 
         <div className={styles.sheetRow}>

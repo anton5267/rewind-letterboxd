@@ -664,7 +664,9 @@ export default function MovieDetails() {
     }
   };
 
+  const canDeleteRating = myReviewReady && !myReviewError && !myReview;
   const deleteRating = async () => {
+    if (!canDeleteRating) return;
     const requestId = startMutation("delete-rating");
     if (requestId === null) return;
     try {
@@ -839,7 +841,7 @@ export default function MovieDetails() {
                 <div className={styles.ratingButtons} role="group" aria-label={t("myRating")} data-movie-rating-focus="true" tabIndex={-1}>
                   {[1, 2, 3, 4, 5].map(value => <button className={rating === value ? styles.ratingActive : ""} key={value} type="button" disabled={mutationBusy !== null || ratingLoading} onClick={() => void saveRating(value)} aria-label={`${t("rateAs")} ${value}`} aria-pressed={rating === value}>★</button>)}
                 </div>
-                {rating > 0 && !myReview && <button className={styles.textButton} type="button" disabled={mutationBusy !== null || ratingLoading} onClick={() => void deleteRating()}>{mutationBusy === "delete-rating" ? t("deleting") : t("deleteRating")}</button>}
+                {rating > 0 && canDeleteRating && <button className={styles.textButton} type="button" disabled={mutationBusy !== null || ratingLoading} onClick={() => void deleteRating()}>{mutationBusy === "delete-rating" ? t("deleting") : t("deleteRating")}</button>}
               </div>
               <button className={styles.heroActionListToggle} type="button" aria-expanded={desktopListPickerOpen} aria-controls="desktop-movie-list-picker" onClick={() => setDesktopListPickerOpen(value => !value)}>{t(desktopListPickerOpen ? "cancel" : "addToLists")}</button>
               <div id="desktop-movie-list-picker" className={styles.listPicker} hidden={!desktopListPickerOpen} data-movie-list-focus="true" tabIndex={-1} aria-label={t("addToList")}>
@@ -889,7 +891,7 @@ export default function MovieDetails() {
           onToggle={(kind, enabled) => void toggle(kind, enabled)}
           onSaveRating={value => void saveRating(value)}
           onRetryRating={retryMovieRating}
-          onDeleteRating={() => void deleteRating()}
+          onDeleteRating={canDeleteRating ? () => void deleteRating() : undefined}
           onSelectedListChange={setSelectedList}
           onAddToList={() => void addToList()}
           onRetryLists={retryMovieLists}
