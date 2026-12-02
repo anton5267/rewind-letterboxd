@@ -153,6 +153,8 @@
   margin-bottom: 16px;
 }
 
+.movieFields { display: contents; }
+
 .editorPoster {
   display: grid;
   width: 174px;
@@ -744,7 +746,7 @@
   .editorMetadata { grid-column: 2; }
   .editorWideField { grid-column: 1 / -1; }
   .editorPoster { grid-column: 1; grid-row: 1; width: 275px; height: 411px; }
-  .plotField, .movieForm > .actions { grid-column: 1 / -1; }
+  .plotField, .movieFields > .actions { grid-column: 1 / -1; }
   .movieList { grid-template-columns: repeat(2, minmax(0, 516px)); justify-content: space-between; gap: 59px 32px; }
   :global(main[data-admin-movie-page=true]) .movieList li:nth-child(n+5) { margin-top: 3px; }
   .movieRow { min-height: 438px; gap: 36px; padding: 21px 22px; border: 1px solid transparent; border-radius: 38px; background: rgba(255, 255, 255, .05); box-shadow: none; }
@@ -794,7 +796,7 @@
   .editing .posterUrlAction i { font-size: 28px; }
   .editing .releaseDateField { grid-column: 1; grid-row: 2; width: 386px; max-width: calc(100vw - 48px); margin-top: 58px; }
   .editing .field { gap: 15px; }
-  .editing .movieForm > fieldset { grid-column: 1 / -1; width: 645px; max-width: 100%; margin-top: 12px; }
+  .editing .movieFields > fieldset { grid-column: 1 / -1; width: 645px; max-width: 100%; margin-top: 12px; }
   .editing .plotField { margin-top: 7px; }
   .editing .releaseDateField input { position: relative; top: -3px; width: 386px; height: 41px; min-height: 41px; padding-block: 4px; }
   .editing .additionalMetadata { position: absolute; z-index: 2; bottom: 0; left: 30px; }

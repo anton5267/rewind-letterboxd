@@ -61,6 +61,45 @@ test("Admin can edit actor, director, and producer credits", async ({ page }) =>
   });
 });
 
+test("Admin film controls are locked during save and the failed draft can be retried", async ({ page }) => {
+  const { movie, movies, writes } = await adminMovieFixture(page);
+  const row = movies.getByRole("listitem").filter({ hasText: movie.title });
+  const edit = row.getByRole("button", { name: "Edit Film", exact: true });
+  let releaseSave!: () => void;
+  const pendingSave = new Promise<void>(resolve => { releaseSave = resolve; });
+  let rejectedSaves = 0;
+  await page.route(`**/api/admin/movies/${movie.id}`, async route => {
+    if (route.request().method() !== "PUT" || rejectedSaves > 0) return route.fallback();
+    rejectedSaves++;
+    await pendingSave;
+    await route.fulfill({ status: 503, json: {} });
+  });
+  await edit.click();
+  const title = movies.getByRole("textbox", { name: "Film title", exact: true });
+  const save = movies.getByRole("button", { name: "Save", exact: true });
+  await title.fill("Updated fixture film");
+  await movies.locator("summary").filter({ hasText: "Change Genre" }).click();
+  const drama = movies.getByRole("checkbox", { name: "Drama", exact: true });
+  await expect(drama).toBeEnabled();
+
+  try {
+    await save.click();
+    await expect.poll(() => rejectedSaves).toBe(1);
+    await expect(title).toBeDisabled();
+    await expect(drama).toBeDisabled();
+    await expect(movies.getByRole("button", { name: "Cancel", exact: true })).toBeDisabled();
+  } finally {
+    releaseSave();
+  }
+
+  await expect(movies.getByText("Could not save the film.", { exact: true })).toBeVisible();
+  await expect(title).toHaveValue("Updated fixture film");
+  await expect(drama).toBeEnabled();
+  await save.click();
+  await expect(title).toBeHidden();
+  expect(writes).toEqual([{ path: `/api/admin/movies/${movie.id}`, data: expect.objectContaining({ title: "Updated fixture film", genreIds: [7] }) }]);
+});
+
 test("single TMDB sync rejects malformed IDs and submits the exact valid ID", async ({ page }) => {
   const { movie, movies, writes } = await adminMovieFixture(page);
   await movies.locator("summary").filter({ hasText: "More actions" }).click();

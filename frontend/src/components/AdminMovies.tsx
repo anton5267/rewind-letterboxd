@@ -759,7 +759,7 @@ export default function AdminMovies({ onTotalChange }: Props) {
         <h2 className={styles.title} ref={catalogTitle} tabIndex={-1}>{editingMovieId !== null ? t("adminMovieEditor") : t("adminMovieDatabase")}</h2>
         <details className={styles.editor} ref={movieEditor} aria-busy={editorLoading}>
           <summary ref={element => { movieEditorSummary.current = element; }} onClick={event => {
-            if (editorLoading) event.preventDefault();
+            if (editorLoading || saveToken.current !== null) event.preventDefault();
             else if (movieEditor.current?.open) {
               editorRequestId.current += 1;
               pendingFocus.current = null;
@@ -770,7 +770,7 @@ export default function AdminMovies({ onTotalChange }: Props) {
               const movie = data?.content.find(item => item.id === editingMovieId);
               const trigger = editingTrigger.current;
               if (movie && trigger) void editMovie(movie, trigger, document.activeElement instanceof HTMLElement ? document.activeElement : null);
-            }} /></div> : <form className={styles.movieForm} onSubmit={saveMovie} aria-busy={mutationBusy}>
+            }} /></div> : <form className={styles.movieForm} onSubmit={saveMovie} aria-busy={mutationBusy}><fieldset className={styles.movieFields} disabled={mutationBusy}>
               <div className={styles.editorPoster} aria-hidden="true"><ResilientImage src={movieDraft.photoUrl} alt="" fallback={<span>{editorialText(movieDraft.title, t("untitledFilm"))}</span>} /></div>
               <div className={styles.editorFields}>
                 <label className={`${styles.field} ${styles.movieNameField}`}>{t("movieTitle")}<input ref={movieTitleInput} required maxLength={255} value={movieDraft.title} onChange={event => setMovieDraft({ ...movieDraft, title: event.target.value })} /></label>
@@ -812,7 +812,7 @@ export default function AdminMovies({ onTotalChange }: Props) {
                 <label className={styles.field}>{t("backdropUrl")}<input type="url" maxLength={255} value={movieDraft.backdropUrl ?? ""} onChange={event => setMovieDraft({ ...movieDraft, backdropUrl: event.target.value })} /></label>
                 <label className={styles.field}>{t("trailerUrl")}<input type="url" maxLength={255} value={movieDraft.trailerUrl ?? ""} onChange={event => setMovieDraft({ ...movieDraft, trailerUrl: event.target.value })} /></label>
               </div></details>
-            </form>}
+            </fieldset></form>}
             {editingMovieId !== null && (editorLoading || editorDetailsFailed) && <div className={styles.actions}><button type="button" onClick={cancelEdit}>{t("cancel")}</button></div>}
             {editingMovieId === null && <div className={styles.tmdbPanel}>
               <h3 className={styles.tmdbTitle} ref={qualityHeading} tabIndex={-1}>{t("tmdbImportTitle")}</h3>
