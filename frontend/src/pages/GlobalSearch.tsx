@@ -487,7 +487,7 @@ export default function GlobalSearch() {
           <div className={styles.sectionHeading}><div><p className={styles.sectionKicker}>07 / {t("journal")}</p><h2 id="global-search-journal-heading" tabIndex={-1}>{t("searchJournal")}</h2></div><span>{results.journal.totalElements}</span></div>
           <div className={styles.articleGrid}>{results.journal.content.map(article => {
             const articleTitle = editorialText(article.title, t("untitledArticle"));
-            return <Link className={`${styles.articleCard} rewindMotionSurface`} to={path(`/journal/${article.slug}`)} key={article.id}>
+            return <Link className={`${styles.articleCard} rewindMotionSurface`} to={path(`/journal/${article.slug}`)} state={searchReturn} key={article.id}>
               <ResilientImage src={article.coverUrl} alt="" fallback={<span className={styles.articleCoverFallback} aria-hidden="true">REWIND</span>} />
               <div><p>{localizeJournalCategory(article.category, t)}</p><h3>{articleTitle}</h3>{article.excerpt && <small>{article.excerpt}</small>}</div>
             </Link>;

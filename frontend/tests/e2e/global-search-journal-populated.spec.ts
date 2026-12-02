@@ -42,6 +42,9 @@ for (const scenario of [
       if (pathname === "/api/users/me") return route.fulfill({ json: null });
       if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "journal-search-csrf" } });
       if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
+      if (pathname === `/api/journal/articles/${articles[0].slug}`) {
+        return route.fulfill({ json: { ...articles[0], language: scenario.lang, content: "An isolated journal article." } });
+      }
       if (pathname === "/api/search/global") return route.fulfill({ json: {
         films: emptyMoviePage,
         users: emptyCollection,
@@ -73,6 +76,13 @@ for (const scenario of [
       expect(Math.abs((cardBox?.width ?? 0) - 385.643)).toBeLessThan(1.5);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(scenario.width);
+    await card.click();
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 1, name: scenario.title })).toBeVisible();
+    const searchHref = `/${scenario.lang}/search?q=rewind&tab=journal`;
+    await main.locator(`a[href="${searchHref}"]`).filter({ visible: true }).click({ timeout: 5000 });
+    await expect(page).toHaveURL(url => url.pathname + url.search === searchHref);
+    await expect(panel.getByRole("heading", { name: scenario.title })).toBeVisible();
     expect(pageErrors).toEqual([]);
   });
 }
