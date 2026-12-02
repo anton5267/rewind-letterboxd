@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
-import { getConversations, getMessages, markConversationRead, sendMessage, startConversation, type Conversation, type Message } from "../api/messages.api";
+import { getConversations, getMessages, markConversationRead, startConversation, type Conversation, type Message } from "../api/messages.api";
 import Pagination from "../components/Pagination";
 import RetryNotice from "../components/RetryNotice";
 import { useAuth } from "../context/AuthContext";
@@ -42,15 +42,15 @@ export default function Messages() {
   const [messagesError, setMessagesError] = useState(false);
   const [readError, setReadError] = useState(false);
   const [readRetrying, setReadRetrying] = useState(false);
-  const { drafts, setDraft } = useMessageDrafts();
+  const { drafts, deliveries, setDraft, sendDraft } = useMessageDrafts();
   const draft = selected ? drafts.get(selected.id) : undefined;
   const body = draft?.text ?? "";
-  const [sending, setSending] = useState(false);
-  const [sendError, setSendError] = useState(false);
+  const sending = draft?.status === "sending";
+  const sendError = draft?.status === "failed";
+  const seenDeliveries = useRef(deliveries);
   const targetConversationRequest = useRef(0);
   const activeUserId = useRef<number | null>(null);
   const activeConversationId = useRef<number | null>(null);
-  const sendRequest = useRef(0);
   const readRequest = useRef(0);
   const sendFocus = useRef<{ conversationId: number; origin: HTMLElement | null; composerOrigin: boolean } | null>(null);
   const retryFocus = useRef<{ target: "conversations" | "target-conversation" | "messages" | "read" | "refresh"; origin: HTMLElement | null } | null>(null);
@@ -103,6 +103,18 @@ export default function Messages() {
   }, [readRetrying, readError]);
 
   useEffect(() => {
+    const previous = seenDeliveries.current;
+    seenDeliveries.current = deliveries;
+    if (previous === deliveries || deliveries.size === 0) return;
+    if (selected && deliveries.get(selected.id) !== previous.get(selected.id) && deliveries.has(selected.id)) {
+      setMessagePage(0);
+      setMessageRevision(value => value + 1);
+      setConversationPage(0);
+    }
+    setConversationRevision(value => value + 1);
+  }, [deliveries, selected]);
+
+  useEffect(() => {
     if (sending) return;
     const pending = sendFocus.current;
     if (!pending) return;
@@ -122,14 +134,11 @@ export default function Messages() {
   }, [sending, sendError, selected?.id]);
 
   useEffect(() => {
-    sendRequest.current += 1;
     readRequest.current += 1;
-    setSending(false);
     setReadRetrying(false);
     setSelected(null);
     setConversations(null);
     setMessages(null);
-    setSendError(false);
     setReadError(false);
     sendFocus.current = null;
   }, [isAuth, user?.id]);
@@ -155,18 +164,14 @@ export default function Messages() {
 
   useEffect(() => {
     if (!isAuth || !validTargetUserId || targetUserId === user?.id) {
-      sendRequest.current += 1;
       readRequest.current += 1;
       setTargetConversationLoading(false);
       setTargetConversationError(false);
       return;
     }
     const requestId = ++targetConversationRequest.current;
-    sendRequest.current += 1;
     readRequest.current += 1;
     let current = true;
-    setSending(false);
-    setSendError(false);
     sendFocus.current = null;
     setSelected(null);
     setTargetConversationLoading(true);
@@ -295,11 +300,8 @@ export default function Messages() {
 
   const chooseConversation = (conversation: Conversation) => {
     targetConversationRequest.current += 1;
-    sendRequest.current += 1;
     readRequest.current += 1;
-    setSending(false);
     setReadRetrying(false);
-    setSendError(false);
     sendFocus.current = null;
     setReadError(false);
     setTargetConversationLoading(false);
@@ -309,37 +311,16 @@ export default function Messages() {
     setMessagePage(0);
   };
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    await sendCurrentMessage();
+    sendCurrentMessage();
   };
 
-  const sendCurrentMessage = async () => {
-    if (!selected || !draft || !body.trim() || sending) return;
+  const sendCurrentMessage = () => {
+    if (!selected || !body.trim() || sending) return;
     const origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     sendFocus.current = { conversationId: selected.id, origin, composerOrigin: origin instanceof HTMLInputElement };
-    const requestId = ++sendRequest.current;
-    const requestUserId = activeUserId.current;
-    const conversationId = selected.id;
-    const isCurrentSend = () => requestUserId !== null
-      && activeUserId.current === requestUserId
-      && activeConversationId.current === conversationId
-      && sendRequest.current === requestId;
-    setSending(true);
-    setSendError(false);
-    try {
-      await sendMessage(conversationId, body.trim());
-      setDraft(conversationId, "", draft);
-      if (!isCurrentSend()) return;
-      setMessagePage(0);
-      setMessageRevision(value => value + 1);
-      setConversationPage(0);
-      setConversationRevision(value => value + 1);
-    } catch {
-      if (isCurrentSend()) setSendError(true);
-    } finally {
-      if (isCurrentSend()) setSending(false);
-    }
+    void sendDraft(selected.id);
   };
 
   const retryMarkRead = async () => {
@@ -411,8 +392,8 @@ export default function Messages() {
             }}>{t("newMessagesAvailable")}</button>}
             {messages && <Pagination className={styles.pagination} page={messagePage} totalPages={messages.totalPages} label={t("messagesPagination")} busy={messagesLoading || sending} previousLabel={t("newerMessages")} nextLabel={t("olderMessages")} onPageChange={setMessagePage} />}
             <form className={styles.composer} onSubmit={submit} aria-busy={sending}>
-              {sendError && <RetryNotice className={`${styles.error} ${styles.sendError} ${lang === "en" ? styles.compactSendError : ""}`} messageClassName={lang === "en" ? styles.compactSendErrorText : undefined} message={t("sendMessageError")} retryLabel={t("retry")} disabled={sending || !body.trim()} busy={sending} onRetry={() => void sendCurrentMessage()} />}
-              <input aria-label={t("messageText")} value={body} maxLength={2000} readOnly={sending} onChange={event => { setDraft(selected.id, event.target.value); setSendError(false); }} placeholder={t("messageText")} />
+              {sendError && <RetryNotice className={`${styles.error} ${styles.sendError} ${lang === "en" ? styles.compactSendError : ""}`} messageClassName={lang === "en" ? styles.compactSendErrorText : undefined} message={t("sendMessageError")} retryLabel={t("retry")} disabled={sending || !body.trim()} busy={sending} onRetry={sendCurrentMessage} />}
+              <input aria-label={t("messageText")} value={body} maxLength={2000} readOnly={sending} onChange={event => setDraft(selected.id, event.target.value)} placeholder={t("messageText")} />
               <button type="submit" aria-busy={sending} disabled={!body.trim() || sending}>{sending ? t("loading") : t("sendMessage")}</button>
             </form>
           </>}

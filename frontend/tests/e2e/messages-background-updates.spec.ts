@@ -245,6 +245,52 @@ test("switching conversations keeps each unsent draft with its recipient", async
   await expect(composer).toHaveValue("Draft for Bob");
 });
 
+for (const outcome of ["is sent only once", "requires a retry"] as const) {
+  test(`a pending message ${outcome} after returning from a participant's profile`, async ({ context, page }) => {
+    const { state } = await fixture(context);
+    const posts: string[] = [];
+    let release = () => {};
+    const inFlight = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/api/conversations/11/messages", async route => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const body = route.request().postDataJSON().body as string;
+      posts.push(body);
+      await inFlight;
+      if (outcome === "requires a retry" && posts.length === 1) return route.fulfill({ status: 503, json: {} });
+      const message = { id: 2, conversationId: 11, senderId: 7, body, createdAt: "2026-11-14T00:01:00Z", readAt: null };
+      state.messages.get(11)?.unshift(message);
+      return route.fulfill({ status: 201, json: message });
+    });
+    await openMessages(page, "en");
+    const composer = page.getByRole("textbox", { name: "Message text" });
+    const submit = page.locator("form button[type=submit]");
+    try {
+      await composer.fill("Only send this once");
+      await submit.click();
+      await expect.poll(() => posts).toEqual(["Only send this once"]);
+      await page.getByRole("link", { name: "Alice", exact: true }).click();
+      await expect(page.getByRole("heading", { level: 1, name: "Alice", exact: true })).toBeVisible();
+      await page.goBack();
+      await expect(composer).toHaveValue("Only send this once");
+      await expect(composer).toHaveJSProperty("readOnly", true);
+      await expect(submit).toBeDisabled();
+      await composer.press("Enter");
+      expect(posts).toHaveLength(1);
+    } finally {
+      release();
+    }
+    if (outcome === "requires a retry") {
+      const retry = page.getByRole("button", { name: "Retry", exact: true });
+      await expect(retry).toBeVisible();
+      await expect(composer).toHaveValue("Only send this once");
+      await retry.click();
+    }
+    await expect(page.getByRole("log")).toContainText("Only send this once");
+    await expect(composer).toHaveValue("");
+    expect(posts).toEqual(outcome === "requires a retry" ? ["Only send this once", "Only send this once"] : ["Only send this once"]);
+  });
+}
+
 for (const lang of ["uk", "en"] as const) {
   test(`open messages receive incoming content, keep the draft and pause background reads in ${lang}`, async ({ context, page }) => {
     const { state } = await fixture(context);
