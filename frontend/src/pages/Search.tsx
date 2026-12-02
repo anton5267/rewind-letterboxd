@@ -485,7 +485,7 @@ export default function Search() {
             const movieTitle = editorialText(movie.title, t("untitledFilm"));
             return <article className={styles.card} key={movie.id}>
               <Link className={styles.posterLink} to={path(`/films/${movie.id}`)} aria-label={`${movieTitle} ${t("poster")}`}>
-                <ResilientImage className={styles.poster} src={movie.photoUrl} alt={movieTitle} fallback={<span className={styles.posterFallback}>{movieTitle}</span>} />
+                <ResilientImage className={styles.poster} src={movie.photoUrl} alt={movieTitle} responsiveTmdbPoster sizes="(min-width: 1400px) 174px, (min-width: 768px) 21vw, 79px" fallback={<span className={styles.posterFallback}>{movieTitle}</span>} />
                 <span className={styles.posterHoverOverlay} data-poster-hover-overlay aria-hidden="true">
                   <span className={styles.posterActionTray} data-poster-action-tray>
                     <i className="fa-regular fa-eye" />

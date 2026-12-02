@@ -195,6 +195,7 @@ jobs:
           tests/e2e/global-search-empty-tmdb-action.spec.ts
           tests/e2e/public-list-mobile-states-figma.spec.ts
           tests/e2e/films-tmdb-continuous-pagination.spec.ts
+          tests/e2e/tmdb-responsive-poster-delivery.spec.ts
           tests/e2e/films-tmdb-disclosure.spec.ts
           tests/e2e/tmdb-movie-preview.spec.ts
           --reporter=line
