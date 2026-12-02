@@ -28,12 +28,13 @@ async function installCommonResponses(page: import("@playwright/test").Page, fea
   await page.route("**/api/lists/public/featured**", route => route.fulfill({ json: featuredResponse }));
 }
 
-test("featured lists shows one localized empty state when no featured lists exist", async ({ page }) => {
+test("featured lists shows the localized TMDB fallback when no featured lists exist", async ({ page }) => {
   await installCommonResponses(page, emptyPage);
+  await page.route("**/api/tmdb/movies/discover**", route => route.fulfill({ json: { content: [], page: 1, totalPages: 0, totalResults: 0 } }));
   const main = page.getByRole("main");
   for (const [locale, expectedCopy] of [
-    ["uk", "Поки що немає відібраних списків."],
-    ["en", "No featured lists have been published yet."],
+    ["uk", "TMDB зараз не повернула популярних фільмів."],
+    ["en", "TMDB has no popular films to show right now."],
   ]) {
     await page.goto(`/${locale}/lists/discover?feed=featured`);
     await expect(main).toHaveAttribute("aria-busy", "false");
@@ -41,6 +42,27 @@ test("featured lists shows one localized empty state when no featured lists exis
     await expect(main.locator('section[class*="featuredCategorySection"]')).toHaveCount(0);
     await expect(main.getByText(locale === "uk" ? "Публічних списків поки немає." : "No public lists yet.", { exact: true })).toHaveCount(0);
   }
+});
+
+test("TMDB fallback opens a shareable film detail URL", async ({ page }) => {
+  await installCommonResponses(page, emptyPage);
+  await page.route("**/api/site/config", route => route.fulfill({ json: { defaultLocale: "en", journalEnabled: true, maintenanceMode: false, siteName: "REWIND" } }));
+  await page.route("**/api/tmdb/movies/discover**", route => route.fulfill({ json: {
+    content: [{ tmdbId: 101, title: "TMDB fixture", releaseDate: "2025-01-01", posterUrl: null, overview: "A film from TMDB." }],
+    page: 1, totalPages: 1, totalResults: 1,
+  } }));
+  await page.route("**/api/tmdb/movies/101?**", route => route.fulfill({ json: {
+    tmdbId: 101, imdbId: null, originalLanguage: "en", title: "TMDB fixture", runtime: 100,
+    releaseDate: "2025-01-01", overview: "A film from TMDB.", posterUrl: null, backdropUrl: null,
+    trailerUrl: null, voteAverage: 7, voteCount: 100, genres: [], cast: [], directors: [], producers: [], similarTmdbIds: [],
+  } }));
+
+  await page.goto("/en/lists/discover?feed=featured");
+  const filmLink = page.getByRole("link", { name: "TMDB fixture · TMDB", exact: true });
+  await expect(filmLink).toHaveAttribute("href", "/en/films?tmdb=101");
+  await filmLink.click();
+  await expect(page.getByRole("heading", { name: "TMDB fixture", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/en\/films\?tmdb=101$/);
 });
 
 test("featured lists omits empty categories when real category data exists", async ({ page }) => {
@@ -129,6 +151,7 @@ test("featured error and retry states do not announce an empty feed", async ({ p
   await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: {} }));
   await page.route("**/api/users/popular-reviewers**", route => route.fulfill({ json: [] }));
   await page.route("**/api/tags/popular", route => route.fulfill({ json: [] }));
+  await page.route("**/api/tmdb/movies/discover**", route => route.fulfill({ json: { content: [], page: 1, totalPages: 0, totalResults: 0 } }));
   await page.route(url => url.pathname.includes("/api/lists/public/featured"), route => {
     requests += 1;
     if (requests === 1) return route.fulfill({ status: 503, json: {} });
@@ -146,7 +169,7 @@ test("featured error and retry states do not announce an empty feed", async ({ p
   await main.getByRole("button", { name: "Retry" }).click();
   await expect.poll(() => requests).toBeGreaterThan(1);
   await expect(main).toHaveAttribute("aria-busy", "false");
-  await expect(main.getByText("No featured lists have been published yet.", { exact: true })).toBeVisible();
+  await expect(main.getByText("TMDB has no popular films to show right now.", { exact: true })).toBeVisible();
   await expect(main.locator('section[class*="featuredCategorySection"]')).toHaveCount(0);
   expect(requests).toBeGreaterThanOrEqual(2);
 });
