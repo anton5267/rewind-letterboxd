@@ -28,6 +28,7 @@ async function installFixture(page: Page, target: "genres" | "results", delayedS
       }
       return route.fulfill({ json: emptyPage });
     }
+    if (url.pathname === "/api/tmdb/movies/discover") return route.fulfill({ json: { content: [], page: 1, totalPages: 0, totalResults: 0 } });
     return route.fulfill({ json: [] });
   });
   return () => attempts;

@@ -40,7 +40,12 @@
 .filterSubmit:hover { background: #d4a85f; color: #1f1f1f; }
 .feedback,
 .empty { padding: 34px 20px; color: var(--rewind-muted); text-align: center; }
+.searchResultState { position: relative; display: flow-root; }
 .emptyState { display: flex; flex-direction: column; align-items: center; padding-bottom: 30px; }
+.searchResultStateEmpty > .grid { visibility: hidden; }
+.searchResultStateEmpty > .emptyState { position: absolute; inset: 0; justify-content: center; padding-bottom: 0; }
+.results[data-search-empty="true"] > .resultsBar { position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px; border: 0; padding: 0; clip-path: inset(50%); white-space: nowrap; }
+.results[data-search-empty="true"] > .grid { margin-top: 0; }
 .emptyState .empty { margin: 0; }
 .clearSearch { min-height: 44px; border: 1px solid var(--rewind-line); border-radius: 999px; padding: 0 20px; background: var(--rewind-surface-raised); color: #fff; font: inherit; cursor: pointer; }
 .clearSearch:hover { border-color: #d4a85f; color: #f4d28c; }
