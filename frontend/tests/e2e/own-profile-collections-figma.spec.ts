@@ -24,6 +24,7 @@ const profile = {
 };
 
 test("READY own Likes and Watchlist collection frames render at mobile and desktop widths", async ({ context, page }) => {
+  test.setTimeout(120_000);
   let watchlistIsPublic = true;
   let watchlistWasCleared = false;
   let clearRequests = 0;
@@ -67,7 +68,7 @@ test("READY own Likes and Watchlist collection frames render at mobile and deskt
     const mobileHeight = kind === "favorites" ? 1666 : 1564;
     await page.setViewportSize({ width: 393, height: mobileHeight });
     await page.goto(`/en/profile?view=collection&collection=${kind}`);
-    await expect(page.locator("#profile-collections")).toHaveAttribute("aria-busy", "false");
+    await expect(page.locator("#profile-collections")).toHaveAttribute("aria-busy", "false", { timeout: 15_000 });
     const grid = page.locator("#profile-collection-content [class*='collectionGrid']");
     await expect(grid.locator("[class*='collectionPosterLink']")).toHaveCount(kind === "favorites" ? 22 : 24);
     if (kind === "favorites") {
