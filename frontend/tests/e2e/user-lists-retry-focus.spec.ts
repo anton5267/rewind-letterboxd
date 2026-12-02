@@ -32,6 +32,62 @@ test("linked list load retry restores focus on failure and focuses the title aft
   expect(attempts).toBe(3);
 });
 
+test("closing the mobile list picker stops a pending TMDB import from adding to the list", async ({ page }) => {
+  await prepare(page);
+  await page.setViewportSize({ width: 393, height: 852 });
+  let releaseImport!: () => void;
+  const importGate = new Promise<void>(resolve => { releaseImport = resolve; });
+  const film = { id: 700, title: "Arrival", releaseDate: "2016-09-01", photoUrl: null };
+  const additions: number[] = [];
+  let items: { id: number; position: number; movie: typeof film }[] = [];
+  await page.route("**/api/lists/98001/items", route => route.fulfill({ json: items }));
+  await page.route("**/api/lists/98001/movies", route => {
+    additions.push(route.request().postDataJSON().movieId);
+    items = [{ id: 701, position: 0, movie: film }];
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/api/movies/search?**", route => route.fulfill({ json: {
+    content: [], totalElements: 0, totalPages: 0, number: 0, size: 8,
+  } }));
+  await page.route("**/api/tmdb/movies/search?**", route => route.fulfill({ json: {
+    content: [{ tmdbId: 329865, title: film.title, releaseDate: film.releaseDate }],
+    page: 1, totalPages: 1, totalResults: 1,
+  } }));
+  await page.route("**/api/tmdb/movies/import", async route => {
+    await importGate;
+    await route.fulfill({ json: { movieId: film.id, title: film.title } });
+  });
+
+  await page.goto("/en/lists?list=98001&mode=edit");
+  const entries = page.getByRole("button", { name: /^Edit entries/ });
+  const search = page.getByRole("searchbox", { name: "Add a film", exact: true });
+  const add = page.getByRole("button", { name: /Add to REWIND · Arrival/ });
+  await entries.click();
+  await search.fill("Arrival");
+  const importStarted = page.waitForRequest("**/api/tmdb/movies/import");
+  try {
+    await add.click();
+    await importStarted;
+    await page.getByRole("button", { name: "List Settings", exact: true }).click();
+    await expect(entries).toBeFocused();
+    await expect(search).toHaveCount(0);
+    const importFinished = page.waitForResponse("**/api/tmdb/movies/import");
+    const noListWrite = expect(page.waitForRequest("**/api/lists/98001/movies", { timeout: 1500 })).rejects.toThrow(/timeout/i);
+    releaseImport();
+    await (await importFinished).finished();
+    await noListWrite;
+    expect(additions).toEqual([]);
+
+    await entries.click();
+    await search.fill("Arrival");
+    await add.click();
+    await expect.poll(() => additions).toEqual([700]);
+    await expect(page.locator('[data-list-item-id="701"]')).toBeVisible();
+    await expect(search).toHaveValue("");
+    await expect(search).toBeFocused();
+  } finally { releaseImport(); }
+});
+
 for (const width of [1440, 393]) {
   test(`draft film search retry restores focus after failure and recovery at ${width}px`, async ({ page }) => {
     await prepare(page);

@@ -834,7 +834,7 @@ export default function UserLists() {
             <span className={styles.browseDesktop}>{t("addFilm")}</span>
             <span className={styles.browseMobile}>{t("addFilm")}</span>
           </Link>
-          <ListEntrySearch existingIds={items.map(item => item.movie.id)} busy={listControlsBusy || itemsLoading || itemsLoadError} onAdd={addEntry} embedded />
+          <ListEntrySearch key={`${user?.id}:${selectedList.id}:${lang}`} existingIds={items.map(item => item.movie.id)} busy={listControlsBusy || itemsLoading || itemsLoadError} onAdd={addEntry} embedded />
           <button type="button" className={styles.secondaryButton} disabled={itemsBusy || saveBusy || deleting} onClick={() => { clearSelection(); setError(""); }}>{t("cancelListChanges")}</button>
           <button type="button" className={styles.dangerButton} aria-busy={deleting} disabled={itemsBusy || deleting || saveBusy} onClick={event => requestListDelete(event.currentTarget)}>{deleting ? t("deletingList") : t("deleteList")}</button>
           {selectedList.isPublic && <Link className={styles.viewListButton} to={path(`/lists/public/${selectedList.id}`)} aria-disabled={listControlsBusy || undefined} onClick={event => { if (listControlsBusy) event.preventDefault(); }}>{t("viewList")}</Link>}
