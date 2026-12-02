@@ -266,6 +266,7 @@ jobs:
           tests/e2e/messages-send-focus.spec.ts
           tests/e2e/notification-mark-focus.spec.ts
           tests/e2e/list-create-draft.spec.ts
+          tests/e2e/user-lists-retry-focus.spec.ts
           tests/e2e/own-list-edit-desktop-ready-figma.spec.ts
           tests/e2e/profile-settings-layout.spec.ts
           tests/e2e/newsletter-subscription-flow.spec.ts
