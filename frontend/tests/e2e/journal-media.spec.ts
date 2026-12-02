@@ -70,9 +70,9 @@ for (const lang of ["uk", "en"] as const) {
   });
 }
 
-async function admin(context: BrowserContext, page: Page, lang: "uk" | "en") {
+async function admin(context: BrowserContext, page: Page, lang: "uk" | "en", initialArticle: typeof article | null = null) {
   const writes: Record<string, unknown>[] = [];
-  let stored: typeof article | null = null;
+  let stored = initialArticle;
   let fail = true;
   await context.route("**/auth/v1/**", route => route.fulfill({ status: 404, json: {} }));
   await context.route("**/auth/v1/token**", route => route.fulfill({ json: {
@@ -99,6 +99,39 @@ async function admin(context: BrowserContext, page: Page, lang: "uk" | "en") {
   await page.goto(`/${lang}/admin?view=articles`);
   return writes;
 }
+
+test("Journal Admin confirms before replacing or closing an unsaved draft", async ({ context, page }) => {
+  await page.setViewportSize({ width: 393, height: 900 });
+  const writes = await admin(context, page, "en", article);
+  const title = page.getByRole("textbox", { name: "Title", exact: true });
+  const edit = page.getByRole("button", { name: "Edit article: Media story", exact: true });
+  await title.fill("Unsaved headline");
+  await edit.click();
+  const confirmation = page.getByRole("alertdialog", { name: "Discard unsaved changes?" });
+  const keepEditing = confirmation.getByRole("button", { name: "Keep editing", exact: true });
+  await expect(keepEditing).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(title).toHaveValue("Unsaved headline");
+  await expect(edit).toBeFocused();
+  await edit.click();
+  await confirmation.getByRole("button", { name: "Discard changes", exact: true }).click();
+  await expect(title).toHaveValue("Media story");
+
+  await title.fill("Unsaved edit");
+  await edit.click();
+  await expect(title).toHaveValue("Unsaved edit");
+  await expect(page.getByRole("textbox", { name: "Article slug", exact: true })).toBeFocused();
+  const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+  await cancel.click();
+  await keepEditing.click();
+  await expect(title).toHaveValue("Unsaved edit");
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await confirmation.getByRole("button", { name: "Discard changes", exact: true }).click();
+  await expect(title).toHaveValue("");
+  await expect(edit).toBeFocused();
+  expect(writes).toEqual([]);
+});
 
 for (const lang of ["uk", "en"] as const) {
   test(`Journal Admin creates, retries, reorders and clears illustrated content in ${lang}`, async ({ context, page }) => {
@@ -185,6 +218,15 @@ for (const lang of ["uk", "en"] as const) {
     expect(writes[2].contentBlocks).toBeNull();
     expect(writes[2].contributorIds).toBeUndefined();
     expect(writes[2].posterImages).toEqual(posters.slice(0, 2));
+    const savedArticle = page.getByRole("button", { name: new RegExp(`${lang === "uk" ? "Редагувати статтю" : "Edit article"}.*Media story`) });
+    await savedArticle.click();
+    const publish = form.getByRole("checkbox", { name: lang === "uk" ? "Опублікувати" : "Publish", exact: true });
+    await expect(publish).not.toBeChecked();
+    await publish.check();
+    await form.getByRole("button", { name: lang === "uk" ? "Зберегти" : "Save", exact: true }).click();
+    await expect.poll(() => writes.length).toBe(4);
+    expect(writes[3].published).toBe(true);
+    await expect(savedArticle.locator("..")).toContainText(lang === "uk" ? "Опубліковано" : "Published");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
 }

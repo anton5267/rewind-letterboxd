@@ -1,4 +1,5 @@
 import AdminLoading from "./AdminLoading";
+import ConfirmDialog from "./ConfirmDialog";
 import { useEffect, useRef, useState } from "react";
 import {
   createAdminArticle,
@@ -32,12 +33,14 @@ export default function AdminArticles() {
   const [page, setPage] = useState(0);
   const [revision, setRevision] = useState(0);
   const [article, setArticle] = useState(() => ({ ...emptyArticle, language: lang }));
+  const draftBaseline = useRef({ article, contributorIds: "" });
   const [contributors, setContributors] = useState<JournalContributor[]>([]);
   const [contributorsTouched, setContributorsTouched] = useState(false);
   const [contributorQuery, setContributorQuery] = useState("");
   const [contributorResults, setContributorResults] = useState<AdminUser[]>([]);
   const [contributorsLoading, setContributorsLoading] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [pendingEditorChange, setPendingEditorChange] = useState<{ item: AdminArticle | null; trigger: HTMLButtonElement } | null>(null);
   const [legacyCategory, setLegacyCategory] = useState<string | null>(null);
   const slugInput = useRef<HTMLInputElement>(null);
   const editingTrigger = useRef<HTMLButtonElement | null>(null);
@@ -140,7 +143,7 @@ export default function AdminArticles() {
 
   const editArticle = (item: AdminArticle, trigger: HTMLButtonElement) => {
     editingTrigger.current = trigger;
-    setArticle({
+    const nextArticle: typeof emptyArticle = {
       slug: item.slug,
       language: item.language === "en" ? "en" : "uk",
       category: item.category,
@@ -154,9 +157,14 @@ export default function AdminArticles() {
       coverImages: item.coverImages ?? null,
       posterImages: item.posterImages ?? null,
       contentBlocks: item.contentBlocks ?? null,
-    });
-    setContributors(item.contributors ?? []);
+    };
+    const nextContributors = item.contributors ?? [];
+    draftBaseline.current = { article: nextArticle, contributorIds: nextContributors.map(contributor => contributor.id).join(",") };
+    setArticle(nextArticle);
+    setContributors(nextContributors);
     setContributorsTouched(false);
+    setContributorQuery("");
+    setContributorResults([]);
     setEditingId(item.id);
     setLegacyCategory(isJournalCategory(item.category) ? null : item.category);
     setActionError("");
@@ -164,7 +172,9 @@ export default function AdminArticles() {
   };
 
   const resetEditor = () => {
-    setArticle(current => ({ ...emptyArticle, language: current.language, category: isJournalCategory(current.category) ? current.category : "" }));
+    const nextArticle = { ...emptyArticle, language: article.language, category: isJournalCategory(article.category) ? article.category : "" };
+    draftBaseline.current = { article: nextArticle, contributorIds: "" };
+    setArticle(nextArticle);
     setContributors([]);
     setContributorsTouched(false);
     setContributorQuery("");
@@ -179,6 +189,19 @@ export default function AdminArticles() {
     if (editingTrigger.current?.isConnected) editingTrigger.current.focus();
     else slugInput.current?.focus();
     editingTrigger.current = null;
+  };
+
+  const requestEditorChange = (item: AdminArticle | null, trigger: HTMLButtonElement) => {
+    if (item?.id === editingId) {
+      slugInput.current?.focus();
+      return;
+    }
+    const baseline = draftBaseline.current;
+    const dirty = JSON.stringify(article) !== JSON.stringify(baseline.article)
+      || contributors.map(contributor => contributor.id).join(",") !== baseline.contributorIds;
+    if (dirty) setPendingEditorChange({ item, trigger });
+    else if (item) editArticle(item, trigger);
+    else cancelEditing();
   };
 
   const saveArticle = async (event: React.FormEvent) => {
@@ -297,14 +320,30 @@ export default function AdminArticles() {
         <textarea className={styles.textarea} required aria-label={t("articleContent")} placeholder={t("articleContent")} value={article.content} onChange={event => setArticle({ ...article, content: event.target.value })} rows={8} />}
       <label className={styles.publishToggle}><input type="checkbox" checked={article.published} onChange={event => setArticle({ ...article, published: event.target.checked })} /> {t("publishArticle")}</label>
       <button type="submit" aria-busy={creating} disabled={creating || !article.slug.trim() || !article.category.trim() || !article.title.trim() || !article.content.trim()}>{creating ? t("loading") : t(editingId === null ? "create" : "save")}</button>
-      {editingId !== null && <button type="button" disabled={creating} onClick={cancelEditing}>{t("cancel")}</button>}
+      {editingId !== null && <button type="button" disabled={creating} onClick={event => requestEditorChange(null, event.currentTarget)}>{t("cancel")}</button>}
     </form>
     {loading && <AdminLoading label={t("loading")} layout="logs" />}
     {error && <RetryNotice className={styles.error} message={t("adminLoadError")} retryLabel={t("retry")} disabled={loading} busy={loading} onRetry={retryLoad} />}
     {data && data.content.length === 0 && <p>{t("noAdminArticles")}</p>}
     {data && <>
-      <ul className={styles.articleList}>{data.content.map(item => { const status = newsletterStatuses[item.id]; const articleTitle = editorialText(item.title, t("untitledArticle")); return <li className={styles.articleRow} key={item.id}>{item.language === "uk" ? t("articleLanguageUk") : t("articleLanguageEn")} · {articleTitle} · {t(item.publishedAt ? "articlePublished" : "articleDraft")}{item.audioUrl && ` · ${t("podcastAudio")}`}<button type="button" disabled={creating} aria-label={`${t("editArticle")}: ${articleTitle}`} onClick={event => editArticle(item, event.currentTarget)}>{t("editArticle")}</button>{item.publishedAt && isNewsletterCategory(item.category) && <><button type="button" aria-busy={newsletterBusyId === item.id} disabled={newsletterBusyId !== null} onClick={event => void sendNewsletter(item, event.currentTarget)}>{newsletterBusyId === item.id ? t("loading") : t("sendNewsletter")}</button>{status && <span className={styles.newsletterStatus} role="status" tabIndex={-1} data-newsletter-status={item.id}>{t("newsletterQueueStatus")}: {status.pending}/{status.sent}/{status.failed}</span>}{newsletterStatusErrorId === item.id && <div data-newsletter-retry={item.id}><RetryNotice className={styles.error} message={t("adminNewsletterStatusError")} retryLabel={t("retry")} disabled={newsletterBusyId !== null} busy={newsletterBusyId === item.id} onRetry={() => void retryNewsletterStatus(item.id)} /></div>}</>}</li>; })}</ul>
+      <ul className={styles.articleList}>{data.content.map(item => { const status = newsletterStatuses[item.id]; const articleTitle = editorialText(item.title, t("untitledArticle")); return <li className={styles.articleRow} key={item.id}>{item.language === "uk" ? t("articleLanguageUk") : t("articleLanguageEn")} · {articleTitle} · {t(item.publishedAt ? "articlePublished" : "articleDraft")}{item.audioUrl && ` · ${t("podcastAudio")}`}<button type="button" disabled={creating} aria-label={`${t("editArticle")}: ${articleTitle}`} onClick={event => requestEditorChange(item, event.currentTarget)}>{t("editArticle")}</button>{item.publishedAt && isNewsletterCategory(item.category) && <><button type="button" aria-busy={newsletterBusyId === item.id} disabled={newsletterBusyId !== null} onClick={event => void sendNewsletter(item, event.currentTarget)}>{newsletterBusyId === item.id ? t("loading") : t("sendNewsletter")}</button>{status && <span className={styles.newsletterStatus} role="status" tabIndex={-1} data-newsletter-status={item.id}>{t("newsletterQueueStatus")}: {status.pending}/{status.sent}/{status.failed}</span>}{newsletterStatusErrorId === item.id && <div data-newsletter-retry={item.id}><RetryNotice className={styles.error} message={t("adminNewsletterStatusError")} retryLabel={t("retry")} disabled={newsletterBusyId !== null} busy={newsletterBusyId === item.id} onRetry={() => void retryNewsletterStatus(item.id)} /></div>}</>}</li>; })}</ul>
       <Pagination className={styles.pagination} page={page} totalPages={data.totalPages} label={t("adminArticlesPagination")} busy={loading} statusSuffix={data.totalElements} onPageChange={setPage} />
     </>}
+    <ConfirmDialog
+      open={pendingEditorChange !== null}
+      title={t("articleDiscardTitle")}
+      description={t("articleDiscardDescription")}
+      cancelLabel={t("articleKeepEditing")}
+      confirmLabel={t("articleDiscardChanges")}
+      trigger={pendingEditorChange?.trigger ?? null}
+      onCancel={() => setPendingEditorChange(null)}
+      onConfirm={() => {
+        if (!pendingEditorChange) return;
+        const { item, trigger } = pendingEditorChange;
+        setPendingEditorChange(null);
+        if (item) editArticle(item, trigger);
+        else cancelEditing();
+      }}
+    />
   </section>;
 }
