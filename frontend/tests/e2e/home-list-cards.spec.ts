@@ -18,6 +18,8 @@ const lists = [1, 2, 3].map(id => ({
 test("Home lists remain reachable by keyboard across the scrollable poster cards", async ({ page }) => {
   await page.route(url => appApiPath(url.pathname) !== "", route => {
     const path = appApiPath(new URL(route.request().url()).pathname);
+    if (path === "/api/users/me" || path === "/api/auth/refresh") return route.fulfill({ status: 401, json: { message: "Unauthenticated" } });
+    if (path === "/api/auth/csrf") return route.fulfill({ json: { token: "home-list-cards" } });
     if (path === "/api/users/popular-reviewers" || path === "/api/tags/popular") return route.fulfill({ json: [] });
     return route.fulfill({ json: { content: [], totalElements: 0, totalPages: 0, number: 0, size: 10 } });
   });
@@ -96,7 +98,7 @@ test("Home list feed keeps retry and honest empty states", async ({ page }) => {
   expect(attempts).toBe(3);
 });
 
-test("Home does not keep empty feeds as blank modules", async ({ page }) => {
+test("Home omits empty feeds and gives guests a stable recent-reviews empty state", async ({ page }) => {
   const emptyPage = { content: [], totalElements: 0, totalPages: 0, number: 0, size: 10 };
   for (const route of [
     "**/api/movies/search?**",
@@ -116,7 +118,6 @@ test("Home does not keep empty feeds as blank modules", async ({ page }) => {
   await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
   for (const id of [
     "home-newest",
-    "home-guest-reviews",
     "home-popular",
     "home-journal",
     "home-reviews",
@@ -127,6 +128,7 @@ test("Home does not keep empty feeds as blank modules", async ({ page }) => {
   ]) {
     await expect(page.locator(`#${id}`), `Empty Home module #${id} should be omitted`).toHaveCount(0);
   }
+  await expect(page.locator("#home-guest-reviews")).toContainText("No reviews yet.");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
@@ -323,8 +325,9 @@ test("Guest Home recent reviews recover from an API error and show the empty sta
     const retryButton = section.getByRole("button", { name: retry, exact: true });
     await expect(retryButton).toBeVisible();
     await retryButton.click();
-    await expect(section).toHaveCount(0);
-    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(section).toHaveAttribute("aria-busy", "false");
+    await expect(section).toContainText(locale === "uk" ? "Оглядів поки немає." : "No reviews yet.");
+    await expect(section.getByRole("heading", { level: 2, name: heading })).toBeFocused();
     expect(attempts).toBe(2);
   }
 });
