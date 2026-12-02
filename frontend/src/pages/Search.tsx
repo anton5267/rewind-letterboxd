@@ -468,14 +468,17 @@ export default function Search() {
       </form>
 
       {genreError && <div data-search-retry="genres"><RetryNotice className={styles.alert} message={t("loadGenresError")} retryLabel={t("retry")} busy={genresLoading} onRetry={() => retrySearchRequest("genres")} /></div>}
-      {loading && <><p className="srOnly" role="status">{t("loadingFilms")}</p><div className={styles.grid} aria-hidden="true">{Array.from({ length: 12 }, (_, item) => <div className={styles.card} key={item}><div className={`${styles.posterLink} ${styles.skeleton}`} /></div>)}</div></>}
-      {error && <div data-search-retry="results"><RetryNotice className={styles.alert} message={error} retryLabel={t("retry")} busy={loading} onRetry={() => retrySearchRequest("results")} /></div>}
-      {!loading && !error && results?.content.length === 0 && <div className={styles.emptyState}>
-        <p className={styles.empty}>{t("noFilms")}</p>
-        {searchParams.get("q")?.trim() && <button className={styles.clearSearch} type="button" onClick={clearFilmQuery}>{t("clearSearch")}</button>}
+      {(loading || (!error && results?.content.length === 0)) && <div className={`${styles.searchResultState} ${loading ? "" : styles.searchResultStateEmpty}`}>
+        {loading && <p className="srOnly" role="status">{t("loadingFilms")}</p>}
+        <div className={styles.grid} aria-hidden="true">{Array.from({ length: 12 }, (_, item) => <div className={styles.card} key={item}><div className={`${styles.posterLink} ${styles.skeleton}`} /></div>)}</div>
+        {!loading && !error && results?.content.length === 0 && <div className={styles.emptyState}>
+          <p className={styles.empty}>{t("noFilms")}</p>
+          {searchParams.get("q")?.trim() && <button className={styles.clearSearch} type="button" onClick={clearFilmQuery}>{t("clearSearch")}</button>}
+        </div>}
       </div>}
+      {error && <div data-search-retry="results"><RetryNotice className={styles.alert} message={error} retryLabel={t("retry")} busy={loading} onRetry={() => retrySearchRequest("results")} /></div>}
       {!loading && !error && results && <>
-        <section className={styles.results} aria-label={t("films")} tabIndex={-1} data-search-results-focus="true">
+        <section className={styles.results} aria-label={t("films")} tabIndex={-1} data-search-results-focus="true" data-search-empty={results.content.length === 0 ? "true" : undefined}>
           <div className={styles.resultsBar}><p role="status">{t("resultsCount")}: {results.totalElements}</p>{results.totalPages > 0 && <span>{results.number + 1} / {results.totalPages}</span>}</div>
           <div className={styles.grid}>
           {results.content.map(movie => {
