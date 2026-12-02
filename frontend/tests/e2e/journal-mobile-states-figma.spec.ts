@@ -2,6 +2,140 @@ import { expect, test } from "@playwright/test";
 
 const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 };
 
+test("mobile Journal keeps filters available while a changed feed loads", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  let releaseFilteredFeed!: () => void;
+  let signalFilteredRequest!: () => void;
+  const filteredGate = new Promise<void>(resolve => { releaseFilteredFeed = resolve; });
+  const filteredRequested = new Promise<void>(resolve => { signalFilteredRequest = resolve; });
+  await page.route(url => url.pathname.startsWith("/api/"), async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (url.pathname === "/api/site/config") return route.fulfill({ json: {} });
+    if (url.pathname === "/api/journal/articles/archive") return route.fulfill({ json: [] });
+    if (url.pathname === "/api/journal/articles" && url.searchParams.has("category")) {
+      signalFilteredRequest();
+      await filteredGate;
+      return route.fulfill({ json: emptyPage });
+    }
+    if (url.pathname === "/api/journal/articles") return route.fulfill({ json: {
+      content: [{ id: 1, slug: "first-story", language: "uk", category: "COMMUNITY", title: "Перша стаття", excerpt: "Короткий опис", publishedAt: "2026-01-01T00:00:00Z" }],
+      totalPages: 1, totalElements: 1, number: 0, size: 20,
+    } });
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto("/uk/journal");
+  const main = page.locator("main:not([class*='routeLoading'])");
+  const category = main.getByRole("combobox");
+  await expect(category).toBeVisible();
+  await category.selectOption("Community");
+  await filteredRequested;
+  await expect(main.locator("[class*='toolbar']")).toBeVisible();
+  releaseFilteredFeed();
+  await expect(main.getByText("Опублікованих статей поки немає.", { exact: true })).toBeVisible();
+});
+
+test("mobile Journal empty state keeps the title in place while articles load", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.addInitScript(() => {
+    const shifts: number[] = [];
+    Object.defineProperty(window, "__rewindLayoutShifts", { value: shifts, configurable: true });
+    new PerformanceObserver(entries => {
+      for (const entry of entries.getEntries() as (PerformanceEntry & { hadRecentInput?: boolean; value?: number })[]) {
+        if (!entry.hadRecentInput) shifts.push(entry.value ?? 0);
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  let releaseArticles!: () => void;
+  let signalArticlesRequest!: () => void;
+  const articleGate = new Promise<void>(resolve => { releaseArticles = resolve; });
+  const articlesRequested = new Promise<void>(resolve => { signalArticlesRequest = resolve; });
+  await page.route(url => url.pathname.startsWith("/api/"), async route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (pathname === "/api/site/config") return route.fulfill({ json: {} });
+    if (pathname === "/api/journal/articles/archive") return route.fulfill({ json: [] });
+    if (pathname === "/api/journal/articles") {
+      signalArticlesRequest();
+      await articleGate;
+      return route.fulfill({ json: emptyPage });
+    }
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto("/uk/journal", { waitUntil: "domcontentloaded" });
+  const main = page.getByRole("main");
+  const title = page.getByRole("heading", { level: 1, name: "Журнал" });
+  await articlesRequested;
+  await expect(main).toHaveAttribute("aria-busy", "true");
+  await expect(page.locator("[class*='loadingStatus']")).toBeVisible();
+  const loadingTitleY = await title.evaluate(element => element.getBoundingClientRect().top);
+  releaseArticles();
+  await expect(page.getByText("Опублікованих статей поки немає.", { exact: true })).toBeVisible();
+  await expect(main).toHaveAttribute("aria-busy", "false");
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(100);
+
+  const result = await page.evaluate(() => ({
+    titleY: document.querySelector("main h1")!.getBoundingClientRect().top,
+    cls: (window as Window & { __rewindLayoutShifts: number[] }).__rewindLayoutShifts.reduce((sum, value) => sum + value, 0),
+  }));
+  expect(result.titleY).toBeCloseTo(loadingTitleY, 1);
+  expect(result.cls).toBeLessThan(0.1);
+});
+
+test("mobile Journal remains stable when the empty archive responds after the article feed", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.addInitScript(() => {
+    const shifts: number[] = [];
+    Object.defineProperty(window, "__rewindLayoutShifts", { value: shifts, configurable: true });
+    new PerformanceObserver(entries => {
+      for (const entry of entries.getEntries() as (PerformanceEntry & { hadRecentInput?: boolean; value?: number })[]) {
+        if (!entry.hadRecentInput) shifts.push(entry.value ?? 0);
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  let releaseArchive!: () => void;
+  let signalArchiveRequest!: () => void;
+  const archiveGate = new Promise<void>(resolve => { releaseArchive = resolve; });
+  const archiveRequested = new Promise<void>(resolve => { signalArchiveRequest = resolve; });
+  await page.route(url => url.pathname.startsWith("/api/"), async route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (pathname === "/api/site/config") return route.fulfill({ json: {} });
+    if (pathname === "/api/journal/articles/archive") {
+      signalArchiveRequest();
+      await archiveGate;
+      return route.fulfill({ json: [] });
+    }
+    if (pathname === "/api/journal/articles") return route.fulfill({ json: emptyPage });
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto("/uk/journal", { waitUntil: "domcontentloaded" });
+  const main = page.getByRole("main");
+  const title = page.getByRole("heading", { level: 1, name: "Журнал" });
+  await archiveRequested;
+  await expect(main).toHaveAttribute("aria-busy", "true");
+  await expect(main.locator("select")).toBeVisible();
+  await expect(main.getByText("Опублікованих статей поки немає.", { exact: true })).toBeVisible();
+  await expect(page.locator("aside")).toBeVisible();
+  const loadingTitleY = await title.evaluate(element => element.getBoundingClientRect().top);
+  releaseArchive();
+  await expect(page.getByText("Опублікованих статей поки немає.", { exact: true })).toBeVisible();
+  await expect(main).toHaveAttribute("aria-busy", "false");
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(100);
+
+  const result = await page.evaluate(() => ({
+    titleY: document.querySelector("main h1")!.getBoundingClientRect().top,
+    cls: (window as Window & { __rewindLayoutShifts: number[] }).__rewindLayoutShifts.reduce((sum, value) => sum + value, 0),
+  }));
+  expect(result.titleY).toBeCloseTo(loadingTitleY, 1);
+  expect(result.cls).toBeLessThan(0.1);
+});
+
 test("mobile Journal reserves footer logo space before the image loads", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 });
   await page.route(url => url.pathname.startsWith("/api/"), route => {
@@ -82,7 +216,7 @@ test("mobile Journal error state matches the UK and EN Figma drafts", async ({ p
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
-test("mobile Journal loading skeleton matches the implementation-created one-cover layout", async ({ page }) => {
+test("mobile Journal loading status reserves the empty-result frame", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.route("**/api/journal/articles/archive?*", route => route.fulfill({ json: [] }));
   let releaseFeed!: () => void;
@@ -97,43 +231,16 @@ test("mobile Journal loading skeleton matches the implementation-created one-cov
 
   await page.goto("/uk/journal");
   await requestStarted;
-  const loading = page.locator("[class*='loadingGrid']");
+  const loading = page.locator("[class*='loadingStatus']");
   await expect(loading).toBeVisible();
-  const geometry = await page.evaluate(() => {
-    const rect = (element: Element | null) => {
-      if (!element) return null;
-      const box = element.getBoundingClientRect();
-      return { x: box.x, y: box.y + window.scrollY, width: box.width, height: box.height };
-    };
-    const lines = Array.from(document.querySelectorAll("[class*='loadingCard'] [class*='skeletonLine']"));
-    const cards = Array.from(document.querySelectorAll("[class*='loadingCard']"));
-    return {
-      firstLines: lines.slice(0, 4).map(rect),
-      firstCover: rect(cards[0]?.querySelector("[class*='cover']") ?? null),
-      firstThumb: rect(cards[0]?.querySelector("[class*='thumb']") ?? null),
-      divider: rect(cards[0]),
-      secondFirstLine: rect(lines[4] ?? null),
-      secondCover: rect(cards[1]?.querySelector("[class*='cover']") ?? null),
-    };
-  });
-  console.log("JOURNAL_UK_LOADING", JSON.stringify(geometry));
-  expect(geometry.firstLines.map(item => item && [Math.round(item.x), Math.round(item.y), Math.round(item.width), Math.round(item.height)])).toEqual([
-    [16, 253, 178, 12], [16, 276, 282, 24], [16, 311, 352, 14], [16, 334, 234, 14],
-  ]);
-  expect(geometry.firstCover).toMatchObject({ x: 16, width: 361 });
-  expect(Math.abs(geometry.firstCover!.height - 203)).toBeLessThanOrEqual(1);
-  expect(Math.abs(geometry.firstCover!.y - 366)).toBeLessThanOrEqual(1);
-  expect(geometry.firstThumb).toMatchObject({ x: 0, y: 0, width: 0, height: 0 });
-  expect(geometry.secondFirstLine && Math.round(geometry.secondFirstLine.y)).toBe(609);
-  expect(geometry.secondCover).toMatchObject({ x: 16, width: 361 });
-  expect(Math.abs(geometry.secondCover!.height - 203)).toBeLessThanOrEqual(1);
-  expect(Math.abs((geometry.secondCover?.y ?? -1) - 703)).toBeLessThanOrEqual(1);
+  await expect(page.locator("main:not([class*='routeLoading']) [class*='toolbar']")).toBeHidden();
+  expect(await loading.boundingBox()).toMatchObject({ x: 16, y: 160, width: 361, height: 112 });
   await page.screenshot({ path: "../artifacts/visual-audit-20261127/mobile-journal-implementation/rewind-journal-loading-uk-mobile-393.png" });
   releaseFeed();
   await expect(page.getByText("Опублікованих статей поки немає.", { exact: true })).toBeVisible();
 });
 
-test("English mobile Journal loading skeleton uses one full-width cover", async ({ page }) => {
+test("English mobile Journal loading status reserves the empty-result frame", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.route("**/api/journal/articles/archive?*", route => route.fulfill({ json: [] }));
   let releaseFeed!: () => void;
@@ -148,21 +255,10 @@ test("English mobile Journal loading skeleton uses one full-width cover", async 
 
   await page.goto("/en/journal");
   await requestStarted;
-  const loading = page.locator("[class*='loadingGrid']");
+  const loading = page.locator("[class*='loadingStatus']");
   await expect(loading).toBeVisible();
-  await expect(page.locator("select")).toHaveValue("");
-  const firstCard = loading.locator("[class*='loadingCard']").first();
-  const boxes = await firstCard.locator("[class*='skeletonLine']").evaluateAll(elements => elements.map(element => {
-    const box = element.getBoundingClientRect();
-    return [Math.round(box.x), Math.round(box.y + window.scrollY), Math.round(box.width), Math.round(box.height)];
-  }));
-  expect(boxes.slice(0, 4)).toEqual([[16, 253, 178, 12], [16, 276, 282, 24], [16, 311, 352, 14], [16, 334, 234, 14]]);
-  const covers = await firstCard.locator("[class*='cover']").evaluateAll(elements => elements.map(element => {
-    const box = element.getBoundingClientRect();
-    return [Math.round(box.x), Math.round(box.y + window.scrollY), Math.round(box.width), Math.round(box.height)];
-  }));
-  expect(covers).toEqual([[16, 366, 361, 203]]);
-  await expect(firstCard.locator("[class*='thumb']")).toBeHidden();
+  await expect(page.locator("main:not([class*='routeLoading']) [class*='toolbar']")).toBeHidden();
+  expect(await loading.boundingBox()).toMatchObject({ x: 16, y: 160, width: 361, height: 112 });
   await page.screenshot({ path: "../artifacts/visual-audit-20261127/mobile-journal-implementation/rewind-journal-loading-en-mobile-393.png" });
   releaseFeed();
   await expect(page.getByText("No published articles yet.", { exact: true })).toBeVisible();
