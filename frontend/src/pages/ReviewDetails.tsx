@@ -24,6 +24,9 @@ export default function ReviewDetails() {
   const viewerId = isAuth ? user?.id ?? null : null;
   const { lang, path, t } = useLocale();
   const { pathname, search, hash } = useLocation();
+  const reviewParams = new URLSearchParams(search);
+  const fromReviews = reviewParams.get("from") === "reviews";
+  reviewParams.delete("from");
   const validReviewId = Number.isSafeInteger(reviewId) && reviewId > 0;
   const [review, setReview] = useState<ReviewDetailsModel | null>(null);
   const [loading, setLoading] = useState(true);
@@ -224,7 +227,7 @@ export default function ReviewDetails() {
       <ResilientImage className={styles.heroBackdrop} src={review.movie.backdropUrl} alt="" aria-hidden="true" loading="eager" fallback={null} />
       <div className={styles.heroShade} aria-hidden="true" />
       <div className={styles.heroInner}>
-        <Link className={styles.back} to={path(`/films/${review.movie.id}`)} aria-label={t("backToMovie")}><img className={styles.backIcon} src="/images/help-icon-back.png" alt="" aria-hidden="true" width={25} height={25} /></Link>
+        <Link className={styles.back} to={fromReviews ? { pathname: path("/reviews"), search: reviewParams.toString() } : path(`/films/${review.movie.id}`)} aria-label={t(fromReviews ? "backToReviews" : "backToMovie")}><img className={styles.backIcon} src="/images/help-icon-back.png" alt="" aria-hidden="true" width={25} height={25} /></Link>
         {isAuth && <button className={styles.more} type="button" aria-haspopup="dialog" aria-controls={ratingSheetOpen ? "rating-sheet-dialog" : undefined} aria-expanded={ratingSheetOpen} aria-label={t("moreOptions")} onClick={event => { event.currentTarget.focus(); setRatingSheetOpen(true); }}>⋯</button>}
         <div className={styles.filmBlock}>
           <div className={styles.posterColumn}>

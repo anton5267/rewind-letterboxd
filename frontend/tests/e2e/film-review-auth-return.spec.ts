@@ -13,6 +13,7 @@ for (const { entry, destination, linkName, width } of [
   { entry: "/en/films/35", destination: "/en/films/35#reviews-title", linkName: /^Log in to rate or write a review/i, width: 393 },
   { entry: "/en/reviews/72", destination: "/en/reviews/72", linkName: /^Sign in to like/i, width: 1440 },
   { entry: "/en/reviews/72", destination: "/en/reviews/72", linkName: /^Sign in to like/i, width: 393 },
+  { entry: "/en/reviews/72?from=reviews&sort=recent&page=2", destination: "/en/reviews/72?from=reviews&sort=recent&page=2", linkName: /^Sign in to like/i, width: 393 },
 ]) {
   test(`signing in from ${entry} returns to the same content at ${width}px`, async ({ context, page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -44,6 +45,7 @@ for (const { entry, destination, linkName, width } of [
     await page.getByRole("button", { name: "Log in", exact: true }).click();
     await expect(page).toHaveURL(destination);
     await expect(page.getByRole("heading", { name: "Dune", exact: true }).first()).toBeVisible();
+    if (entry.includes("from=reviews")) await expect(page.getByRole("link", { name: "Back to reviews" })).toHaveAttribute("href", "/en/reviews?sort=recent&page=2");
     if (destination.endsWith("#reviews-title")) await expect(page.locator("#reviews-title")).toBeFocused();
     else if (width < 768) {
       await page.getByRole("button", { name: "More options", exact: true }).click();
