@@ -167,7 +167,7 @@ export default function ProfileSettingsView({ settingsTab, identity, account, co
           <span className={identityStyles.phoneHeading}>{t("profile")}</span>
         </h2>
         <div className={identityStyles.username}><label htmlFor="settings-username">{t("username")}</label><output id="settings-username">{profile.username}</output></div>
-        <div className={identityStyles.displayName}><label htmlFor="profile-display-name"><span className={identityStyles.desktopUsernameLabel}>{t("username")}</span><span className={identityStyles.mobileDisplayNameLabel}>{t("displayName")}</span></label><input id="profile-display-name" value={displayName} disabled={nameBusy} minLength={displayName.trim() ? 2 : undefined} maxLength={60} autoComplete="nickname" onChange={event => setDisplayName(event.target.value)} /></div>
+        <div className={identityStyles.displayName}><label htmlFor="profile-display-name">{t("displayName")}</label><input id="profile-display-name" value={displayName} disabled={nameBusy} minLength={displayName.trim() ? 2 : undefined} maxLength={60} autoComplete="nickname" onChange={event => setDisplayName(event.target.value)} /></div>
         {usesHostedSupabaseAuth && <ProfileNameFields className={identityStyles.names} givenName={givenName} familyName={familyName} disabled={nameBusy} onGivenName={setGivenName} onFamilyName={setFamilyName} />}
         {usesHostedSupabaseAuth ? (
           <ProfileEmailField

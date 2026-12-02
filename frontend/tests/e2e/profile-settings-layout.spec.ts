@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installHostedAuthFixture } from "./fixtures/hosted-auth";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 for (const language of ["uk", "en"] as const) {
   test(`profile settings use source desktop columns and preserve phone drafts in ${language}`, async ({ context, page }) => {
@@ -28,22 +28,11 @@ for (const language of ["uk", "en"] as const) {
       if (path.endsWith("/social-links") || path === "/api/lists/my") return route.fulfill({ json: [] });
       return route.fulfill({ json: { content: [], totalElements: 0, totalPages: 0, number: 0 } });
     });
-    await page.addInitScript(() => {
-      const session = {
-        access_token: "fixture-access-7", refresh_token: "fixture-refresh-7", token_type: "bearer",
-        expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
-        user: {
-          id: "b1f5872a-148b-4878-8581-06b809b29927", email: "fixture@example.invalid",
-          aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" },
-          user_metadata: {}, created_at: "2026-11-14T00:00:00Z",
-        },
-      };
-      localStorage.setItem("sb-cuirmicbzspomijgkkwo-auth-token", JSON.stringify(session));
-    });
+    await seedHostedAuthSession(context, "fixture-access-7");
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(`/${language}/profile?settings=profile`);
     const form = page.locator("#settings-form-profile");
-    await expect(form.locator("#profile-display-name")).toHaveValue(profile.displayName);
+    await expect(form.getByRole("textbox", { name: language === "uk" ? "Відображуване ім'я" : "Display name", exact: true })).toHaveValue(profile.displayName);
     const back = page.getByRole("link", { name: language === "uk" ? "До профілю" : "Back to profile", exact: true });
     await expect(back.locator("img")).toHaveAttribute("src", "/images/profile-pronoun-back.png");
     await expect(back.locator("img")).toHaveJSProperty("naturalWidth", 96);

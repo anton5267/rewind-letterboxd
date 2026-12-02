@@ -18,7 +18,7 @@ import { useProfileNetwork } from "./profile/useProfileNetwork";
 import { useProfileActivity } from "./profile/useProfileActivity";
 import { useActiveSection } from "../hooks/useActiveSection";
 import { profileSectionIds, legacySettingsAnchors, profileNavigation, overviewNavigation, socialLinkPlatforms } from "./profile/profileConstants";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, type KeyboardEvent } from "react";
 import { type ProfileCollection } from "../api/profile.api";
 import styles from "./Profile.module.css";
 import { FollowActionsProvider } from "../context/FollowActionsContext";
@@ -118,18 +118,11 @@ export default function Profile() {
       if (!(target instanceof Node)) return;
       if (!profileActionsMenuRef.current?.contains(target) && !profileActionsButtonRef.current?.contains(target)) setProfileActionsOpen(false);
     };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      setProfileActionsOpen(false);
-      window.requestAnimationFrame(() => profileActionsButtonRef.current?.focus());
-    };
     document.addEventListener("pointerdown", closeOnOutsideClick);
-    document.addEventListener("keydown", closeOnEscape);
-    window.requestAnimationFrame(() => profileActionsMenuRef.current?.querySelector<HTMLElement>("button")?.focus());
+    const frame = window.requestAnimationFrame(() => profileActionsMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus());
     return () => {
+      window.cancelAnimationFrame(frame);
       document.removeEventListener("pointerdown", closeOnOutsideClick);
-      document.removeEventListener("keydown", closeOnEscape);
     };
   }, [profileActionsOpen]);
 
@@ -265,6 +258,28 @@ export default function Profile() {
     navigate(`${path("/profile")}?settings=profile`);
   };
 
+  const handleProfileActionsKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setProfileActionsOpen(false);
+      profileActionsButtonRef.current?.focus();
+      return;
+    }
+    if (event.key === "Tab") {
+      window.requestAnimationFrame(() => setProfileActionsOpen(false));
+      return;
+    }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    const index = items.findIndex(item => item === document.activeElement);
+    let next = 0;
+    if (event.key === "End") next = items.length - 1;
+    if (event.key === "ArrowDown") next = (index + 1) % items.length;
+    if (event.key === "ArrowUp") next = (index + items.length - 1) % items.length;
+    event.preventDefault();
+    items[next]?.focus();
+  };
+
   const closeProfileListFilter = () => {
     setProfileListFilterOpen(false);
     window.requestAnimationFrame(() => profileListFilterButtonRef.current?.focus());
@@ -332,13 +347,15 @@ export default function Profile() {
           {profileView === "lists" && <button ref={profileListFilterButtonRef} className={styles.collectionMobileFilter} type="button" aria-label={t("filters")} aria-expanded={profileListFilterOpen} aria-controls={profileListFilterOpen ? "profile-list-filters" : undefined} onClick={() => setProfileListFilterOpen(open => !open)}>
             <i className="fa-solid fa-sliders" aria-hidden="true" />
           </button>}
-          <button ref={profileActionsButtonRef} className={styles.heroAction} type="button" aria-label={t("profileActions")} aria-expanded={profileActionsOpen} aria-controls={profileActionsOpen ? "profile-actions-menu" : undefined} onClick={() => setProfileActionsOpen(open => !open)}>
+          <button ref={profileActionsButtonRef} className={styles.heroAction} type="button" aria-label={t("profileActions")} aria-haspopup="menu" aria-expanded={profileActionsOpen} aria-controls={profileActionsOpen ? "profile-actions-menu" : undefined} onClick={() => setProfileActionsOpen(open => !open)}>
             <i className="fa-solid fa-ellipsis" aria-hidden="true" />
           </button>
-          {profileActionsOpen && <div ref={profileActionsMenuRef} className={styles.heroActionsMenu} id="profile-actions-menu" role="menu" aria-label={t("profileActions")}>
-            <button type="button" role="menuitem" onClick={focusIdentityForm}>{t("profileIdentity")}</button>
-            <button type="button" role="menuitem" onClick={openProfileSettings}>{t("accountSettings")}</button>
-            <button type="button" role="menuitem" onClick={() => { void handleProfileLogout(); }}>{t("logout")}</button>
+          {profileActionsOpen && <div ref={profileActionsMenuRef} className={styles.heroActionsMenu} id="profile-actions-menu" role="menu" aria-label={t("profileActions")} onKeyDown={handleProfileActionsKeyDown} onBlur={event => {
+            if (event.relatedTarget !== profileActionsButtonRef.current && !event.currentTarget.contains(event.relatedTarget)) setProfileActionsOpen(false);
+          }}>
+            <button type="button" role="menuitem" tabIndex={-1} onClick={focusIdentityForm}>{t("profileIdentity")}</button>
+            <button type="button" role="menuitem" tabIndex={-1} onClick={openProfileSettings}>{t("accountSettings")}</button>
+            <button type="button" role="menuitem" tabIndex={-1} onClick={() => { void handleProfileLogout(); }}>{t("logout")}</button>
           </div>}
         </div>
         {(!profileView || profileView === "reviews" || networkView || filmsView) && <button className={styles.heroProfileEdit} type="button" aria-label={t("editProfile")} onClick={openProfileSettings}><i className={`fa-solid fa-gear ${styles.mobileProfileSettingsIcon}`} aria-hidden="true" /><span>{t("editProfile")}</span></button>}
