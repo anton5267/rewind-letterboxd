@@ -228,7 +228,7 @@ jobs:
           done
           cat /tmp/rewind-vite-hosted-auth.log
           exit 1
-      - name: Run hosted password-recovery browser regressions
+      - name: Run hosted Auth browser regressions
         working-directory: frontend
         env:
           E2E_BASE_URL: http://127.0.0.1:5174
@@ -237,7 +237,7 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: ci-local-fixture-key
           VITE_API_BASE_URL: /api
           VITE_API_PROXY_TARGET: http://127.0.0.1:8081
-        run: npx playwright test tests/e2e/auth-recovery-figma.spec.ts --reporter=line
+        run: npx playwright test tests/e2e/auth-recovery-figma.spec.ts tests/e2e/global-search-auth-return.spec.ts --reporter=line
       - name: Run local password-boundary browser regressions
         working-directory: frontend
         env:
