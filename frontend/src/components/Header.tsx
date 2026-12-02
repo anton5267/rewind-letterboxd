@@ -210,7 +210,7 @@ function HeaderContent() {
 
       {listsLandingHeader && <div className={styles.listLandingControls}>
         <Link to={path(listsFeedHeader ? "/lists/discover" : "/home")} aria-label={listsFeedHeader ? t("discoverLists") : t("home")}><i className="fa-solid fa-chevron-left" aria-hidden="true" /></Link>
-        <Link to={path("/lists/discover?feed=recent")} aria-label={t("filters")}><i className="fa-solid fa-sliders" aria-hidden="true" /></Link>
+        <Link to={path("/lists/discover?feed=recent")} aria-label={t("listFeedRecent")}><i className="fa-solid fa-clock-rotate-left" aria-hidden="true" /></Link>
       </div>}
 
       {/* LOGO */}
@@ -218,6 +218,8 @@ function HeaderContent() {
         <img
           src={config?.siteLogoUrl ?? `${import.meta.env.BASE_URL}logo.png`}
           alt={config?.siteName ?? "REWIND"}
+          width={184}
+          height={30}
           className={styles.logoImage}
         />
       </Link>

@@ -99,6 +99,83 @@ jobs:
           npm ci
           npx tsc --noEmit
           npm run build
+      - name: Install Chrome for focused browser regressions
+        working-directory: frontend
+        run: npx playwright install --with-deps chrome
+      - name: Start local frontend for mocked browser regressions
+        working-directory: frontend
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/rewind-vite.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:5173/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/rewind-vite.log
+          exit 1
+      - name: Run catalog and public-list browser regressions
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:5173
+          VITE_SUPABASE_AUTH_ENABLED: "false"
+          VITE_API_PROXY_TARGET: http://127.0.0.1:8081
+        run: >-
+          npx playwright test
+          tests/e2e/public-lists-mobile-layout-stability.spec.ts
+          tests/e2e/public-lists-empty-feed-cleanup.spec.ts
+          tests/e2e/public-lists-landing-ready.spec.ts
+          tests/e2e/global-search-empty-tmdb-action.spec.ts
+          tests/e2e/public-list-mobile-states-figma.spec.ts
+          tests/e2e/films-tmdb-continuous-pagination.spec.ts
+          tests/e2e/films-tmdb-disclosure.spec.ts
+          tests/e2e/tmdb-movie-preview.spec.ts
+          --reporter=line
+      - name: Run public-route accessibility regressions
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:5173
+          VITE_SUPABASE_AUTH_ENABLED: "false"
+          VITE_API_PROXY_TARGET: http://127.0.0.1:8081
+        run: >-
+          npx playwright test tests/e2e/accessibility.spec.ts
+          --grep "public screens keep named controls and mobile layout|primary public routes have keyboard reachable controls|public routes expose complete landmarks and image alternatives|public routes pass the WCAG 2 A/AA axe audit|public mobile controls meet WCAG 2.2 minimum target size"
+          --reporter=line
+      - name: Start local frontend for hosted Auth fixtures
+        working-directory: frontend
+        run: |
+          VITE_SUPABASE_AUTH_ENABLED=true \
+          VITE_SUPABASE_URL=http://127.0.0.1:5174 \
+          VITE_SUPABASE_PUBLISHABLE_KEY=ci-local-fixture-key \
+          VITE_API_BASE_URL=/api \
+          VITE_API_PROXY_TARGET=http://127.0.0.1:8081 \
+          npm run dev -- --host 127.0.0.1 --port 5174 > /tmp/rewind-vite-hosted-auth.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:5174/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/rewind-vite-hosted-auth.log
+          exit 1
+      - name: Run hosted password-recovery browser regressions
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:5174
+          VITE_SUPABASE_AUTH_ENABLED: "true"
+          VITE_SUPABASE_URL: http://127.0.0.1:5174
+          VITE_SUPABASE_PUBLISHABLE_KEY: ci-local-fixture-key
+          VITE_API_BASE_URL: /api
+          VITE_API_PROXY_TARGET: http://127.0.0.1:8081
+        run: npx playwright test tests/e2e/auth-recovery-figma.spec.ts --reporter=line
+      - name: Run local password-boundary browser regressions
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:5173
+          VITE_SUPABASE_AUTH_ENABLED: "false"
+          VITE_API_BASE_URL: /api
+          VITE_API_PROXY_TARGET: http://127.0.0.1:8081
+        run: npx playwright test tests/e2e/password-validation.spec.ts --reporter=line
       - name: Validate HTTPS proxy configuration
         run: |
           docker run --rm \

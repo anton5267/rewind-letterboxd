@@ -8,8 +8,10 @@ export function appApiPath(pathname: string) {
 }
 
 export async function seedHostedAuthSession(context: BrowserContext, accessToken = "fixture-access-admin") {
-  await context.addInitScript((sessionAccessToken) => {
-    localStorage.setItem("sb-cuirmicbzspomijgkkwo-auth-token", JSON.stringify({
+  const supabaseUrl = process.env.VITE_SUPABASE_URL ?? "https://cuirmicbzspomijgkkwo.supabase.co";
+  const storageKey = `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`;
+  await context.addInitScript(({ sessionAccessToken, storageKey }) => {
+    localStorage.setItem(storageKey, JSON.stringify({
       access_token: sessionAccessToken, refresh_token: `fixture-refresh-${sessionAccessToken}`,
       token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
       user: {
@@ -18,7 +20,7 @@ export async function seedHostedAuthSession(context: BrowserContext, accessToken
         user_metadata: {}, created_at: "2026-11-14T00:00:00Z",
       },
     }));
-  }, accessToken);
+  }, { sessionAccessToken: accessToken, storageKey });
 }
 
 export async function installHostedAuthFixture(context: BrowserContext) {

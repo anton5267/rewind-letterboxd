@@ -362,7 +362,10 @@ export default function GlobalSearch() {
         <p className={styles.sectionKicker}>{t("emptyEyebrow")}</p>
         <h2>{t("noGlobalResults")}</h2>
         <p>{t("noGlobalResultsHint")}</p>
-        <Link className={styles.noMatchesAction} to={path("/home")}>{t("backToHome")}</Link>
+        <div className={styles.noMatchesActions}>
+          {tab === "all" && Array.from(query).length >= 2 && <Link className={styles.noMatchesTmdbAction} to={path(`/films?q=${encodeURIComponent(query)}`)}>{t("searchTmdbFromGlobalEmpty")}</Link>}
+          <Link className={styles.noMatchesAction} to={path("/home")}>{t("backToHome")}</Link>
+        </div>
       </section>}
 
       {!loading && !error && results && <>

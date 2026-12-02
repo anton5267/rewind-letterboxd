@@ -295,8 +295,8 @@ export default function PublicList() {
             </div> : <p className={styles.noTags}>{t("noTags")}</p>}
           </div>
         </div>
-        <button ref={doneRef} type="button" className={styles.informationDone} onClick={closeInformation}>{t("done")}</button>
         {canReport && <div className={styles.informationReport}><ContentReportAction key={`${user?.id}:${list.id}`} type="list" id={list.id} /></div>}
+        <button ref={doneRef} type="button" className={styles.informationDone} onClick={closeInformation}>{t("done")}</button>
       </section>
     </div>}
   </main>;

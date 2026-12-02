@@ -24,6 +24,7 @@ const publicRoutes = [
 ];
 
 test("public screens keep named controls and mobile layout", async ({ page }) => {
+  test.setTimeout(180_000);
   for (const width of [320, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 });
 

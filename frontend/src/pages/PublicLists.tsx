@@ -38,6 +38,7 @@ const landingFeedRequests: { key: LandingFeed; feed: Feed }[] = [
   { key: "recentlyLiked", feed: "recently-liked" },
   { key: "crew", feed: "team" },
 ];
+const PUBLIC_LISTS_REQUEST_TIMEOUT_MS = 8_000;
 
 const createLandingLists = (): Record<LandingFeed, PublicList[]> => ({
   featured: [],
@@ -108,7 +109,7 @@ export default function PublicLists() {
   const showTmdbFeaturedFallback = !loading && !error && loadedFeedRequestKey === currentFeedRequestKey && lists.length === 0;
   const [landingLists, setLandingLists] = useState<Record<LandingFeed, PublicList[]>>(createLandingLists);
   const [landingErrors, setLandingErrors] = useState<Record<LandingFeed, boolean>>(createLandingErrors);
-  const [landingLoading, setLandingLoading] = useState<Record<LandingFeed, boolean>>(createLandingLoading);
+  const [landingLoading, setLandingLoading] = useState<Record<LandingFeed, boolean>>(() => createLandingLoading(isLanding));
   const landingActive = useRef(false);
   const landingRequestIds = useRef<Record<LandingFeed, number>>(createLandingRequestIds());
   const retryFocus = useRef<{ origin: Element | null; target: string; key: LandingFeed | "tags" | "feed"; route: string } | null>(null);
@@ -153,7 +154,7 @@ export default function PublicLists() {
     setLandingLoading(value => ({ ...value, [key]: true }));
     setLandingErrors(value => ({ ...value, [key]: false }));
 
-    getPublicListFeed(request.feed, 0, undefined, 6)
+    getPublicListFeed(request.feed, 0, undefined, 6, { timeout: PUBLIC_LISTS_REQUEST_TIMEOUT_MS })
       .then(({ data }) => {
         if (!landingActive.current || landingRequestIds.current[key] !== requestId) return;
         setLandingLists(value => ({ ...value, [key]: data.content }));
@@ -166,6 +167,42 @@ export default function PublicLists() {
         if (!landingActive.current || landingRequestIds.current[key] !== requestId) return;
         setLandingLoading(value => ({ ...value, [key]: false }));
       });
+  }, []);
+
+  const loadInitialLandingFeeds = useCallback(() => {
+    const requestIds = Object.fromEntries(landingFeedRequests.map(({ key }) => {
+      const requestId = landingRequestIds.current[key] + 1;
+      landingRequestIds.current[key] = requestId;
+      return [key, requestId];
+    })) as Record<LandingFeed, number>;
+    const results = landingFeedRequests.map(async ({ key, feed }) => {
+      try {
+        const { data } = await getPublicListFeed(feed, 0, undefined, 6, { timeout: PUBLIC_LISTS_REQUEST_TIMEOUT_MS });
+        const result = { lists: data.content, error: false };
+        if (landingActive.current && landingRequestIds.current[key] === requestIds[key]) {
+          setLandingLists(value => ({ ...value, [key]: result.lists }));
+          setLandingErrors(value => ({ ...value, [key]: false }));
+          if (result.lists.length > 0) setLandingLoading(value => ({ ...value, [key]: false }));
+        }
+        return [key, result] as const;
+      } catch {
+        const result = { lists: [] as PublicList[], error: true };
+        if (landingActive.current && landingRequestIds.current[key] === requestIds[key]) {
+          setLandingErrors(value => ({ ...value, [key]: true }));
+          setLandingLoading(value => ({ ...value, [key]: false }));
+        }
+        return [key, result] as const;
+      }
+    });
+
+    void Promise.all(results).then(settled => {
+      if (!landingActive.current) return;
+      const currentResults = settled.filter(([key]) => landingRequestIds.current[key] === requestIds[key]);
+      if (currentResults.length === 0) return;
+      setLandingLists(value => ({ ...value, ...Object.fromEntries(currentResults.map(([key, result]) => [key, result.lists])) }));
+      setLandingErrors(value => ({ ...value, ...Object.fromEntries(currentResults.map(([key, result]) => [key, result.error])) }));
+      setLandingLoading(value => ({ ...value, ...Object.fromEntries(currentResults.map(([key]) => [key, false])) }));
+    });
   }, []);
 
   useEffect(() => {
@@ -187,7 +224,7 @@ export default function PublicLists() {
     setLists([]);
     setTotalPages(0);
     setLoadedFeedRequestKey(null);
-    getPublicListFeed(feed, page, tag, pageSize)
+    getPublicListFeed(feed, page, tag, pageSize, { timeout: PUBLIC_LISTS_REQUEST_TIMEOUT_MS })
       .then(({ data }) => {
         if (!current) return;
         if (isPageOutOfRange(page, data.totalPages)) {
@@ -217,17 +254,17 @@ export default function PublicLists() {
     landingActive.current = true;
     setLandingLists(createLandingLists());
     setLandingErrors(createLandingErrors());
-    setLandingLoading(createLandingLoading());
-    landingFeedRequests.forEach(({ key }) => loadLandingFeed(key));
+    setLandingLoading(createLandingLoading(true));
+    void loadInitialLandingFeeds();
     return () => { landingActive.current = false; };
-  }, [isLanding, lang, loadLandingFeed]);
+  }, [isLanding, lang, loadInitialLandingFeeds]);
 
   useEffect(() => {
     let current = true;
     setTagsLoading(true);
     setTagsError(false);
     setTags([]);
-    getPopularTags()
+    getPopularTags(30, { timeout: PUBLIC_LISTS_REQUEST_TIMEOUT_MS })
       .then(({ data }) => { if (current) setTags(data); })
       .catch(() => { if (current) setTagsError(true); })
       .finally(() => { if (current) setTagsLoading(false); });
@@ -309,7 +346,7 @@ export default function PublicLists() {
     </article>;
   };
 
-  const tagsSection = (tagsLoading || tagsError || tags.length > 0) ? <section className={styles.tagsSection} aria-labelledby="popular-tags-heading" aria-busy={tagsLoading}>
+  const tagsSection = (tagsLoading ? !isLanding : tagsError || tags.length > 0) ? <section className={styles.tagsSection} aria-labelledby="popular-tags-heading" aria-busy={tagsLoading}>
     <div className={styles.sectionHeading}>
       <h2 id="popular-tags-heading" tabIndex={-1}>{t("popularTags")}</h2>
       <Link to={path("/lists/discover?feed=recent")}>{t("viewAll")}</Link>
@@ -336,15 +373,15 @@ export default function PublicLists() {
         {isTagged ? <>
           <h1 id="public-lists-title" className={styles.visuallyHidden}>{t("discoverLists")}</h1>
           <div className={styles.taggedToolbar}>
-            <Link className={styles.taggedBack} to={path("/lists/discover?feed=recent")} aria-label={t("discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
+            <Link className={styles.taggedBack} to={path("/lists/discover")} aria-label={t("discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
             <Link className={styles.taggedSearch} to={path("/search")} aria-label={t("globalSearch")}><span>{t("globalSearchPlaceholder")}</span><span aria-hidden="true">⌕</span></Link>
-            <Link className={styles.taggedFilter} to={path("/lists/discover?feed=recent")} aria-label={t("filters")}><img src="/images/search-filter.png" width={20} height={20} alt="" aria-hidden="true" /></Link>
+            <Link className={styles.taggedFilter} to={path("/lists/discover?feed=recent")} aria-label={t("clearFilter")}><i className="fa-solid fa-xmark" aria-hidden="true" /></Link>
           </div>
         </> : isFeedView ? <>
           <div className={styles.feedToolbar}>
             <Link className={styles.feedBack} to={path("/lists/discover")} aria-label={t("discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
             <span className={styles.feedToolbarTitle}>{feedHeroTitle}</span>
-            <Link className={styles.feedFilter} to={path("/lists/discover?feed=recent")} aria-label={t("filters")}><img src="/images/search-filter.png" width={20} height={20} alt="" aria-hidden="true" /></Link>
+            <Link className={styles.feedFilter} to={path("/lists/discover?feed=recent")} aria-label={t("listFeedRecent")}><i className="fa-solid fa-clock-rotate-left" aria-hidden="true" /></Link>
           </div>
           <div className={styles.feedHeroCopy}>
             {feed !== "featured" && <p className={styles.eyebrow}>{t("collectionsEyebrow")}</p>}
@@ -352,10 +389,6 @@ export default function PublicLists() {
             {feed !== "featured" && <p>{feedHeroIntro}</p>}
           </div>
         </> : <>
-          <nav className={styles.landingToolbar} aria-label={t("discoverLists")}>
-            <Link to={path("/home")} aria-label={t("home")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
-            <Link to={path("/lists/discover?feed=recent")} aria-label={t("listFeedRecent")}><img src="/images/search-filter.png" width={20} height={20} alt="" aria-hidden="true" /></Link>
-          </nav>
           <p className={styles.eyebrow}>{t("collectionsEyebrow")}</p>
           <h1 id="public-lists-title" tabIndex={-1}>{t("discoverLists")}</h1>
           <p className={styles.landingIntro}>{t("listsLandingIntro")}</p>
