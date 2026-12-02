@@ -37,12 +37,14 @@ export default function ProfileMediaSettings(props: Props) {
   const id = useId();
   const avatarInput = useRef<HTMLInputElement>(null);
   const bannerInput = useRef<HTMLInputElement>(null);
+  const avatarSelect = useRef<HTMLButtonElement>(null);
+  const bannerSelect = useRef<HTMLButtonElement>(null);
   const mounted = useRef(true);
   const viewerId = useRef(user?.id);
   viewerId.current = user?.id;
   const [busy, setBusy] = useState<ProfileMediaKind | null>(null);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [savedKind, setSavedKind] = useState<ProfileMediaKind | null>(null);
   const [retry, setRetry] = useState<Action | null>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const origin = useRef<Element | null>(null);
@@ -55,15 +57,17 @@ export default function ProfileMediaSettings(props: Props) {
     };
   }, []);
   useEffect(() => {
-    if (!error) return;
+    if (!error && !savedKind) return;
     const frame = requestAnimationFrame(() => {
       if (
-        document.activeElement === document.body ||
-        document.activeElement === origin.current
-      ) errorRef.current?.focus();
+        document.activeElement !== document.body &&
+        document.activeElement !== origin.current
+      ) return;
+      if (error) errorRef.current?.focus();
+      else (savedKind === "avatar" ? avatarSelect : bannerSelect).current?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [error]);
+  }, [error, savedKind]);
 
   const start = (kind: ProfileMediaKind) => {
     if (!active() || busy !== null || props.disabled) return null;
@@ -72,7 +76,7 @@ export default function ProfileMediaSettings(props: Props) {
     origin.current = document.activeElement;
     setBusy(kind);
     setError("");
-    setMessage("");
+    setSavedKind(null);
     setRetry(null);
     return token;
   };
@@ -82,13 +86,7 @@ export default function ProfileMediaSettings(props: Props) {
         ? await removeProfileMedia(action.kind, props.userId)
         : await uploadProfileMedia(action.kind, action.image, props.userId);
       props.finishChange(props.userId, token, data);
-      if (active()) {
-        setMessage(t(
-          action.kind === "avatar"
-            ? "profileAvatarSaved"
-            : "profileBannerSaved",
-        ));
-      }
+      if (active()) setSavedKind(action.kind);
     } catch {
       if (active()) {
         setRetry(action);
@@ -136,6 +134,7 @@ export default function ProfileMediaSettings(props: Props) {
       kind: "avatar" as const,
       url: props.avatarUrl,
       input: avatarInput,
+      selectButton: avatarSelect,
       title: t("profileAvatar"),
       select: t("selectNewAvatar"),
       remove: t("removeAvatar"),
@@ -144,6 +143,7 @@ export default function ProfileMediaSettings(props: Props) {
       kind: "banner" as const,
       url: props.bannerUrl,
       input: bannerInput,
+      selectButton: bannerSelect,
       title: t("profileBanner"),
       select: t("selectNewBanner"),
       remove: t("removeBanner"),
@@ -169,7 +169,7 @@ export default function ProfileMediaSettings(props: Props) {
             : <p role="alert">{error}</p>}
         </div>
       )}
-      {message && <p role="status">{message}</p>}
+      {savedKind && <p role="status">{t(savedKind === "avatar" ? "profileAvatarSaved" : "profileBannerSaved")}</p>}
       {panels.map((panel) => (
         <section
           key={panel.kind}
@@ -213,6 +213,7 @@ export default function ProfileMediaSettings(props: Props) {
           />
           <div className={styles.actions} data-profile-media-actions>
             <button
+              ref={panel.selectButton}
               id={panel.kind === "avatar" ? "profile-avatar-url" : undefined}
               type="button"
               disabled={disabled}
