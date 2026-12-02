@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
-import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useLocale } from "./i18n";
 import Layout from "./layout/Layout";
 import RouteTransition from "./components/RouteTransition";
@@ -80,6 +80,11 @@ function JournalRoute({ children }: { children: ReactNode }) {
   return <Layout>{children}</Layout>;
 }
 
+function FilmsRoute() {
+  const [searchParams] = useSearchParams();
+  return searchParams.has("tmdb") ? <TmdbMoviePreview /> : <Search />;
+}
+
 function LocalizedApp() {
   const { lang } = useParams();
   const location = useLocation();
@@ -112,7 +117,7 @@ function LocalizedApp() {
     <Route path="home" element={<Layout><Home /></Layout>} />
     <Route path="films/discover" element={<Layout><FilmsDiscover /></Layout>} />
     <Route path="films/tmdb/:tmdbId" element={<Layout><TmdbMoviePreview /></Layout>} />
-    <Route path="films" element={<Layout><Search /></Layout>} />
+    <Route path="films" element={<Layout><FilmsRoute /></Layout>} />
     <Route path="search" element={<Layout><GlobalSearch /></Layout>} />
     <Route path="films/:id" element={<Layout><MovieDetails /></Layout>} />
     <Route path="reviews" element={<Layout><PopularReviews /></Layout>} />

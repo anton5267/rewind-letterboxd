@@ -51,7 +51,7 @@ test("an empty global Films search continues to TMDB without importing a movie",
   await expect(page).toHaveURL("/en/films?q=The%20Godfather");
   await expect(page.getByRole("heading", { name: "Search all TMDB films" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "The Godfather" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "The Godfather · TMDB", exact: true })).toHaveAttribute("href", "/en/films/tmdb/872585");
+  await expect(page.getByRole("link", { name: "The Godfather · TMDB", exact: true })).toHaveAttribute("href", "/en/films?tmdb=872585");
   expect(importRequests).toBe(0);
 });
 

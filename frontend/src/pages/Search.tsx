@@ -543,10 +543,10 @@ export default function Search() {
           {tmdbResults.map(movie => {
             const title = editorialText(movie.title, t("untitledFilm"));
             return <article className={styles.tmdbCard} key={movie.tmdbId}>
-              <Link className={styles.tmdbPoster} to={path(`/films/tmdb/${movie.tmdbId}`)} aria-label={`${title} · TMDB`}>
+              <Link className={styles.tmdbPoster} to={`${path("/films")}?tmdb=${movie.tmdbId}`} aria-label={`${title} · TMDB`}>
                 <ResilientImage className={styles.poster} src={movie.posterUrl} alt="" fallback={<span className={styles.posterFallback}>{title}</span>} />
               </Link>
-              <h3><Link to={path(`/films/tmdb/${movie.tmdbId}`)}>{title}</Link></h3>
+              <h3><Link to={`${path("/films")}?tmdb=${movie.tmdbId}`}>{title}</Link></h3>
               <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))} · TMDB</p>
               {movie.overview?.trim() && <p className={styles.tmdbOverview}>{movie.overview}</p>}
               {isAuth
@@ -603,10 +603,10 @@ export default function Search() {
           {tmdbDiscoverResults.map(movie => {
             const title = editorialText(movie.title, t("untitledFilm"));
             return <article className={styles.tmdbCard} key={movie.tmdbId}>
-              <Link className={styles.tmdbPoster} to={path(`/films/tmdb/${movie.tmdbId}`)} aria-label={`${title} · TMDB`}>
+              <Link className={styles.tmdbPoster} to={`${path("/films")}?tmdb=${movie.tmdbId}`} aria-label={`${title} · TMDB`}>
                 <ResilientImage className={styles.poster} src={movie.posterUrl} alt="" fallback={<span className={styles.posterFallback}>{title}</span>} />
               </Link>
-              <h3><Link to={path(`/films/tmdb/${movie.tmdbId}`)}>{title}</Link></h3>
+              <h3><Link to={`${path("/films")}?tmdb=${movie.tmdbId}`}>{title}</Link></h3>
               <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.voteAverage != null ? ` · ★ ${movie.voteAverage.toFixed(1)}` : ""} · TMDB</p>
               {movie.overview?.trim() && <p className={styles.tmdbOverview}>{movie.overview}</p>}
               {isAuth

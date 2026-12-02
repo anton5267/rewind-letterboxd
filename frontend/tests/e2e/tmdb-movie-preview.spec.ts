@@ -10,6 +10,26 @@ const movie = {
   directors: [{ tmdbId: 7467, name: "David Fincher", photoUrl: null }], producers: [], similarTmdbIds: [],
 };
 
+test("TMDB preview opens from a shareable catalog URL for static hosts", async ({ page }) => {
+  await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
+  await page.route("**/api/site/config", route => route.fulfill({ json: { defaultLocale: "uk", journalEnabled: true, maintenanceMode: false, siteName: "REWIND" } }));
+  await page.route("**/api/auth/csrf", route => route.fulfill({ json: { token: "tmdb-query-preview" } }));
+  await page.route("**/api/*/unread-count", route => route.fulfill({ json: { count: 0 } }));
+  await page.route("**/api/genres", route => route.fulfill({ json: [] }));
+  await page.route("**/api/movies/search**", route => route.fulfill({ json: { content: [], number: 0, size: 36, totalPages: 0, totalElements: 0 } }));
+  await page.route("**/api/tmdb/movies/discover**", route => route.fulfill({ json: { content: [], page: 1, totalPages: 0, totalResults: 0 } }));
+  await page.route("**/api/tmdb/movies/550?**", route => route.fulfill({ json: movie }));
+
+  await page.goto("/uk/films?tmdb=550");
+
+  await expect(page.getByRole("heading", { name: "Fight Club", exact: true })).toBeVisible();
+  const signIn = page.getByRole("link", { name: "Увійти, щоб додати фільм", exact: true });
+  await expect(signIn).toHaveAttribute("href", "/uk/login");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => innerWidth));
+  await signIn.click();
+  expect(await page.evaluate(() => window.history.state?.usr?.returnTo)).toBe("/uk/films?tmdb=550");
+});
+
 test("TMDB preview is localized, readable without account and imports only after explicit action", async ({ page }) => {
   const writes: string[] = [];
   await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getTmdbMoviePreview, importTmdbMovie, type TmdbMoviePreview as TmdbMoviePreviewData } from "../api/movies.api";
 import ResilientImage from "../components/ResilientImage";
 import RetryButton from "../components/RetryButton";
@@ -9,7 +9,9 @@ import { safeHttpUrl } from "../utils/externalUrl";
 import styles from "./TmdbMoviePreview.module.css";
 
 export default function TmdbMoviePreview() {
-  const { tmdbId: rawId } = useParams();
+  const { tmdbId: pathTmdbId } = useParams();
+  const [searchParams] = useSearchParams();
+  const rawId = pathTmdbId ?? searchParams.get("tmdb");
   const tmdbId = Number(rawId);
   const validId = Number.isSafeInteger(tmdbId) && tmdbId > 0;
   const { lang, path, t } = useLocale();
