@@ -65,24 +65,42 @@ test("initial route readiness avoids forced layout reads while Home is loading",
   await page.setViewportSize({ width: 412, height: 823 });
   await page.addInitScript(() => {
     const reads: string[] = [];
-    Object.defineProperty(window, "__rewindMainGeometryReads", { configurable: true, value: reads });
+    Object.defineProperty(window, "__rewindRouteLayoutReads", { configurable: true, value: reads });
     const getClientRects = Element.prototype.getClientRects;
     Element.prototype.getClientRects = function (this: Element) {
-      if (this instanceof HTMLElement && this.tagName === "MAIN") reads.push("getClientRects");
+      if (this instanceof HTMLElement && this.tagName === "MAIN") reads.push("main.getClientRects");
       return getClientRects.call(this);
     };
     const getBoundingClientRect = Element.prototype.getBoundingClientRect;
     Element.prototype.getBoundingClientRect = function (this: Element) {
-      if (this instanceof HTMLElement && this.tagName === "MAIN") reads.push("getBoundingClientRect");
+      if (this instanceof HTMLElement && this.tagName === "MAIN") reads.push("main.getBoundingClientRect");
       return getBoundingClientRect.call(this);
+    };
+    const getComputedStyle = window.getComputedStyle;
+    window.getComputedStyle = function (this: Window, element: Element, pseudoElt?: string | null) {
+      const main = document.querySelector("main");
+      if (main && (element === main || element.contains(main))) reads.push("route.getComputedStyle");
+      return getComputedStyle.call(this, element, pseudoElt);
     };
   });
   await fixture(page);
-  await page.goto("/en/home");
+  const homeGate = deferred();
+  await page.route(/\/api\/movies\/search\?.*sort=newest/, async route => {
+    await homeGate.promise;
+    await route.fallback();
+  });
+  try {
+    await page.goto("/en/home");
+    await expect(page.locator('main[aria-busy="true"]')).toHaveCount(1);
+    const loadingReads = await page.evaluate(() => (window as Window & { __rewindRouteLayoutReads: string[] }).__rewindRouteLayoutReads);
+    expect(loadingReads).toEqual([]);
+  } finally {
+    homeGate.resolve();
+  }
   await ready(page, "#home-title");
   await expect(page.locator("main")).toHaveAttribute("data-rewind-route", "/en/home");
-  const reads = await page.evaluate(() => (window as Window & { __rewindMainGeometryReads: string[] }).__rewindMainGeometryReads);
-  expect(reads).toEqual([]);
+  const reads = await page.evaluate(() => (window as Window & { __rewindRouteLayoutReads: string[] }).__rewindRouteLayoutReads);
+  expect(reads.filter(read => read.startsWith("main."))).toEqual([]);
 });
 
 test("a CSS-hidden ancestor does not commit the route or publish its title", async ({ page }) => {
