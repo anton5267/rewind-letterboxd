@@ -4,6 +4,22 @@
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
+  /* Additional glyphs from the original font. Exclude scripts it cannot render. */
+  unicode-range: U+0250-02FF, U+0370-03FF, U+0E3F, U+1D00-1DFF, U+1F00-1FFF,
+    U+2070-209F, U+20D0-20FF, U+2150-218F, U+2423, U+2460-24EA, U+27EF,
+    U+27F5-27FA, U+2913, U+2A38, U+2B06-2B24, U+2C7C, U+2C7F, U+2DFF,
+    U+2E18, U+A69F, U+A7FF, U+A92E, U+E000-E2DC, U+EE01-EEE1, U+F6C3,
+    U+1F12F-1F16B, U+1F850, U+1F852;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter/InterVariable-latin-cyrillic.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0000-024F, U+0300-036F, U+0400-052F, U+1E00-1EFF, U+2000-206F,
+    U+20A0-20CF, U+2100-214F, U+2190-23FF, U+2500-27BF, U+FEFF, U+FFFD;
 }
 
 @font-face {
