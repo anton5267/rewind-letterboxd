@@ -15,6 +15,7 @@ for (const ranked of [false, true]) test(`READY desktop own list editor ${ranked
     photoUrl: `https://fixture.invalid/list-settings/poster-${String(index + 1).padStart(2, "0")}.png`,
   } }));
   const addedMovieIds: number[] = [];
+  const deletedListIds: number[] = [];
 
   await installHostedAuthFixture(context);
   await page.route("https://fixture.invalid/list-settings/**", async route => {
@@ -28,9 +29,14 @@ for (const ranked of [false, true]) test(`READY desktop own list editor ${ranked
     if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "list-edit-desktop-figma" } });
     if (pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
     if (pathname === "/api/notifications/unread-count") return route.fulfill({ json: { count: 0 } });
-    if (pathname === "/api/lists/my") return route.fulfill({ json: [list] });
-    if (pathname === "/api/lists/my/page") return route.fulfill({ json: { content: [list], number: 0, size: 12, totalPages: 1, totalElements: 1 } });
+    const savedLists = deletedListIds.length ? [] : [list];
+    if (pathname === "/api/lists/my") return route.fulfill({ json: savedLists });
+    if (pathname === "/api/lists/my/page") return route.fulfill({ json: { content: savedLists, number: 0, size: 12, totalPages: savedLists.length, totalElements: savedLists.length } });
     if (pathname === "/api/lists/98021/items") return route.fulfill({ json: items });
+    if (pathname === "/api/lists/98021" && route.request().method() === "DELETE") {
+      deletedListIds.push(98021);
+      return route.fulfill({ status: 204 });
+    }
     if (pathname === "/api/movies/search") return route.fulfill({ json: { content: [{ id: 98999, title: "Spirited Away", releaseDate: "2001-07-20", rating: 8.6, photoUrl: null }], number: 0, size: 8, totalPages: 1, totalElements: 1 } });
     if (pathname === "/api/tmdb/movies/search") return route.fulfill({ json: { content: [], page: 1, totalPages: 0, totalResults: 0 } });
     if (pathname === "/api/lists/98021/movies" && route.request().method() === "POST") {
@@ -91,7 +97,7 @@ for (const ranked of [false, true]) test(`READY desktop own list editor ${ranked
   expect(geometry.desktopSearch).toMatchObject({ x: 357, y: 1622, width: 351, height: 79 });
   await expect(page.getByRole("searchbox", { name: "Add a film" })).toHaveAttribute("placeholder", "Enter name of film...");
   await expect(settings.getByRole("button", { name: "Cancel changes", exact: true })).toBeHidden();
-  const deleteAction = settings.getByRole("button", { name: "Delete", exact: true });
+  const deleteAction = settings.getByRole("button", { name: "Delete list", exact: true });
   await expect(deleteAction).toBeVisible();
   await expect(deleteAction).toHaveCSS("background-color", "rgb(40, 40, 40)");
   await expect(page.locator("[data-list-item-id]").first().getByRole("button", { name: /Reorder:/ })).toBeVisible();
@@ -108,9 +114,24 @@ for (const ranked of [false, true]) test(`READY desktop own list editor ${ranked
   for (let index = 0; index < 8; index++) expect(geometry.items[index].y).toBe(1758 + index * 230);
   const loaded = await page.locator("[data-list-item-id] img[class*='itemPoster']").evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0));
   expect(loaded).toBe(true);
+  await deleteAction.click();
+  const confirmation = page.getByRole("alertdialog", { name: "Delete list" });
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(confirmation).toBeHidden();
+  await expect(deleteAction).toBeFocused();
+  await expect(page.locator("[data-list-item-id]")).toHaveCount(8);
+  expect(deletedListIds).toEqual([]);
   if (!ranked) {
     await page.getByRole("searchbox", { name: "Add a film" }).fill("Spirited Away");
     await page.getByRole("button", { name: "Add a film Spirited Away", exact: true }).click();
     await expect.poll(() => addedMovieIds).toEqual([98999]);
   }
+  await deleteAction.click();
+  await confirmation.getByRole("button", { name: "Delete list", exact: true }).click();
+  await expect.poll(() => deletedListIds).toEqual([98021]);
+  await expect(page).toHaveURL("/en/lists");
+  await expect(page.getByRole("status").filter({ hasText: "List deleted." })).toBeVisible();
+  await expect(page.locator("[data-list-item-id]")).toHaveCount(0);
 });

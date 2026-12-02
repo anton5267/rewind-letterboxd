@@ -248,6 +248,7 @@ jobs:
           tests/e2e/messages-send-focus.spec.ts
           tests/e2e/notification-mark-focus.spec.ts
           tests/e2e/list-create-draft.spec.ts
+          tests/e2e/own-list-edit-desktop-ready-figma.spec.ts
           tests/e2e/admin-list-detail-figma.spec.ts
           --reporter=line
       - name: Run local password-boundary browser regressions
