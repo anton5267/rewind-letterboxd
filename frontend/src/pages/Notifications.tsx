@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, Navigate, useLocation } from "react-router-dom";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { getNotificationPreferences, getNotifications, getUnreadNotificationCount, markAllNotificationsRead, markNotificationRead, updateNotificationPreferences, type NotificationItem, type NotificationPage, type NotificationPreferences } from "../api/notifications.api";
 import Pagination from "../components/Pagination";
 import RetryButton from "../components/RetryButton";
@@ -23,7 +23,19 @@ export default function Notifications() {
   const { isAuth, ready, user } = useAuth();
   const { lang, path, t } = useLocale();
   const location = useLocation();
-  const [page, setPage] = useState(0);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedPage = Number(searchParams.get("page") ?? 1);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage - 1 : 0;
+  const reviewParams = new URLSearchParams({ from: "notifications" });
+  if (page > 0) reviewParams.set("page", String(page + 1));
+  const changePage = useCallback((nextPage: number, replace = false) => {
+    setSearchParams(params => {
+      const next = new URLSearchParams(params);
+      if (nextPage > 0) next.set("page", String(nextPage + 1));
+      else next.delete("page");
+      return next;
+    }, { replace });
+  }, [setSearchParams]);
   const [notificationsRevision, setNotificationsRevision] = useState(0);
   const [unreadRevision, setUnreadRevision] = useState(0);
   const [data, setData] = useState<NotificationPage | null>(null);
@@ -65,7 +77,7 @@ export default function Notifications() {
     unread,
     paused: loading || error || unreadLoading || unreadError || busyId !== null || markAllBusy,
     onNotifications: notifications => {
-      if (isPageOutOfRange(page, notifications.totalPages)) setPage(getLastPageIndex(notifications.totalPages));
+      if (isPageOutOfRange(page, notifications.totalPages)) changePage(getLastPageIndex(notifications.totalPages), true);
       else setData(notifications);
     },
     onUnread: setUnread,
@@ -137,7 +149,7 @@ export default function Notifications() {
       .then(({ data: notifications }) => {
         if (!current) return;
         if (isPageOutOfRange(page, notifications.totalPages)) {
-          setPage(getLastPageIndex(notifications.totalPages));
+          changePage(getLastPageIndex(notifications.totalPages), true);
           return;
         }
         setData(notifications);
@@ -145,7 +157,7 @@ export default function Notifications() {
       .catch(() => { if (current) setError(true); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [isAuth, page, notificationsRevision, user?.id]);
+  }, [changePage, isAuth, page, notificationsRevision, user?.id]);
 
   useEffect(() => {
     if (!isAuth) return;
@@ -362,7 +374,7 @@ export default function Notifications() {
               </> : <>
                 {item.actor ? <Link className={styles.actorName} data-notification-actor to={path(`/users/${item.actor.id}`)} onClick={() => { void markRead(item.id); }}>{getUserIdentity(item.actor, t("someone"))}</Link> : <span className={styles.actorName} data-notification-actor>{t("someone")}</span>}
                 <span className={styles.itemAction} data-notification-action>{item.type === "REVIEW_LIKED" && item.reviewId
-                  ? <Link to={path(`/reviews/${item.reviewId}`)} onClick={() => { void markRead(item.id); }}>{label(item, t, lang)}</Link>
+                  ? <Link to={{ pathname: path(`/reviews/${item.reviewId}`), search: reviewParams.toString() }} onClick={() => { void markRead(item.id); }}>{label(item, t, lang)}</Link>
                   : label(item, t, lang)}</span>
               </>}
             </div>
@@ -370,7 +382,7 @@ export default function Notifications() {
             {!item.readAt && <button className={styles.markButton} type="button" data-notification-mark-unread={item.id} aria-busy={busyId === item.id} disabled={busyId !== null || markAllBusy} onClick={() => { void markRead(item.id); }}>{busyId === item.id ? t("loading") : t("markRead")}</button>}
           </li>)}
         </ul>)}
-        {data && <Pagination className={styles.pagination} page={page} totalPages={data.totalPages} label={t("notificationsPagination")} busy={loading || busyId !== null || markAllBusy} onPageChange={setPage} />}
+        {data && <Pagination className={styles.pagination} page={page} totalPages={data.totalPages} label={t("notificationsPagination")} busy={loading || busyId !== null || markAllBusy} onPageChange={changePage} />}
       </section>
     </div>
   </main>;
