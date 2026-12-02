@@ -33,7 +33,7 @@
   align-items: center;
   background:
     linear-gradient(180deg, rgba(31, 31, 31, 0) 0%, rgba(31, 31, 31, .25) 42%, var(--rewind-surface) 100%),
-    url("/images/home-hero-guest.jpg") center top / cover no-repeat;
+    url("/images/home-hero-guest.webp") center top / cover no-repeat;
 }
 
 .hero:not(.memberHero) .eyebrow,
@@ -770,7 +770,7 @@
     padding: 106px 42px 0;
     background:
       linear-gradient(180deg, rgba(12, 12, 12, .16), rgba(31, 31, 31, .95)),
-      url("/images/home-hero-guest.jpg") center top / cover no-repeat;
+      url("/images/home-hero-guest.webp") center top / cover no-repeat;
   }
 
   .hero:not(.memberHero) .eyebrow,
@@ -1783,7 +1783,7 @@
 
 @media (min-width: 768px) {
   .hero:not(.memberHero) { height: auto; min-height: 988px; padding: 500px 24px 0; background: none; }
-  .hero:not(.memberHero)::before { position: absolute; z-index: -1; top: 0; right: 0; left: 0; height: 844px; content: ""; background: linear-gradient(0deg, #1f1f1f 0%, #1f1f1fcc 21%, #2d2d2d4d 51%, transparent 74%), url("/images/home-hero-guest.jpg") 88.84% -66.5px / 112.54% 911px no-repeat; }
+  .hero:not(.memberHero)::before { position: absolute; z-index: -1; top: 0; right: 0; left: 0; height: 844px; content: ""; background: linear-gradient(0deg, #1f1f1f 0%, #1f1f1fcc 21%, #2d2d2d4d 51%, transparent 74%), url("/images/home-hero-guest.webp") 88.84% -66.5px / 112.54% 911px no-repeat; }
   .page:has(.hero:not(.memberHero)) .hero h1 { position: static; max-width: min(900px, 100%); font-size: 58px; line-height: 1.12; }
   .page:has(.hero:not(.memberHero)) .hero .actions { position: static; display: flex; width: auto; margin: 28px auto 0; transform: none; }
   .page:has(.hero:not(.memberHero)) .hero .actions .primary { display: inline-flex; align-items: center; justify-content: center; min-width: 150px; min-height: 59px; background: #282828; color: #fff; font-size: 20px; }
@@ -1870,7 +1870,7 @@
 @media (max-width: 767px) {
   .page { --home-gutter: 16px; padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
   .page:has(.memberHero) { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
-  .hero:not(.memberHero) { height: auto; min-height: 320px; padding: 106px 42px 20px; background: linear-gradient(180deg, #0c0c0c29, #1f1f1ff2), url("/images/home-hero-guest.jpg") center top / cover no-repeat; }
+  .hero:not(.memberHero) { height: auto; min-height: 320px; padding: 106px 42px 20px; background: linear-gradient(180deg, #0c0c0c29, #1f1f1ff2), url("/images/home-hero-guest.webp") center top / cover no-repeat; }
   .hero:not(.memberHero) .actions { position: static; margin: 22px auto 0; transform: none; }
   .hero:not(.memberHero) .actions a { display: inline-flex; width: auto; min-width: 85px; align-items: center; justify-content: center; padding: 10px 16px; background: #282828; color: #fff; font-size: 14px; line-height: 1.4; }
   .memberHero::before { background-image: linear-gradient(180deg, transparent 34%, #2d2d2d4d 54%, #1f1f1fcc 82%, #1f1f1f), linear-gradient(#000000a6, #000000a6), url("/images/home-hero-revenant.jpg"); }

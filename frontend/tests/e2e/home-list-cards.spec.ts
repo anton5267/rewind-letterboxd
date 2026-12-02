@@ -30,7 +30,7 @@ test("Home lists remain reachable by keyboard across the scrollable poster cards
   expect((await hero.boundingBox())!.height).toBeGreaterThanOrEqual(844);
   await expect.poll(() => hero.boundingBox()).toEqual(expect.objectContaining({ x: 0, y: 0, width: 1440 }));
   await expect(page.getByRole("heading", { level: 1, name: "Track films you’ve watched. Save those you want to see. Tell your friends what’s good." })).toHaveCSS("font-size", "58px");
-  expect(await hero.evaluate(element => getComputedStyle(element, "::before").backgroundImage)).toContain("home-hero-guest.jpg");
+  expect(await hero.evaluate(element => getComputedStyle(element, "::before").backgroundImage)).toContain("home-hero-guest.webp");
 
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/en/home");

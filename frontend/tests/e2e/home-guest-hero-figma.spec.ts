@@ -142,8 +142,8 @@ test("guest home hero matches the Figma headline and call to action", async ({ p
   await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
   await expect(page.locator("#home-retry-summary")).toHaveCount(0);
   await expect(page.locator("#home-guest-reviews").getByRole("link", { name: "More", exact: true })).toHaveCount(0);
-  await expect.poll(() => hero.evaluate(element => getComputedStyle(element, "::before").backgroundImage)).toMatch(/home-hero-guest\.jpg/);
-  const heroArt = await page.request.get("/images/home-hero-guest.jpg");
+  await expect.poll(() => hero.evaluate(element => getComputedStyle(element, "::before").backgroundImage)).toMatch(/home-hero-guest\.webp/);
+  const heroArt = await page.request.get("/images/home-hero-guest.webp");
   expect(heroArt.ok()).toBe(true);
   const box = async (selector: string) => page.locator(selector).first().boundingBox();
   expect(await hero.boundingBox()).toMatchObject({ x: 0, y: 0, width: 1440, height: 844 });
