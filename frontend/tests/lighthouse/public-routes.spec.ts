@@ -21,15 +21,20 @@ for (const route of routes) {
 
     const isConfigRead = (request: Request) =>
       request.method() === "GET" && new URL(request.url()).pathname.endsWith("/api/site/config");
+    const usesPreferredRegion = (request: Request) => new URL(request.url()).searchParams.has("forceFunctionRegion");
     const pageErrors: string[] = [];
     page.on("pageerror", error => pageErrors.push(error.message));
     const configResponse = Promise.race([
-      page.waitForResponse(response => isConfigRead(response.request()), { timeout: 25_000 }).catch(error => {
+      page.waitForResponse(response => isConfigRead(response.request())
+        && (response.status() < 500 || !usesPreferredRegion(response.request())), { timeout: 25_000 }).catch(error => {
         if (error.name !== "TimeoutError") throw error;
         const detail = pageErrors.length ? ` Browser errors: ${pageErrors.join("; ")}` : "";
         throw new Error(`No response to GET /api/site/config on ${route.path}.${detail}`);
       }),
-      page.waitForEvent("requestfailed", { predicate: isConfigRead, timeout: 0 }).then(request => {
+      page.waitForEvent("requestfailed", {
+        predicate: request => isConfigRead(request) && !usesPreferredRegion(request),
+        timeout: 0,
+      }).then(request => {
         throw new Error(`GET /api/site/config failed on ${route.path}: ${request.failure()?.errorText ?? "unknown browser error"}`);
       }),
     ]);
@@ -46,5 +51,27 @@ for (const route of routes) {
     await expect(main).toHaveAttribute("aria-busy", "false");
     await expect(main).not.toContainText(/Перезавантажте сторінку та спробуйте ще раз|Reload the page and try again/i);
     expect(unexpectedWrites, "public route audits must not write production data").toEqual([]);
+  });
+}
+
+for (const failure of ["network error", "HTTP 503"] as const) {
+  test(`public configuration falls back to automatic routing after a regional ${failure}`, async ({ page }) => {
+    const configRegions: (string | null)[] = [];
+    await page.route(/\/functions\/v1\/rewind-api\/api\//, async route => {
+      const url = new URL(route.request().url());
+      if (!url.pathname.endsWith("/site/config")) return route.fulfill({ json: [] });
+      const region = url.searchParams.get("forceFunctionRegion");
+      configRegions.push(region);
+      if (region) {
+        return failure === "network error"
+          ? route.abort("connectionreset")
+          : route.fulfill({ status: 503, json: { message: "Regional service unavailable" } });
+      }
+      return route.fulfill({ json: { defaultLocale: "uk", siteTimezone: "Europe/London" } });
+    });
+
+    await page.goto("/uk/about");
+    await expect(page.locator("html")).toHaveAttribute("data-site-timezone", "Europe/London");
+    expect(configRegions).toEqual(["eu-central-1", null]);
   });
 }
