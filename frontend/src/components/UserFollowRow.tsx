@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { blockUser, getBlockStatus, unblockUser, type CommunityUser } from "../api/social.api";
 import { useFollowAction } from "../context/FollowActionsContext";
 import { useDialogFocusTrap } from "../hooks/useDialogFocusTrap";
@@ -15,6 +15,8 @@ type ReviewerMetrics = { watched: number; lists: number; likes: number };
 
 export default function UserFollowRow({ user, href, meta, subtitle, label, reviewerMetrics, presentation, showMobileMoreAction = false, hideMobileNetworkStats = false, avatarFallback = "initial", figmaReviewerActions = false, onFollowSettled, children }: { user: CommunityUser; href: string; meta?: string; subtitle?: string; label?: string; reviewerMetrics?: ReviewerMetrics; presentation?: "communityShowcase" | "communityDirectory" | "profileNetwork"; showMobileMoreAction?: boolean; hideMobileNetworkStats?: boolean; avatarFallback?: "initial" | "silhouette"; figmaReviewerActions?: boolean; onFollowSettled?: () => void; children?: ReactNode }) {
   const { t, path } = useLocale();
+  const { pathname, search, hash } = useLocation();
+  const loginState = { returnTo: `${pathname}${search}${hash}` };
   const { actorId, authReady, state, retry, toggle } = useFollowAction(user.id);
   const [memberSheetOpen, setMemberSheetOpen] = useState(false);
   const [blockStatus, setBlockStatus] = useState<boolean | null>(null);
@@ -190,7 +192,7 @@ export default function UserFollowRow({ user, href, meta, subtitle, label, revie
       </span>)}
     </div>}
     {(presentation === "profileNetwork" || showMobileMoreAction) && authReady && !self && <button data-network-action="more" className={`${styles.action} ${styles.moreAction}`} type="button" aria-label={`${t("moreActions")}: ${identity}`} aria-haspopup="dialog" aria-expanded={memberSheetOpen} disabled={state.busy || blockBusy} onClick={openMemberSheet}>{figmaReviewerActions ? <img className={styles.figmaMoreIcon} src="/images/popular-reviewers-more.png" alt="" /> : <span className={styles.glyph} aria-hidden="true">•••</span>}</button>}
-    {!self && (guest ? <Link className={styles.action} to={path("/login")} aria-label={`${t("follow")}: ${identity}`} title={`${t("follow")}: ${identity}`}>{figmaReviewerActions ? <img className={styles.figmaFollowIcon} src="/images/popular-reviewers-follow.svg" alt="" /> : <span className={styles.glyph} aria-hidden="true">＋</span>}</Link> :
+    {!self && (guest ? <Link className={styles.action} to={path("/login")} state={loginState} aria-label={`${t("follow")}: ${identity}`} title={`${t("follow")}: ${identity}`}>{figmaReviewerActions ? <img className={styles.figmaFollowIcon} src="/images/popular-reviewers-follow.svg" alt="" /> : <span className={styles.glyph} aria-hidden="true">＋</span>}</Link> :
       <button ref={followActionRef} data-network-action="follow" className={styles.action} type="button" aria-label={actionLabel} title={actionLabel}
         aria-pressed={state.phase === "ready" ? state.following : undefined} aria-busy={loading}
         aria-describedby={state.phase === "error" || state.blocked ? feedbackId : undefined}
@@ -207,8 +209,8 @@ export default function UserFollowRow({ user, href, meta, subtitle, label, revie
           <p>{getUserHandle(user)}</p>
         </header>
         <div className={styles.memberActions}>
-          {guest ? <Link to={path("/login")} onClick={closeMemberSheet}>{t("follow")}</Link> : <button ref={sheetFollowActionRef} type="button" disabled={state.phase !== "ready" || state.busy || state.blocked || blockBusy} aria-busy={state.busy} onClick={changeSheetFollow}>{state.busy ? t("loading") : state.following ? t("unfollow") : t("follow")}</button>}
-          {guest ? <Link className={styles.memberBlock} to={path("/login")} onClick={closeMemberSheet}>{t("blockProfileUser")}</Link> : <button ref={blockStatusActionRef} type="button" className={styles.memberBlock} disabled={blockStatusLoading || blockStatusError || blockBusy || state.busy || blockStatus === null} aria-busy={blockBusy} onClick={() => void changeSheetBlock()}>{blockBusy ? t("loading") : blockStatus ? t("unblockUser") : t("blockProfileUser")}</button>}
+          {guest ? <Link to={path("/login")} state={loginState} onClick={closeMemberSheet}>{t("follow")}</Link> : <button ref={sheetFollowActionRef} type="button" disabled={state.phase !== "ready" || state.busy || state.blocked || blockBusy} aria-busy={state.busy} onClick={changeSheetFollow}>{state.busy ? t("loading") : state.following ? t("unfollow") : t("follow")}</button>}
+          {guest ? <Link className={styles.memberBlock} to={path("/login")} state={loginState} onClick={closeMemberSheet}>{t("blockProfileUser")}</Link> : <button ref={blockStatusActionRef} type="button" className={styles.memberBlock} disabled={blockStatusLoading || blockStatusError || blockBusy || state.busy || blockStatus === null} aria-busy={blockBusy} onClick={() => void changeSheetBlock()}>{blockBusy ? t("loading") : blockStatus ? t("unblockUser") : t("blockProfileUser")}</button>}
           <Link to={href} onClick={closeMemberSheet}>{t("goToMember")}</Link>
         </div>
         {!guest && state.phase === "loading" && <p className={styles.memberMessage} role="status">{t("loading")}</p>}
