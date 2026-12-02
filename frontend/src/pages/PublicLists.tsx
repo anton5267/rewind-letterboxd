@@ -72,6 +72,7 @@ const createLandingRequestIds = (): Record<LandingFeed, number> => ({
 export default function PublicLists() {
   const { path, t, lang } = useLocale();
   const location = useLocation();
+  const globalSearch = typeof location.state?.globalSearch === "string" ? new URLSearchParams(location.state.globalSearch).toString() : "";
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const rawTag = searchParams.get("tag") ?? "";
@@ -384,8 +385,8 @@ export default function PublicLists() {
       <section className={`${styles.hero} ${isLanding ? styles.landingHero : ""} ${isTagged ? styles.taggedHero : ""} ${isFeedView ? styles.feedHero : ""}`}>
         {isTagged ? <>
           <h1 id="public-lists-title" className={styles.visuallyHidden}>{t("discoverLists")}</h1>
-          <div className={styles.taggedToolbar}>
-            <Link className={styles.taggedBack} to={path("/lists/discover")} aria-label={t("discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
+          <div className={`${styles.taggedToolbar} ${globalSearch ? styles.taggedSearchReturn : ""}`}>
+            <Link className={styles.taggedBack} to={globalSearch ? { pathname: path("/search"), search: globalSearch } : path("/lists/discover")} aria-label={t(globalSearch ? "search" : "discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
             <Link className={styles.taggedSearch} to={path("/search")} aria-label={t("globalSearch")}><span>{t("globalSearchPlaceholder")}</span><span aria-hidden="true">⌕</span></Link>
             <Link className={styles.taggedFilter} to={path("/lists/discover?feed=recent")} aria-label={t("clearFilter")}><i className="fa-solid fa-xmark" aria-hidden="true" /></Link>
           </div>

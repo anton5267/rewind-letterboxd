@@ -466,7 +466,7 @@ export default function GlobalSearch() {
           <div className={styles.sectionHeading}><div><p className={styles.sectionKicker}>04 / {t("tags")}</p><h2 id="global-search-tags-heading" tabIndex={-1}>{t("searchTags")}</h2></div><span>{results.tags.length}</span></div>
           <div className={styles.tagGrid} onFocusCapture={event => {
             if (event.target instanceof HTMLElement) event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
-          }}>{results.tags.map(tag => <Link className={styles.tag} to={path(`/lists/discover?tag=${encodeURIComponent(tag.slug)}`)} key={tag.id}>{tag.name}</Link>)}</div>
+          }}>{results.tags.map(tag => <Link className={styles.tag} to={path(`/lists/discover?tag=${encodeURIComponent(tag.slug)}`)} state={searchReturn} key={tag.id}>{tag.name}</Link>)}</div>
         </section>}
 
         {(tab === "all" || tab === "lists") && results.lists.content.length > 0 && <section id="lists" className={`${styles.section} ${tab === "all" ? styles.expandedOnly : ""}`} aria-labelledby="global-search-lists-heading" tabIndex={-1}>
