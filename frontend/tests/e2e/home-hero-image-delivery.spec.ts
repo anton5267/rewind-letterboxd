@@ -2,6 +2,34 @@ import { expect, test } from "@playwright/test";
 
 const emptyPage = { content: [], totalElements: 0, totalPages: 0, number: 0, size: 10 };
 
+test("guest Home preloads its hero before stylesheets finish loading", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  let releaseStylesheet!: () => void;
+  let notifyStylesheetRequest!: () => void;
+  const stylesheetGate = new Promise<void>(resolve => { releaseStylesheet = resolve; });
+  const stylesheetRequested = new Promise<void>(resolve => { notifyStylesheetRequest = resolve; });
+  await page.route("**/uk/home", async route => {
+    const response = await route.fetch();
+    const html = await response.text();
+    await route.fulfill({ response, body: html.replace("</head>", '<link rel="stylesheet" href="/held.css"></head>') });
+  });
+  await page.route("**/held.css", async route => {
+    notifyStylesheetRequest();
+    await stylesheetGate;
+    await route.fulfill({ contentType: "text/css", body: "" });
+  });
+
+  const navigation = page.goto("/uk/home", { waitUntil: "commit" });
+  try {
+    await stylesheetRequested;
+    await expect(page.locator('head link[rel="preload"][as="image"]'))
+      .toHaveAttribute("href", /home-hero-guest-mobile\.webp$/);
+  } finally {
+    releaseStylesheet();
+    await navigation;
+  }
+});
+
 test("guest Home loads a compact hero image on phone and desktop", async ({ page }) => {
   await page.route(url => new URL(url).pathname.startsWith("/api/"), route => {
     const { pathname } = new URL(route.request().url());

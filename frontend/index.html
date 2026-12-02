@@ -11,7 +11,8 @@
     />
     <title>Rewind</title>
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
-    <script defer src="%BASE_URL%rewind-lists-hero-preload.js"></script>
+    <!-- Let the hero preload run as soon as its tiny script is ready, without waiting for CSS. -->
+    <script async src="%BASE_URL%rewind-lists-hero-preload.js"></script>
 
     <!-- Fetch Font Awesome early without blocking the first render. -->
     <link
