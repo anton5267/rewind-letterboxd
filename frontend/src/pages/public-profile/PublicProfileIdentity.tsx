@@ -1,6 +1,6 @@
 import { profileBannerStyle } from "../../utils/profileBannerStyle";
 import ProfileSocialLinks from "../../components/ProfileSocialLinks";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { type PublicCollection, type PublicProfileResponse } from "../../api/profile.api";
 import ResilientImage from "../../components/ResilientImage";
 import RetryNotice from "../../components/RetryNotice";
@@ -20,6 +20,7 @@ interface Props {
 
 export default function PublicProfileIdentity({ profile, followingCount, followersCount, relationships, sectionTarget }: Props) {
   const { lang, path, t } = useLocale();
+  const { pathname, search, hash } = useLocation();
   const { isAuth, user } = useAuth();
   const identityName = getUserName(profile, t("someone"));
   const {
@@ -59,7 +60,7 @@ export default function PublicProfileIdentity({ profile, followingCount, followe
           {!blockStatus?.blocked && <Link className={styles.messageLink} to={path(`/messages?user=${profile.id}`)}>{t("sendMessage")}</Link>}
         </div>}
         {!isAuth && <div className={styles.profileActions}>
-          <Link className={`${styles.primaryButton} ${styles.guestFollowButton}`} to={path("/login")} aria-label={`${t("follow")}: ${identityName}`}>{t("follow")}</Link>
+          <Link className={`${styles.primaryButton} ${styles.guestFollowButton}`} to={path("/login")} state={{ returnTo: `${pathname}${search}${hash}` }} aria-label={`${t("follow")}: ${identityName}`}>{t("follow")}</Link>
         </div>}
       </section>
       {isAuth && user?.id !== profile.id && (followStatusLoading || blockStatusLoading) && <p className={styles.actionStatus} role="status">{t("loading")}</p>}

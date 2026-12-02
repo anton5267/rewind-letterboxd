@@ -188,6 +188,7 @@ jobs:
           npx playwright test
           tests/e2e/home-hero-image-delivery.spec.ts
           tests/e2e/community-follow.spec.ts
+          tests/e2e/public-profile-relationship-action-retry-focus.spec.ts
           tests/e2e/register-mobile-figma-states.spec.ts
           tests/e2e/tmdb-movie-preview.spec.ts
           tests/e2e/route-transition.spec.ts

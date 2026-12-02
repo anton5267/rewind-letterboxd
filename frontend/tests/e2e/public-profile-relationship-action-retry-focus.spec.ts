@@ -39,6 +39,28 @@ async function installFixture(page: Page, target: "follow" | "block", failures: 
   return () => attempts;
 }
 
+test("signing in from a public profile restores the selected section", async ({ page }) => {
+  const attempts = await installFixture(page, "follow", 0);
+  let signedIn = false;
+  await page.route("**/api/users/me", route => signedIn
+    ? route.fulfill({ json: viewer })
+    : route.fulfill({ status: 401, json: {} }));
+  await page.route("**/api/auth/login", route => {
+    signedIn = true;
+    return route.fulfill({ status: 204 });
+  });
+  const profilePath = "/en/users/95161?view=following#public-profile-following";
+  await page.goto(profilePath);
+  await page.getByRole("link", { name: /^Follow:/ }).click();
+  await expect(page).toHaveURL("/en/login");
+  await page.getByLabel("Email", { exact: true }).fill("fixture@example.invalid");
+  await page.getByLabel("Password", { exact: true }).fill("fixture-password-only");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page).toHaveURL(profilePath);
+  await expect(page.getByRole("heading", { name: "Relationship Target", exact: true })).toBeVisible();
+  expect(attempts()).toBe(0);
+});
+
 for (const { target, lang, width } of [
   { target: "follow" as const, lang: "uk", width: 393 },
   { target: "block" as const, lang: "en", width: 1440 },
