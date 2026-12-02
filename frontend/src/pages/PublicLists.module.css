@@ -249,6 +249,7 @@
 .skeleton { min-height: 320px; border-radius: 3px; background: linear-gradient(100deg, #292929 20%, #343434 35%, #292929 50%); background-size: 300% 100%; animation: shimmer 1.2s infinite; }
 .featuredSkeleton { min-height: 212px; }
 @keyframes shimmer { to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
 .empty { padding: 60px 20px; border: 1px dashed var(--rewind-line); color: var(--rewind-muted); text-align: center; }
 .landingEmpty { margin: 20px 0 0; border: 0; padding: 14px 0; }
 .landingEmpty p { margin: 0; }
