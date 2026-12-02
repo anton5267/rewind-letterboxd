@@ -25,10 +25,12 @@ export default function Person() {
   const { path, t, lang } = useLocale();
   const sourceFilmId = location.state?.personFromFilmId;
   const fromFilm = typeof sourceFilmId === "number" && Number.isSafeInteger(sourceFilmId) && sourceFilmId > 0;
+  const globalSearch = typeof location.state?.globalSearch === "string" ? new URLSearchParams(location.state.globalSearch).toString() : "";
   const backPath = fromFilm
     ? path(`/films/${sourceFilmId}`)
+    : globalSearch ? `${path("/search")}?${globalSearch}`
     : publicCatalogOnly ? `/${lang}/home/` : path("/search");
-  const backState = fromFilm ? { catalogSearch: location.state?.catalogSearch } : undefined;
+  const backState = fromFilm ? { catalogSearch: location.state?.catalogSearch, globalSearch } : undefined;
   const filmPath = (filmId: number) => publicCatalogOnly ? `/${lang}/films/${filmId}/` : path(`/films/${filmId}`);
   const personId = Number(id);
   const validPersonId = Number.isSafeInteger(personId) && personId > 0;

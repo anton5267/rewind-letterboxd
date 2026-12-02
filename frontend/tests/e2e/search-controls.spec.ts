@@ -500,3 +500,31 @@ test("the mobile film detail back button restores catalog filters and the result
   await expect(page).toHaveURL(catalog);
   await expect(poster).toBeVisible();
 });
+
+for (const tab of ["films", "people"] as const) {
+  test(`mobile ${tab} result returns to the same global search`, async ({ page }) => {
+    await page.route("**/api/search/global?**", route => route.fulfill({ json: {
+      ...emptyGlobalResults,
+      films: { ...emptyMoviePage, content: [catalogMovie], totalElements: 1 },
+      people: [{ id: 85, name: "Brad Pitt", type: "ACTOR", photoUrl: null }],
+    } }));
+    await page.route(`**/api/movies/${catalogMovie.id}/details`, route => route.fulfill({ json: {
+      ...catalogMovie, genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: [],
+    } }));
+    await page.route(`**/api/movies/${catalogMovie.id}/reviews?**`, route => route.fulfill({ json: emptyMoviePage }));
+    await page.route("**/api/actors/85?**", route => route.fulfill({ json: { id: 85, name: "Brad Pitt", type: "ACTOR", photoUrl: null, films: [] } }));
+    await page.route("**/api/genres", route => route.fulfill({ json: [] }));
+    await page.setViewportSize({ width: 393, height: 900 });
+    const searchPath = `/en/search?q=Brad+Pitt&tab=${tab}`;
+    await page.goto(searchPath);
+    const main = page.getByRole("main");
+    const result = main.getByRole("link", { name: tab === "films" ? `${catalogMovie.title} Poster` : /Brad Pitt.*Cast/ });
+    await result.click();
+    await expect(main.getByRole("heading", { level: 1, name: tab === "films" ? catalogMovie.title : "Brad Pitt" })).toBeVisible();
+    const back = main.getByRole("link", { name: /^(Search|Films)$/ });
+    await expect(back).toHaveAttribute("href", searchPath);
+    await back.click();
+    await expect(page).toHaveURL(searchPath);
+    await expect(result).toBeVisible();
+  });
+}

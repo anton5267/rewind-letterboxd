@@ -37,6 +37,7 @@ export default function GlobalSearch() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const searchReturn = { globalSearch: searchParams.toString() };
   const query = searchParams.get("q")?.trim() ?? "";
   const rawTab = searchParams.get("tab");
   const tab: SearchTab = rawTab === "films" || rawTab === "users" || rawTab === "lists" || rawTab === "tags"
@@ -389,7 +390,7 @@ export default function GlobalSearch() {
             const watchlistBusy = watchlistAction === "pending";
             return <article className={`${styles.filmCard} rewindMotionSurface`} key={movie.id}>
               <div className={styles.posterFrame}>
-                <Link to={path(`/films/${movie.id}`)} className={styles.posterLink} aria-label={`${movieTitle} ${t("poster")}`} aria-describedby={`global-search-film-meta-${movie.id}`} title={movieTitle}>
+                <Link to={path(`/films/${movie.id}`)} state={searchReturn} className={styles.posterLink} aria-label={`${movieTitle} ${t("poster")}`} aria-describedby={`global-search-film-meta-${movie.id}`} title={movieTitle}>
                   <Poster src={movie.photoUrl} alt={movieTitle} fallback={movieTitle} />
                 </Link>
                 <button className={`${styles.quickWatchlist} ${watchlistAdded ? styles.quickWatchlistAdded : ""}`} type="button"
@@ -401,7 +402,7 @@ export default function GlobalSearch() {
                 {watchlistAction === "failed" && <span className={styles.quickWatchlistStatus} role="alert">{t("watchlistQuickAddError")}</span>}
                 {watchlistAdded && <span className={styles.visuallyHidden} role="status">{t("filmAddedToWatchlist").replace("{title}", movieTitle)}</span>}
               </div>
-              <h3><Link to={path(`/films/${movie.id}`)}>{movieTitle}</Link></h3>
+              <h3><Link to={path(`/films/${movie.id}`)} state={searchReturn}>{movieTitle}</Link></h3>
               <p id={`global-search-film-meta-${movie.id}`}>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.rating != null ? ` · ★ ${movie.rating}` : ""}</p>
             </article>;
           })}</div>
@@ -452,7 +453,7 @@ export default function GlobalSearch() {
           <div className={styles.sectionHeading}><div><p className={styles.sectionKicker}>05 / {t("searchPeople")}</p><h2 id="global-search-people-heading" tabIndex={-1}>{t("searchPeople")}</h2></div><span>{results.people.length}</span></div>
           <div className={styles.peopleGrid}>{results.people.map(person => {
             const personName = editorialText(person.name, t("unknownPerson"));
-            return <Link className={styles.personCard} to={path(`/people/${person.type.toLowerCase()}/${person.id}`)} key={`${person.type}-${person.id}`}>
+            return <Link className={styles.personCard} to={path(`/people/${person.type.toLowerCase()}/${person.id}`)} state={searchReturn} key={`${person.type}-${person.id}`}>
               <ResilientImage src={person.photoUrl} alt="" fallback={<span className={styles.personFallback}>{personName.slice(0, 1).toUpperCase()}</span>} />
               <span><strong>{personName}</strong><small>{person.type === "ACTOR" ? t("actors") : person.type === "PRODUCER" ? t("producers") : t("directors")}</small></span>
             </Link>;
