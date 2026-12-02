@@ -4,13 +4,27 @@
 
   const baseUrl = new URL(".", scriptUrl);
   const routePath = window.location.pathname.slice(baseUrl.pathname.length);
-  if (!/^(uk|en)\/lists\/discover\/?$/.test(routePath) || new URLSearchParams(window.location.search).has("tag")) return;
+  const isListsDiscovery = /^(uk|en)\/lists\/discover\/?$/.test(routePath);
+  const isGuestHome = /^(uk|en)\/home\/?$/.test(routePath);
+  if (!isListsDiscovery && !isGuestHome) return;
+  if (isListsDiscovery && new URLSearchParams(window.location.search).has("tag")) return;
+
+  if (isGuestHome) {
+    let hasSupabaseSession = false;
+    try {
+      hasSupabaseSession = Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index))
+        .some(key => key && /^sb-.+-auth-token$/.test(key));
+    } catch {
+      return;
+    }
+    if (hasSupabaseSession) return;
+  }
 
   const preload = document.createElement("link");
   preload.rel = "preload";
   preload.as = "image";
-  preload.href = new URL("images/search-hero-phone.jpg", baseUrl).href;
-  preload.media = "(max-width: 767px)";
+  preload.href = new URL(isGuestHome ? "images/home-hero-guest.webp" : "images/search-hero-phone.jpg", baseUrl).href;
+  if (isListsDiscovery) preload.media = "(max-width: 767px)";
   preload.fetchPriority = "high";
   document.head.append(preload);
 })();

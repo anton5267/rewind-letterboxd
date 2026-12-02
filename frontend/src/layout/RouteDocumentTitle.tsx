@@ -24,6 +24,17 @@ export default function RouteDocumentTitle() {
       const title = (main.dataset.documentTitle ?? heading.dataset.documentTitle ?? heading.textContent ?? "")
         .replace(/\s+/g, " ").trim();
       if (title && document.title !== `${title} | ${siteName}`) document.title = `${title} | ${siteName}`;
+
+      const description = main.dataset.documentDescription?.replace(/\s+/g, " ").trim();
+      const descriptionMeta = document.head.querySelector<HTMLMetaElement>('meta[name="description"]');
+      if (description) {
+        const meta = descriptionMeta ?? document.head.appendChild(document.createElement("meta"));
+        meta.name = "description";
+        meta.content = description;
+        meta.dataset.routeDocumentDescription = "true";
+      } else if (descriptionMeta?.dataset.routeDocumentDescription === "true") {
+        descriptionMeta.remove();
+      }
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(updateTitle);
@@ -31,7 +42,7 @@ export default function RouteDocumentTitle() {
     const observer = new MutationObserver(schedule);
     observer.observe(document.body, {
       subtree: true, childList: true, characterData: true, attributes: true,
-      attributeFilter: ["aria-busy", "data-document-title", "data-rewind-route", "hidden", "style"],
+      attributeFilter: ["aria-busy", "data-document-description", "data-document-title", "data-rewind-route", "hidden", "style"],
     });
     schedule();
     return () => {

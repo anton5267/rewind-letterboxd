@@ -114,7 +114,7 @@ jobs:
           done
           cat /tmp/rewind-vite.log
           exit 1
-      - name: Run catalog and public-list browser regressions
+      - name: Run focused user-flow and mobile browser regressions
         working-directory: frontend
         env:
           E2E_BASE_URL: http://127.0.0.1:5173
@@ -122,6 +122,10 @@ jobs:
           VITE_API_PROXY_TARGET: http://127.0.0.1:8081
         run: >-
           npx playwright test
+          tests/e2e/home-hero-image-delivery.spec.ts
+          tests/e2e/register-mobile-figma-states.spec.ts
+          tests/e2e/tmdb-movie-preview.spec.ts
+          tests/e2e/route-document-title.spec.ts
           tests/e2e/public-lists-mobile-layout-stability.spec.ts
           tests/e2e/public-lists-empty-feed-cleanup.spec.ts
           tests/e2e/public-lists-landing-ready.spec.ts

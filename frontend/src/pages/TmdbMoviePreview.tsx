@@ -65,7 +65,7 @@ export default function TmdbMoviePreview() {
   const trailer = safeHttpUrl(movie.trailerUrl);
   const returnTo = `${location.pathname}${location.search}${location.hash}`;
 
-  return <main className={styles.page}>
+  return <main className={styles.page} data-document-description={movie.overview?.trim() || `${title} · ${t("tmdbPreviewLabel")}`}>
     <div className={styles.shell}>
       <Link className={styles.back} to={path("/films")}>← {t("backToFilms")}</Link>
       <article className={styles.hero}>
