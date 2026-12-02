@@ -467,8 +467,8 @@ export default function Profile() {
         <h2 id="profile-delete-form-title">{t("deleteAccount")}</h2>
         <p>{t("deleteAccountWarning")}</p>
         <label htmlFor="profile-delete-password">{t("currentPassword")}</label>
-        <input id="profile-delete-password" type="password" required disabled={deleteBusy} autoComplete="current-password" value={deletePassword} onChange={e => setDeletePassword(e.target.value)} />
-              <button ref={deleteAccountButton} className={styles.dangerButton} type="submit" disabled={deleteBusy}>{deleteBusy ? t("deleting") : t("deleteAccount")}</button>
+        <input id="profile-delete-password" type="password" required disabled={deleteBusy || accountDeleted} autoComplete="current-password" value={deletePassword} onChange={e => setDeletePassword(e.target.value)} />
+        <button ref={deleteAccountButton} className={styles.dangerButton} type="submit" disabled={deleteBusy || accountDeleted}>{deleteBusy ? t("deleting") : t("deleteAccount")}</button>
       </form>
       </>}
     </>}

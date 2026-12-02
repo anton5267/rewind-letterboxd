@@ -1,7 +1,7 @@
 import { useAuth } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { useLocale } from "../../i18n";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useLayoutEffect } from "react";
 import { isPasswordWithinByteLimit } from "../../utils/passwordValidation";
 import { changePassword, deleteAccount } from "../../api/profile.api";
 import { startSupabaseLink } from "../../api/auth.api";
@@ -67,11 +67,14 @@ export function useProfileAccount({ feedback, identity }: {
 
   const deleteMutation = useRef(0);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     passwordMutation.current += 1;
     deleteMutation.current += 1;
     setPasswordBusy(false);
     setDeleteBusy(false);
+    setDeletePassword("");
+    setAccountDeletePending(false);
+    if (user?.id != null) setAccountDeleted(false);
     setCurrentPassword("");
     setNewPassword("");
     setConfirmNewPassword("");
@@ -155,13 +158,13 @@ export function useProfileAccount({ feedback, identity }: {
 
   const removeAccount = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (deleteBusy) return;
+    if (deleteBusy || accountDeleted) return;
     setError("");
     setAccountDeletePending(true);
   };
 
   const confirmRemoveAccount = async () => {
-    if (deleteBusy) return;
+    if (deleteBusy || accountDeleted || !accountDeletePending) return;
     setAccountDeletePending(false);
     const requestId = ++deleteMutation.current;
     const requestUserId = activeUserId.current;
@@ -171,9 +174,13 @@ export function useProfileAccount({ feedback, identity }: {
       await deleteAccount(deletePassword);
       if (!isCurrentRequest()) return;
       setAccountDeleted(true);
-      setDeleteBusy(false);
-      await logout();
-      navigate(path("/home"), { replace: true });
+      setDeletePassword("");
+      try {
+        await logout();
+        navigate(path("/home"), { replace: true });
+      } catch {
+        if (isCurrentRequest()) setError(t("accountDeletedLogoutError"));
+      }
     }
     catch { if (isCurrentRequest()) setError(t("deleteAccountError")); }
     finally { if (isCurrentRequest()) setDeleteBusy(false); }

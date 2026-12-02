@@ -274,6 +274,7 @@ jobs:
           tests/e2e/profile-settings-layout.spec.ts
           tests/e2e/profile-media.spec.ts
           tests/e2e/profile-password-feedback.spec.ts
+          tests/e2e/supabase-account-deletion.spec.ts
           tests/e2e/profile-social-links-x.spec.ts
           tests/e2e/newsletter-subscription-flow.spec.ts
           tests/e2e/admin-list-detail-figma.spec.ts
