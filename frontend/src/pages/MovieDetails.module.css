@@ -711,12 +711,29 @@
   margin: 24px 0 0;
 }
 
-.signIn a {
+.reviewSignInLink {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   color: #d0a8ff;
   font-weight: 700;
+}
+
+.reviewHeadingWithSignIn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 12px;
+}
+
+.reviewHeadingWithSignIn .reviewSignInLink {
+  justify-self: end;
+  /* Use the existing space around the heading for the full touch target. */
+  margin-block: -15px;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: end;
+  overflow-wrap: anywhere;
 }
 
 .heroToolbarButton:focus-visible {

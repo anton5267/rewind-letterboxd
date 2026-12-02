@@ -711,6 +711,12 @@ export default function MovieDetails() {
   }, [movie, t]);
 
   const otherReviews = reviews.filter(item => item.id !== myReview?.id);
+  const signInInReviewHeading = !isAuth && !reviewsLoading && !reviewsLoadError && otherReviews.length > 0;
+  const reviewSignInLink = !isAuth && !reviewsLoading && (
+    <Link className={styles.reviewSignInLink} to={path("/login")} state={{ returnTo: `${pathname}${search}#reviews-title` }}>
+      {t("signInToReview")}
+    </Link>
+  );
   const renderReviewCard = (item: MovieReview) => {
     const reviewerName = getUserName({ username: item.username }, t("someone"));
     const createdDate = new Date(item.createdAt);
@@ -868,7 +874,10 @@ export default function MovieDetails() {
           onClose={closeMobileActions}
         />}
         <section ref={reviewsSectionRef} className={`${styles.section} ${styles.reviewsSection}`} data-reviews-expanded={showAllReviews} data-empty-reviews={!isAuth && !reviewsLoading && !reviewsLoadError && otherReviews.length === 0 ? "true" : undefined} aria-labelledby="reviews-title" aria-busy={reviewsLoading || (isAuth && !myReviewReady)} tabIndex={-1}>
-          <div className={styles.sectionHeading}><p className={styles.eyebrow}>{t("reviews")}</p><h2 id="reviews-title" tabIndex={-1}><span className={styles.desktopReviewTitle}>{t("reviews")}</span><span className={styles.mobileReviewTitle}>{t("recentReviews")}</span></h2></div>
+          <div className={`${styles.sectionHeading}${signInInReviewHeading ? ` ${styles.reviewHeadingWithSignIn}` : ""}`}>
+            <div><p className={styles.eyebrow}>{t("reviews")}</p><h2 id="reviews-title" tabIndex={-1}><span className={styles.desktopReviewTitle}>{t("reviews")}</span><span className={styles.mobileReviewTitle}>{t("recentReviews")}</span></h2></div>
+            {signInInReviewHeading && reviewSignInLink}
+          </div>
           {reviewsLoading && <><p className="srOnly" role="status">{t("loading")}</p>{[0, 1].map(item => <div className={`${styles.review} ${styles.skeletonReview}`} aria-hidden="true" key={item}><div className={styles.skeletonLine} /><div className={styles.skeletonLine} /><div className={styles.skeletonLine} /></div>)}</>}
           {reviewsLoadError && <RetryNotice className={styles.alert} message={t("loadReviewsError")} retryLabel={t("retry")} onRetry={retryMovieReviews} />}
           {isAuth && myReview && <article className={`${styles.review} ${styles.myReview}`}>
@@ -913,9 +922,7 @@ export default function MovieDetails() {
              <div className={styles.reviewFormActions}><button className={styles.primaryButton} type="submit" disabled={mutationBusy !== null || !reviewText.trim()} aria-busy={mutationBusy === "review"}>{mutationBusy === "review" ? t("saving") : t(editingReview ? "saveReview" : "publishReview")}</button>
               {editingReview && <button type="button" disabled={mutationBusy !== null} onClick={() => { setEditingReview(false); setReviewComposerOpen(false); setReviewText(""); setReviewReplyPreference(null); }}>{t("cancel")}</button>}</div>
           </form>}
-          {!isAuth && <p className={styles.signIn}>
-            <Link to={path("/login")} state={{ returnTo: `${pathname}${search}#reviews-title` }}>{t("signInToReview")}</Link>
-          </p>}
+          {reviewSignInLink && !signInInReviewHeading && <p className={styles.signIn}>{reviewSignInLink}</p>}
         </section>
         <section className={`${styles.section} ${styles.similarSection}`} aria-labelledby="similar-title">
           <div className={styles.sectionHeading}><p className={styles.eyebrow}>{t("similarFilms")}</p><h2 id="similar-title">{t("similarFilms")}</h2></div>
