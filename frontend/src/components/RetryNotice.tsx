@@ -9,6 +9,7 @@ interface RetryNoticeProps {
   role?: "alert" | "status" | null;
   disabled?: boolean;
   busy?: boolean;
+  keepFocusWhileBusy?: boolean;
   messageClassName?: string;
 }
 
@@ -25,6 +26,7 @@ export default function RetryNotice({
   role = "alert",
   disabled = false,
   busy = false,
+  keepFocusWhileBusy = false,
   messageClassName,
 }: RetryNoticeProps) {
   return (
@@ -34,6 +36,7 @@ export default function RetryNotice({
         label={retryLabel}
         disabled={disabled}
         busy={busy}
+        keepFocusWhileBusy={keepFocusWhileBusy}
         onClick={onRetry}
       />
     </p>

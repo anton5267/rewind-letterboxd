@@ -12,6 +12,8 @@ test("profile list poster preview Retry restores focus on repeated failure and r
   };
   const emptyPage = { content: [], number: 0, size: 12, totalElements: 0, totalPages: 0 };
   let itemAttempts = 0;
+  let releaseRetry!: () => void;
+  const pendingRetry = new Promise<void>(resolve => { releaseRetry = resolve; });
   await page.route(/^https?:\/\/[^/]+\/api\//, async route => {
     const { pathname } = new URL(route.request().url());
     if (pathname === "/api/users/me") return route.fulfill({ json: user });
@@ -19,8 +21,9 @@ test("profile list poster preview Retry restores focus on repeated failure and r
     if (pathname === "/api/profile/me/social-links") return route.fulfill({ json: [] });
     if (pathname === "/api/lists/my") return route.fulfill({ json: [{ id: 95010, name: "Retry List", description: null, listType: "CUSTOM", isPublic: true, tags: [] }] });
     if (pathname === "/api/lists/95010/items") {
-      itemAttempts++;
-      if (itemAttempts < 3) return route.fulfill({ status: 503, json: {} });
+      const attempt = ++itemAttempts;
+      if (attempt === 2) await pendingRetry;
+      if (attempt < 3) return route.fulfill({ status: 503, json: {} });
       return route.fulfill({ json: [] });
     }
     if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "profile-list-retry" } });
@@ -37,11 +40,19 @@ test("profile list poster preview Retry restores focus on repeated failure and r
   const retry = card.getByRole("button", { name: /спробувати ще/i });
   await expect(retry).toBeVisible();
   await retry.focus();
-  await retry.press("Enter");
-  await expect.poll(() => itemAttempts).toBe(2);
-  const repeatedRetry = card.getByRole("button", { name: /спробувати ще/i });
-  await expect(repeatedRetry).toBeFocused();
-  await repeatedRetry.press("Enter");
+  try {
+    await page.keyboard.press("Enter");
+    await expect.poll(() => itemAttempts).toBe(2);
+    await expect(retry).toBeDisabled();
+    await expect(retry).toBeFocused();
+    await page.keyboard.press("Enter");
+    expect(itemAttempts).toBe(2);
+  } finally {
+    releaseRetry();
+  }
+  await expect(retry).toBeEnabled();
+  await expect(retry).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect.poll(() => itemAttempts).toBe(3);
   const listLink = card.locator('[data-profile-list-posters="95010"]');
   await expect(listLink).toBeFocused();
