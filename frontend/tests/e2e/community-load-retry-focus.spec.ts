@@ -28,13 +28,19 @@ test("repeating the same community search keeps its matching users visible", asy
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/en/community");
   const directory = page.getByRole("region", { name: "All users" });
-  await directory.getByRole("button", { name: "Search users", exact: true }).click();
+  const search = directory.getByRole("button", { name: "Search users", exact: true });
+  await search.press("Enter");
   const query = directory.getByRole("textbox", { name: "Search users" });
+  await expect(query).toBeFocused();
   await query.fill("Cinema");
   await query.press("Enter");
   const reader = directory.getByRole("link", { name: "Cinema reader @reader-0", exact: true });
   await expect(reader).toBeVisible();
   await query.press("Enter");
+  await expect(reader).toBeVisible();
+  await query.press("Escape");
+  await expect(query).toHaveCount(0);
+  await expect(search).toBeFocused();
   await expect(reader).toBeVisible();
 });
 
@@ -51,12 +57,12 @@ test("Community retries an additional page without hiding or appending duplicate
   const directory = page.getByRole("region", { name: "All users" });
   const firstReader = directory.getByRole("link", { name: "First reader @reader-0", exact: true });
   const secondReader = directory.getByRole("link", { name: "Second reader @reader-1", exact: true });
-  await directory.getByRole("button", { name: "View More", exact: true }).click();
+  await directory.getByRole("button", { name: "View More", exact: true }).press("Enter");
   const retry = directory.getByRole("button", { name: "Retry", exact: true });
-  await expect(retry).toBeVisible();
+  await expect(retry).toBeFocused();
   await expect(firstReader).toBeVisible();
   await retry.press("Enter");
-  await expect(secondReader).toBeVisible();
+  await expect(secondReader).toBeFocused();
   expect(requests).toEqual([0, 1, 1]);
   await page.locator("main > div > p[role='alert']").getByRole("button", { name: "Retry" }).click();
   await expect(directory).toHaveAttribute("aria-busy", "false");
@@ -64,6 +70,34 @@ test("Community retries an additional page without hiding or appending duplicate
   await expect(secondReader).toHaveCount(1);
   expect(requests).toEqual([0, 1, 1, 1]);
 });
+
+for (const moveFocus of [false, true]) {
+  test(`Community ${moveFocus ? "preserves manual focus" : "focuses the first new member"} after loading the last page`, async ({ page }) => {
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await mockCommunityDirectory(page, async (url, route) => {
+      const number = Number(url.searchParams.get("page"));
+      if (number === 1) await pending;
+      return route.fulfill({ json: { ...directoryPage(number, number === 1 ? "Last reader" : "First reader"), totalPages: 2 } });
+    });
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto("/en/community");
+    const directory = page.getByRole("region", { name: "All users" });
+    const search = directory.getByRole("button", { name: "Search users", exact: true });
+    const more = directory.getByRole("button", { name: "View More", exact: true });
+    try {
+      await more.press("Enter");
+      await expect(directory.getByRole("button", { name: "Loading...", exact: true })).toBeFocused();
+      if (moveFocus) await search.focus();
+    } finally {
+      release();
+    }
+    const last = directory.getByRole("link", { name: "Last reader @reader-1", exact: true });
+    await expect(last).toBeVisible();
+    await expect(more).toHaveCount(0);
+    await expect(moveFocus ? search : last).toBeFocused();
+  });
+}
 
 test("Community section Retry returns focus after another failure and after recovery", async ({ page }) => {
   let hqAttempts = 0;

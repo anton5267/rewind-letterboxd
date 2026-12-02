@@ -11,6 +11,7 @@ import styles from "./Community.module.css";
 
 type CommunitySection = "reviewers" | "hq" | "directory";
 type CommunitySectionErrors = Partial<Record<CommunitySection, true>>;
+type PendingResultsFocus = { section: CommunitySection | null; origin: HTMLElement; firstNewMember?: number };
 
 export default function Community() {
   const { path, t, lang } = useLocale();
@@ -28,46 +29,56 @@ export default function Community() {
   const [sectionErrors, setSectionErrors] = useState<CommunitySectionErrors>({});
   const [attempt, setAttempt] = useState(0);
   const [sectionAttempts, setSectionAttempts] = useState<Record<CommunitySection, number>>({ reviewers: 0, hq: 0, directory: 0 });
-  const retryFocus = useRef<{ section: CommunitySection | null; origin: HTMLElement } | null>(null);
-  const retryFocusScope = useRef(0);
+  const searchToggleRef = useRef<HTMLButtonElement>(null);
+  const resultsFocus = useRef<PendingResultsFocus | null>(null);
   const globalErrorRef = useRef<HTMLParagraphElement>(null);
-  const clearRetryFocus = useCallback(() => {
-    retryFocus.current = null;
-    retryFocusScope.current += 1;
+  const clearResultsFocus = useCallback(() => {
+    resultsFocus.current = null;
   }, []);
 
   useEffect(() => {
-    clearRetryFocus();
-  }, [lang, clearRetryFocus]);
+    clearResultsFocus();
+  }, [lang, clearResultsFocus]);
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
     const updateDirectoryPageSize = () => {
       const nextSize = media.matches ? 14 : 16;
       if (directoryPageSize === nextSize) return;
+      clearResultsFocus();
       setDirectoryPageSize(nextSize);
       setDirectoryPage(0);
       setDirectoryPages([]);
     };
     media.addEventListener("change", updateDirectoryPageSize);
     return () => media.removeEventListener("change", updateDirectoryPageSize);
-  }, [directoryPageSize]);
+  }, [directoryPageSize, clearResultsFocus]);
 
   useEffect(() => {
-    const pending = retryFocus.current;
+    const pending = resultsFocus.current;
     if (!pending) return;
     if (pending.section ? sectionLoading[pending.section] : Object.values(sectionLoading).some(Boolean)) return;
     if ((pending.section === null || pending.section === "hq") && !sectionErrors.hq && hqUsers === null) return;
     if ((pending.section === null || pending.section === "directory") && !sectionErrors.directory && directory === null) return;
-    const scope = retryFocusScope.current;
     const frame = window.requestAnimationFrame(() => {
-      if (retryFocus.current !== pending || scope !== retryFocusScope.current) return;
-      retryFocus.current = null;
-      if (pending.origin.isConnected || (document.activeElement !== document.body && document.activeElement !== null)) return;
+      if (resultsFocus.current !== pending) return;
+      resultsFocus.current = null;
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== pending.origin) return;
       if (pending.section) {
         const section = document.querySelector<HTMLElement>(`[data-community-section="${pending.section}"]`);
-        if (sectionErrors[pending.section]) section?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus();
-        else document.getElementById(`community-${pending.section}`)?.focus();
+        if (sectionErrors[pending.section]) {
+          section?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus();
+        } else {
+          const member = pending.firstNewMember === undefined ? undefined
+            : section?.querySelectorAll<HTMLAnchorElement>("[data-network-member-id] > a:first-child")[pending.firstNewMember];
+          if (member) {
+            member.scrollIntoView({ block: "nearest", behavior: "instant" });
+            member.focus({ preventScroll: true });
+          } else if (!pending.origin.isConnected) {
+            document.getElementById(`community-${pending.section}`)?.focus();
+          }
+        }
       } else if (Object.keys(sectionErrors).length > 0) {
         globalErrorRef.current?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus();
       } else {
@@ -123,21 +134,21 @@ export default function Community() {
     event.preventDefault();
     const query = directoryQuery.trim();
     if (query === directorySearch) return;
-    clearRetryFocus();
+    clearResultsFocus();
     setDirectoryPage(0);
     setDirectoryPages([]);
     setDirectorySearch(query);
   };
 
   const retrySection = (section: CommunitySection) => {
-    clearRetryFocus();
-    retryFocus.current = document.activeElement instanceof HTMLElement ? { section, origin: document.activeElement } : null;
+    const origin = document.activeElement;
+    const firstNewMember = section === "directory" && directoryPage > 0 ? directoryMembers.length : undefined;
+    resultsFocus.current = origin instanceof HTMLElement ? { section, origin, firstNewMember } : null;
     setSectionAttempts(current => ({ ...current, [section]: current[section] + 1 }));
   };
 
   const retryAllSections = () => {
-    clearRetryFocus();
-    retryFocus.current = document.activeElement instanceof HTMLElement ? { section: null, origin: document.activeElement } : null;
+    resultsFocus.current = document.activeElement instanceof HTMLElement ? { section: null, origin: document.activeElement } : null;
     setAttempt(value => value + 1);
   };
 
@@ -162,19 +173,27 @@ export default function Community() {
         </section>
         <section className={`${styles.card} ${styles.directoryCard}`} data-community-section="directory" aria-labelledby="community-directory" aria-busy={sectionLoading.directory}>
           <h2 id="community-directory" className={styles.srOnly} tabIndex={-1}>{t("allUsers")}</h2>
-          <button className={styles.directorySearchToggle} type="button" aria-expanded={showDirectorySearch} aria-controls="community-user-search-form" onClick={() => setShowDirectorySearch(value => !value)}>{t("searchUsers")}</button>
-          {showDirectorySearch && <form id="community-user-search-form" className={styles.searchForm} onSubmit={submitDirectorySearch}>
+          <button ref={searchToggleRef} className={styles.directorySearchToggle} type="button" aria-expanded={showDirectorySearch} aria-controls={showDirectorySearch ? "community-user-search-form" : undefined} onClick={() => setShowDirectorySearch(value => !value)}>{t("searchUsers")}</button>
+          {showDirectorySearch && <form id="community-user-search-form" className={styles.searchForm} onSubmit={submitDirectorySearch} onKeyDown={event => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            setShowDirectorySearch(false);
+            searchToggleRef.current?.focus();
+          }}>
             <label htmlFor="community-user-search">{t("searchUsers")}</label>
-            <div><input id="community-user-search" aria-label={t("searchUsers")} value={directoryQuery} onChange={event => setDirectoryQuery(event.target.value)} placeholder={t("searchUsers")} /><button type="submit">{t("search")}</button></div>
+            <div><input id="community-user-search" autoFocus aria-label={t("searchUsers")} value={directoryQuery} onChange={event => setDirectoryQuery(event.target.value)} placeholder={t("searchUsers")} /><button type="submit">{t("search")}</button></div>
           </form>}
           {directoryMembers.some(member => member.watchedCount !== undefined) && <div className={styles.directoryMetricsHeading} aria-hidden="true"><span>{t("watched")}</span><span>{t("searchLists")}</span><span>{t("likes")}</span></div>}
           {directoryMembers.length > 0 && <ul className={styles.list}>{directoryMembers.map(member => <CommunityMemberCard key={member.id} user={member} />)}</ul>}
           {sectionLoading.directory && !directory && <p className={styles.loading} role="status">{t("loading")}</p>}
           {sectionErrors.directory && <RetryNotice className={styles.sectionStatus} message={t("loadCommunityError")} retryLabel={t("retry")} onRetry={() => retrySection("directory")} />}
           {!sectionLoading.directory && !sectionErrors.directory && directoryMembers.length === 0 && <p className={styles.empty}>{t("noUsers")}</p>}
-          {!sectionErrors.directory && directory && directory.number + 1 < directory.totalPages && <button className={styles.viewMore} type="button" aria-busy={sectionLoading.directory} aria-disabled={sectionLoading.directory || undefined} onClick={() => {
+          {!sectionErrors.directory && directory && directory.number + 1 < directory.totalPages && <button className={styles.viewMore} type="button" aria-busy={sectionLoading.directory} aria-disabled={sectionLoading.directory || undefined} onClick={event => {
             if (sectionLoading.directory) return;
-            clearRetryFocus();
+            const origin = event.currentTarget;
+            resultsFocus.current = document.activeElement === origin
+              ? { section: "directory", origin, firstNewMember: directoryMembers.length }
+              : null;
             setDirectoryPage(directory.number + 1);
           }}>{sectionLoading.directory ? t("loading") : t("communityViewMore")}</button>}
         </section>

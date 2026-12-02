@@ -206,6 +206,7 @@
 }
 
 .viewMore[aria-disabled="true"] { cursor: wait; opacity: .7; }
+.directoryCard [data-network-member-id] > a:first-child { scroll-margin-block: 104px; }
 
 .directoryCard .grid > .cardHeading,
 .directoryCard > .cardHeading { display: none; }
