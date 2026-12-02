@@ -121,6 +121,7 @@ export default function Notifications() {
     lastPreferenceInput.current = null;
     pendingPreferenceRetryFocus.current = null;
     pendingMarkFocus.current = null;
+    setActionError(null);
     setBusyId(null);
     setMarkAllBusy(false);
     setPreferencesBusy(false);
@@ -230,22 +231,28 @@ export default function Notifications() {
   if (!ready) return <main className={styles.page} aria-labelledby="notifications-title" aria-busy={!ready}><div className={styles.shell}><h1 id="notifications-title" className="srOnly">{t("notifications")}</h1><p className={styles.notice} role="status">{t("loading")}</p></div></main>;
   if (!isAuth) return <Navigate to={path("/login")} state={{ returnTo: `${location.pathname}${location.search}${location.hash}` }} replace />;
 
-  const markRead = async (item: NotificationItem) => {
-    if (item.readAt || busyId !== null || markAllBusy) return;
+  const markRead = async (id: number) => {
+    if (busyId !== null || markAllBusy) return;
+    const item = data?.content.find(entry => entry.id === id);
+    if (item?.readAt) {
+      if (actionError?.type === "single" && actionError.id === id) setActionError(null);
+      return;
+    }
     const requestId = ++markMutation.current;
-    pendingMarkFocus.current = { type: "single", id: item.id, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null };
+    pendingMarkFocus.current = { type: "single", id, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null };
     const requestUserId = activeUserId.current;
     const isCurrentRequest = () => requestUserId !== null && activeUserId.current === requestUserId && markMutation.current === requestId;
-    setBusyId(item.id);
+    setBusyId(id);
     setActionError(null);
     try {
-      await markNotificationRead(item.id);
+      await markNotificationRead(id);
       if (!isCurrentRequest()) return;
-      setData(current => current ? { ...current, content: current.content.map(entry => entry.id === item.id ? { ...entry, readAt: new Date().toISOString() } : entry) } : current);
-      setUnread(current => Math.max(0, current - 1));
+      setData(current => current ? { ...current, content: current.content.map(entry => entry.id === id ? { ...entry, readAt: new Date().toISOString() } : entry) } : current);
+      if (item) setUnread(current => Math.max(0, current - 1));
+      else setUnreadRevision(value => value + 1);
       notifyUnreadCountsChanged("notifications");
     } catch {
-      if (isCurrentRequest()) setActionError({ type: "single", id: item.id });
+      if (isCurrentRequest()) setActionError({ type: "single", id });
     } finally {
       if (isCurrentRequest()) setBusyId(null);
     }
@@ -326,8 +333,7 @@ export default function Notifications() {
           void markAllRead();
           return;
         }
-        const failedItem = data?.content.find(item => item.id === actionError.id);
-        if (failedItem) void markRead(failedItem);
+        void markRead(actionError.id);
       }} /></div>}
       <section className={`${styles.card} ${preferencesLoading ? styles.preferencesLoadingCard : ""} ${preferencesError ? `${styles.preferencesLoadErrorCard} ${lang === "en" ? styles.preferencesLoadErrorCardEn : ""}` : ""} ${preferencesMessage ? `${styles.preferencesSaveCard} ${preferencesSaveError ? styles.preferencesSaveErrorCard : ""}` : ""}`} aria-labelledby="notification-preferences" aria-busy={preferencesLoading || preferencesBusy} data-notification-retry="preferences">
         <h2 id="notification-preferences" tabIndex={-1}>{t("notificationPreferences")}</h2>
@@ -354,14 +360,14 @@ export default function Notifications() {
                 <span className={styles.itemAction} data-notification-action>{label(item, t, lang)}</span>
                 <p>{lang === "en" ? item.announcement.bodyEn : item.announcement.bodyUk}</p>
               </> : <>
-                {item.actor ? <Link className={styles.actorName} data-notification-actor to={path(`/users/${item.actor.id}`)} onClick={() => { void markRead(item); }}>{getUserIdentity(item.actor, t("someone"))}</Link> : <span className={styles.actorName} data-notification-actor>{t("someone")}</span>}
+                {item.actor ? <Link className={styles.actorName} data-notification-actor to={path(`/users/${item.actor.id}`)} onClick={() => { void markRead(item.id); }}>{getUserIdentity(item.actor, t("someone"))}</Link> : <span className={styles.actorName} data-notification-actor>{t("someone")}</span>}
                 <span className={styles.itemAction} data-notification-action>{item.type === "REVIEW_LIKED" && item.reviewId
-                  ? <Link to={path(`/reviews/${item.reviewId}`)} onClick={() => { void markRead(item); }}>{label(item, t, lang)}</Link>
+                  ? <Link to={path(`/reviews/${item.reviewId}`)} onClick={() => { void markRead(item.id); }}>{label(item, t, lang)}</Link>
                   : label(item, t, lang)}</span>
               </>}
             </div>
             <small className={styles.meta}>{formatDateTime(item.createdAt, lang)}</small>
-            {!item.readAt && <button className={styles.markButton} type="button" data-notification-mark-unread={item.id} aria-busy={busyId === item.id} disabled={busyId !== null || markAllBusy} onClick={() => { void markRead(item); }}>{busyId === item.id ? t("loading") : t("markRead")}</button>}
+            {!item.readAt && <button className={styles.markButton} type="button" data-notification-mark-unread={item.id} aria-busy={busyId === item.id} disabled={busyId !== null || markAllBusy} onClick={() => { void markRead(item.id); }}>{busyId === item.id ? t("loading") : t("markRead")}</button>}
           </li>)}
         </ul>)}
         {data && <Pagination className={styles.pagination} page={page} totalPages={data.totalPages} label={t("notificationsPagination")} busy={loading || busyId !== null || markAllBusy} onPageChange={setPage} />}

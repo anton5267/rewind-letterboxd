@@ -3,6 +3,54 @@ import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
 
+test("a failed mark read can be retried after switching notification pages", async ({ context, page }) => {
+  const firstId = 97001;
+  const secondId = 97002;
+  const attempts: number[] = [];
+  const read = new Set<number>();
+  await installHostedAuthFixture(context);
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/users/me") return route.fulfill({ json: { id: 97000, username: "reader", role: "USER" } });
+    if (url.pathname === "/api/site/config") return route.fulfill({ json: { siteName: "REWIND", defaultLocale: "en", journalEnabled: true } });
+    if (url.pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 2 - read.size } });
+    if (url.pathname === "/api/notifications/preferences") return route.fulfill({ json: { followsEnabled: true, reviewLikesEnabled: true } });
+    if (url.pathname === "/api/notifications") {
+      const id = url.searchParams.get("page") === "1" ? secondId : firstId;
+      return route.fulfill({ json: { totalPages: 2, totalElements: 2, content: [{
+        id, type: "FOLLOW", createdAt: "2026-11-03T12:00:00Z",
+        readAt: read.has(id) ? "2026-11-03T13:00:00Z" : null,
+        actor: { id: id + 10, username: id === firstId ? "first-reader" : "second-reader" },
+      }] } });
+    }
+    const mark = url.pathname.match(/^\/api\/notifications\/(\d+)\/read$/);
+    if (mark && route.request().method() === "POST") {
+      const id = Number(mark[1]);
+      attempts.push(id);
+      if (attempts.length === 1) return route.fulfill({ status: 503, json: {} });
+      read.add(id);
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ status: 404, json: {} });
+  });
+  await signInHostedFixture(page, "en");
+  await page.goto("/en/notifications");
+  await page.locator(`[data-notification-mark-unread="${firstId}"]`).click();
+  const retry = page.getByRole("alert").getByRole("button", { name: "Retry", exact: true });
+  await expect(retry).toBeVisible();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  const secondAction = page.locator(`[data-notification-mark-unread="${secondId}"]`);
+  await expect(secondAction).toBeEnabled();
+  await retry.click();
+  await expect.poll(() => attempts).toEqual([firstId, firstId]);
+  await expect(retry).toBeHidden();
+  await expect(secondAction).toBeEnabled();
+  await expect(page.getByRole("heading", { name: "Notifications (1)", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Previous", exact: true }).click();
+  await expect(page.getByRole("link", { name: /first-reader/ })).toBeVisible();
+  await expect(page.locator(`[data-notification-mark-unread="${firstId}"]`)).toHaveCount(0);
+});
+
 test("marking notifications read returns focus to retry, next action, then heading", async ({ context, page }) => {
   const user = { id: 97000, username: "notification-owner", role: "USER", displayName: "Notification Owner", avatarUrl: null };
   const notifications = [97001, 97002].map((id, index) => ({

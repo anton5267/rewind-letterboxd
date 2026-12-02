@@ -177,6 +177,7 @@ export default function UserLists() {
   const [draftPreviewOpen, setDraftPreviewOpen] = useState(false);
   const filmQueryRef = useRef<HTMLInputElement>(null);
   const mobileFilmQueryRef = useRef<HTMLInputElement>(null);
+  const draftAddFilmsRef = useRef<HTMLButtonElement>(null);
   const [saveBusy, setSaveBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [pendingListDelete, setPendingListDelete] = useState<{ id: number; trigger: HTMLButtonElement } | null>(null);
@@ -549,6 +550,10 @@ export default function UserLists() {
       return next;
     });
   };
+  const closeDraftFilmSearch = () => {
+    setFilmSearchOpen(false);
+    window.requestAnimationFrame(() => draftAddFilmsRef.current?.focus());
+  };
   const moveDraftFilm = (sourceId: number, targetId: number) => setDraftFilms(current => {
     const sourceIndex = current.findIndex(film => film.id === sourceId);
     const targetIndex = current.findIndex(film => film.id === targetId);
@@ -700,9 +705,9 @@ export default function UserLists() {
       <span>{t("createListTitle")}</span>
       <span aria-hidden="true" />
     </div>}
-    {!selectedList && filmSearchOpen && phoneLayout && <section className={styles.mobileFilmPicker} aria-label={t("addFilm")}>
-      <header><button type="button" aria-label={t("backToProfile")} onClick={() => setFilmSearchOpen(false)}><img src="/images/list-create-back.svg" alt="" width="18" height="18" /></button><h1>{t("newList")}</h1></header>
-      <label className={styles.mobileFilmSearch} htmlFor="draft-film-query-mobile"><span aria-hidden="true">⌕</span><input ref={mobileFilmQueryRef} id="draft-film-query-mobile" type="search" placeholder={t("addFilm")} value={filmQuery} disabled={createBusy} onChange={event => setFilmQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); if (event.key === "Escape") setFilmSearchOpen(false); }} /></label>
+    {!selectedList && filmSearchOpen && phoneLayout && <section id="draft-film-search-mobile" className={styles.mobileFilmPicker} aria-label={t("addFilm")}>
+      <header><button type="button" aria-label={t("backToListDraft")} onClick={closeDraftFilmSearch}><img src="/images/list-create-back.svg" alt="" width="18" height="18" /></button><h1>{t("newList")}</h1></header>
+      <label className={styles.mobileFilmSearch} htmlFor="draft-film-query-mobile"><span aria-hidden="true">⌕</span><input ref={mobileFilmQueryRef} id="draft-film-query-mobile" type="search" placeholder={t("addFilm")} value={filmQuery} disabled={createBusy} onChange={event => setFilmQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); if (event.key === "Escape") { event.preventDefault(); closeDraftFilmSearch(); } }} /></label>
       {filmSearchLoading && <p role="status">{t("loading")}</p>}
       {filmSearchError && <p role="alert">{t("loadFilmsError")} <RetryButton label={t("retry")} onClick={() => setFilmSearchRetry(value => value + 1)} /></p>}
       {!filmSearchLoading && !filmSearchError && filmQuery.trim() && filmResults.length === 0 && <p>{t("noFilms")}</p>}
@@ -712,7 +717,7 @@ export default function UserLists() {
         <span className={styles.mobileDraftInfo}><strong>{editorialText(film.title, t("untitledFilm"))}</strong><small>{formatMovieYear(film.releaseDate, t("unknownYear"))}</small><span className={styles.mobileDraftRating} aria-label={t("rating")}>★★★★★</span></span>
         <span className={styles.mobileDraftActions}><button type="button" aria-label={`${t("remove")} ${editorialText(film.title, t("untitledFilm"))}`} onClick={() => setDraftFilms(current => current.filter(item => item.id !== film.id))}>−</button><button type="button" aria-label={`${t("reorderItem")} ${editorialText(film.title, t("untitledFilm"))}`} onClick={() => moveDraftFilm(film.id, draftFilms[(index + 1) % draftFilms.length]?.id ?? film.id)}>✣</button></span>
       </li>)}</ul>
-      <button className={styles.mobileFilmDone} type="button" onClick={() => setFilmSearchOpen(false)}>{t("done")}</button>
+      <button className={styles.mobileFilmDone} type="button" onClick={closeDraftFilmSearch}>{t("done")}</button>
     </section>}
     <header className={styles.hero}>
       <p className={styles.eyebrow}>{t("listsEyebrow")}</p>
@@ -737,10 +742,10 @@ export default function UserLists() {
       </fieldset>
       <section className={styles.draftFilms} aria-labelledby="draft-films-title">
         <div className={styles.draftFilmsHeading}><h2 id="draft-films-title">{t("films")}</h2><span>{draftFilms.length} {t("listEntries")}</span></div>
-        <button className={styles.draftAddFilms} type="button" disabled={createBusy} aria-expanded={filmSearchOpen} aria-controls="draft-film-search" onClick={focusFilmSearch}><img src="/images/list-create-film-add.svg" alt="" width="18" height="18" />{t("addFilm")}</button>
+        <button ref={draftAddFilmsRef} className={styles.draftAddFilms} type="button" disabled={createBusy} aria-expanded={filmSearchOpen} aria-controls={phoneLayout ? filmSearchOpen ? "draft-film-search-mobile" : undefined : "draft-film-search"} onClick={focusFilmSearch}><img src="/images/list-create-film-add.svg" alt="" width="18" height="18" />{t("addFilm")}</button>
         <div id="draft-film-search" className={styles.draftFilmSearch} hidden={!filmSearchOpen}>
           <label htmlFor="draft-film-query">{t("searchFilms")}</label>
-            <input ref={filmQueryRef} id="draft-film-query" type="search" placeholder={t("searchFilmPlaceholder")} value={filmQuery} disabled={createBusy} onChange={event => setFilmQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); if (event.key === "Escape") { event.preventDefault(); setFilmSearchOpen(false); document.querySelector<HTMLButtonElement>(`[aria-controls="draft-film-search"]`)?.focus(); } }} />
+            <input ref={filmQueryRef} id="draft-film-query" type="search" placeholder={t("searchFilmPlaceholder")} value={filmQuery} disabled={createBusy} onChange={event => setFilmQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); if (event.key === "Escape") { event.preventDefault(); closeDraftFilmSearch(); } }} />
           {filmSearchLoading && <p role="status">{t("loading")}</p>}
           {filmSearchError && <p role="alert">{t("loadFilmsError")} <RetryButton label={t("retry")} onClick={() => { rememberRetry("films", document.activeElement as HTMLElement); setFilmSearchRetry(value => value + 1); }} /></p>}
           {!filmSearchLoading && !filmSearchError && filmQuery.trim() && filmResults.length === 0 && <p>{t("noFilms")}</p>}

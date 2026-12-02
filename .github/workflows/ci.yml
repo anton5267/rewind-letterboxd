@@ -246,6 +246,8 @@ jobs:
           tests/e2e/film-review-auth-return.spec.ts
           tests/e2e/messages-background-updates.spec.ts
           tests/e2e/messages-send-focus.spec.ts
+          tests/e2e/notification-mark-focus.spec.ts
+          tests/e2e/list-create-draft.spec.ts
           tests/e2e/admin-list-detail-figma.spec.ts
           --reporter=line
       - name: Run local password-boundary browser regressions
