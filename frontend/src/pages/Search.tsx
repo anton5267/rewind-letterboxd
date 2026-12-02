@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { getGenres, searchMovies, type Genre, type MoviePage, type MovieSearchParams } from "../api/search.api";
-import { discoverTmdbMovies, importTmdbMovie, searchTmdbMovies, type TmdbMovieCandidate } from "../api/movies.api";
+import { discoverTmdbMovies, searchTmdbMovies, type TmdbMovieCandidate } from "../api/movies.api";
 import { useAuth } from "../context/AuthContext";
+import { useTmdbWatchlistImport } from "../hooks/useTmdbWatchlistImport";
 import ResilientImage from "../components/ResilientImage";
 import RetryNotice from "../components/RetryNotice";
 import { editorialText, formatMovieCount, formatMovieYear, localizeGenreName, useLocale } from "../i18n";
@@ -33,7 +34,6 @@ export default function Search() {
   const { lang, path, t } = useLocale();
   const { isAuth, ready } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const searchKey = searchParams.toString();
   const catalogReturn = { catalogSearch: searchKey };
@@ -62,8 +62,7 @@ export default function Search() {
   const [tmdbResults, setTmdbResults] = useState<TmdbMovieCandidate[]>([]);
   const [tmdbLoading, setTmdbLoading] = useState(false);
   const [tmdbError, setTmdbError] = useState(false);
-  const [tmdbImportId, setTmdbImportId] = useState<number | null>(null);
-  const [tmdbImportError, setTmdbImportError] = useState(false);
+  const { importingId: tmdbImportId, importError: tmdbImportError, addToWatchlist } = useTmdbWatchlistImport();
   const [tmdbSearchRetry, setTmdbSearchRetry] = useState(0);
   const [tmdbTotalPages, setTmdbTotalPages] = useState(0);
   const [tmdbDiscoverResults, setTmdbDiscoverResults] = useState<TmdbMovieCandidate[]>([]);
@@ -203,7 +202,6 @@ export default function Search() {
   useEffect(() => {
     setTmdbResults([]);
     setTmdbError(false);
-    setTmdbImportError(false);
     setTmdbTotalPages(0);
     if (tmdbQuery.length < 2) { setTmdbLoading(false); return; }
     let current = true;
@@ -294,20 +292,6 @@ export default function Search() {
     const params = new URLSearchParams(searchKey);
     params.set("tmdb", String(tmdbId));
     return `${path("/films")}?${params}`;
-  };
-
-  const addTmdbMovie = async (candidate: TmdbMovieCandidate) => {
-    if (!isAuth) {
-      navigate(path("/login"), { state: { returnTo: `${location.pathname}${location.search}${location.hash}` } });
-      return;
-    }
-    setTmdbImportId(candidate.tmdbId); setTmdbImportError(false);
-    try {
-      const { data } = await importTmdbMovie(candidate.tmdbId, { addToWatchlist: true });
-      navigate(path(`/films/${data.movieId}`), { state: catalogReturn });
-    } catch {
-      setTmdbImportError(true);
-    } finally { setTmdbImportId(null); }
   };
 
   useEffect(() => {
@@ -567,7 +551,7 @@ export default function Search() {
               <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))} · TMDB</p>
               {movie.overview?.trim() && <p className={styles.tmdbOverview}>{movie.overview}</p>}
               {isAuth
-                ? <button className={styles.tmdbAdd} type="button" disabled={!ready || tmdbImportId !== null} onClick={() => void addTmdbMovie(movie)}>{tmdbImportId === movie.tmdbId ? t("loading") : t("tmdbAddToWatchlist")}</button>
+                ? <button className={styles.tmdbAdd} type="button" disabled={!ready || tmdbImportId !== null} onClick={() => void addToWatchlist(movie.tmdbId, searchKey)}>{tmdbImportId === movie.tmdbId ? t("loading") : t("tmdbAddToWatchlist")}</button>
                 : <Link className={styles.tmdbAdd} to={path("/login")} state={{ returnTo: `${location.pathname}${location.search}${location.hash}` }}>{t("login")}</Link>}
             </article>;
           })}
@@ -627,7 +611,7 @@ export default function Search() {
               <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.voteAverage != null ? ` · ★ ${movie.voteAverage.toFixed(1)}` : ""} · TMDB</p>
               {movie.overview?.trim() && <p className={styles.tmdbOverview}>{movie.overview}</p>}
               {isAuth
-                ? <button className={styles.tmdbAdd} type="button" disabled={!ready || tmdbImportId !== null} onClick={() => void addTmdbMovie(movie)}>{tmdbImportId === movie.tmdbId ? t("loading") : t("tmdbAddToWatchlist")}</button>
+                ? <button className={styles.tmdbAdd} type="button" disabled={!ready || tmdbImportId !== null} onClick={() => void addToWatchlist(movie.tmdbId, searchKey)}>{tmdbImportId === movie.tmdbId ? t("loading") : t("tmdbAddToWatchlist")}</button>
                 : <Link className={styles.tmdbAdd} to={path("/login")} state={{ returnTo: `${location.pathname}${location.search}${location.hash}` }}>{t("login")}</Link>}
             </article>;
           })}

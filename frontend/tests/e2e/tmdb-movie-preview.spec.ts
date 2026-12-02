@@ -104,3 +104,54 @@ test("signed-in user explicitly imports TMDB film and lands on the REWIND film p
   await expect(page).toHaveURL(/\/en\/films\/77$/);
   expect(writes).toEqual([{ tmdbId: 550, addToWatchlist: true }]);
 });
+
+for (const fromPreview of [true, false]) test(`a delayed TMDB addition respects ${fromPreview ? "a return to the filtered catalog" : "a new catalog query"}`, async ({ page, context }) => {
+  await installHostedAuthFixture(context);
+  await seedHostedAuthSession(context);
+  let releaseImport!: () => void;
+  const importGate = new Promise<void>(resolve => { releaseImport = resolve; });
+  const writes: unknown[] = [];
+  await page.route(url => appApiPath(url.pathname) !== "", async route => {
+    const request = route.request();
+    const pathname = appApiPath(new URL(request.url()).pathname);
+    if (pathname === "/api/site/config") return route.fulfill({ json: { defaultLocale: "en", journalEnabled: true, maintenanceMode: false, siteName: "REWIND" } });
+    if (pathname === "/api/users/me") return route.fulfill({ json: { id: 11, username: "member", role: "USER" } });
+    if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "tmdb-import-csrf" } });
+    if (pathname.includes("unread-count")) return route.fulfill({ json: { count: 0 } });
+    if (pathname === "/api/tmdb/movies/550") return route.fulfill({ json: movie });
+    if (pathname === "/api/tmdb/movies/import") {
+      writes.push(request.postDataJSON());
+      await importGate;
+      return route.fulfill({ json: { movieId: 77, title: movie.title } });
+    }
+    if (pathname === "/api/movies/search") return route.fulfill({ json: { content: [], number: 0, size: 36, totalPages: 0, totalElements: 0 } });
+    if (pathname === "/api/tmdb/movies/search") return route.fulfill({ json: { content: [movie], page: 1, totalPages: 1, totalResults: 1 } });
+    return route.fulfill({ json: [] });
+  });
+
+  const catalog = "/en/films?q=Fight+Club&year=1999";
+  await page.goto(fromPreview ? `${catalog}&tmdb=550` : catalog);
+  const isImport = (url: string) => appApiPath(new URL(url).pathname) === "/api/tmdb/movies/import";
+  try {
+    await page.getByRole("button", { name: "Add to my Watchlist", exact: true }).click();
+    await expect.poll(() => writes.length).toBe(1);
+    if (fromPreview) {
+      await page.getByRole("link", { name: /back to film catalog/i }).click();
+      await expect(page).toHaveURL(catalog);
+    } else {
+      const query = page.getByRole("textbox", { name: "Search films", exact: true });
+      await query.fill("Arrival");
+      await query.press("Enter");
+      await expect(page).toHaveURL(/q=Arrival/);
+    }
+    const destination = page.url();
+    const response = page.waitForResponse(result => isImport(result.url()));
+    releaseImport();
+    await (await response).finished();
+    await expect(page.waitForURL("**/films/77", { timeout: 1500 })).rejects.toThrow(/timeout/i);
+    await expect(page).toHaveURL(destination);
+    expect(writes).toEqual([{ tmdbId: 550, addToWatchlist: true }]);
+  } finally {
+    releaseImport();
+  }
+});

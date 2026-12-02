@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { getTmdbMoviePreview, importTmdbMovie, type TmdbMoviePreview as TmdbMoviePreviewData } from "../api/movies.api";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { getTmdbMoviePreview, type TmdbMoviePreview as TmdbMoviePreviewData } from "../api/movies.api";
 import ResilientImage from "../components/ResilientImage";
 import RetryButton from "../components/RetryButton";
 import { useAuth } from "../context/AuthContext";
+import { useTmdbWatchlistImport } from "../hooks/useTmdbWatchlistImport";
 import { formatMovieDuration, formatMovieYear, localizeGenreName, useLocale } from "../i18n";
 import { safeHttpUrl } from "../utils/externalUrl";
 import styles from "./TmdbMoviePreview.module.css";
@@ -21,13 +22,12 @@ export default function TmdbMoviePreview() {
   const catalogPath = `${path("/films")}${catalogQuery ? `?${catalogQuery}` : ""}`;
   const { isAuth, ready } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
   const [movie, setMovie] = useState<TmdbMoviePreviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [importing, setImporting] = useState(false);
-  const [importError, setImportError] = useState(false);
+  const { importingId, importError, addToWatchlist } = useTmdbWatchlistImport();
+  const importing = importingId !== null;
 
   useEffect(() => {
     let current = true;
@@ -45,19 +45,6 @@ export default function TmdbMoviePreview() {
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [tmdbId, validId, lang, attempt]);
-
-  const addToWatchlist = async () => {
-    if (!movie || !isAuth || importing) return;
-    setImporting(true);
-    setImportError(false);
-    try {
-      const { data } = await importTmdbMovie(movie.tmdbId, { addToWatchlist: true });
-      navigate(path(`/films/${data.movieId}`), { replace: true, state: { catalogSearch: catalogQuery } });
-    } catch {
-      setImportError(true);
-      setImporting(false);
-    }
-  };
 
   if (loading) return <main className={styles.state} aria-busy="true"><p role="status">{t("loading")}</p></main>;
   if (error || !movie) return <main className={styles.state}><div className={styles.stateCard} role="alert">
@@ -88,7 +75,7 @@ export default function TmdbMoviePreview() {
             {movie.overview?.trim() && <p className={styles.overview}>{movie.overview}</p>}
             <div className={styles.actions}>
               {isAuth
-                ? <button className={styles.primary} type="button" disabled={!ready || importing} aria-busy={importing} onClick={() => void addToWatchlist()}>{importing ? t("loading") : t("tmdbAddToWatchlist")}</button>
+                ? <button className={styles.primary} type="button" disabled={!ready || importing} aria-busy={importing} onClick={() => void addToWatchlist(movie.tmdbId, catalogQuery, true)}>{importing ? t("loading") : t("tmdbAddToWatchlist")}</button>
                 : <Link className={styles.primary} to={path("/login")} state={{ returnTo }}>{t("loginToAddFilm")}</Link>}
               {trailer && <a className={styles.secondary} href={trailer} target="_blank" rel="noreferrer">{t("watchTrailer")}</a>}
               <a className={styles.secondary} href={`https://www.themoviedb.org/movie/${movie.tmdbId}`} target="_blank" rel="noreferrer">TMDB ↗</a>
