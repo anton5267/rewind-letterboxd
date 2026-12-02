@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
+import { isVisibleRouteMain } from "../layout/isVisibleRouteMain";
 import styles from "./RouteTransition.module.css";
 
 function visible(element: HTMLElement) {
@@ -29,13 +30,14 @@ export default function RouteTransition() {
     const check = () => {
       frame = 0;
       if (cancelled) return;
-      // Suspense can retain the old main with display:none alongside its fallback.
-      const mains = [...document.querySelectorAll<HTMLElement>("main")].filter(visible);
+      // Layout stamps only the committed route's visible main. Use that semantic
+      // marker before reading geometry so busy screens do not force synchronous
+      // layout on every mutation while data and suspense fallbacks settle.
+      const mains = [...document.querySelectorAll<HTMLElement>("main")].filter(main =>
+        main.dataset.rewindRoute === location.pathname
+        && isVisibleRouteMain(main));
       if (mains.length !== 1) return;
       const main = mains[0];
-      // Layout stamps the pathname only when that screen commits. This also
-      // identifies a reused Details component whose next film has the same title.
-      if (main.dataset.rewindRoute !== location.pathname) return;
       const heading = main.querySelector<HTMLHeadingElement>("h1");
       if (!heading || heading.id === "route-loading-title" || main.matches('[aria-busy="true"]')
         || main.querySelector('[aria-busy="true"]')) {

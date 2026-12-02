@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import RouteDocumentTitle from "./RouteDocumentTitle";
+import { isVisibleRouteMain } from "./isVisibleRouteMain";
 
 export default function Layout({
   children,
@@ -13,8 +14,7 @@ export default function Layout({
   useLayoutEffect(() => {
     const markScreen = () => {
       const mains = [...document.querySelectorAll<HTMLElement>("main")].filter(main =>
-        main.getClientRects().length > 0 && getComputedStyle(main).visibility !== "hidden"
-        && !main.closest('[hidden], [inert], [aria-hidden="true"]') && !main.querySelector("#route-loading-title"));
+        isVisibleRouteMain(main) && !main.querySelector("#route-loading-title"));
       if (mains.length !== 1) return;
       mains[0].dataset.rewindRoute = pathname;
       observer.disconnect();

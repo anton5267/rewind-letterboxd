@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { useSiteConfig } from "../context/SiteConfigContext";
+import { isVisibleRouteMain } from "./isVisibleRouteMain";
 
 /** Follow the committed screen, including asynchronous headings and query views. */
 export default function RouteDocumentTitle() {
@@ -12,9 +13,7 @@ export default function RouteDocumentTitle() {
     let frame = 0;
     const updateTitle = () => {
       frame = 0;
-      const mains = [...document.querySelectorAll<HTMLElement>("main")].filter(main =>
-        main.getClientRects().length > 0 && getComputedStyle(main).visibility !== "hidden"
-        && !main.closest('[hidden], [inert], [aria-hidden="true"]'));
+      const mains = [...document.querySelectorAll<HTMLElement>("main")].filter(isVisibleRouteMain);
       if (mains.length !== 1) return;
       const main = mains[0];
       if (main.dataset.rewindRoute && main.dataset.rewindRoute !== pathname) return;
