@@ -12,6 +12,7 @@ import RetryNotice from "../RetryNotice";
 import PersonFilmographyFilters from "./PersonFilmographyFilters";
 import PersonFilmographyGrid from "./PersonFilmographyGrid";
 import PersonLoading from "./PersonLoading";
+import { useFilmographyFilters } from "./useFilmographyFilters";
 import styles from "../../pages/Person.module.css";
 
 interface Props {
@@ -22,6 +23,7 @@ interface Props {
   genresUnavailable: boolean;
   filtersOpen: boolean;
   filmPath(id: number): string;
+  filmState?: object;
 }
 
 export default function RelatedPersonFilmography(props: Props) {
@@ -30,10 +32,7 @@ export default function RelatedPersonFilmography(props: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [sort, setSort] = useState("newest");
-  const [genreId, setGenreId] = useState("");
-  const [decade, setDecade] = useState("");
-  const [expanded, setExpanded] = useState(false);
+  const { sort, genreId, decade, expanded, setSort, setGenreId, setDecade, toggleExpanded, reset } = useFilmographyFilters(props.id);
   const heading = useRef<HTMLHeadingElement>(null);
   const section = useRef<HTMLElement>(null);
   const retryFocus = useRef<{ origin: Element | null } | null>(null);
@@ -63,10 +62,6 @@ export default function RelatedPersonFilmography(props: Props) {
       current = false;
     };
   }, [props.person.id, props.person.type, sort, genreId, lang, attempt]);
-
-  useEffect(() => {
-    setExpanded(false);
-  }, [sort, genreId, decade, lang]);
 
   useEffect(() => {
     const pending = retryFocus.current;
@@ -138,8 +133,7 @@ export default function RelatedPersonFilmography(props: Props) {
               <button
                 type="button"
                 onClick={() => {
-                  setGenreId("");
-                  setDecade("");
+                  reset();
                   heading.current?.focus();
                 }}
               >
@@ -154,6 +148,7 @@ export default function RelatedPersonFilmography(props: Props) {
             films={matchingFilms}
             expanded={expanded}
             filmPath={props.filmPath}
+            filmState={props.filmState}
           />
         ))}
       {!loading && !error && matchingFilms.length > 12 && (
@@ -163,7 +158,7 @@ export default function RelatedPersonFilmography(props: Props) {
           aria-expanded={expanded}
           aria-controls={gridId}
           onClick={() => {
-            setExpanded((value) => !value);
+            toggleExpanded();
             if (expanded) {
               heading.current?.focus();
             }

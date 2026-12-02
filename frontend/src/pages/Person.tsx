@@ -10,6 +10,7 @@ import PersonFilmographyGrid from "../components/person/PersonFilmographyGrid";
 import PersonLoading from "../components/person/PersonLoading";
 import RelatedPersonFilmography from "../components/person/RelatedPersonFilmography";
 import PersonBiography from "../components/person/PersonBiography";
+import { useFilmographyFilters } from "../components/person/useFilmographyFilters";
 import { getGenres, type Genre } from "../api/search.api";
 import { editorialText, useLocale } from "../i18n";
 import styles from "./Person.module.css";
@@ -30,17 +31,21 @@ export default function Person() {
     ? path(`/films/${sourceFilmId}`)
     : globalSearch ? `${path("/search")}?${globalSearch}`
     : publicCatalogOnly ? `/${lang}/home/` : path("/search");
-  const backState = fromFilm ? { catalogSearch: location.state?.catalogSearch, globalSearch } : undefined;
+  const backState = fromFilm ? { catalogSearch: location.state?.catalogSearch, globalSearch, filmography: location.state?.filmography } : undefined;
   const filmPath = (filmId: number) => publicCatalogOnly ? `/${lang}/films/${filmId}/` : path(`/films/${filmId}`);
   const personId = Number(id);
   const validPersonId = Number.isSafeInteger(personId) && personId > 0;
   const validPersonType = type === "actor" || type === "director" || type === "producer" || type === "writer";
+  const filmState = {
+    filmography: {
+      type, id: personId, search: location.search,
+      source: { personFromFilmId: sourceFilmId, catalogSearch: location.state?.catalogSearch, globalSearch },
+    },
+  };
   const [person, setPerson] = useState<PersonFilmography | null>(null);
   const [backdropRequest, setBackdropRequest] = useState<{ personKey: string; movieId: number | null }>({ personKey: "", movieId: null });
   const [personBackdrop, setPersonBackdrop] = useState<{ personKey: string; url: string | null }>({ personKey: "", url: null });
-  const [sort, setSort] = useState("newest");
-  const [genreId, setGenreId] = useState("");
-  const [decade, setDecade] = useState("");
+  const { sort, genreId, decade, expanded: allFilms, setSort, setGenreId, setDecade, toggleExpanded, reset } = useFilmographyFilters();
   const [genres, setGenres] = useState<Genre[]>([]);
   const [genresLoading, setGenresLoading] = useState(true);
   const [genreError, setGenreError] = useState(false);
@@ -49,7 +54,6 @@ export default function Person() {
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [allFilms, setAllFilms] = useState(false);
   const filterButton = useRef<HTMLButtonElement>(null);
   const personHeadingRef = useRef<HTMLHeadingElement>(null);
   const filmographyHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -59,10 +63,7 @@ export default function Person() {
   useEffect(() => {
     focusPersonAfterRetry.current = null;
     focusGenresAfterRetry.current = null;
-    setAllFilms(false);
   }, [type, personId, lang, sort, genreId, decade]);
-
-  useEffect(() => { setDecade(""); }, [type, personId]);
 
   useEffect(() => {
     const pending = focusPersonAfterRetry.current;
@@ -231,10 +232,10 @@ export default function Person() {
         open={filtersOpen} sort={sort} genreId={genreId} decade={decade}
         onSortChange={setSort} onGenreChange={setGenreId} onDecadeChange={setDecade} />
       </div>
-      {loading ? <PersonLoading /> : !error && (films.length === 0 ? <div className={styles.empty}><p>{t("noFilms")}</p>{(genreId || decade) && <button type="button" onClick={() => { setGenreId(""); setDecade(""); filmographyHeadingRef.current?.focus(); }}>{t("personResetFilters")}</button>}</div> : <PersonFilmographyGrid id="person-films" films={films} expanded={allFilms} filmPath={filmPath} />)}
-      {!loading && !error && films.length > 12 && <button type="button" className={styles.expandFilms} aria-expanded={allFilms} aria-controls="person-films" onClick={() => { setAllFilms(value => !value); if (allFilms) filmographyHeadingRef.current?.focus(); }}>{t(allFilms ? "personShowFewerFilms" : "personShowAllFilms")}</button>}
+      {loading ? <PersonLoading /> : !error && (films.length === 0 ? <div className={styles.empty}><p>{t("noFilms")}</p>{(genreId || decade) && <button type="button" onClick={() => { reset(); filmographyHeadingRef.current?.focus(); }}>{t("personResetFilters")}</button>}</div> : <PersonFilmographyGrid id="person-films" films={films} expanded={allFilms} filmPath={filmPath} filmState={filmState} />)}
+      {!loading && !error && films.length > 12 && <button type="button" className={styles.expandFilms} aria-expanded={allFilms} aria-controls="person-films" onClick={() => { toggleExpanded(); if (allFilms) filmographyHeadingRef.current?.focus(); }}>{t(allFilms ? "personShowFewerFilms" : "personShowAllFilms")}</button>}
     </section>
     {relatedPeople.map((related, index) => <RelatedPersonFilmography key={relatedSectionIds[index]} id={relatedSectionIds[index]} person={related}
-      title={sectionTitles[related.type]} genres={genres} genresUnavailable={genresLoading || genreError} filtersOpen={filtersOpen} filmPath={filmPath} />)}
+      title={sectionTitles[related.type]} genres={genres} genresUnavailable={genresLoading || genreError} filtersOpen={filtersOpen} filmPath={filmPath} filmState={filmState} />)}
   </main>;
 }

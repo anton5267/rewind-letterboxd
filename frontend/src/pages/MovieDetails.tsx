@@ -97,12 +97,18 @@ export default function MovieDetails() {
   const { pathname, search, hash, state } = useLocation();
   const catalogSearch = typeof state?.catalogSearch === "string" ? new URLSearchParams(state.catalogSearch).toString() : "";
   const globalSearch = typeof state?.globalSearch === "string" ? new URLSearchParams(state.globalSearch).toString() : "";
+  const filmography = state?.filmography;
+  const fromFilmography = typeof filmography?.type === "string" && /^(actor|director|producer|writer)$/.test(filmography.type)
+    && Number.isSafeInteger(filmography.id) && filmography.id > 0;
+  const filmographySearch = fromFilmography && typeof filmography.search === "string"
+    ? new URLSearchParams(filmography.search).toString() : "";
   const movieId = Number(id);
-  const personSource = { personFromFilmId: movieId, catalogSearch, globalSearch };
+  const personSource = { personFromFilmId: movieId, catalogSearch, globalSearch, filmography };
   const validMovieId = Number.isSafeInteger(movieId) && movieId > 0;
   const { isAuth, user } = useAuth();
   const { lang, path, t } = useLocale();
-  const backPath = globalSearch ? `${path("/search")}?${globalSearch}` : `${path("/films")}${catalogSearch ? `?${catalogSearch}` : ""}`;
+  const backPath = fromFilmography ? `${path(`/people/${filmography.type}/${filmography.id}`)}${filmographySearch ? `?${filmographySearch}` : ""}`
+    : globalSearch ? `${path("/search")}?${globalSearch}` : `${path("/films")}${catalogSearch ? `?${catalogSearch}` : ""}`;
   const [movie, setMovie] = useState<MovieDetailsResponse | null>(null);
   const [reviews, setReviews] = useState<MovieReview[]>([]);
   const [reviewsPage, setReviewsPage] = useState(0);
@@ -733,7 +739,7 @@ export default function MovieDetails() {
         <section className={styles.hero} aria-labelledby="movie-title">
           <ResilientImage className={styles.heroBackdrop} src={heroImage} alt="" aria-hidden="true" loading="eager" fallback={null} />
           <div className={styles.heroToolbar}>
-            <Link className={styles.heroToolbarButton} to={backPath} aria-label={t(globalSearch ? "search" : "films")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
+            <Link className={styles.heroToolbarButton} to={backPath} state={fromFilmography ? filmography.source : undefined} aria-label={t(fromFilmography ? "back" : globalSearch ? "search" : "films")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
             <span aria-hidden="true">{movieTitle}</span>
             {isAuth ? <button className={styles.heroToolbarButton} type="button" aria-haspopup="dialog" aria-controls={mobileActionOpen ? "movie-action-sheet" : undefined} aria-expanded={mobileActionOpen} onClick={event => { event.currentTarget.focus(); setMobileActionOpen(true); }} aria-label={t("myActions")}><img src="/images/movie-more.png" width={25} height={25} alt="" aria-hidden="true" /></button> : <Link className={styles.heroToolbarButton} to={path("/search")} aria-label={t("globalSearch")}>⌕</Link>}
           </div>

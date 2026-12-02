@@ -34,6 +34,12 @@ for (const lang of ["uk", "en"] as const) {
               json: [{ id: 1, name: "Drama" }, { id: 2, name: "Comedy" }],
             });
           }
+          if (url.pathname === "/api/movies/13/details") {
+            return route.fulfill({ json: {
+              id: 13, title: "Recent 13", releaseDate: "2020-06-01", photoUrl: null,
+              genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: [],
+            } });
+          }
           if (url.pathname === "/api/actors/85") {
             personRequests += 1;
             const genreId = url.searchParams.get("genreId");
@@ -176,6 +182,22 @@ for (const lang of ["uk", "en"] as const) {
       await expect(grid.locator("article")).toHaveCount(18);
       await expect(grid.getByRole("link", { name: /Unknown date/ }))
         .toBeVisible();
+
+      await genre.selectOption("1");
+      await decade.selectOption("2020");
+      await allFilms.click();
+      const recentFilm = grid.getByRole("link", { name: /Recent 13/ });
+      await recentFilm.click();
+      await expect(page.getByRole("heading", { level: 1, name: "Recent 13" })).toBeVisible();
+      await page.setViewportSize({ width: 393, height: 844 });
+      const back = page.getByRole("main").getByRole("link", { name: lang === "uk" ? /^(Фільми|Назад)$/ : /^(Films|Back)$/ });
+      await back.click();
+      await expect(page).toHaveURL(new RegExp(`/${lang}/people/actor/85\\?`));
+      await expect(grid.locator("article")).toHaveCount(13);
+      await filterButton.click();
+      await expect(sort).toHaveValue("oldest");
+      await expect(genre).toHaveValue("1");
+      await expect(decade).toHaveValue("2020");
     },
   );
 }

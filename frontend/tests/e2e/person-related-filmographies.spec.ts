@@ -51,6 +51,9 @@ async function fixture(page: Page, holdProducer = false) {
         json: [{ id: 1, name: "Drama" }, { id: 2, name: "Comedy" }],
       });
     }
+    if (url.pathname === "/api/movies/32/details") return route.fulfill({ json: {
+      ...producedFilms[12], genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: [],
+    } });
     if (url.pathname === "/api/actors/85") {
       state.actorRequests += 1;
       return route.fulfill({
@@ -222,6 +225,19 @@ for (const lang of ["uk", "en"] as const) {
         fullPage: true,
       });
       await page.setViewportSize({ width: 1440, height: 1000 });
+      await expect(directorDecade).toHaveValue("1990");
+      await expect(producerDecade).toHaveValue("2000");
+      await producer.getByRole("button", { name: lang === "uk" ? "Усі фільми" : "All films", exact: true }).click();
+      await producer.getByRole("link", { name: /Produced 13/ }).click();
+      await expect(page.getByRole("heading", { level: 1, name: "Produced 13" })).toBeVisible();
+      await page.goBack();
+      await expect(producer.getByRole("link", { name: /Produced 13/ })).toBeVisible();
+      await page.goForward();
+      await expect(page.getByRole("heading", { level: 1, name: "Produced 13" })).toBeVisible();
+      await page.setViewportSize({ width: 393, height: 844 });
+      await page.getByRole("main").getByRole("link", { name: lang === "uk" ? "Назад" : "Back", exact: true }).click();
+      await expect(producer.getByRole("link", { name: /Produced 13/ })).toBeVisible();
+      await filters.click();
       await expect(directorDecade).toHaveValue("1990");
       await expect(producerDecade).toHaveValue("2000");
     },

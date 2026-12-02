@@ -203,6 +203,8 @@ jobs:
           tests/e2e/search-controls.spec.ts
           tests/e2e/journal-retry.spec.ts
           tests/e2e/person-filmography-responsive.spec.ts
+          tests/e2e/person-decade-filter.spec.ts
+          tests/e2e/person-related-filmographies.spec.ts
           tests/e2e/person-writer-filmography.spec.ts
           tests/e2e/public-list-mobile-states-figma.spec.ts
           tests/e2e/films-tmdb-continuous-pagination.spec.ts
