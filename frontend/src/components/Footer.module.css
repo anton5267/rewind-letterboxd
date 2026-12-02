@@ -32,7 +32,12 @@
 }
 
 .logo img {
-  height: 26px;
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(184px, 100%);
+  max-height: 30px;
+  object-fit: contain;
 }
 
 /* Primary links */
@@ -100,7 +105,7 @@
   :global(body:has(main[class*="featuredFeed"])) .footer { min-height: 280px; }
   .top { width: min(1154px, 100%); min-height: 44px; margin: 0 auto; padding-top: 56px; align-items: center; justify-content: flex-start; gap: 24px clamp(24px, 12.5695vw, 181px); }
   .logo { flex: 0 0 184px; }
-  .logo img { width: 184px; height: 30px; object-fit: contain; }
+  .logo img { width: auto; height: auto; max-width: min(184px, 100%); max-height: 30px; object-fit: contain; }
   .nav { flex: 1; min-width: 0; align-items: center; justify-content: space-between; gap: 12px 28px; color: #fff; font-size: 24px; font-weight: 700; line-height: 1; letter-spacing: 0; text-transform: uppercase; opacity: 1; }
   .nav a { min-height: 44px; overflow-wrap: anywhere; }
   .socialCenter { margin-top: 33px; }
@@ -133,7 +138,7 @@
   :global(html[lang="en"]) .footer.mobileAboutFooter { min-height: 295px; }
   .mobileServiceCompact .top { display: block; width: 100%; min-height: 0; margin: 0; padding: 0; }
   .mobileServiceCompact .logo { width: 159px; min-height: 0; margin: 0; }
-  .mobileServiceCompact .logo img { width: 159px; height: 25px; object-fit: contain; }
+  .mobileServiceCompact .logo img { width: auto; height: auto; max-width: 100%; max-height: 25.9px; object-fit: contain; }
   .mobileServiceCompact .nav { position: static; display: grid; width: 100%; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-content: space-between; gap: 0; margin-top: 12px; color: #adadad; font-size: 9px; font-weight: 600; line-height: 14.3px; letter-spacing: 0; text-transform: uppercase; opacity: 1; }
   .mobileServiceCompact .nav a { min-width: 0; max-width: 100%; min-height: 24px; justify-content: center; overflow: hidden; color: inherit; font-size: 9px; letter-spacing: 0; text-align: center; white-space: nowrap; }
   .mobileServiceCompact .socialCenter,

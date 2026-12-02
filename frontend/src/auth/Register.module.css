@@ -170,6 +170,16 @@
   .registerPage[data-register-success] .successButton::after { display: none; }
 }
 
+@media (max-width: 360px) {
+  .registerPage form > .button,
+  .registerPage .error,
+  .registerPage[data-register-success] .successButton {
+    left: 50%;
+    width: min(290px, calc(100% - 32px));
+    transform: translateX(-50%);
+  }
+}
+
 /* Resolve image URLs here: composed CSS skips Vite URL rebasing. */
 .page { background-image: url("../assets/figma/auth-desktop.png"); }
 @media (max-width: 767px) {

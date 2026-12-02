@@ -4,6 +4,58 @@ import { resolve } from "node:path";
 
 const evidenceDir = resolve(process.cwd(), "../artifacts/visual-audit-20261125/auth");
 
+test("registration submit button stays inside a 320px viewport", async ({ page }) => {
+  let shouldFail = true;
+  await page.route(url => new URL(url).pathname === "/api/auth/csrf", route =>
+    route.fulfill({ status: 200, json: { token: "register-narrow-viewport" } })
+  );
+  await page.route(url => new URL(url).pathname === "/api/auth/register", route =>
+    shouldFail
+      ? route.fulfill({ status: 500, json: { message: "fixture registration failure" } })
+      : route.fulfill({ status: 200, json: { confirmationRequired: true } })
+  );
+  await page.route(url => new URL(url).pathname === "/auth/v1/signup", route =>
+    shouldFail
+      ? route.fulfill({ status: 500, json: { msg: "fixture registration failure" } })
+      : route.fulfill({ status: 200, json: {
+        user: {
+          id: "b1f5872a-148b-4878-8581-06b809b2992f",
+          aud: "authenticated",
+          role: "authenticated",
+          email: "member@example.invalid",
+          created_at: new Date().toISOString(),
+        },
+        session: null,
+      } })
+  );
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto("/uk/register");
+  await waitForMobileAuthStyles(page);
+
+  const expectInsideViewport = async (target: ReturnType<Page["locator"]>) => {
+    const box = await target.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+  };
+
+  const submit = page.locator('main form > button[type="submit"]');
+  await expectInsideViewport(submit);
+  await page.locator("#register-username").fill("rewind-member");
+  await page.locator("#register-email").fill("member@example.invalid");
+  await page.locator("#register-password").fill("secure-pass-123");
+  await submit.click();
+  const error = page.getByRole("alert");
+  await expect(error).toBeVisible();
+  await expectInsideViewport(error);
+
+  shouldFail = false;
+  await submit.click();
+  const successButton = page.getByRole("button", { name: "Перейти до входу" });
+  await expect(successButton).toBeVisible();
+  await expectInsideViewport(successButton);
+});
+
 for (const language of ["uk", "en"] as const) {
   test(`${language} registration password-byte-limit error matches mobile Figma`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });

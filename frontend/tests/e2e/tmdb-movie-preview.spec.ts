@@ -23,11 +23,18 @@ test("TMDB preview is localized, readable without account and imports only after
   await page.goto("/uk/films/tmdb/550");
   await expect(page.getByRole("heading", { name: "Fight Club", exact: true })).toBeVisible();
   await expect(page.getByText("An insomniac office worker meets a soap salesman.")).toBeVisible();
+  await expect.soft(page.locator('meta[name="description"]')).toHaveAttribute("content", movie.overview);
+  const footerLogo = await page.locator('footer img[alt="REWIND"]').evaluate(image => ({
+    naturalRatio: image.naturalWidth / image.naturalHeight,
+    renderedRatio: image.getBoundingClientRect().width / image.getBoundingClientRect().height,
+  }));
+  expect.soft(Math.abs(footerLogo.naturalRatio - footerLogo.renderedRatio)).toBeLessThan(0.02);
   const signIn = page.getByRole("link", { name: "Увійти, щоб додати фільм", exact: true });
   await expect(signIn).toHaveAttribute("href", "/uk/login");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await signIn.click();
   await expect(page).toHaveURL(/\/uk\/login$/);
+  await expect(page.locator('meta[name="description"]')).toHaveCount(0);
   expect(await page.evaluate(() => window.history.state?.usr?.returnTo)).toBe("/uk/films/tmdb/550");
   expect(writes).toEqual([]);
 });
