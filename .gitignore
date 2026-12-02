@@ -38,6 +38,7 @@ build/
 **/.vs/
 **/playwright-report/
 **/test-results/
+**/.lighthouseci/
 **/__pycache__/
 /.playwright-mcp/
 *.pyc
