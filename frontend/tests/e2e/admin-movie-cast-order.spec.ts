@@ -20,10 +20,11 @@ for (const scenario of cases) {
       content: [{ id: 99200, name: "New Actor", photoUrl: null, type: "ACTOR", filmCount: 0 }],
       number: 0, totalPages: 1, totalElements: 1,
     } }));
-    await movies.getByRole("listitem").filter({ hasText: movie.title }).getByRole("button", { name: "Edit", exact: true }).click();
+    await movies.getByRole("listitem").filter({ hasText: movie.title }).getByRole("button", { name: "Edit Film", exact: true }).click();
+    await movies.locator("summary").filter({ hasText: "Change Actors / Director" }).click();
     const cast = movies.getByRole("group", { name: "Cast", exact: true });
     if (scenario.removeFirst) await cast.getByRole("button", { name: "Remove Existing Actor 0", exact: true }).click();
-    await cast.getByRole("textbox").first().fill("New Actor");
+    await cast.getByLabel("Find a person · Cast").fill("New Actor");
     await cast.getByRole("button", { name: "Search", exact: true }).click();
     await cast.getByRole("listitem").filter({ hasText: "New Actor" }).getByRole("button").click();
     const added = cast.getByRole("listitem").filter({ hasText: "New Actor" }).filter({ has: page.getByRole("spinbutton") });
@@ -42,7 +43,8 @@ test("cast order input enforces database integer bounds before save", async ({ p
   const { movie, movies, writes } = await adminMovieFixture(page, { details: {
     actors: [{ id: 99100, name: "Existing Actor", characterName: null, castOrder: 0 }],
   } });
-  await movies.getByRole("listitem").filter({ hasText: movie.title }).getByRole("button", { name: "Edit", exact: true }).click();
+  await movies.getByRole("listitem").filter({ hasText: movie.title }).getByRole("button", { name: "Edit Film", exact: true }).click();
+  await movies.locator("summary").filter({ hasText: "Change Actors / Director" }).click();
   const order = movies.getByRole("spinbutton", { name: "Cast order", exact: true });
   await expect(order).toHaveAttribute("max", "2147483647");
   for (const value of ["-1", "1.5", "2147483648"]) {

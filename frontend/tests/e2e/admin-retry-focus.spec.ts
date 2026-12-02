@@ -135,7 +135,7 @@ test("Admin Movie editor details Retry stays focused on repeated failure then fo
   await page.setViewportSize({ width: 393, height: 900 });
   await page.goto("/uk/admin?view=movies");
   const section = page.getByRole("region", { name: /база фільмів/i });
-  await section.getByRole("button", { name: "Редагувати", exact: true }).click();
+  await section.getByRole("button", { name: "Редагувати фільм", exact: true }).click();
   const retry = section.getByRole("button", { name: "Спробувати ще", exact: true });
   await expect(retry).toBeVisible();
   await retry.focus();

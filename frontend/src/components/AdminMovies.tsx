@@ -790,14 +790,14 @@ export default function AdminMovies({ onTotalChange }: Props) {
               <label className={`${styles.field} ${styles.plotField}`}>{t("description")}<textarea maxLength={10000} rows={5} value={movieDraft.shortPlot ?? ""} onChange={event => setMovieDraft({ ...movieDraft, shortPlot: event.target.value })} /></label>
               <div className={styles.editorCreditsSummary}>
                 <div><strong>{t("directors")}</strong><span className={styles.creditValue}>{moviePeople.directors.map(person => person.name).join(" · ") || "—"}</span></div>
-                <div><strong>{t("actors")}</strong><span className={styles.creditValue}><span>{moviePeople.actors.map(person => person.name).join(" · ") || "—"}</span><details className={styles.creditsEditor}><summary>{t("adminMovieChangeCredits")}</summary><AdminMovieCreditsField value={moviePeople} onChange={credits => {
+                <div><strong>{t("actors")}</strong><div className={styles.creditValue}><span>{moviePeople.actors.map(person => person.name).join(" · ") || "—"}</span><details className={styles.creditsEditor}><summary>{t("adminMovieChangeCredits")}</summary><AdminMovieCreditsField value={moviePeople} onChange={credits => {
                   setMoviePeople(credits);
                   setMovieDraft(current => ({ ...current,
                     actorCredits: credits.actors.map(({ id, characterName, castOrder }) => ({ actorId: id, characterName, castOrder })),
                     directorIds: credits.directors.map(person => person.id),
                     producerIds: credits.producers.map(person => person.id),
                   }));
-                }} /></details></span></div>
+                }} /></details></div></div>
               </div>
               {editingMovie && <dl className={styles.editorMetadata}>
                 <div><dt>{t("adminMovieAverageRating")}</dt><dd>★ {editingMovie.rating?.toFixed(1) ?? "—"}</dd></div>

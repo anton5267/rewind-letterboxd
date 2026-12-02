@@ -13,7 +13,7 @@ for (const locale of ["uk", "en"] as const) {
     await page.goto(`/${locale}/admin?view=movies`);
     const movies = page.getByRole("region", { name: locale === "uk" ? "База фільмів" : "Film database", exact: true });
     const row = movies.getByRole("listitem").filter({ hasText: movie.title });
-    const edit = locale === "uk" ? "Редагувати" : "Edit";
+    const edit = locale === "uk" ? "Редагувати фільм" : "Edit Film";
     await row.getByRole("button", { name: edit, exact: true }).click();
     const title = movies.getByRole("textbox", { name: locale === "uk" ? "Назва фільму" : "Film title", exact: true });
     await expect(title).toHaveValue(movie.title);
