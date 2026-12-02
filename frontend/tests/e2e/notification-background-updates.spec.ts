@@ -85,29 +85,28 @@ async function fixture(context: BrowserContext) {
     "**/auth/v1/logout**",
     (route) => route.fulfill({ status: 204, body: "" }),
   );
+  const session = () => ({
+    access_token: `fixture-access-${state.actor}`,
+    refresh_token: `fixture-refresh-${state.actor}`,
+    token_type: "bearer",
+    expires_in: 3600,
+    user: {
+      id: `b1f5872a-148b-4878-8581-06b809b2992${state.actor}`,
+      email: state.actor === 7 ? "fixture@example.invalid" : "next@example.invalid",
+      aud: "authenticated",
+      role: "authenticated",
+      app_metadata: {},
+      user_metadata: {},
+      created_at: "2026-11-14T00:00:00Z",
+    },
+  });
   await context.route("**/auth/v1/token**", (route) => {
-    state.actor = route.request().postDataJSON().email?.startsWith("next")
-      ? 6
-      : 7;
-    return route.fulfill({
-      json: {
-        access_token: `fixture-access-${state.actor}`,
-        refresh_token: `fixture-refresh-${state.actor}`,
-        token_type: "bearer",
-        expires_in: 3600,
-        user: {
-          id: `b1f5872a-148b-4878-8581-06b809b2992${state.actor}`,
-          email: state.actor === 7
-            ? "fixture@example.invalid"
-            : "next@example.invalid",
-          aud: "authenticated",
-          role: "authenticated",
-          app_metadata: {},
-          user_metadata: {},
-          created_at: "2026-11-14T00:00:00Z",
-        },
-      },
-    });
+    state.actor = route.request().postDataJSON().email?.startsWith("next") ? 6 : 7;
+    return route.fulfill({ json: session() });
+  });
+  await context.route("**/auth/v1/verify**", (route) => {
+    state.actor = 6;
+    return route.fulfill({ json: session() });
   });
   await context.route(
     (url) => url.pathname.startsWith("/api/") || url.pathname.includes("/functions/v1/rewind-api/api/"),
@@ -355,4 +354,43 @@ test("an old account's notification poll cannot populate the next account", asyn
   await expect(page.locator("#notifications-title")).toHaveText(
     "Notifications",
   );
+});
+
+test("notification settings discard a previous account's failed change on session switch", async ({ context, page }) => {
+  await fixture(context);
+  let newAccountReads = 0;
+  const writes: unknown[] = [];
+  await page.route("**/api/notifications/preferences", route => {
+    const request = route.request();
+    if (request.method() !== "GET") {
+      writes.push(request.postDataJSON());
+      return route.fulfill({ status: 503, json: {} });
+    }
+    if (request.headers().authorization?.endsWith("-6")) {
+      newAccountReads += 1;
+      if (newAccountReads === 1) return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({ json: { followsEnabled: false, reviewLikesEnabled: false } });
+    }
+    return route.fulfill({ json: { followsEnabled: true, reviewLikesEnabled: true } });
+  });
+  await openNotifications(page, "en");
+  const settings = page.getByRole("region", { name: "Notification settings", exact: true });
+  const follows = settings.getByRole("checkbox", { name: "New followers", exact: true });
+  await expect(follows).toBeChecked();
+  await follows.click();
+  const oldReceipt = settings.locator("[data-notification-preferences-save-retry]");
+  await expect(oldReceipt.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+
+  const accountTab = await context.newPage();
+  await accountTab.goto("/en/email-action/#rewind_action=signup&type=email&token_hash=fixture-next-account");
+  await accountTab.getByRole("button", { name: "Confirm email", exact: true }).click();
+  await expect(accountTab).toHaveURL(/\/en\/films\/?$/);
+  await expect(settings.getByText("Could not load notification settings.", { exact: true })).toBeVisible();
+  await expect(oldReceipt).toHaveCount(0);
+  await settings.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(follows).toBeVisible();
+  await expect(follows).not.toBeChecked();
+  await expect(settings.getByRole("checkbox", { name: "Likes on my reviews", exact: true })).not.toBeChecked();
+  expect(newAccountReads).toBe(2);
+  expect(writes).toEqual([{ followsEnabled: false, reviewLikesEnabled: true }]);
 });

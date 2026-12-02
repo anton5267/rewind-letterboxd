@@ -125,10 +125,11 @@ export default function Notifications() {
     }
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     markMutation.current += 1;
     markAllMutation.current += 1;
     preferencesMutation.current += 1;
+    notificationReadRetryFocus.current = null;
     pendingPreferenceFocus.current = null;
     lastPreferenceInput.current = null;
     pendingPreferenceRetryFocus.current = null;
@@ -136,7 +137,19 @@ export default function Notifications() {
     setActionError(null);
     setBusyId(null);
     setMarkAllBusy(false);
+    setData(null);
+    setLoading(true);
+    setError(false);
+    setUnread(0);
+    setUnreadLoading(true);
+    setUnreadError(false);
+    setPreferences(null);
+    setPreferencesLoading(true);
+    setPreferencesError(false);
     setPreferencesBusy(false);
+    setPreferencesMessage("");
+    setPreferencesSaveError(false);
+    setPreferencesRetry(null);
   }, [isAuth, user?.id]);
 
   useEffect(() => {
@@ -292,7 +305,7 @@ export default function Notifications() {
   };
 
   const savePreferences = async (next: NotificationPreferences) => {
-    if (!preferences || preferencesBusy) return;
+    if (!preferences || preferencesLoading || preferencesError || preferencesBusy) return;
     const requestId = ++preferencesMutation.current;
     const requestUserId = activeUserId.current;
     const isCurrentRequest = () => requestUserId !== null && activeUserId.current === requestUserId && preferencesMutation.current === requestId;
