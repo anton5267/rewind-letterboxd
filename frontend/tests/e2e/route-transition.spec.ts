@@ -61,6 +61,48 @@ async function startsAtContent(page: Page, selector: string) {
   expect(await heading.evaluate(element => getComputedStyle(element).outlineStyle)).toBe("solid");
 }
 
+test("initial route readiness avoids forced layout reads while Home is loading", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 823 });
+  await page.addInitScript(() => {
+    const reads: string[] = [];
+    Object.defineProperty(window, "__rewindMainGeometryReads", { configurable: true, value: reads });
+    const getClientRects = Element.prototype.getClientRects;
+    Element.prototype.getClientRects = function (this: Element) {
+      if (this instanceof HTMLElement && this.tagName === "MAIN") reads.push("getClientRects");
+      return getClientRects.call(this);
+    };
+    const getBoundingClientRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      if (this instanceof HTMLElement && this.tagName === "MAIN") reads.push("getBoundingClientRect");
+      return getBoundingClientRect.call(this);
+    };
+  });
+  await fixture(page);
+  await page.goto("/en/home");
+  await ready(page, "#home-title");
+  await expect(page.locator("main")).toHaveAttribute("data-rewind-route", "/en/home");
+  const reads = await page.evaluate(() => (window as Window & { __rewindMainGeometryReads: string[] }).__rewindMainGeometryReads);
+  expect(reads).toEqual([]);
+});
+
+test("a CSS-hidden ancestor does not commit the route or publish its title", async ({ page }) => {
+  await fixture(page);
+  await page.route("**/en/home", async route => {
+    const response = await route.fetch();
+    const html = await response.text();
+    await route.fulfill({ response, body: html.replace("</head>", "<style>#root { display: none !important; }</style></head>") });
+  });
+  await page.goto("/en/home");
+  await ready(page, "#home-title");
+
+  await expect(page.locator("main")).not.toHaveAttribute("data-rewind-route", "/en/home");
+  await expect(page).toHaveTitle("Rewind");
+
+  await page.locator("#root").evaluate(root => root.style.setProperty("display", "block", "important"));
+  await expect(page.locator("main")).toHaveAttribute("data-rewind-route", "/en/home");
+  await expect(page).not.toHaveTitle("Rewind");
+});
+
 for (const width of [320, 1440]) {
   test(`movie Link Enter at ${width}px waits for loaded content and preserves Back/filter/query state`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 });

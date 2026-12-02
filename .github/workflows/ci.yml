@@ -125,6 +125,7 @@ jobs:
           tests/e2e/home-hero-image-delivery.spec.ts
           tests/e2e/register-mobile-figma-states.spec.ts
           tests/e2e/tmdb-movie-preview.spec.ts
+          tests/e2e/route-transition.spec.ts
           tests/e2e/route-document-title.spec.ts
           tests/e2e/public-lists-mobile-layout-stability.spec.ts
           tests/e2e/public-lists-empty-feed-cleanup.spec.ts
