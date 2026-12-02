@@ -39,6 +39,27 @@ img { max-width: 100%; }
 button, input, select, textarea { font: inherit; }
 a { color: inherit; }
 
+.skipToContent {
+  position: fixed;
+  z-index: 40;
+  inset-block-start: 16px;
+  inset-inline-start: 16px;
+  max-inline-size: calc(100vw - 32px);
+  padding: 10px 16px;
+  border-radius: var(--rewind-radius);
+  background: var(--rewind-surface-raised);
+  color: #fff;
+  font-weight: 600;
+}
+
+.skipToContent:not(:focus) {
+  clip-path: inset(50%);
+}
+
+.skipContentTarget {
+  position: absolute;
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

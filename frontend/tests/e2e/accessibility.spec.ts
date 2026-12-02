@@ -89,6 +89,31 @@ test("primary public routes have keyboard reachable controls", async ({ page }) 
   }
 });
 
+test("the first keyboard shortcut skips navigation and leaves the current URL intact", async ({ page }) => {
+  for (const { route, width, label } of [
+    { route: "uk/home", width: 393, label: "Перейти до основного вмісту" },
+    { route: "en/films?q=arrival", width: 1440, label: "Skip to main content" },
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(route);
+    await waitForPageContent(page);
+    const url = page.url();
+    const skip = page.getByRole("link", { name: label, exact: true });
+
+    await page.keyboard.press("Tab");
+    await expect(skip).toBeFocused();
+    await expect(skip).toBeInViewport();
+    await expect(skip).toHaveAttribute("href", "#main-content");
+    await expect(page.locator("#main-content")).toHaveCount(1);
+    await page.keyboard.press("Enter");
+    const main = page.getByRole("main");
+    await expect(main).toBeFocused();
+    await expect(page).toHaveURL(url);
+    await page.keyboard.press("Tab");
+    await expect(main.locator(":focus")).toHaveCount(1);
+  }
+});
+
 test("public routes expose complete landmarks and image alternatives", async ({ page }) => {
   for (const route of publicRoutes) {
     await page.goto(route.replace(/^\/+/, ""));

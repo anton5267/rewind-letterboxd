@@ -1,9 +1,21 @@
-import { useLayoutEffect, type ReactNode } from "react";
+import { useLayoutEffect, type MouseEvent, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import { useLocale } from "../i18n";
 import RouteDocumentTitle from "./RouteDocumentTitle";
 import { isVisibleRouteMain } from "./isVisibleRouteMain";
+
+const mainContentId = "main-content";
+
+function skipToContent(event: MouseEvent<HTMLAnchorElement>) {
+  const main = [...document.querySelectorAll<HTMLElement>("main")].find(isVisibleRouteMain);
+  if (!main) return;
+  event.preventDefault();
+  if (!main.hasAttribute("tabindex")) main.tabIndex = -1;
+  main.focus({ preventScroll: true });
+  main.scrollIntoView({ block: "start", behavior: "instant" });
+}
 
 export default function Layout({
   children,
@@ -11,6 +23,7 @@ export default function Layout({
   children: ReactNode;
 }) {
   const { pathname } = useLocation();
+  const { t } = useLocale();
   useLayoutEffect(() => {
     const markScreen = () => {
       const mains = [...document.querySelectorAll<HTMLElement>("main")].filter(main =>
@@ -30,7 +43,9 @@ export default function Layout({
   return (
     <>
       <RouteDocumentTitle />
+      <a className="skipToContent" href={`#${mainContentId}`} onClick={skipToContent}>{t("skipToMainContent")}</a>
       <Header />
+      <span className="skipContentTarget" id={mainContentId} aria-hidden="true" />
       {children}
       <Footer />
     </>
