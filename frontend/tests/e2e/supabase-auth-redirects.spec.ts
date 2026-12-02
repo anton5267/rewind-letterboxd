@@ -164,9 +164,11 @@ test("account linking reports a missing confirmation token without exposing one 
 test("a completed PKCE email confirmation continues into the app", async ({ page }) => {
   const accessToken = fixtureAccessToken();
   let exchangeBody: { auth_code: string; code_verifier: string } | null = null;
-  await page.addInitScript(() => {
-    localStorage.setItem("sb-cuirmicbzspomijgkkwo-auth-token-code-verifier", JSON.stringify("fixture-code-verifier"));
-  });
+  const supabaseHost = new URL(process.env.VITE_SUPABASE_URL || "https://cuirmicbzspomijgkkwo.supabase.co").hostname;
+  const verifierKey = `sb-${supabaseHost.split(".")[0]}-auth-token-code-verifier`;
+  await page.addInitScript(key => {
+    localStorage.setItem(key, JSON.stringify("fixture-code-verifier"));
+  }, verifierKey);
   await page.route("**/auth/v1/token**", async route => {
     exchangeBody = route.request().postDataJSON() as typeof exchangeBody;
     await route.fulfill({ status: 200, json: fixtureSession(accessToken) });
@@ -197,4 +199,11 @@ test("an expired or replayed confirmation link gives English guidance", async ({
   await page.goto("/en/login/#error=access_denied&error_code=otp_expired&error_description=Email+link+expired");
   await expect(page.getByRole("alert")).toContainText(/one-time link has already been used or has expired/i);
   await expect(page).toHaveURL(/\/en\/login\/?$/);
+  const email = page.locator("#login-email");
+  const password = page.locator("#login-password");
+  await expect(email).toHaveAttribute("aria-invalid", "false");
+  await expect(password).toHaveAttribute("aria-invalid", "false");
+  await email.fill("formreader@example.invalid");
+  await password.fill("fixture-password");
+  await expect(page.getByRole("alert")).toBeVisible();
 });

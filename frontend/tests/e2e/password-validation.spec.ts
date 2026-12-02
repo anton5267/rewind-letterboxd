@@ -159,6 +159,37 @@ test("login keeps its six-character legacy password contract", async ({ page }) 
   expect(mutations).toEqual([{ path: "/api/auth/login", body: { email: "formreader@example.invalid", password: "legacy" } }]);
 });
 
+test("editing either credential clears feedback from the rejected login attempt", async ({ page }) => {
+  await isolateFormApi(page);
+  let requests = 0;
+  await page.route("**/api/auth/login", async route => {
+    requests += 1;
+    await route.fulfill({ status: 401, json: { message: "Invalid credentials" } });
+  });
+  await page.goto("/en/login");
+  await waitForPageContent(page);
+  const email = page.locator("#login-email");
+  const password = page.locator("#login-password");
+  const alert = page.locator("#login-error");
+  const submit = page.locator('main button[type="submit"]');
+  await email.fill("formreader@example.invalid");
+  await password.fill("legacy");
+
+  for (const [field, value] of [[password, "corrected-password"], [email, "corrected@example.invalid"]] as const) {
+    const previousRequests = requests;
+    await submit.click();
+    await expect(alert).toBeFocused();
+    await expect(email).toHaveAttribute("aria-invalid", "true");
+    await expect(password).toHaveAttribute("aria-invalid", "true");
+    await field.fill(value);
+    await expect(alert).toHaveCount(0);
+    await expect(email).toHaveAttribute("aria-invalid", "false");
+    await expect(password).toHaveAttribute("aria-invalid", "false");
+    await expect(field).toBeFocused();
+    expect(requests).toBe(previousRequests + 1);
+  }
+});
+
 test("login offers recovery guidance for a weak_password error", async ({ page }) => {
   await isolateFormApi(page);
   await page.route("**/api/auth/login", route => route.fulfill({
@@ -171,6 +202,8 @@ test("login offers recovery guidance for a weak_password error", async ({ page }
   await page.locator("#login-password").fill("legacy");
   await page.locator('main button[type="submit"]').click();
   await expect(page.getByRole("alert")).toHaveText("Цей пароль не відповідає оновленим вимогам безпеки. Скористайтеся відновленням пароля й задайте пароль щонайменше з 8 символів.");
+  await expect(page.locator("#login-email")).toHaveAttribute("aria-invalid", "false");
+  await expect(page.locator("#login-password")).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByRole("link", { name: "Забули пароль?" })).toBeVisible();
 });
 

@@ -93,6 +93,18 @@ export default function Login() {
     return () => window.cancelAnimationFrame(frame);
   }, [error, loading]);
 
+  const emailRejected = error === "login" || error === "confirmation";
+  const passwordRejected = error === "login" || error === "weakPassword";
+
+  const updateCredential = (input: HTMLInputElement, setValue: (value: string) => void, rejected: boolean) => {
+    setValue(input.value);
+    validation.onInput(input);
+    if (rejected) {
+      errorFocus.current = null;
+      setError(null);
+    }
+  };
+
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy.current) return;
@@ -139,11 +151,11 @@ export default function Login() {
             className={styles.input}
             value={email}
             disabled={loading}
-            onChange={(event) => { setEmail(event.target.value); validation.onInput(event.currentTarget); }}
+            onChange={(event) => updateCredential(event.currentTarget, setEmail, emailRejected)}
             autoComplete="email"
             maxLength={150}
-            aria-invalid={Boolean(error) || validation.invalid("login-email")}
-            aria-describedby={validation.describedBy("login-email", error ? "login-error" : undefined)}
+            aria-invalid={emailRejected || validation.invalid("login-email")}
+            aria-describedby={validation.describedBy("login-email", emailRejected ? "login-error" : undefined)}
             required
           />
           {validation.message("login-email") && <p className={styles.validation} id="login-email-validation">{validation.message("login-email")}</p>}
@@ -157,12 +169,12 @@ export default function Login() {
               className={styles.input}
               value={password}
               disabled={loading}
-              onChange={(event) => { setPassword(event.target.value); validation.onInput(event.currentTarget); }}
+              onChange={(event) => updateCredential(event.currentTarget, setPassword, passwordRejected)}
               autoComplete="current-password"
               minLength={6}
               maxLength={100}
-              aria-invalid={Boolean(error) || validation.invalid("login-password")}
-              aria-describedby={validation.describedBy("login-password", error ? "login-error" : undefined)}
+              aria-invalid={passwordRejected || validation.invalid("login-password")}
+              aria-describedby={validation.describedBy("login-password", passwordRejected ? "login-error" : undefined)}
               required
             />
             <button
