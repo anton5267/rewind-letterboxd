@@ -122,7 +122,11 @@ export default function MovieDetails() {
   const filmographySearch = fromFilmography && typeof filmography.search === "string"
     ? new URLSearchParams(filmography.search).toString() : "";
   const movieId = Number(id);
-  const personSource = { personFromFilmId: movieId, catalogSearch, globalSearch, filmography };
+  const similarFilmSource = state?.similarFilmSource;
+  const similarFilmId = similarFilmSource?.id;
+  const fromSimilarFilm = Number.isSafeInteger(similarFilmId) && similarFilmId > 0 && similarFilmId !== movieId;
+  const filmSource = { catalogSearch, globalSearch, filmography, similarFilmSource };
+  const personSource = { personFromFilmId: movieId, ...filmSource };
   const validMovieId = Number.isSafeInteger(movieId) && movieId > 0;
   const { isAuth, user } = useAuth();
   const { lang, path, t } = useLocale();
@@ -130,9 +134,14 @@ export default function MovieDetails() {
   if (reviewsPage > 0) reviewOrigin.set("reviewPage", String(reviewsPage + 1));
   if (showAllReviews) reviewOrigin.set("reviewView", "all");
   const reviewLink = (reviewId: number) => `${path(`/reviews/${reviewId}`)}?${reviewOrigin}`;
-  const reviewLinkState = { filmReturn: { movieId, catalogSearch, globalSearch, filmography } };
-  const backPath = fromFilmography ? `${path(`/people/${filmography.type}/${filmography.id}`)}${filmographySearch ? `?${filmographySearch}` : ""}`
+  const reviewLinkState = { filmReturn: { movieId, ...filmSource } };
+  const similarFilmLinkState = { similarFilmSource: { id: movieId, search, state: filmSource } };
+  const backPath = fromSimilarFilm
+    ? { pathname: path(`/films/${similarFilmId}`), search: typeof similarFilmSource.search === "string" ? similarFilmSource.search : "", hash: "#similar-title" }
+    : fromFilmography ? `${path(`/people/${filmography.type}/${filmography.id}`)}${filmographySearch ? `?${filmographySearch}` : ""}`
     : globalSearch ? `${path("/search")}?${globalSearch}` : `${path("/films")}${catalogSearch ? `?${catalogSearch}` : ""}`;
+  const backState = fromSimilarFilm ? similarFilmSource.state : fromFilmography ? filmography.source : undefined;
+  const backLabel = fromSimilarFilm ? "backToMovie" : fromFilmography ? "back" : globalSearch ? "search" : "films";
   const [movie, setMovie] = useState<MovieDetailsResponse | null>(null);
   const [reviews, setReviews] = useState<MovieReview[]>([]);
   const [reviewsTotalPages, setReviewsTotalPages] = useState(0);
@@ -190,8 +199,8 @@ export default function MovieDetails() {
   const ratingRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; userId: number | null } | null>(null);
 
   useEffect(() => {
-    if (hash !== "#reviews-title" || loading || movie?.id !== movieId) return;
-    const heading = reviewsSectionRef.current?.querySelector<HTMLHeadingElement>("#reviews-title");
+    if ((hash !== "#reviews-title" && hash !== "#similar-title") || loading || movie?.id !== movieId) return;
+    const heading = document.getElementById(hash.slice(1));
     heading?.focus({ preventScroll: true });
     heading?.scrollIntoView({ block: "center" });
   }, [hash, loading, movie?.id, movieId]);
@@ -762,7 +771,7 @@ export default function MovieDetails() {
         <section className={styles.hero} aria-labelledby="movie-title">
           <ResilientImage className={styles.heroBackdrop} src={heroImage} alt="" aria-hidden="true" loading="eager" fallback={null} />
           <div className={styles.heroToolbar}>
-            <Link className={styles.heroToolbarButton} to={backPath} state={fromFilmography ? filmography.source : undefined} aria-label={t(fromFilmography ? "back" : globalSearch ? "search" : "films")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
+            <Link className={styles.heroToolbarButton} to={backPath} state={backState} aria-label={t(backLabel)}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
             <span aria-hidden="true">{movieTitle}</span>
             {isAuth ? <button className={styles.heroToolbarButton} type="button" aria-haspopup="dialog" aria-controls={mobileActionOpen ? "movie-action-sheet" : undefined} aria-expanded={mobileActionOpen} onClick={event => { event.currentTarget.focus(); setMobileActionOpen(true); }} aria-label={t("myActions")}><img src="/images/movie-more.png" width={25} height={25} alt="" aria-hidden="true" /></button> : <Link className={styles.heroToolbarButton} to={path("/search")} aria-label={t("globalSearch")}>⌕</Link>}
           </div>
@@ -925,10 +934,10 @@ export default function MovieDetails() {
           {reviewSignInLink && !signInInReviewHeading && <p className={styles.signIn}>{reviewSignInLink}</p>}
         </section>
         <section className={`${styles.section} ${styles.similarSection}`} aria-labelledby="similar-title">
-          <div className={styles.sectionHeading}><p className={styles.eyebrow}>{t("similarFilms")}</p><h2 id="similar-title">{t("similarFilms")}</h2></div>
+          <div className={styles.sectionHeading}><p className={styles.eyebrow}>{t("similarFilms")}</p><h2 id="similar-title" tabIndex={-1}>{t("similarFilms")}</h2></div>
           {movie.similarMovies.length === 0 ? <p className={styles.empty}>{t("noSimilarFilms")}</p> : <div className={styles.similarGrid}>{movie.similarMovies.map(item => {
             const similarTitle = editorialText(item.title, t("untitledFilm"));
-            return <Link className={styles.similarCard} key={item.id} to={path(`/films/${item.id}`)} aria-label={similarTitle}>
+            return <Link className={styles.similarCard} key={item.id} to={path(`/films/${item.id}`)} state={similarFilmLinkState} aria-label={similarTitle}>
               <span className={styles.similarPoster}><ResilientImage src={item.photoUrl} alt="" fallback={<span className={styles.similarFallback} aria-hidden="true">{similarTitle.slice(0, 1)}</span>} /></span>
               <span className={styles.similarTitle}>{similarTitle}</span>
               <span className={styles.similarMeta}>{formatMovieYear(item.releaseDate, t("unknownYear"))}{item.rating !== null ? ` · ★ ${item.rating}` : ""}</span>

@@ -31,7 +31,11 @@ export default function Person() {
     ? path(`/films/${sourceFilmId}`)
     : globalSearch ? `${path("/search")}?${globalSearch}`
     : publicCatalogOnly ? `/${lang}/home/` : path("/search");
-  const backState = fromFilm ? { catalogSearch: location.state?.catalogSearch, globalSearch, filmography: location.state?.filmography } : undefined;
+  const filmSource = {
+    catalogSearch: location.state?.catalogSearch, globalSearch,
+    filmography: location.state?.filmography, similarFilmSource: location.state?.similarFilmSource,
+  };
+  const backState = fromFilm ? filmSource : undefined;
   const filmPath = (filmId: number) => publicCatalogOnly ? `/${lang}/films/${filmId}/` : path(`/films/${filmId}`);
   const personId = Number(id);
   const validPersonId = Number.isSafeInteger(personId) && personId > 0;
@@ -39,7 +43,7 @@ export default function Person() {
   const filmState = {
     filmography: {
       type, id: personId, search: location.search,
-      source: { personFromFilmId: sourceFilmId, catalogSearch: location.state?.catalogSearch, globalSearch },
+      source: { personFromFilmId: sourceFilmId, ...filmSource },
     },
   };
   const [person, setPerson] = useState<PersonFilmography | null>(null);

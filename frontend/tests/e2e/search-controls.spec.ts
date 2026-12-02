@@ -486,16 +486,30 @@ test("valid film page URL and sort survive unchanged", async ({ page }) => {
 
 test("the mobile film detail back button restores catalog filters and the result page", async ({ page }) => {
   await mockFilmCatalog(page);
-  await page.route(`**/api/movies/${catalogMovie.id}/details`, route => route.fulfill({ json: {
-    ...catalogMovie, genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: [],
-  } }));
-  await page.route(`**/api/movies/${catalogMovie.id}/reviews?**`, route => route.fulfill({ json: emptyMoviePage }));
+  const secondMovie = { ...catalogMovie, id: catalogMovie.id + 1, title: "Similar Film" };
+  const thirdMovie = { ...catalogMovie, id: catalogMovie.id + 2, title: "Third Film" };
+  const journey = [catalogMovie, secondMovie, thirdMovie];
+  for (const [index, movie] of journey.entries()) {
+    await page.route(`**/api/movies/${movie.id}/details`, route => route.fulfill({ json: {
+      ...movie, genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: journey.slice(index + 1, index + 2),
+    } }));
+    await page.route(`**/api/movies/${movie.id}/reviews?**`, route => route.fulfill({ json: emptyMoviePage }));
+  }
   await page.setViewportSize({ width: 393, height: 900 });
   const catalog = "/en/films?genreId=18&year=2024&sort=title_asc&page=1";
   const poster = page.getByRole("link", { name: `${catalogMovie.title} Poster`, exact: true });
   await page.goto(catalog);
   await poster.click();
   await expect(page.getByRole("heading", { level: 1, name: catalogMovie.title })).toBeVisible();
+  for (const movie of [secondMovie, thirdMovie]) {
+    await page.getByRole("link", { name: movie.title, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: movie.title })).toBeVisible();
+  }
+  for (const movie of [secondMovie, catalogMovie]) {
+    await page.getByRole("main").getByRole("link", { name: "Back to film", exact: true }).click({ timeout: 5000 });
+    await expect(page).toHaveURL(`/en/films/${movie.id}#similar-title`);
+    await expect(page.locator("#similar-title")).toBeFocused();
+  }
   await page.getByRole("main").getByRole("link", { name: "Films", exact: true }).click();
   await expect(page).toHaveURL(catalog);
   await expect(poster).toBeVisible();
