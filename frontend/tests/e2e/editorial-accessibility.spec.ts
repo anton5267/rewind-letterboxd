@@ -102,7 +102,8 @@ test("admin user detail focuses its heading and restores the exact triggering ro
   await page.goto("/en/admin?view=users");
   const usersSection = page.getByRole("region", { name: "Users", exact: true });
   const secondRow = usersSection.locator("tbody tr").filter({ hasText: "Focus reader 2" });
-  const trigger = secondRow.getByRole("button", { name: "View profile", exact: true });
+  const trigger = secondRow.getByRole("button", { name: "View profile: Focus reader 2", exact: true });
+  await expect(trigger).toHaveText("View profile");
   await trigger.focus();
   await trigger.press("Enter");
   const heading = page.locator("#admin-user-profile-title");

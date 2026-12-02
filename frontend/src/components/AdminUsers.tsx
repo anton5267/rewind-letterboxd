@@ -426,6 +426,7 @@ export default function AdminUsers({ onHqCountChange, activityMode = false, prof
     setNoticeReason(null);
     window.requestAnimationFrame(() => noticeTrigger.current?.focus());
   };
+  const openProfileLabel = t(activityMode ? "adminActivityOpenProfile" : "viewUserProfile");
 
   return <section ref={usersSection} data-admin-user-list-section={profileUserId === undefined && !activityMode ? "true" : undefined} className={`${styles.section} ${styles.usersSection} ${activityMode ? styles.activityUsersSection : ""} ${selectedId !== null ? styles.userProfileSection : ""}`} aria-label={t(profileUserId === undefined ? "adminUsers" : "adminUserProfile")} aria-busy={loading || detailLoading || detailOverviewLoading || busyId !== null}>
     <h2 ref={profileUserId === undefined ? usersHeading : undefined} className={`${styles.title} ${profileUserId !== undefined ? "srOnly" : ""}`} tabIndex={profileUserId === undefined ? -1 : undefined}>{t(profileUserId === undefined ? activityMode ? "adminActivityTitle" : "adminUserList" : "adminUserProfile")}</h2>
@@ -570,7 +571,7 @@ export default function AdminUsers({ onHqCountChange, activityMode = false, prof
         <td>
           <span className={tableStyles.cellLabel} aria-hidden="true">{t("adminUserActionsColumn")}</span>
           <div className={`${styles.rowActions} ${tableStyles.actions}`}>
-          <button type="button" data-admin-user-id={target.id} data-admin-user-action="profile" aria-label={`${t("adminActivityOpenProfile")}: ${getUserName(target, t("someone"))}`} title={t("adminActivityOpenProfile")} onClick={event => selectUser(target, event.currentTarget)}>{activityMode ? <i className="fa-solid fa-pen" aria-hidden="true" /> : t("viewUserProfile")}</button>
+          <button type="button" data-admin-user-id={target.id} data-admin-user-action="profile" aria-label={`${openProfileLabel}: ${getUserName(target, t("someone"))}`} title={openProfileLabel} onClick={event => selectUser(target, event.currentTarget)}>{activityMode ? <i className="fa-solid fa-pen" aria-hidden="true" /> : openProfileLabel}</button>
           {!activityMode && <button className={styles.userRetryFocus} data-admin-user-id={target.id} data-admin-user-action="hq" type="button" aria-busy={busyId === target.id} disabled={busyId !== null} onClick={event => void mutateUser(target, "hq", event.currentTarget)}>{busyId === target.id ? t("loading") : target.isHq ? t("revokeHq") : t("grantHq")}</button>}
           <button className={styles.userRetryFocus} data-admin-user-id={target.id} data-admin-user-action="active" type="button" aria-label={`${target.isActive ? t("blockUser") : t("activateUser")}: ${getUserName(target, t("someone"))}`} title={target.isActive ? t("blockUser") : t("activateUser")} aria-busy={busyId === target.id} disabled={busyId !== null} onClick={event => void mutateUser(target, "active", event.currentTarget)}>{activityMode ? <i className={`fa-solid ${target.isActive ? "fa-trash" : "fa-rotate-left"}`} aria-hidden="true" /> : busyId === target.id ? t("loading") : target.isActive ? t("blockUser") : t("activateUser")}</button>
         </div>
