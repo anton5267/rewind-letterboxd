@@ -6,6 +6,7 @@ import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/host
 test("Admin dashboard Figma review uses only API-backed profile metrics", async ({ context, page }) => {
   await installHostedAuthFixture(context);
   await seedHostedAuthSession(context);
+  await page.route("**/api/site/config", route => route.fulfill({ json: { siteFont: "inter" } }));
   await page.route("**/api/users/me", route => route.fulfill({ json: {
     id: 44010, username: "Lola James", role: "ADMIN", displayName: "Lola James",
     email: "lola@example.invalid", avatarUrl: null, isActive: true, isHq: false,

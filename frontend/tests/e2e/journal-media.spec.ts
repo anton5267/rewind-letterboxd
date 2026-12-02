@@ -133,6 +133,35 @@ test("Journal Admin confirms before replacing or closing an unsaved draft", asyn
   expect(writes).toEqual([]);
 });
 
+test("Journal Admin warns before leaving a dirty editor through navigation or reload", async ({ context, page }) => {
+  const writes = await admin(context, page, "en", article);
+  const title = page.getByRole("textbox", { name: "Title", exact: true });
+  const lists = page.locator('a[href$="/admin?view=lists"]');
+  await title.fill("Keep this draft");
+  await lists.press("Enter");
+  const confirmation = page.getByRole("alertdialog", { name: "Discard unsaved changes?" });
+  await expect(confirmation).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(title).toHaveValue("Keep this draft");
+  await expect(lists).toBeFocused();
+
+  const unload = page.waitForEvent("dialog", { timeout: 5000 });
+  await page.evaluate(() => { window.setTimeout(() => window.location.reload(), 0); });
+  const warning = await unload;
+  expect(warning.type()).toBe("beforeunload");
+  await warning.dismiss();
+  await expect(title).toHaveValue("Keep this draft");
+
+  await lists.click();
+  await confirmation.getByRole("button", { name: "Discard changes", exact: true }).click();
+  await expect(page).toHaveURL(/view=lists$/);
+  await page.locator('a[href$="/admin?view=articles"]').click();
+  await expect(title).toHaveValue("");
+  await lists.click();
+  await expect(page).toHaveURL(/view=lists$/);
+  expect(writes).toEqual([]);
+});
+
 test("Journal Admin locks the submitted fields until a save finishes", async ({ context, page }) => {
   const writes = await admin(context, page, "en", article);
   const edit = page.getByRole("button", { name: "Edit article: Media story", exact: true });

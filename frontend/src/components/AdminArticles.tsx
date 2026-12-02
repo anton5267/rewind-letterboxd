@@ -27,7 +27,7 @@ import styles from "./AdminArticles.module.css";
 
 const emptyArticle: JournalMedia & { slug: string; language: Language; category: string; title: string; excerpt: string; creditLine: string; content: string; coverUrl: string; audioUrl: string; published: boolean } = { slug: "", language: "uk", category: "", title: "", excerpt: "", creditLine: "", content: "", coverUrl: "", audioUrl: "", published: false };
 
-export default function AdminArticles() {
+export default function AdminArticles({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { lang, t } = useLocale();
   const [data, setData] = useState<Page<AdminArticle> | null>(null);
   const [page, setPage] = useState(0);
@@ -61,6 +61,23 @@ export default function AdminArticles() {
   const newsletterRetryFocus = useRef<{ articleId: number; scope: string; origin: HTMLElement | null } | null>(null);
   const currentNewsletterScope = useRef(retryFocusScope);
   currentNewsletterScope.current = retryFocusScope;
+  const baseline = draftBaseline.current;
+  const dirty = JSON.stringify(article) !== JSON.stringify(baseline.article)
+    || contributors.map(contributor => contributor.id).join(",") !== baseline.contributorIds;
+
+  useEffect(() => {
+    if (!dirty) return;
+    onDirtyChange(true);
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", warnBeforeUnload);
+      onDirtyChange(false);
+    };
+  }, [dirty, onDirtyChange]);
 
   useEffect(() => {
     if (!saveReceipt) return;
@@ -207,9 +224,6 @@ export default function AdminArticles() {
       slugInput.current?.focus();
       return;
     }
-    const baseline = draftBaseline.current;
-    const dirty = JSON.stringify(article) !== JSON.stringify(baseline.article)
-      || contributors.map(contributor => contributor.id).join(",") !== baseline.contributorIds;
     if (dirty) setPendingEditorChange({ item, trigger });
     else if (item) editArticle(item, trigger);
     else cancelEditing();
