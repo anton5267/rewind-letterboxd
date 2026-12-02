@@ -108,6 +108,32 @@ test("Person filmography genre Retry returns focus after repeat failure and reco
   await expect(section.getByRole("heading", { name: "Фільми за участі", exact: true })).toBeFocused();
 });
 
+test("Person genre Retry keeps focus on its own error when filmography also fails", async ({ page }) => {
+  let genreAttempts = 0;
+  await page.route("**/api/actors/85?**", route => {
+    const sort = new URL(route.request().url()).searchParams.get("sort");
+    if (sort === "oldest") return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ json: { id: 85, name: "Brad Pitt", photoUrl: null, type: "ACTOR", films: [] } });
+  });
+  await page.route("**/api/genres", route => ++genreAttempts < 3
+    ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: [] }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/people/actor/85");
+  const section = page.getByRole("region", { name: "Films starring" });
+  await section.getByRole("combobox", { name: "Sort by" }).selectOption("oldest");
+  const filmographyError = section.getByRole("alert").filter({ hasText: "Could not load this person page." });
+  const genresError = section.getByRole("alert").filter({ hasText: "Could not load genres." });
+  const retry = genresError.getByRole("button", { name: "Retry" });
+  await expect(filmographyError).toBeVisible();
+  await retry.press("Enter");
+  await expect.poll(() => genreAttempts).toBe(2);
+  await expect(retry).toBeFocused();
+  await retry.press("Enter");
+  await expect(genresError).toHaveCount(0);
+  await expect(filmographyError).toBeVisible();
+  await expect(section.getByRole("heading")).toBeFocused();
+});
+
 test("expanded Actor READY state keeps the matched desktop starring grid and keyboard controls", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.route(url => url.pathname.startsWith("/api/"), async route => {

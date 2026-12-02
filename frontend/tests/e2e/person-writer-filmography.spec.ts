@@ -102,4 +102,10 @@ test("movie details links writer credits to the localized writer filmography rou
   await writer.click();
   await expect(page).toHaveURL(/\/en\/people\/writer\/1293082\/?$/);
   await expect(page.getByRole("heading", { level: 1, name: "Kim Byung-woo" })).toBeVisible();
+  await page.setViewportSize({ width: 393, height: 852 });
+  const returnLink = page.getByRole("main").getByRole("link", { name: "Back", exact: true });
+  await expect(returnLink).toHaveAttribute("href", "/en/films/3601");
+  await returnLink.click();
+  await expect(page).toHaveURL("/en/films/3601");
+  await expect(page.getByRole("heading", { name: "The Great Flood", level: 1 })).toBeVisible();
 });

@@ -1,6 +1,7 @@
 import RetryButton from "./RetryButton";
 
 interface RetryNoticeProps {
+  id?: string;
   className: string;
   message: string;
   retryLabel: string;
@@ -16,6 +17,7 @@ interface RetryNoticeProps {
  * The parent supplies its Figma-specific class so visual composition stays local.
  */
 export default function RetryNotice({
+  id,
   className,
   message,
   retryLabel,
@@ -26,7 +28,7 @@ export default function RetryNotice({
   messageClassName,
 }: RetryNoticeProps) {
   return (
-    <p className={className} role={role ?? undefined}>
+    <p id={id} className={className} role={role ?? undefined}>
       {messageClassName ? <span className={messageClassName}>{message}</span> : message}{messageClassName ? null : " "}
       <RetryButton
         label={retryLabel}

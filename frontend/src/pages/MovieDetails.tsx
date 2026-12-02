@@ -97,6 +97,7 @@ export default function MovieDetails() {
   const { pathname, search, hash, state } = useLocation();
   const catalogSearch = typeof state?.catalogSearch === "string" ? new URLSearchParams(state.catalogSearch).toString() : "";
   const movieId = Number(id);
+  const personSource = { personFromFilmId: movieId, catalogSearch };
   const validMovieId = Number.isSafeInteger(movieId) && movieId > 0;
   const { isAuth, user } = useAuth();
   const { lang, path, t } = useLocale();
@@ -754,10 +755,10 @@ export default function MovieDetails() {
               {movie.genres.length > 0 && <div className={styles.genres}>{movie.genres.map(item => <span key={item.id}>{localizeGenreName(item.name, lang)}</span>)}</div>}
               {movie.shortPlot && <p className={styles.plot}>{movie.shortPlot}</p>}
               <div className={styles.credits}>
-                <p><strong>{t("directors")}:</strong> {movie.directors.length ? movie.directors.map(item => <Link key={item.id} to={path(`/people/director/${item.id}`)}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
-                <p><strong>{t("producers")}:</strong> {movie.producers.length ? movie.producers.map(item => <Link key={item.id} to={path(`/people/producer/${item.id}`)}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
-                {movie.writers?.length ? <p><strong>{t("writers")}:</strong> {movie.writers.map(item => <Link key={item.tmdbId} to={path(`/people/writer/${item.tmdbId}`)}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], [])}</p> : null}
-                <p><strong>{t("actors")}:</strong> {movie.actors.length ? movie.actors.slice(0, 5).map(item => <Link key={item.id} to={path(`/people/actor/${item.id}`)}>{editorialText(item.name, t("unknownPerson"))}{item.characterName?.trim() ? ` (${item.characterName.trim()})` : ""}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
+                <p><strong>{t("directors")}:</strong> {movie.directors.length ? movie.directors.map(item => <Link key={item.id} to={path(`/people/director/${item.id}`)} state={personSource}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
+                <p><strong>{t("producers")}:</strong> {movie.producers.length ? movie.producers.map(item => <Link key={item.id} to={path(`/people/producer/${item.id}`)} state={personSource}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
+                {movie.writers?.length ? <p><strong>{t("writers")}:</strong> {movie.writers.map(item => <Link key={item.tmdbId} to={path(`/people/writer/${item.tmdbId}`)} state={personSource}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], [])}</p> : null}
+                <p><strong>{t("actors")}:</strong> {movie.actors.length ? movie.actors.slice(0, 5).map(item => <Link key={item.id} to={path(`/people/actor/${item.id}`)} state={personSource}>{editorialText(item.name, t("unknownPerson"))}{item.characterName?.trim() ? ` (${item.characterName.trim()})` : ""}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
               </div>
               <div className={styles.heroLinks}>
                 <div>
@@ -809,7 +810,7 @@ export default function MovieDetails() {
         <section className={styles.mobileDetailSection} aria-labelledby="mobile-crew-title">
           <div className={styles.mobileSectionHeading}><h2 id="mobile-crew-title">{t("castAndCrew")}</h2></div>
           {mobileCrew.length > 0 ? <div className={styles.crewRail}>
-            {mobileCrew.map(item => <Link className={styles.crewCard} key={item.id} to={path(`/people/${item.type}/${item.personId}`)}>
+            {mobileCrew.map(item => <Link className={styles.crewCard} key={item.id} to={path(`/people/${item.type}/${item.personId}`)} state={personSource}>
               <span className={styles.crewAvatar} aria-hidden="true"><ResilientImage src={item.photoUrl} alt="" fallback={<span>{item.name.slice(0, 1).toUpperCase()}</span>} /></span>
               <strong>{item.name}</strong>
               <small>{item.role}</small>

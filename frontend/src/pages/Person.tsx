@@ -23,7 +23,12 @@ export default function Person() {
   const { type, id } = useParams();
   const location = useLocation();
   const { path, t, lang } = useLocale();
-  const backPath = publicCatalogOnly ? `/${lang}/home/` : path("/search");
+  const sourceFilmId = location.state?.personFromFilmId;
+  const fromFilm = typeof sourceFilmId === "number" && Number.isSafeInteger(sourceFilmId) && sourceFilmId > 0;
+  const backPath = fromFilm
+    ? path(`/films/${sourceFilmId}`)
+    : publicCatalogOnly ? `/${lang}/home/` : path("/search");
+  const backState = fromFilm ? { catalogSearch: location.state?.catalogSearch } : undefined;
   const filmPath = (filmId: number) => publicCatalogOnly ? `/${lang}/films/${filmId}/` : path(`/films/${filmId}`);
   const personId = Number(id);
   const validPersonId = Number.isSafeInteger(personId) && personId > 0;
@@ -65,7 +70,7 @@ export default function Person() {
       focusPersonAfterRetry.current = null;
       if (document.activeElement !== document.body && document.activeElement !== pending.origin) return;
       if (error) {
-        personHeadingRef.current?.closest("main")?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus();
+        document.querySelector<HTMLButtonElement>("#person-filmography-error [data-retry-button]")?.focus();
         return;
       }
       personHeadingRef.current?.focus();
@@ -81,7 +86,7 @@ export default function Person() {
       focusGenresAfterRetry.current = null;
       if (document.activeElement !== document.body && document.activeElement !== pending.origin) return;
       if (genreError) {
-        filmographyHeadingRef.current?.closest("section")?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus();
+        document.querySelector<HTMLButtonElement>("#person-genres-error [data-retry-button]")?.focus();
         return;
       }
       filmographyHeadingRef.current?.focus();
@@ -170,7 +175,7 @@ export default function Person() {
       imageUrl: person && personMatchesRoute ? person.photoUrl : null,
     });
   }, [lang, location.pathname, person?.photoUrl, personMatchesRoute, personName, type]);
-  if (!person || !personMatchesRoute) return <main className={`${styles.page} ${error ? styles.statePage : ""} ${type === "director" ? styles.directorPage : ""}`} aria-labelledby="person-title" aria-busy={loading && !error}><div className={styles.stateBack}><Link className={styles.mobileBack} to={backPath} aria-label={t("search")}><img src="/images/help-icon-back.png" alt="" /></Link></div><h1 id="person-title" className={error ? styles.stateTitle : "srOnly"} ref={personHeadingRef} tabIndex={-1}>{t("filmography")}</h1>{error ? <p className={styles.error} role="alert">{!validPersonType || !validPersonId ? t("invalidPersonId") : t("loadPersonError")} {validPersonType && validPersonId && <RetryButton label={t("retry")} busy={loading} onClick={retryPerson} />}</p> : <PersonLoading identity />}</main>;
+  if (!person || !personMatchesRoute) return <main className={`${styles.page} ${error ? styles.statePage : ""} ${type === "director" ? styles.directorPage : ""}`} aria-labelledby="person-title" aria-busy={loading && !error}><div className={styles.stateBack}><Link className={styles.mobileBack} to={backPath} state={backState} aria-label={t(fromFilm ? "back" : "search")}><img src="/images/help-icon-back.png" alt="" /></Link></div><h1 id="person-title" className={error ? styles.stateTitle : "srOnly"} ref={personHeadingRef} tabIndex={-1}>{t("filmography")}</h1>{error ? <p id="person-filmography-error" className={styles.error} role="alert">{!validPersonType || !validPersonId ? t("invalidPersonId") : t("loadPersonError")} {validPersonType && validPersonId && <RetryButton label={t("retry")} busy={loading} onClick={retryPerson} />}</p> : <PersonLoading identity />}</main>;
 
   const relatedPeople = person.relatedPeople ?? [];
   const roleLabels = { ACTOR: t("personActorRole"), DIRECTOR: t("personDirectorRole"), PRODUCER: t("personProducerRole"), WRITER: t("personWriterRole") };
@@ -200,7 +205,7 @@ export default function Person() {
     <section className={`${styles.hero} ${person.biography?.trim() ? styles.heroWithBiography : ""}`}>
       {personBackdropUrl ? <ResilientImage className={styles.heroBackdrop} src={personBackdropUrl} alt="" aria-hidden="true" loading="eager" fallback={null} /> : null}
       <div className={styles.mobileToolbar}>
-        <Link className={styles.mobileBack} to={backPath} aria-label={t("search")}><img src="/images/help-icon-back.png" alt="" /></Link>
+        <Link className={styles.mobileBack} to={backPath} state={backState} aria-label={t(fromFilm ? "back" : "search")}><img src="/images/help-icon-back.png" alt="" /></Link>
         <span>{t("filmography")}</span>
         <button ref={filterButton} className={styles.mobileSearch} type="button" aria-label={t("filters")} aria-expanded={filtersOpen} aria-controls={["person-filters", ...relatedSectionIds.map(id => `${id}-filters`)].join(" ")} onClick={() => setFiltersOpen(value => !value)}><img src={filterIcon} alt="" /></button>
       </div>
@@ -216,8 +221,8 @@ export default function Person() {
     </section>
 
     <section className={`${styles.content} ${compactDirectorFilmography ? styles.compactFilmography : ""}`} aria-labelledby="filmography-title" aria-busy={loading || genresLoading}>
-      {error && <RetryNotice className={styles.error} message={t("loadPersonError")} retryLabel={t("retry")} onRetry={retryPerson} />}
-      {genreError && <RetryNotice className={styles.error} message={t("loadGenresError")} retryLabel={t("retry")} onRetry={retryGenres} />}
+      {error && <RetryNotice id="person-filmography-error" className={styles.error} message={t("loadPersonError")} retryLabel={t("retry")} onRetry={retryPerson} />}
+      {genreError && <RetryNotice id="person-genres-error" className={styles.error} message={t("loadGenresError")} retryLabel={t("retry")} onRetry={retryGenres} />}
       <div className={styles.filmographyHeader}>
       <div className={styles.sectionHeading}><h2 id="filmography-title" ref={filmographyHeadingRef} tabIndex={-1}>{filmSectionTitle}</h2></div>
       <PersonFilmographyFilters films={person.films} genres={genres} genresUnavailable={genresLoading || genreError}
