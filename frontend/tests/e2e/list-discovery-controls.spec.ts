@@ -108,6 +108,7 @@ test("unfiltered public list feed selection maps to the expected API endpoint", 
     const url = new URL(route.request().url());
     if (url.pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
     if (url.pathname === "/api/tags/popular") return route.fulfill({ json: [] });
+    if (url.pathname === "/api/tmdb/movies/discover") return route.fulfill({ json: emptyPage });
     if (url.pathname === "/api/lists/public" || /^\/api\/lists\/public\/(?:popular|recently-liked|team|featured)$/.test(url.pathname)) {
       requests.push(url);
       return route.fulfill({ json: emptyPage });

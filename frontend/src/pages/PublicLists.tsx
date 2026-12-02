@@ -373,15 +373,15 @@ export default function PublicLists() {
         {isTagged ? <>
           <h1 id="public-lists-title" className={styles.visuallyHidden}>{t("discoverLists")}</h1>
           <div className={styles.taggedToolbar}>
-            <Link className={styles.taggedBack} to={path("/lists/discover?feed=recent")} aria-label={t("discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
+            <Link className={styles.taggedBack} to={path("/lists/discover")} aria-label={t("discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
             <Link className={styles.taggedSearch} to={path("/search")} aria-label={t("globalSearch")}><span>{t("globalSearchPlaceholder")}</span><span aria-hidden="true">⌕</span></Link>
-            <Link className={styles.taggedFilter} to={path("/lists/discover?feed=recent")} aria-label={t("filters")}><img src="/images/search-filter.png" width={20} height={20} alt="" aria-hidden="true" /></Link>
+            <Link className={styles.taggedFilter} to={path("/lists/discover?feed=recent")} aria-label={t("clearFilter")}><i className="fa-solid fa-xmark" aria-hidden="true" /></Link>
           </div>
         </> : isFeedView ? <>
           <div className={styles.feedToolbar}>
             <Link className={styles.feedBack} to={path("/lists/discover")} aria-label={t("discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
             <span className={styles.feedToolbarTitle}>{feedHeroTitle}</span>
-            <Link className={styles.feedFilter} to={path("/lists/discover?feed=recent")} aria-label={t("filters")}><img src="/images/search-filter.png" width={20} height={20} alt="" aria-hidden="true" /></Link>
+            <Link className={styles.feedFilter} to={path("/lists/discover?feed=recent")} aria-label={t("listFeedRecent")}><i className="fa-solid fa-clock-rotate-left" aria-hidden="true" /></Link>
           </div>
           <div className={styles.feedHeroCopy}>
             {feed !== "featured" && <p className={styles.eyebrow}>{t("collectionsEyebrow")}</p>}
@@ -389,10 +389,6 @@ export default function PublicLists() {
             {feed !== "featured" && <p>{feedHeroIntro}</p>}
           </div>
         </> : <>
-          <nav className={styles.landingToolbar} aria-label={t("discoverLists")}>
-            <Link to={path("/home")} aria-label={t("home")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
-            <Link to={path("/lists/discover?feed=recent")} aria-label={t("listFeedRecent")}><img src="/images/search-filter.png" width={20} height={20} alt="" aria-hidden="true" /></Link>
-          </nav>
           <p className={styles.eyebrow}>{t("collectionsEyebrow")}</p>
           <h1 id="public-lists-title" tabIndex={-1}>{t("discoverLists")}</h1>
           <p className={styles.landingIntro}>{t("listsLandingIntro")}</p>
