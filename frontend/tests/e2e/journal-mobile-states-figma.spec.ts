@@ -2,6 +2,45 @@ import { expect, test } from "@playwright/test";
 
 const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 };
 
+test("mobile Journal reserves footer logo space before the image loads", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (pathname === "/api/journal/articles/archive") return route.fulfill({ json: [] });
+    if (pathname === "/api/journal/articles") return route.fulfill({ json: emptyPage });
+    return route.fulfill({ json: [] });
+  });
+  let releaseLogo!: () => void;
+  let signalLogoRequest!: () => void;
+  const logoGate = new Promise<void>(resolve => { releaseLogo = resolve; });
+  const logoRequested = new Promise<void>(resolve => { signalLogoRequest = resolve; });
+  await page.route("**/logo.png", async route => {
+    signalLogoRequest();
+    await logoGate;
+    await route.continue();
+  });
+
+  await page.goto("/uk/journal", { waitUntil: "domcontentloaded" });
+  const footerLogo = page.locator("footer img[alt='REWIND']");
+  await expect(footerLogo).toHaveCount(1);
+  const logoFrame = page.locator("footer [class*='logo']");
+  await logoRequested;
+  const beforeLoad = await logoFrame.evaluate(frame => {
+    const rect = frame.getBoundingClientRect();
+    return { complete: (frame.querySelector("img") as HTMLImageElement).complete, width: rect.width, height: rect.height };
+  });
+  expect(beforeLoad.complete).toBe(false);
+  expect(beforeLoad).toMatchObject({ width: 184, height: 30 });
+  releaseLogo();
+  await expect.poll(() => footerLogo.evaluate(image => (image as HTMLImageElement).complete)).toBe(true);
+  const afterLoad = await logoFrame.evaluate(frame => {
+    const rect = frame.getBoundingClientRect();
+    return { width: rect.width, height: rect.height };
+  });
+  expect(afterLoad).toEqual({ width: 184, height: 30 });
+});
+
 test("mobile Journal error state matches the UK and EN Figma drafts", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.route("**/api/journal/articles/archive?*", route => route.fulfill({ json: [] }));
