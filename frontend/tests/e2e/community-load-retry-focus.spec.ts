@@ -81,6 +81,16 @@ test("Community restores the searched pages after visiting a profile and going b
   await expect(first).toBeVisible();
   await expect(second).toBeVisible();
   await expect(page).toHaveURL("/en/community?q=Cinema&page=2");
+  await second.click();
+  await expect(page.getByRole("heading", { name: "Cinema second", exact: true })).toBeVisible();
+  const profile = page.getByRole("main");
+  await profile.locator("dl").getByRole("link", { name: "Following", exact: true }).click();
+  await expect(page).toHaveURL(/view=following/);
+  await profile.locator('[class*="collectionToolbar"] a').click();
+  await profile.getByRole("link", { name: "Community", exact: true }).click();
+  await expect(page).toHaveURL("/en/community?q=Cinema&page=2");
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
   failNextSecondPage = true;
   await page.reload();
   const retry = directory.getByRole("button", { name: "Retry", exact: true });

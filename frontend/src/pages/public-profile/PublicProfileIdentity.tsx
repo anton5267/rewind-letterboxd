@@ -20,9 +20,10 @@ interface Props {
 
 export default function PublicProfileIdentity({ profile, followingCount, followersCount, relationships, sectionTarget }: Props) {
   const { lang, path, t } = useLocale();
-  const { pathname, search, hash } = useLocation();
+  const { pathname, search, hash, state } = useLocation();
   const { isAuth, user } = useAuth();
   const identityName = getUserName(profile, t("someone"));
+  const communitySearch = typeof state?.communitySearch === "string" ? state.communitySearch : "";
   const {
     followStatus, followBusy, followStatusLoading, followStatusError, followError, changeFollow,
     blockStatus, blockBusy, blockStatusLoading, blockStatusError, blockError, changeBlock,
@@ -31,7 +32,7 @@ export default function PublicProfileIdentity({ profile, followingCount, followe
   return <>
 <section style={profileBannerStyle(profile.bannerUrl)} className={styles.hero} aria-labelledby="public-profile-title">
         <div className={styles.mobileToolbar}>
-          <Link className={styles.mobileBack} to={path("/community")} aria-label={t("community")}>
+          <Link className={styles.mobileBack} to={{ pathname: path("/community"), search: communitySearch }} aria-label={t("community")}>
             <img src="/images/public-profile-back.png" width="25" height="25" alt="" />
           </Link>
           <span className={styles.mobileMore} aria-hidden="true">
@@ -51,13 +52,13 @@ export default function PublicProfileIdentity({ profile, followingCount, followe
         </div>
         <dl className={styles.heroMetrics}>
           <div><dt>{t("watched")}</dt><dd>{profile.stats.watched}</dd></div>
-          <div><dt>{t("following")}</dt><dd><Link to={sectionTarget("public-profile-following", null)} aria-label={t("following")}>{followingCount ?? "—"}</Link></dd></div>
-          <div><dt>{t("followers")}</dt><dd><Link to={sectionTarget("public-profile-followers", null)} aria-label={t("followers")}>{followersCount == null ? "—" : formatCompactCount(followersCount, lang)}</Link></dd></div>
+          <div><dt>{t("following")}</dt><dd><Link to={sectionTarget("public-profile-following", null)} state={state} aria-label={t("following")}>{followingCount ?? "—"}</Link></dd></div>
+          <div><dt>{t("followers")}</dt><dd><Link to={sectionTarget("public-profile-followers", null)} state={state} aria-label={t("followers")}>{followersCount == null ? "—" : formatCompactCount(followersCount, lang)}</Link></dd></div>
         </dl>
-        {isAuth && user?.id !== profile.id && (followStatus || blockStatus) && <div className={styles.profileActions}>
-          {followStatus && !blockStatus?.blocked && <button className={`${styles.primaryButton} ${styles.relationshipActionFocus}`} data-relationship-action="follow" type="button" aria-busy={followBusy} disabled={followBusy || blockBusy} onClick={() => void changeFollow()}>{followBusy ? t("loading") : followStatus.following ? t("unfollow") : t("follow")}</button>}
-          {blockStatus && <button className={`${styles.secondaryButton} ${styles.relationshipActionFocus}`} data-relationship-action="block" type="button" aria-busy={blockBusy} disabled={blockBusy || followBusy} onClick={() => void changeBlock()}>{blockBusy ? t("loading") : blockStatus.blocked ? t("unblockUser") : t("blockProfileUser")}</button>}
-          {!blockStatus?.blocked && <Link className={styles.messageLink} to={path(`/messages?user=${profile.id}`)}>{t("sendMessage")}</Link>}
+        {isAuth && user?.id !== profile.id && blockStatus && <div className={styles.profileActions}>
+          {followStatus && !blockStatus.blocked && <button className={`${styles.primaryButton} ${styles.relationshipActionFocus}`} data-relationship-action="follow" type="button" aria-busy={followBusy} disabled={followBusy || blockBusy} onClick={() => void changeFollow()}>{followBusy ? t("loading") : followStatus.following ? t("unfollow") : t("follow")}</button>}
+          <button className={`${styles.secondaryButton} ${styles.relationshipActionFocus}`} data-relationship-action="block" type="button" aria-busy={blockBusy} disabled={blockBusy || followBusy} onClick={() => void changeBlock()}>{blockBusy ? t("loading") : blockStatus.blocked ? t("unblockUser") : t("blockProfileUser")}</button>
+          {!blockStatus.blocked && !blockBusy && <Link className={styles.messageLink} to={path(`/messages?user=${profile.id}`)}>{t("sendMessage")}</Link>}
         </div>}
         {!isAuth && <div className={styles.profileActions}>
           <Link className={`${styles.primaryButton} ${styles.guestFollowButton}`} to={path("/login")} state={{ returnTo: `${pathname}${search}${hash}` }} aria-label={`${t("follow")}: ${identityName}`}>{t("follow")}</Link>

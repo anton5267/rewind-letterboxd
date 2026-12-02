@@ -171,7 +171,7 @@ export function usePublicRelationships(profileId: number, profile: PublicProfile
   }, [followBusy, blockBusy, followError, blockError, relationshipStatusScope, t]);
 
   const changeFollow = async () => {
-    if (!isAuth || !user?.id || !validProfileId || !followStatus || blockStatus?.blocked || followBusy || blockBusy) return;
+    if (!isAuth || !user?.id || !validProfileId || !followStatus || blockStatus?.blocked !== false || followBusy || blockBusy) return;
     pendingRelationshipMutationFocus.current = { target: "follow", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, scope: relationshipStatusScope };
     const requestId = ++relationshipMutation.current;
     const requestActorId = user.id;

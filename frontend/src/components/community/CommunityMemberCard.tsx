@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import type { CommunityUser } from "../../api/social.api";
 import { useLocale } from "../../i18n";
 import { getUserIdentity } from "../../utils/userIdentity";
@@ -10,7 +10,9 @@ export default function CommunityMemberCard(
   { user, showcase = false }: { user: CommunityUser; showcase?: boolean },
 ) {
   const { lang, path, t } = useLocale();
+  const { search } = useLocation();
   const href = path(`/users/${user.id}`);
+  const linkState = search ? { communitySearch: search } : undefined;
   const number = new Intl.NumberFormat(lang);
   const filmsAndReviews =
     user.watchedCount !== undefined && user.reviewCount !== undefined
@@ -38,6 +40,7 @@ export default function CommunityMemberCard(
     <UserFollowRow
       user={user}
       href={href}
+      linkState={linkState}
       presentation={showcase ? "communityShowcase" : "communityDirectory"}
       subtitle={showcase ? "" : network}
       meta={showcase ? filmsAndReviews : undefined}
@@ -47,6 +50,7 @@ export default function CommunityMemberCard(
         <Link
           className={styles.films}
           to={`${href}?view=collection&collection=favorites#public-profile-collections`}
+          state={linkState}
           aria-label={favoriteLabel}
         >
           {favorites.map((movie) => (

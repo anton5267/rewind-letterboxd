@@ -160,7 +160,7 @@ export default function PublicProfile() {
     setCollectionFiltersOpen(false);
     const search = new URLSearchParams(location.search);
     search.set("collection", kind);
-    navigate({ search: `?${search}`, hash: "#public-profile-collections" }, { preventScrollReset: true });
+    navigate({ search: `?${search}`, hash: "#public-profile-collections" }, { preventScrollReset: true, state: location.state });
   };
 
   const handleCollectionFiltersKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -234,7 +234,7 @@ export default function PublicProfile() {
   return <FollowActionsProvider><main className={styles.page} data-profile-view={profileView ?? undefined} data-collection-kind={profileView === "collection" ? collectionKind : undefined} data-profile-hq={profile.hq ? "true" : undefined} data-network-view={networkView || undefined} onFocusCapture={event => { const target = event.target; if (target instanceof HTMLElement && !target.closest('[role="dialog"]')) networkFocusOrigin.current = target.matches("[data-network-action]") ? target : null; }} aria-labelledby={profileView ? "public-profile-view-title public-profile-title" : "public-profile-title"} aria-busy={profileView === "collection" ? collectionKind === "liked-lists" ? likedListsLoading : collectionLoading : profileView === "lists" ? publicListsLoading : networkView ? (profileView === "following" ? followingLoading : followersLoading) : pageBusy}>
     <div className={styles.shell}>
       {profileView && <div className={styles.collectionToolbar}>
-        <Link to={sectionTarget("public-profile-overview", null)} aria-label={t("profile")}>←</Link>
+        <Link to={sectionTarget("public-profile-overview", null)} state={location.state} aria-label={t("profile")}>←</Link>
         <h1 id="public-profile-view-title" tabIndex={-1}>{viewTitle}</h1>
         {profileView === "collection" ? <button ref={collectionFiltersButtonRef} type="button" aria-label={t("filters")} aria-expanded={collectionFiltersOpen} aria-controls="public-profile-collection-filters" onClick={() => setCollectionFiltersOpen(value => !value)} onKeyDown={handleCollectionFiltersKeyDown}><i className="fa-solid fa-sliders" aria-hidden="true" /></button> : <span />}
       </div>}
@@ -247,6 +247,7 @@ export default function PublicProfile() {
           className={`${styles.profileRailLink} ${active ? styles.profileRailLinkActive : ""}`}
           key={label}
           to={sectionTarget(sectionId, kind)}
+          state={location.state}
           aria-current={active ? "location" : undefined}
           onClick={event => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -256,7 +257,7 @@ export default function PublicProfile() {
         >{t(label)}</Link>;
       })}
     </nav>
-    {networkView && <Link className={styles.networkBack} to={sectionTarget("public-profile-overview", null)} aria-label={t("profile")}>←</Link>}
+    {networkView && <Link className={styles.networkBack} to={sectionTarget("public-profile-overview", null)} state={location.state} aria-label={t("profile")}>←</Link>}
     {!profileView && profile.pinnedListId != null && <PinnedProfileList key={`${profile.id}:${profile.pinnedListId}`} ownerId={profile.id} listId={profile.pinnedListId} />}
     <section className={`${styles.section} ${styles.overviewSection}`} id="public-profile-overview" aria-labelledby="public-profile-favorites-title" aria-busy={favoritePreviewLoading} data-retry-focus-section="favorites">
       <h2 id="public-profile-favorites-title" tabIndex={-1}>{t("favoriteFilms")}</h2>
@@ -270,7 +271,7 @@ export default function PublicProfile() {
           </Link></li>;
         })}
       </ul>)}
-      {favoritePreview && favoritePreview.totalElements > 4 && <Link className={styles.overviewAction} to={{ search: `?${favoritesSearch}`, hash: "#public-profile-collections" }} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setCollectionPage(0); }}>{t("viewAll")}<span className="srOnly">: {t("favoriteFilms")}</span></Link>}
+      {favoritePreview && favoritePreview.totalElements > 4 && <Link className={styles.overviewAction} to={{ search: `?${favoritesSearch}`, hash: "#public-profile-collections" }} state={location.state} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setCollectionPage(0); }}>{t("viewAll")}<span className="srOnly">: {t("favoriteFilms")}</span></Link>}
     </section>
     <section className={`${styles.section} ${styles.overviewSection} ${styles.activityOverview}`} aria-labelledby="public-profile-activity" aria-busy={activityLoading} data-retry-focus-section="activity">
       <h2 id="public-profile-activity" tabIndex={-1}>{t("recentActivity")}</h2>
@@ -307,7 +308,7 @@ export default function PublicProfile() {
       </>}
     </section>
     <section className={`${styles.section} ${styles.overviewSection} ${styles.followingOverview}`} aria-labelledby="public-profile-following-preview-title" aria-busy={followingLoading} data-retry-focus-section="following-preview">
-      <h2 id="public-profile-following-preview-title" tabIndex={-1}><Link to={sectionTarget("public-profile-following", null)}>{t("following")}</Link></h2>
+      <h2 id="public-profile-following-preview-title" tabIndex={-1}><Link to={sectionTarget("public-profile-following", null)} state={location.state}>{t("following")}</Link></h2>
       {followingLoading && <ProfileLoading label={t("loading")} layout="rows" />}
       {followingError && <RetryNotice className={styles.alert} message={t("loadNetworkError")} retryLabel={t("retry")} onRetry={() => retryPublicSection("following-preview")} />}
       {!followingLoading && !followingError && following && (following.content.length === 0 ? <p>{t("noFollowing")}</p> : <>
@@ -320,7 +321,7 @@ export default function PublicProfile() {
       </>)}
     </section>
     <section className={`${styles.section} ${styles.overviewSection} ${styles.listsOverview}`} id="public-profile-lists" aria-labelledby="public-profile-lists-title" aria-busy={publicListsLoading} data-retry-focus-section="public-lists">
-      <h2 id="public-profile-lists-title" tabIndex={-1}>{profileView === "lists" ? t("searchLists") : <Link to={sectionTarget("public-profile-lists", null)}>{t("searchLists")}</Link>}</h2>
+      <h2 id="public-profile-lists-title" tabIndex={-1}>{profileView === "lists" ? t("searchLists") : <Link to={sectionTarget("public-profile-lists", null)} state={location.state}>{t("searchLists")}</Link>}</h2>
       {publicListsLoading && <ProfileLoading label={t("loading")} layout="lists" />}
       {publicListsError && <RetryNotice className={styles.alert} message={t("loadPublicListError")} retryLabel={t("retry")} onRetry={() => retryPublicSection("public-lists")} />}
       {!publicListsLoading && !publicListsError && publicLists && (publicLists.content.length === 0 ? <p>{t("noPublicLists")}</p> : <>
@@ -369,7 +370,7 @@ export default function PublicProfile() {
     </section>
     <nav className={styles.mobileCollectionNavigation} aria-label={t("profileCollections")}>
       {mobileCollectionNavigation.map(({ id: sectionId, label, collectionKind: kind }) => {
-        return <Link key={label} to={sectionTarget(sectionId, kind)} onClick={event => {
+        return <Link key={label} to={sectionTarget(sectionId, kind)} state={location.state} onClick={event => {
           if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && kind !== null) setCollectionPage(0);
         }}>{t(label)}<span aria-hidden="true">›</span></Link>;
       })}
