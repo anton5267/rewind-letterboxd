@@ -180,13 +180,15 @@ export default function UserLists() {
   const draftAddFilmsRef = useRef<HTMLButtonElement>(null);
   const [saveBusy, setSaveBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [pendingListDelete, setPendingListDelete] = useState<{ id: number; trigger: HTMLButtonElement } | null>(null);
+  const [pendingListDelete, setPendingListDelete] = useState<{ id: number; ownerId: number; url: string; trigger: HTMLButtonElement } | null>(null);
   const activeUserId = useRef<number | null>(null);
   const usageRequest = useRef(0);
   const listMutation = useRef(0);
   const itemMutation = useRef(0);
 
   activeUserId.current = user?.id ?? null;
+
+  useLayoutEffect(() => { setPendingListDelete(null); }, [location.key, selected, isAuth, user?.id]);
 
   useEffect(() => {
     let current = true;
@@ -630,24 +632,30 @@ export default function UserLists() {
   };
 
   const requestListDelete = (trigger: HTMLButtonElement) => {
-    if (!selectedList || selectedList.listType !== "CUSTOM" || deleting || saveBusy || itemsBusy) return;
-    setPendingListDelete({ id: selectedList.id, trigger });
+    const ownerId = activeUserId.current;
+    if (ownerId === null || !selectedList || selectedList.listType !== "CUSTOM" || deleting || saveBusy || itemsBusy) return;
+    setPendingListDelete({ id: selectedList.id, ownerId, url: window.location.href, trigger });
   };
-  const removeList = async (listId: number) => {
-    if (!selectedList || selectedList.id !== listId || selectedList.listType !== "CUSTOM" || deleting || saveBusy || itemsBusy) return;
+  const confirmListDelete = async () => {
+    const pending = pendingListDelete;
+    setPendingListDelete(null);
+    if (!pending || pending.ownerId !== activeUserId.current || pending.url !== window.location.href
+      || selectedList?.id !== pending.id || selectedList.listType !== "CUSTOM" || deleting || saveBusy || itemsBusy) return;
+    const { id: listId, ownerId, url } = pending;
     const requestId = ++listMutation.current;
-    const requestUserId = activeUserId.current;
-    const isCurrentMutation = () => requestUserId !== null && activeUserId.current === requestUserId && listMutation.current === requestId;
-    const isCurrentRequest = () => isCurrentMutation() && selectedRef.current === listId;
+    const isCurrentMutation = () => activeUserId.current === ownerId && listMutation.current === requestId;
+    const isCurrentRequest = () => isCurrentMutation() && selectedRef.current === listId && window.location.href === url;
     setDeleting(true);
     setError("");
     setStatus("");
     try {
       await deleteList(listId);
-      if (!isCurrentRequest()) return;
-      const deletingLastOnPage = lists.length === 1 && listPage > 0;
+      if (!isCurrentMutation()) return;
+      const stillEditing = isCurrentRequest();
+      const deletingLastOnPage = stillEditing && lists.length === 1 && lists[0].id === listId && listPage > 0;
       if (deletingLastOnPage) setListPage(page => page - 1);
       else setListsReload(value => value + 1);
+      if (!stillEditing) return;
       clearSelection();
       setItems([]);
       setStatus(t("listDeleted"));
@@ -892,6 +900,6 @@ export default function UserLists() {
       {!listsLoading && !listsLoadError && <Pagination className={styles.pagination} page={listPage} totalPages={listTotalPages} label={t("listsPagination")} busy={listControlsBusy} statusSuffix={listTotalElements} onPageChange={setListPage} />}
     </section>
     </div>
-    <ConfirmDialog open={pendingListDelete !== null} title={t("deleteList")} description={t("deleteListConfirm")} cancelLabel={t("cancel")} confirmLabel={t("deleteList")} trigger={pendingListDelete?.trigger ?? null} onCancel={() => setPendingListDelete(null)} onConfirm={() => { const id = pendingListDelete?.id; setPendingListDelete(null); if (id !== undefined) void removeList(id); }} />
+    <ConfirmDialog open={pendingListDelete !== null} title={t("deleteList")} description={t("deleteListConfirm")} cancelLabel={t("cancel")} confirmLabel={t("deleteList")} trigger={pendingListDelete?.trigger ?? null} onCancel={() => setPendingListDelete(null)} onConfirm={() => void confirmListDelete()} />
   </main>;
 }

@@ -88,6 +88,62 @@ test("closing the mobile list picker stops a pending TMDB import from adding to 
   } finally { releaseImport(); }
 });
 
+for (const confirmed of [false, true]) test(`returning to another list while deletion is ${confirmed ? "in flight" : "unconfirmed"}`, async ({ page }) => {
+  await prepare(page);
+  await page.setViewportSize({ width: 900, height: 900 });
+  const second = { ...list, id: 98002, name: "Second list" };
+  let releaseDeletion!: () => void;
+  const deletionGate = new Promise<void>(resolve => { releaseDeletion = resolve; });
+  let deleted = false;
+  const deletions: string[] = [];
+  const currentLists = () => deleted ? [second] : [list, second];
+  await page.route("**/api/lists/my", route => route.fulfill({ json: currentLists() }));
+  await page.route("**/api/lists/my/page**", route => route.fulfill({ json: { ...pageOfLists, content: currentLists(), totalElements: currentLists().length } }));
+  await page.route("**/api/lists/*/items", route => route.fulfill({ json: [] }));
+  await page.route("**/api/lists/98001", async route => {
+    deletions.push(route.request().method());
+    await deletionGate;
+    deleted = true;
+    return route.fulfill({ status: 204 });
+  });
+
+  const secondUrl = "/en/lists?list=98002&mode=edit";
+  await page.goto(secondUrl);
+  const name = page.locator("#edit-list-name");
+  await expect(name).toHaveValue(second.name);
+  const firstList = page.getByRole("button", { name: list.name, exact: true });
+  await firstList.click();
+  await expect(name).toHaveValue(list.name);
+  await page.getByRole("button", { name: "Delete list", exact: true }).click();
+  const confirmation = page.getByRole("alertdialog", { name: "Delete list" });
+  await expect(confirmation).toBeVisible();
+  try {
+    if (confirmed) {
+      const request = page.waitForRequest("**/api/lists/98001");
+      await confirmation.getByRole("button", { name: "Delete list", exact: true }).click();
+      await request;
+    }
+
+    await page.goBack();
+    await expect(page).toHaveURL(secondUrl);
+    await expect(confirmation).toBeHidden();
+    await expect(name).toHaveValue(second.name);
+    await expect(firstList).toBeVisible();
+    if (!confirmed) {
+      expect(deletions).toEqual([]);
+      return;
+    }
+
+    const response = page.waitForResponse("**/api/lists/98001");
+    releaseDeletion();
+    await (await response).finished();
+    await expect(firstList).toHaveCount(0);
+    await expect(name).toHaveValue(second.name);
+    await expect(page).toHaveURL(secondUrl);
+    expect(deletions).toEqual(["DELETE"]);
+  } finally { releaseDeletion(); }
+});
+
 for (const width of [1440, 393]) {
   test(`draft film search retry restores focus after failure and recovery at ${width}px`, async ({ page }) => {
     await prepare(page);
