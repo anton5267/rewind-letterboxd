@@ -4,6 +4,7 @@ import { getConversations, getMessages, markConversationRead, sendMessage, start
 import Pagination from "../components/Pagination";
 import RetryNotice from "../components/RetryNotice";
 import { useAuth } from "../context/AuthContext";
+import { useMessageDrafts } from "../context/MessageDraftContext";
 import { editorialText, formatDateTime, useLocale } from "../i18n";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { getUserIdentity } from "../utils/userIdentity";
@@ -41,8 +42,9 @@ export default function Messages() {
   const [messagesError, setMessagesError] = useState(false);
   const [readError, setReadError] = useState(false);
   const [readRetrying, setReadRetrying] = useState(false);
-  const [drafts, setDrafts] = useState<ReadonlyMap<number, string>>(() => new Map());
-  const body = selected ? drafts.get(selected.id) ?? "" : "";
+  const { drafts, setDraft } = useMessageDrafts();
+  const draft = selected ? drafts.get(selected.id) : undefined;
+  const body = draft?.text ?? "";
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(false);
   const targetConversationRequest = useRef(0);
@@ -127,7 +129,6 @@ export default function Messages() {
     setSelected(null);
     setConversations(null);
     setMessages(null);
-    setDrafts(new Map());
     setSendError(false);
     setReadError(false);
     sendFocus.current = null;
@@ -314,7 +315,7 @@ export default function Messages() {
   };
 
   const sendCurrentMessage = async () => {
-    if (!selected || !body.trim() || sending) return;
+    if (!selected || !draft || !body.trim() || sending) return;
     const origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     sendFocus.current = { conversationId: selected.id, origin, composerOrigin: origin instanceof HTMLInputElement };
     const requestId = ++sendRequest.current;
@@ -328,8 +329,8 @@ export default function Messages() {
     setSendError(false);
     try {
       await sendMessage(conversationId, body.trim());
+      setDraft(conversationId, "", draft);
       if (!isCurrentSend()) return;
-      setDraft(conversationId, "");
       setMessagePage(0);
       setMessageRevision(value => value + 1);
       setConversationPage(0);
@@ -339,15 +340,6 @@ export default function Messages() {
     } finally {
       if (isCurrentSend()) setSending(false);
     }
-  };
-
-  const setDraft = (conversationId: number, value: string) => {
-    setDrafts(current => {
-      const next = new Map(current);
-      if (value) next.set(conversationId, value);
-      else next.delete(conversationId);
-      return next;
-    });
   };
 
   const retryMarkRead = async () => {

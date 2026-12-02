@@ -212,15 +212,19 @@ test("returning from a participant's profile restores the existing conversation 
   const { state } = await fixture(context);
   await page.setViewportSize({ width: 393, height: 852 });
   await openMessages(page, "en");
+  const composer = page.getByRole("textbox", { name: "Message text" });
+  await composer.fill("Draft before opening the profile");
   await page.getByRole("link", { name: "Alice", exact: true }).click();
   await expect(page).toHaveURL("/en/users/8");
-  await expect(page.getByRole("heading", { name: "Alice", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Alice", exact: true })).toBeVisible();
   state.aliceMoved = true;
   await page.goBack();
   await expect(page.getByRole("log")).toContainText("First message");
   await expect(page.getByRole("button", { name: /Alice/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(composer).toHaveValue("Draft before opening the profile");
   await page.reload();
   await expect(page.getByRole("log")).toContainText("First message");
+  await expect(composer).toHaveValue("");
   expect(state.startRequests).toBe(0);
 });
 
