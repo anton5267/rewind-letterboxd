@@ -122,6 +122,8 @@ export default function Register() {
     );
   }
 
+  const passwordRejected = error === "passwordByteLimitError";
+
   return (
     <main className={`${styles.page} ${styles.registerPage}`} data-rewind-auth-page data-register-error={error ? "true" : undefined} aria-labelledby="register-page-title" aria-busy={loading}>
       <div className={styles.card}>
@@ -143,8 +145,8 @@ export default function Register() {
             autoComplete="username"
             minLength={3}
             maxLength={50}
-            aria-invalid={nicknameTooShort || Boolean(error) || validation.invalid("register-username")}
-            aria-describedby={[validation.describedBy("register-username", error ? "register-error" : undefined), nicknameTooShort ? "register-username-trim-validation" : undefined].filter(Boolean).join(" ") || undefined}
+            aria-invalid={nicknameTooShort || validation.invalid("register-username")}
+            aria-describedby={validation.describedBy("register-username", nicknameTooShort ? "register-username-trim-validation" : undefined)}
             required
           />
           {validation.message("register-username") && <p className={styles.validation} id="register-username-validation">{validation.message("register-username")}</p>}
@@ -162,8 +164,8 @@ export default function Register() {
             onChange={(e) => { setEmail(e.target.value); validation.onInput(e.currentTarget); }}
             autoComplete="email"
             maxLength={150}
-            aria-invalid={Boolean(error) || validation.invalid("register-email")}
-            aria-describedby={validation.describedBy("register-email", error ? "register-error" : undefined)}
+            aria-invalid={validation.invalid("register-email")}
+            aria-describedby={validation.describedBy("register-email")}
             required
           />
           {validation.message("register-email") && <p className={styles.validation} id="register-email-validation">{validation.message("register-email")}</p>}
@@ -178,12 +180,20 @@ export default function Register() {
               placeholder={t("password")}
               value={password}
               disabled={loading}
-              onChange={(e) => { setPassword(e.target.value); validation.onInput(e.currentTarget); }}
+              onChange={(e) => {
+                const value = e.currentTarget.value;
+                setPassword(value);
+                validation.onInput(e.currentTarget);
+                if (passwordRejected && isPasswordWithinByteLimit(value)) {
+                  pendingFocus.current = null;
+                  setError(null);
+                }
+              }}
               autoComplete="new-password"
               minLength={8}
               maxLength={MAX_PASSWORD_BYTES}
-              aria-invalid={Boolean(error) || validation.invalid("register-password")}
-              aria-describedby={validation.describedBy("register-password", `register-password-hint${error ? " register-error" : ""}`)}
+              aria-invalid={passwordRejected || validation.invalid("register-password")}
+              aria-describedby={validation.describedBy("register-password", `register-password-hint${passwordRejected ? " register-error" : ""}`)}
               required
             />
             <button

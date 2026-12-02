@@ -136,13 +136,15 @@ function ResetPasswordForm({ token, authSessionReady }: { token: string; authSes
     }
   };
 
+  const missingToken = !token && !usesHostedSupabaseAuth;
+
   return <main className={styles.page} data-rewind-auth-page data-auth-language={lang} data-auth-state={done ? "success" : error ? "error" : "form"} aria-labelledby="reset-password-title" aria-busy={loading}>
     <section className={styles.card}>
       <Link className={styles.back} to={path("/login")}>← {t("return")}</Link>
       <p className={styles.eyebrow}>{t("accountEyebrow")}</p>
       <h1 className={styles.title} id="reset-password-title">{t("resetTitle")}</h1>
-      {!token && !usesHostedSupabaseAuth && <p className={styles.missing} role="alert">{t("resetMissing")}</p>}
-      {done ? <p ref={successMessage} className={styles.success} role="status" tabIndex={-1}><span className={styles.successText}>{t("resetSuccess")}</span><Link to={path("/login")}>{t("login")}</Link></p> : (token || usesHostedSupabaseAuth) && <form className={styles.form} onSubmit={submit} onInvalidCapture={validation.onInvalid} aria-busy={loading}>
+      {missingToken && <p className={styles.missing} role="alert">{t("resetMissing")}</p>}
+      {done ? <p ref={successMessage} className={styles.success} role="status" tabIndex={-1}><span className={styles.successText}>{t("resetSuccess")}</span><Link to={path("/login")}>{t("login")}</Link></p> : !missingToken && <form className={styles.form} onSubmit={submit} onInvalidCapture={validation.onInvalid} aria-busy={loading}>
         <div className={styles.field}>
           <label htmlFor="reset-password">{t("newPassword")}</label>
           <div className={styles.passwordField}>
@@ -175,6 +177,7 @@ function ResetPasswordForm({ token, authSessionReady }: { token: string; authSes
         {error && <p ref={errorMessage} tabIndex={-1} className={styles.error} id="reset-password-error" role="alert">{t(error)}</p>}
         <button className={styles.button} type="submit" aria-busy={loading} disabled={loading || error === "resetInvalid" || error === "confirmMismatch" || !password || !confirm}>{loading ? t("loading") : t("changePassword")}</button>
       </form>}
+      {(missingToken || error === "resetInvalid") && <Link className={styles.requestLink} to={path("/forgot-password")}>{t("requestNewResetLink")}</Link>}
     </section>
   </main>;
 }

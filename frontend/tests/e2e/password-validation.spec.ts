@@ -122,6 +122,10 @@ for (const lang of ["uk", "en"] as const) {
     expect((await response).status()).toBe(400);
     expect(mutations).toHaveLength(1);
     expect(mutations[0]).toEqual({ path: "/api/auth/register", body: expect.objectContaining({ password: "eight888" }) });
+    await expect(page.locator("#register-error")).toBeVisible();
+    await expect(page.locator("#register-username")).toHaveAttribute("aria-invalid", "false");
+    await expect(page.locator("#register-email")).toHaveAttribute("aria-invalid", "false");
+    await expect(password).toHaveAttribute("aria-invalid", "false");
     mutations.length = 0;
     await checkWritingBoundary(page, page.locator("#register-password"), page.locator('main button[type="submit"]'), messages[lang], mutations, "/api/auth/register", "password");
   });
@@ -221,4 +225,45 @@ test("registration success moves keyboard focus to its heading", async ({ page }
   await expect(heading).toBeFocused();
   await heading.press("Tab");
   await expect(page.getByRole("button", { name: "Перейти до входу" })).toBeFocused();
+});
+
+test("a failed recovery email request preserves a valid address for retry", async ({ page }) => {
+  await isolateFormApi(page);
+  let requests = 0;
+  await page.route("**/api/auth/forgot-password", route => route.fulfill({ status: ++requests === 1 ? 503 : 200, json: {} }));
+  await page.goto("/en/forgot-password");
+  await waitForPageContent(page);
+  const email = page.locator("#forgot-password-email");
+  const submit = page.locator('main button[type="submit"]');
+  const address = "recover@example.invalid";
+  await email.fill(address);
+  await submit.click();
+  const error = page.locator("#forgot-password-error");
+  await expect(error).toBeFocused();
+  await expect(email).toHaveValue(address);
+  await expect(email).toHaveAttribute("aria-invalid", "false");
+  await submit.click();
+  await expect(error).toHaveCount(0);
+  const sent = page.getByRole("status").filter({ hasText: /reset link/i });
+  await expect(sent).toBeFocused();
+  await email.fill("another@example.invalid");
+  await expect(sent).toHaveCount(0);
+  expect(requests).toBe(2);
+});
+
+test("an expired reset link lets the user request a new one without returning to login", async ({ page }) => {
+  await isolateFormApi(page);
+  await page.route("**/api/auth/reset-password", route => route.fulfill({ status: 400, json: {} }));
+  await page.goto("/en/reset-password?token=expired-fixture-token");
+  await waitForPageContent(page);
+  await page.locator("#reset-password").fill("new-password");
+  await page.locator("#reset-password-confirm").fill("new-password");
+  await page.locator('main button[type="submit"]').click();
+  await expect(page.locator("#reset-password-error")).toBeFocused();
+  await page.keyboard.press("Tab");
+  const request = page.getByRole("link", { name: "Request a new reset link" });
+  await expect(request).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/en\/forgot-password\/?$/);
+  await expect(page.locator("#forgot-password-email")).toBeVisible();
 });

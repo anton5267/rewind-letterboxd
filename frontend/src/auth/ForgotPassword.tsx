@@ -122,11 +122,17 @@ export default function ForgotPassword() {
             placeholder={lang === "en" ? "Enter email" : t("email")}
             value={email}
             disabled={loading}
-            onChange={(e) => { setEmail(e.target.value); validation.onInput(e.currentTarget); }}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setMessage(false);
+              setError(false);
+              pendingFocus.current = null;
+              validation.onInput(e.currentTarget);
+            }}
             autoComplete="email"
             maxLength={150}
-            aria-invalid={Boolean(error) || validation.invalid("forgot-password-email")}
-            aria-describedby={validation.describedBy("forgot-password-email", error ? "forgot-password-error" : undefined)}
+            aria-invalid={validation.invalid("forgot-password-email")}
+            aria-describedby={validation.describedBy("forgot-password-email")}
             required
           />
           {validation.message("forgot-password-email") && <p className={styles.validation} id="forgot-password-email-validation">{validation.message("forgot-password-email")}</p>}
