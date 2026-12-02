@@ -192,6 +192,7 @@
 .likeButtonActive > img { border-radius: 50%; background: rgba(212, 168, 95, .2); }
 .stars > img { display: block; }
 .likeButton:disabled { cursor: wait; opacity: .65; }
+.mobileLikeSignIn { display: none; }
 .likeStatus { margin: 12px 0 0; color: #d7c1ee; font-size: 13px; }
 .likeError { margin: 12px 0 0; color: #ff9eaa; font-size: 13px; }
 .likeError button:not([class]) { border: 0; padding: 0; background: transparent; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
@@ -339,6 +340,7 @@
   .trailer { height: 30px; min-height: 30px; box-sizing: border-box; gap: 4px; margin-top: 9px; padding: 5px; font-size: 10px; font-weight: 500; }
   .trailer span { display: none; }
   .likeActions { display: none; }
+  .mobileLikeSignIn { display: inline-flex; min-height: 44px; align-items: center; color: #d0a8ff; font-weight: 700; }
   .likeActions > .likeButton { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; white-space: normal; }
   .likeActions > p { margin: 0; }
   .likersSection { grid-column: 1 / -1; min-width: 0; margin: 13px -16px 0; padding: 34px 16px 28px; border: 0; border-radius: 0; background: var(--rewind-surface); }

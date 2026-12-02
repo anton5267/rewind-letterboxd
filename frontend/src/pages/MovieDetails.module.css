@@ -712,6 +712,9 @@
 }
 
 .signIn a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: #d0a8ff;
   font-weight: 700;
 }
@@ -921,8 +924,7 @@
   }
   .reviewsSection[data-reviews-expanded="false"] .additionalReviews,
   .reviewsSection[data-reviews-expanded="false"] .pagination { display: none; }
-  .reviewsSection .review > p + p,
-  .reviewsSection .signIn { display: none; }
+  .reviewsSection .review > p + p { display: none; }
   .reviewsSection > .sectionHeading { margin-bottom: 18px; }
   .reviewsSection { padding-bottom: 7px; }
   .allReviewsButton { display: flex; }
@@ -1312,7 +1314,6 @@
   .reviewsSection .mobileReviewByline time { color: var(--rewind-muted); font-size: 12px; }
   .reviewsSection .mobileReviewRating { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: #f1ece4; white-space: nowrap; }
   .reviewsSection .review > p + p { display: none; }
-  .reviewsSection .signIn { display: none; }
   .reviewsSection .review h3,
   .reviewsSection .review h3 a { color: #fff; }
   .reviewsSection .review p { color: #d8d5da; }

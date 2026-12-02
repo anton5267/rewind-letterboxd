@@ -1,7 +1,7 @@
 import { isAxiosError } from "axios";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { getReviewDetails, getReviewLikeStatus, likeReview, type ReviewDetails as ReviewDetailsModel, unlikeReview } from "../api/reviews.api";
 import RatingSheet from "../components/RatingSheet";
 import ResilientImage from "../components/ResilientImage";
@@ -22,6 +22,7 @@ export default function ReviewDetails() {
   const reviewId = Number(id);
   const { isAuth, ready, user } = useAuth();
   const { lang, path, t } = useLocale();
+  const { pathname, search, hash } = useLocation();
   const validReviewId = Number.isSafeInteger(reviewId) && reviewId > 0;
   const [review, setReview] = useState<ReviewDetailsModel | null>(null);
   const [loading, setLoading] = useState(true);
@@ -250,7 +251,7 @@ export default function ReviewDetails() {
               {isAuth && !likeStatusLoading && !likeStatusError && <button ref={likeActionButton} data-review-like-action className={`${styles.likeButton} ${liked ? styles.likeButtonActive : ""}`} type="button" aria-label={`${liked ? t("unlike") : t("like")} (${review.likes})`} aria-busy={likeBusy} aria-pressed={liked} disabled={likeBusy} onClick={event => startPageLikeMutation(event.currentTarget)}>
                 <img src="/images/review-like.png" width={36} height={36} alt="" aria-hidden="true" /><span className={styles.likeCount}>{likeBusy ? t("loading") : review.likes}</span>
               </button>}
-              {!isAuth && <Link className={styles.likeButton} to={path("/login")} aria-label={`${t("loginToLikeReview")} (${review.likes})`}><img src="/images/review-like.png" width={36} height={36} alt="" aria-hidden="true" /><span className={styles.likeCount}>{review.likes}</span></Link>}
+              {!isAuth && <Link className={styles.likeButton} to={path("/login")} state={{ returnTo: `${pathname}${search}${hash}` }} aria-label={`${t("loginToLikeReview")} (${review.likes})`}><img src="/images/review-like.png" width={36} height={36} alt="" aria-hidden="true" /><span className={styles.likeCount}>{review.likes}</span></Link>}
               {likeError && <p className={styles.likeError} data-review-like-mutation-error role="alert">{t("likeReviewError")} <RetryButton label={t("retry")} disabled={likeBusy} busy={likeBusy} onClick={retryPageLikeMutation} /></p>}
             </div>
             <div className={styles.reviewMeta}>
@@ -270,6 +271,7 @@ export default function ReviewDetails() {
         <div className={styles.likeRow}>
           <div><p className={styles.eyebrow}>{t("community")}</p><h2 id="review-likers-title">{t("membersWhoLikedReview")}</h2></div>
         </div>
+      {!isAuth && <Link className={styles.mobileLikeSignIn} to={path("/login")} state={{ returnTo: `${pathname}${search}${hash}` }}>{t("loginToLikeReview")}</Link>}
         {review.likedBy.length > 0 ? <div className={styles.likers} onFocusCapture={event => {
           if (event.target instanceof HTMLElement) event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
         }}>

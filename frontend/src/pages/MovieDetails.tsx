@@ -2,7 +2,7 @@ import ReplyPreferenceField from "../components/ReplyPreferenceField";
 import { getMyContentUsage, type MyContentUsage, type ProfileReplyPreference } from "../api/profile.api";
 import { usesHostedSupabaseAuth } from "../api/supabaseClient";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { clearMovieFlag, getMovieDetails, setMovieFlag, type MovieDetails as MovieDetailsResponse } from "../api/movies.api";
 import { getSitePolicyErrorKey } from "../api/site-policy-errors";
 import ResilientImage from "../components/ResilientImage";
@@ -94,6 +94,7 @@ function ReviewLikeButton({ reviewId }: { reviewId: number }) {
 
 export default function MovieDetails() {
   const { id } = useParams();
+  const { pathname, search, hash } = useLocation();
   const movieId = Number(id);
   const validMovieId = Number.isSafeInteger(movieId) && movieId > 0;
   const { isAuth, user } = useAuth();
@@ -155,6 +156,13 @@ export default function MovieDetails() {
   const myReviewRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; request: number; isAuth: boolean; userTabbed: boolean } | null>(null);
   const listsRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; userId: number | null } | null>(null);
   const ratingRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; userId: number | null } | null>(null);
+
+  useEffect(() => {
+    if (hash !== "#reviews-title" || loading || movie?.id !== movieId) return;
+    const heading = reviewsSectionRef.current?.querySelector<HTMLHeadingElement>("#reviews-title");
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "center" });
+  }, [hash, loading, movie?.id, movieId]);
 
   useEffect(() => {
     movieRetryFocus.current = null;
@@ -864,7 +872,9 @@ export default function MovieDetails() {
              <div className={styles.reviewFormActions}><button className={styles.primaryButton} type="submit" disabled={mutationBusy !== null || !reviewText.trim()} aria-busy={mutationBusy === "review"}>{mutationBusy === "review" ? t("saving") : t(editingReview ? "saveReview" : "publishReview")}</button>
               {editingReview && <button type="button" disabled={mutationBusy !== null} onClick={() => { setEditingReview(false); setReviewComposerOpen(false); setReviewText(""); setReviewReplyPreference(null); }}>{t("cancel")}</button>}</div>
           </form>}
-          {!isAuth && <p className={styles.signIn}><Link to={path("/login")}>{t("login")}</Link> {t("signInToReview")}</p>}
+          {!isAuth && <p className={styles.signIn}>
+            <Link to={path("/login")} state={{ returnTo: `${pathname}${search}#reviews-title` }}>{t("signInToReview")}</Link>
+          </p>}
         </section>
         <section className={`${styles.section} ${styles.similarSection}`} aria-labelledby="similar-title">
           <div className={styles.sectionHeading}><p className={styles.eyebrow}>{t("similarFilms")}</p><h2 id="similar-title">{t("similarFilms")}</h2></div>
