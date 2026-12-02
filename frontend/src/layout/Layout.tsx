@@ -14,14 +14,16 @@ export default function Layout({
   useLayoutEffect(() => {
     const markScreen = () => {
       const mains = [...document.querySelectorAll<HTMLElement>("main")].filter(main =>
-        isVisibleRouteMain(main) && !main.querySelector("#route-loading-title"));
+        !main.querySelector("#route-loading-title")
+        && !main.matches('[aria-busy="true"]')
+        && isVisibleRouteMain(main));
       if (mains.length !== 1) return;
       mains[0].dataset.rewindRoute = pathname;
       observer.disconnect();
     };
     // A resolved lazy subtree can still be hidden during its layout-effect pass.
     const observer = new MutationObserver(markScreen);
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "style"] });
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-busy", "hidden", "style"] });
     const frame = requestAnimationFrame(markScreen);
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };
   }, [pathname]);

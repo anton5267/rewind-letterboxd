@@ -13,11 +13,13 @@ export default function RouteDocumentTitle() {
     let frame = 0;
     const updateTitle = () => {
       frame = 0;
-      const mains = [...document.querySelectorAll<HTMLElement>("main")].filter(isVisibleRouteMain);
+      const mains = [...document.querySelectorAll<HTMLElement>("main")].filter(main =>
+        !main.querySelector("#route-loading-title")
+        && !main.matches('[aria-busy="true"]')
+        && isVisibleRouteMain(main));
       if (mains.length !== 1) return;
       const main = mains[0];
       if (main.dataset.rewindRoute && main.dataset.rewindRoute !== pathname) return;
-      if (main.matches('[aria-busy="true"]')) return;
       const heading = main.querySelector<HTMLHeadingElement>("h1");
       if (!heading || heading.id === "route-loading-title") return;
       const title = (main.dataset.documentTitle ?? heading.dataset.documentTitle ?? heading.textContent ?? "")

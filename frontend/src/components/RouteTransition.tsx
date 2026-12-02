@@ -35,12 +35,13 @@ export default function RouteTransition() {
       // layout on every mutation while data and suspense fallbacks settle.
       const mains = [...document.querySelectorAll<HTMLElement>("main")].filter(main =>
         main.dataset.rewindRoute === location.pathname
+        && !main.matches('[aria-busy="true"]')
+        && !main.querySelector('[aria-busy="true"]')
         && isVisibleRouteMain(main));
       if (mains.length !== 1) return;
       const main = mains[0];
       const heading = main.querySelector<HTMLHeadingElement>("h1");
-      if (!heading || heading.id === "route-loading-title" || main.matches('[aria-busy="true"]')
-        || main.querySelector('[aria-busy="true"]')) {
+      if (!heading || heading.id === "route-loading-title") {
         return;
       }
       hasReadyScreen.current = true;
