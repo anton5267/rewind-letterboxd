@@ -178,6 +178,8 @@
 
 .inlineStatus { color: #d7c1ee; }
 .inlineError { color: #ffabb5; }
+.feedback { padding: 8px 18px; }
+.feedback > p { margin: 0; }
 .inlineError button:not([class]) {
   display: inline-flex;
   min-height: 44px;

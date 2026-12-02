@@ -151,7 +151,7 @@ export default function MovieDetails() {
   const movieStateRef = useRef<HTMLElement>(null);
   const movieTitleRef = useRef<HTMLHeadingElement>(null);
   const reviewsSectionRef = useRef<HTMLElement>(null);
-  const movieRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement } | null>(null);
+  const movieRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement; userTabbed: boolean } | null>(null);
   const reviewsRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement } | null>(null);
   const myReviewRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; request: number; isAuth: boolean; userTabbed: boolean } | null>(null);
   const listsRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; userId: number | null } | null>(null);
@@ -202,7 +202,7 @@ export default function MovieDetails() {
       const active = document.activeElement;
       if (active !== document.body && active !== pending.origin) return;
       if (listsLoadError) {
-        [...document.querySelectorAll<HTMLButtonElement>("[data-retry-button]")]
+        [...document.querySelectorAll<HTMLButtonElement>("#desktop-movie-list-picker [data-retry-button], #mobile-movie-list-picker [data-retry-button]")]
           .find(button => button.getClientRects().length > 0)?.focus();
         return;
       }
@@ -215,17 +215,25 @@ export default function MovieDetails() {
 
   useEffect(() => {
     const pending = movieRetryFocus.current;
-    if (!pending || loading) return;
+    if (!pending) return;
+    const markManualNavigation = (event: KeyboardEvent) => {
+      if (event.key === "Tab") pending.userTabbed = true;
+    };
+    document.addEventListener("keydown", markManualNavigation, true);
+    if (loading) return () => document.removeEventListener("keydown", markManualNavigation, true);
     const frame = window.requestAnimationFrame(() => {
       if (movieRetryFocus.current !== pending) return;
       movieRetryFocus.current = null;
-      if (pending.movieId !== currentMovieId.current || pending.lang !== lang) return;
+      if (pending.movieId !== currentMovieId.current || pending.lang !== lang || pending.userTabbed) return;
       const active = document.activeElement;
       if (active !== document.body && active !== pending.origin) return;
       if (loadError) movieStateRef.current?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus();
       else if (movie) movieTitleRef.current?.focus();
     });
-    return () => window.cancelAnimationFrame(frame);
+    return () => {
+      document.removeEventListener("keydown", markManualNavigation, true);
+      window.cancelAnimationFrame(frame);
+    };
   }, [lang, loading, loadError, movie, movieId]);
 
   useEffect(() => {
@@ -244,7 +252,7 @@ export default function MovieDetails() {
   }, [lang, movieId, reviews, reviewsLoadError, reviewsLoading]);
 
   const retryMovieLoad = () => {
-    if (document.activeElement instanceof HTMLElement) movieRetryFocus.current = { movieId, lang, origin: document.activeElement };
+    if (document.activeElement instanceof HTMLElement) movieRetryFocus.current = { movieId, lang, origin: document.activeElement, userTabbed: false };
     setLoading(true);
     setLoadError("");
     setLoadAttempt(value => value + 1);
@@ -307,6 +315,8 @@ export default function MovieDetails() {
   useEffect(() => {
     mutationRequest.current += 1;
     setMutationBusy(null);
+    setError("");
+    setMessage("");
     setMobileActionOpen(false);
     setEditingReview(false);
     setReviewComposerOpen(false);
@@ -494,6 +504,8 @@ export default function MovieDetails() {
     if (mutationBusy || currentMovieId.current !== movieId) return null;
     const requestId = ++mutationRequest.current;
     mutationActorId.current = currentActorId.current;
+    setError("");
+    setMessage("");
     setMutationBusy(kind);
     return requestId;
   };
@@ -705,8 +717,8 @@ export default function MovieDetails() {
     <div className={styles.shell}>
       {!movie && <h1 id="movie-state-title" className="srOnly">{t("films")}</h1>}
       {loadError && <RetryNotice className={styles.alert} message={loadError} retryLabel={t("retry")} onRetry={retryMovieLoad} />}
-      {error && <div className={styles.alert} role="alert">{error}</div>}
-      {message && <div className={styles.status} role="status">{message}</div>}
+      {!mobileActionOpen && error && <div className={styles.alert} role="alert">{error}</div>}
+      {!mobileActionOpen && message && <div className={styles.status} role="status">{message}</div>}
       {loading && !movie && <><p className="srOnly" role="status">{t("loading")}</p>
         <div className={styles.hero} aria-hidden="true"><div className={styles.heroGrid}>
           <div className={styles.posterFrame}><div className={`${styles.poster} ${styles.skeleton}`} /></div>
@@ -810,6 +822,8 @@ export default function MovieDetails() {
           ratingLoading={ratingLoading}
           ratingLoadError={ratingLoadError}
           mutationBusy={mutationBusy}
+          error={error}
+          message={message}
           lists={lists}
           listsLoading={listsLoading}
           listsLoadError={listsLoadError}
@@ -823,7 +837,7 @@ export default function MovieDetails() {
           onRetryLists={retryMovieLists}
           onReview={focusReview}
           onShare={() => void shareMovie()}
-          onWatchedDateSaved={() => { void loadMovie(); }}
+          onWatchedDateSaved={() => { setError(""); setMessage(t("watchedDateSaved")); void loadMovie(); }}
           onClose={closeMobileActions}
         />}
         <section ref={reviewsSectionRef} className={`${styles.section} ${styles.reviewsSection}`} data-reviews-expanded={showAllReviews} data-empty-reviews={!isAuth && !reviewsLoading && !reviewsLoadError && otherReviews.length === 0 ? "true" : undefined} aria-labelledby="reviews-title" aria-busy={reviewsLoading || (isAuth && !myReviewReady)} tabIndex={-1}>

@@ -129,10 +129,13 @@ test("movie details preserves a keyboard focus move while the retried request is
   await retryStarted;
   await expect(page.locator("main")).toHaveAttribute("aria-busy", "true");
   await page.keyboard.press("Tab");
-  const movedFocusHtml = await page.evaluate(() => (document.activeElement as HTMLElement | null)?.outerHTML ?? "");
-  expect(movedFocusHtml).not.toBe("");
+  const movedFocus = await page.evaluateHandle(() => document.activeElement);
   releaseRetry();
-  await expect(page.getByRole("heading", { level: 1, name: "Dune" })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.outerHTML ?? "")).toBe(movedFocusHtml);
+  const heading = page.getByRole("heading", { level: 1, name: "Dune" });
+  await expect(heading).toBeVisible();
+  // Wait for the retry's scheduled focus update before comparing DOM nodes.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await movedFocus.evaluate(element => document.activeElement === element)).toBe(true);
+  await movedFocus.dispose();
   expect(detailsAttempts).toBe(2);
 });
