@@ -12,10 +12,11 @@ const currentPassword = "Fixture-current-password-123!";
 const newPassword = "Fixture-new-password-456!";
 const emptyPage = { content: [], number: 0, size: 12, totalPages: 0, totalElements: 0 };
 
-async function installFixture(page: Page, onPassword: (route: Route) => Promise<void>) {
+async function installFixture(page: Page, onPassword: (route: Route) => Promise<void>, beforeLogout?: () => Promise<void>) {
   let logoutCalls = 0;
-  await page.context().route("**/auth/v1/logout**", route => {
+  await page.context().route("**/auth/v1/logout**", async route => {
     logoutCalls += 1;
+    await beforeLogout?.();
     return route.fulfill({ json: {} });
   });
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
@@ -99,12 +100,14 @@ for (const lang of ["uk", "en"] as const) {
   test(`password settings retry focuses action error and signs out after success in ${lang}`, async ({ page }) => {
     await installHostedAuthFixture(page.context());
     const passwordBodies: Record<string, unknown>[] = [];
+    let releaseLogout!: () => void;
+    const logoutGate = new Promise<void>(resolve => { releaseLogout = resolve; });
     const logoutCalls = await installFixture(page, async route => {
       passwordBodies.push(route.request().postDataJSON());
       return passwordBodies.length === 1
         ? route.fulfill({ status: 503, json: { message: "Fixture password update failure" } })
         : route.fulfill({ status: 200, body: "Password updated" });
-    });
+    }, () => logoutGate);
     await page.setViewportSize({ width: 1440, height: 1000 });
     await signInHostedFixture(page, lang);
     await page.goto(`/${lang}/profile?settings=authentication`);
@@ -123,7 +126,16 @@ for (const lang of ["uk", "en"] as const) {
     await expect(form.locator("#profile-confirm-new-password")).toHaveValue(newPassword);
     expect(logoutCalls()).toBe(0);
 
-    await submit.click();
+    try {
+      await submit.click();
+      await expect.poll(logoutCalls).toBe(1);
+      await expect(form).toHaveAttribute("aria-busy", "true");
+      await expect(form.getByRole("button", { name: lang === "uk" ? "Збереження…" : "Saving…" })).toBeDisabled();
+      await expect(form.locator("#profile-current-password")).toBeDisabled();
+      await expect(form.locator("#profile-current-password")).toHaveValue("");
+    } finally {
+      releaseLogout();
+    }
     await expect(page).toHaveURL(`/${lang}/login?passwordChanged=1`);
     await expect(page.getByText(copy.changed, { exact: true })).toBeVisible();
     expect(logoutCalls()).toBe(1);

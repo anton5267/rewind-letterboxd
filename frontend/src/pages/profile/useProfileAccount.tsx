@@ -117,7 +117,6 @@ export function useProfileAccount({ feedback, identity }: {
       setConfirmNewPassword("");
       try {
         setPasswordChanged(true);
-        setPasswordBusy(false);
         await logout();
         navigate(`${path("/login")}?passwordChanged=1`, { replace: true });
       } catch {
