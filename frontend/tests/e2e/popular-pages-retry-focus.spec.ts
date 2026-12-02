@@ -133,3 +133,83 @@ test("popular reviewers returns focus to Retry after another failed request", as
   await expect(nextRetry).toHaveCSS("outline-style", "solid");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);
 });
+
+test("reviewer directory retries the same search and page after a temporary failure", async ({ page }) => {
+  const requests: string[] = [];
+  await installApi(page, {
+    "/api/users/popular-reviewers": route => route.fulfill({ json: reviewers }),
+    "/api/users/popular-reviewers/page": route => {
+      const { searchParams } = new URL(route.request().url());
+      const number = Number(searchParams.get("page"));
+      const query = searchParams.get("q") ?? "";
+      const key = `${query}:${number}`;
+      const firstAttempt = !requests.includes(key);
+      requests.push(key);
+      if (query && firstAttempt) return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({ json: {
+        content: [{ ...reviewers[0], displayName: `${query || "All"} page ${number + 1}` }],
+        number, size: 10, totalPages: 2, totalElements: 11,
+      } });
+    },
+  });
+
+  await page.setViewportSize({ width: 320, height: 852 });
+  await page.goto("/en/community/reviewers");
+  const rows = page.locator("#reviewer-list li");
+  await expect(rows.first()).toContainText("All page 1");
+  await page.getByRole("button", { name: "Filter reviewers" }).click();
+  await page.getByRole("searchbox", { name: "Search reviewers" }).fill("Cinema");
+  const retry = page.getByRole("button", { name: "Retry", exact: true });
+  await retry.press("Enter");
+  await expect.poll(() => requests.at(-1)).toBe("Cinema:0");
+  await expect(rows.first()).toContainText("Cinema page 1");
+
+  const pages = page.getByRole("navigation", { name: "Community user pages" });
+  await pages.getByRole("button", { name: "2", exact: true }).click();
+  await retry.press("Enter");
+  await expect.poll(() => requests).toEqual([":0", "Cinema:0", "Cinema:0", "Cinema:1", "Cinema:1"]);
+  await expect(rows.first()).toContainText("Cinema page 2");
+  await expect(pages.getByRole("button", { name: "2", exact: true })).toHaveAttribute("aria-current", "page");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("a delayed directory page cannot overwrite a newer reviewer search", async ({ page }) => {
+  let releasePage!: () => void;
+  const delayedPage = new Promise<void>(resolve => { releasePage = resolve; });
+  await installApi(page, {
+    "/api/users/popular-reviewers": route => route.fulfill({ json: reviewers }),
+    "/api/users/popular-reviewers/page": async route => {
+      const { searchParams } = new URL(route.request().url());
+      const number = Number(searchParams.get("page"));
+      const query = searchParams.get("q");
+      if (number === 1) await delayedPage;
+      return route.fulfill({ json: {
+        content: [{ ...reviewers[0], displayName: query ? "New search result" : `All page ${number + 1}` }],
+        number, size: 10, totalPages: query ? 1 : 2, totalElements: query ? 1 : 11,
+      } });
+    },
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/community/reviewers");
+  const pages = page.getByRole("navigation", { name: "Community user pages" });
+  const pageTwo = (url: string) => new URL(url).pathname === "/api/users/popular-reviewers/page" && new URL(url).searchParams.get("page") === "1";
+  const started = page.waitForRequest(request => pageTwo(request.url()));
+  await pages.getByRole("button", { name: "2", exact: true }).click();
+  await started;
+  try {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.getByRole("button", { name: "Filter reviewers" }).click();
+    await page.getByRole("searchbox", { name: "Search reviewers" }).fill("Fresh");
+    const rows = page.locator("#reviewer-list li");
+    await expect(rows.first()).toContainText("New search result");
+    const response = page.waitForResponse(response => pageTwo(response.url()));
+    releasePage();
+    await (await response).finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(rows.first()).toContainText("New search result");
+    await expect(pages).toHaveCount(0);
+  } finally {
+    releasePage();
+  }
+});

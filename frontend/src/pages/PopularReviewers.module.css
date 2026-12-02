@@ -57,7 +57,9 @@
   .shell { width: calc(100% - 32px); padding: 10px 0 32px; }
   .sectionHeading, .columnHeadings { display: none; }
   .table { overflow: visible; margin: 0; border-radius: 0; background: transparent; }
-  .pagination, .popularMembers { display: none; }
+  .pagination { align-items: center; flex-wrap: wrap; gap: 4px; margin: 20px 0 0; }
+  .pagination button { min-width: 44px; min-height: 44px; }
+  .popularMembers { display: none; }
   .status, .empty { margin: 0; padding: 20px 4px; border-radius: 0; background: transparent; }
 }
 @media (max-width: 360px) {
