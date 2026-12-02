@@ -43,9 +43,15 @@ export function useProfileNewsletter({ feedback }: {
 
   const newsletterMutation = useRef(0);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     newsletterMutation.current += 1;
+    newsletterLoadRequest.current += 1;
+    setNewsletterSubscribed(false);
+    setNewsletterLoading(isAuth);
+    setNewsletterLoadError(false);
     setNewsletterBusy(false);
+    setNewsletterRetry(null);
+    setNewsletterSaveError(false);
   }, [isAuth, user?.id]);
 
   useEffect(() => {
@@ -81,14 +87,15 @@ export function useProfileNewsletter({ feedback }: {
   }, [newsletterAttempt, newsletterLoading, newsletterLoadError, newsletterBusy, newsletterSaveError, newsletterSubscribed, newsletterRetry, location.key, lang, isAuth, user?.id]);
 
   const toggleNewsletter = async (subscribed: boolean) => {
-    if (newsletterBusy) return;
-    const requestId = ++newsletterMutation.current;
     const requestUserId = activeUserId.current;
-    const isCurrentRequest = () => requestUserId !== null && activeUserId.current === requestUserId && newsletterMutation.current === requestId;
+    if (!isAuth || requestUserId === null || newsletterBusy || newsletterLoading || newsletterLoadError) return;
+    const requestId = ++newsletterMutation.current;
+    const isCurrentRequest = () => activeUserId.current === requestUserId && newsletterMutation.current === requestId;
     setNewsletterBusy(true);
     setNewsletterRetry(null);
     setNewsletterSaveError(false);
     setError("");
+    setMessage("");
     try {
       const { data } = await updateNewsletterSubscription(subscribed);
       if (!isCurrentRequest()) return;

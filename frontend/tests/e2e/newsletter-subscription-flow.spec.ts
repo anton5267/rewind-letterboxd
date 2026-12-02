@@ -53,3 +53,53 @@ for (const locale of ["uk", "en"] as const) test(`${locale} newsletter preferenc
   await expect(disabled.json()).resolves.toMatchObject({ subscribed: false });
   expect(writes).toEqual([true, false]);
 });
+
+test("switching accounts discards a failed newsletter change when the new preference cannot load", async ({ page, context }) => {
+  await installHostedAuthFixture(context);
+  const writes: number[] = [];
+  let newAccountReads = 0;
+  await context.route(url => url.pathname.startsWith("/api/"), route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const id = request.headers().authorization?.endsWith("6") ? 6 : 7;
+    if (path === "/api/users/me" || path === "/api/profile/me") return route.fulfill({ json: {
+      id, username: `newsletter-reader-${id}`, role: "USER", lists: [], recentReviews: [], recentRatings: [],
+      stats: { watched: 0, watchlist: 0, favorites: 0, reviews: 0, ratings: 0 },
+    } });
+    if (path === "/api/newsletter/subscription") {
+      if (request.method() === "PUT") {
+        writes.push(id);
+        return route.fulfill({ status: 503, json: {} });
+      }
+      if (id === 6 && ++newAccountReads === 1) return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({ json: { subscribed: id === 6 } });
+    }
+    if (path.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
+    if (path.endsWith("/social-links") || path === "/api/lists/my") return route.fulfill({ json: [] });
+    return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0 } });
+  });
+
+  await signInHostedFixture(page, "en");
+  await page.goto("/en/profile#newsletter-settings");
+  const section = page.locator('[aria-labelledby="newsletter-settings"]');
+  const checkbox = section.getByRole("checkbox", { name: "Receive new issues by email" });
+  await checkbox.click();
+  await expect(section.getByRole("alert")).toBeVisible();
+  expect(writes).toEqual([7]);
+
+  const other = await context.newPage();
+  const initialProfile = other.waitForResponse(response => response.url().endsWith("/api/users/me") && response.request().headers().authorization?.endsWith("7") === true);
+  await other.goto("/en/email-action/#rewind_action=signup&type=email&token_hash=fixture-next-account");
+  await (await initialProfile).finished();
+  await other.getByRole("button", { name: "Confirm email", exact: true }).click();
+  await expect(other).toHaveURL(/\/en\/films\/?$/);
+  await expect.poll(() => newAccountReads).toBe(1);
+  await expect(section).toHaveAttribute("aria-busy", "false");
+  const retry = section.getByRole("button", { name: "Retry", exact: true });
+  await expect(retry).toHaveCount(1);
+  await expect(checkbox).toBeHidden();
+  await retry.click();
+  await expect(checkbox).toBeChecked();
+  expect(newAccountReads).toBe(2);
+  expect(writes).toEqual([7]);
+});
