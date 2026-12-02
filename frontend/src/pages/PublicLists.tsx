@@ -106,7 +106,11 @@ export default function PublicLists() {
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= MAX_LIST_PAGE_NUMBER
     ? requestedPage - 1
     : 0;
-  const discoveryReturn = { publicListsSearch: location.search, publicListsHash: location.hash };
+  const discoveryReturn = {
+    publicListsSearch: location.search,
+    publicListsHash: location.hash,
+    publicListsSearchOrigin: globalSearch,
+  };
   const goToPage = useCallback((nextPage: number, replace = false) => {
     if (nextPage === page) return;
     const next = new URLSearchParams(searchParams);

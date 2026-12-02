@@ -66,15 +66,19 @@ async function mockTaggedLists(page: Page) {
       const size = Number(url.searchParams.get("size"));
       return route.fulfill({ json: { content: createLists(size), totalPages: 3, totalElements: 12, number: 0, size } });
     }
+    if (url.pathname === "/api/lists/public/991100") {
+      const [list] = createLists(1);
+      return route.fulfill({ json: { ...list, movies: list.previewMovies } });
+    }
     return route.fulfill({ status: 404, json: {} });
   });
 }
 
-for (const { lang, width, searchLabel, nextLabel } of [
-  { lang: "uk", width: 393, searchLabel: "Пошук", nextLabel: "Далі" },
-  { lang: "en", width: 1440, searchLabel: "Search", nextLabel: "Next" },
+for (const { lang, width, searchLabel, nextLabel, collectionsLabel } of [
+  { lang: "uk", width: 393, searchLabel: "Пошук", nextLabel: "Далі", collectionsLabel: "Добірки" },
+  { lang: "en", width: 1440, searchLabel: "Search", nextLabel: "Next", collectionsLabel: "Collections" },
 ]) {
-  test(`return from tagged Lists page 2 to the same search at ${width}px`, async ({ page }) => {
+  test(`public list returns through tagged Lists page 2 to the same search at ${width}px`, async ({ page }) => {
     await mockTaggedLists(page);
     await page.setViewportSize({ width, height: 900 });
     const searchHref = `/${lang}/search?q=api&tab=tags`;
@@ -85,6 +89,13 @@ for (const { lang, width, searchLabel, nextLabel } of [
     await expect(main.getByRole("heading", { name: sourceListTitles[0] })).toBeVisible();
     await main.getByRole("button", { name: nextLabel, exact: true }).click();
     await expect(page).toHaveURL(url => url.searchParams.get("page") === "2" && url.searchParams.get("tag") === "api");
+    const discoveryHref = page.url();
+    const card = main.getByRole("article").filter({ has: page.getByRole("heading", { name: sourceListTitles[0] }) });
+    await card.getByRole("heading").getByRole("link", { name: sourceListTitles[0], exact: true }).click();
+    await expect(main.getByRole("heading", { level: 1, name: sourceListTitles[0] })).toBeVisible();
+    await main.getByRole("link", { name: collectionsLabel, exact: true }).click({ timeout: 5000 });
+    await expect(page).toHaveURL(discoveryHref);
+    await expect(card).toBeVisible();
     const back = main.getByRole("link", { name: searchLabel, exact: true });
     await expect(back).toHaveAttribute("href", searchHref, { timeout: 5000 });
     await back.click();
