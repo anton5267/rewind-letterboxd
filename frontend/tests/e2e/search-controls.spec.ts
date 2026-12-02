@@ -51,7 +51,7 @@ test("an empty global Films search continues to TMDB without importing a movie",
   await expect(page).toHaveURL("/en/films?q=The%20Godfather");
   await expect(page.getByRole("heading", { name: "Search all TMDB films" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "The Godfather" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "The Godfather · TMDB", exact: true })).toHaveAttribute("href", "/en/films?tmdb=872585");
+  await expect(page.getByRole("link", { name: "The Godfather · TMDB", exact: true })).toHaveAttribute("href", "/en/films?q=The+Godfather&tmdb=872585");
   expect(importRequests).toBe(0);
 });
 
@@ -65,6 +65,67 @@ test("a local Films match stays in global search", async ({ page }) => {
 
   await expect(page).toHaveURL("/uk/search?q=Dune&tab=films");
   await expect(page.getByRole("link", { name: "Dune Постер", exact: true })).toBeVisible();
+});
+
+test("TMDB search retries the requested page and returns to it from the film preview", async ({ page }) => {
+  await mockFilmCatalog(page);
+  const secondMovie = { ...tmdbSearchPage.content[0], tmdbId: 240, title: "The Godfather Part II" };
+  const requests: number[] = [];
+  await page.route("**/api/tmdb/movies/search**", route => {
+    const number = Number(new URL(route.request().url()).searchParams.get("page"));
+    requests.push(number);
+    if (number === 2 && requests.filter(value => value === 2).length === 1) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ json: { ...tmdbSearchPage, content: number === 2 ? [secondMovie] : tmdbSearchPage.content, page: number, totalPages: 2 } });
+  });
+  await page.route("**/api/tmdb/movies/240?**", route => route.fulfill({ json: { ...secondMovie, genres: [], cast: [], directors: [], producers: [] } }));
+
+  await page.goto("/en/films?q=The+Godfather&year=1974");
+  const results = page.getByRole("region", { name: "Search all TMDB films" });
+  await results.getByRole("button", { name: "Next", exact: true }).click();
+  await results.getByRole("button", { name: "Retry", exact: true }).click();
+  const preview = results.getByRole("link", { name: "The Godfather Part II · TMDB", exact: true });
+  await expect(preview).toBeVisible();
+  expect(requests).toEqual([1, 2, 2]);
+  const secondPage = "/en/films?q=The+Godfather&year=1974&tmdbSearchPage=2";
+  await expect(page).toHaveURL(secondPage);
+  await preview.click();
+  await expect(page.getByRole("heading", { level: 1, name: secondMovie.title })).toBeVisible();
+  await page.getByRole("link", { name: /back to film catalog/i }).click();
+  await expect(page).toHaveURL(secondPage);
+  await expect(preview).toBeVisible();
+});
+
+test("a delayed TMDB page cannot overwrite results for a newer title", async ({ page }) => {
+  await mockFilmCatalog(page);
+  let releasePage!: () => void;
+  const gate = new Promise<void>(resolve => { releasePage = resolve; });
+  await page.route("**/api/tmdb/movies/search**", async route => {
+    const params = new URL(route.request().url()).searchParams;
+    const number = Number(params.get("page"));
+    if (number === 2) await gate;
+    const title = params.get("q") === "Arrival" ? "Arrival" : number === 2 ? "Stale Godfather result" : "The Godfather";
+    return route.fulfill({ json: { ...tmdbSearchPage, content: [{ ...tmdbSearchPage.content[0], title }], page: number, totalPages: 2 } });
+  });
+  try {
+    await page.goto("/en/films?q=The+Godfather");
+    const results = page.getByRole("region", { name: "Search all TMDB films" });
+    const nextPage = page.waitForRequest(request => new URL(request.url()).pathname.endsWith("/tmdb/movies/search") && new URL(request.url()).searchParams.get("page") === "2");
+    await results.getByRole("button", { name: "Next", exact: true }).click();
+    const oldRequest = await nextPage;
+    const query = page.getByRole("textbox", { name: "Search films", exact: true });
+    await query.fill("Arrival");
+    await query.press("Enter");
+    const currentResult = results.getByRole("heading", { name: "Arrival", exact: true });
+    await expect(currentResult).toBeVisible();
+    releasePage();
+    const response = await oldRequest.response();
+    if (response) await response.finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(currentResult).toBeVisible();
+    await expect(results.getByText("Stale Godfather result", { exact: true })).toHaveCount(0);
+  } finally {
+    releasePage();
+  }
 });
 
 test("a non-film category with results stays in global search", async ({ page }) => {
@@ -421,4 +482,21 @@ test("valid film page URL and sort survive unchanged", async ({ page }) => {
   expect(new URL(result.url()).searchParams.get("page")).toBe(String(validPage));
   await expect(page).toHaveURL(new RegExp(`sort=title_asc&page=${validPage}$`));
   await expect(page.locator("#film-search-sort")).toHaveValue("title_asc");
+});
+
+test("the mobile film detail back button restores catalog filters and the result page", async ({ page }) => {
+  await mockFilmCatalog(page);
+  await page.route(`**/api/movies/${catalogMovie.id}/details`, route => route.fulfill({ json: {
+    ...catalogMovie, genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: [],
+  } }));
+  await page.route(`**/api/movies/${catalogMovie.id}/reviews?**`, route => route.fulfill({ json: emptyMoviePage }));
+  await page.setViewportSize({ width: 393, height: 900 });
+  const catalog = "/en/films?genreId=18&year=2024&sort=title_asc&page=1";
+  const poster = page.getByRole("link", { name: `${catalogMovie.title} Poster`, exact: true });
+  await page.goto(catalog);
+  await poster.click();
+  await expect(page.getByRole("heading", { level: 1, name: catalogMovie.title })).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "Films", exact: true }).click();
+  await expect(page).toHaveURL(catalog);
+  await expect(poster).toBeVisible();
 });

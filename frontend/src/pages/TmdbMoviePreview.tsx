@@ -15,6 +15,10 @@ export default function TmdbMoviePreview() {
   const tmdbId = Number(rawId);
   const validId = Number.isSafeInteger(tmdbId) && tmdbId > 0;
   const { lang, path, t } = useLocale();
+  const catalogParams = new URLSearchParams(searchParams);
+  catalogParams.delete("tmdb");
+  const catalogQuery = catalogParams.toString();
+  const catalogPath = `${path("/films")}${catalogQuery ? `?${catalogQuery}` : ""}`;
   const { isAuth, ready } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -48,7 +52,7 @@ export default function TmdbMoviePreview() {
     setImportError(false);
     try {
       const { data } = await importTmdbMovie(movie.tmdbId, { addToWatchlist: true });
-      navigate(path(`/films/${data.movieId}`), { replace: true });
+      navigate(path(`/films/${data.movieId}`), { replace: true, state: { catalogSearch: catalogQuery } });
     } catch {
       setImportError(true);
       setImporting(false);
@@ -58,7 +62,7 @@ export default function TmdbMoviePreview() {
   if (loading) return <main className={styles.state} aria-busy="true"><p role="status">{t("loading")}</p></main>;
   if (error || !movie) return <main className={styles.state}><div className={styles.stateCard} role="alert">
     <p>{t("tmdbPreviewError")}</p><RetryButton label={t("retry")} onClick={() => setAttempt(value => value + 1)} />
-    <Link to={path("/films")}>{t("backToFilms")}</Link>
+    <Link to={catalogPath}>{t("backToFilms")}</Link>
   </div></main>;
 
   const title = movie.title.trim() || t("untitledFilm");
@@ -69,7 +73,7 @@ export default function TmdbMoviePreview() {
 
   return <main className={styles.page} data-document-description={movie.overview?.trim() || `${title} · ${t("tmdbPreviewLabel")}`}>
     <div className={styles.shell}>
-      <Link className={styles.back} to={path("/films")}>← {t("backToFilms")}</Link>
+      <Link className={styles.back} to={catalogPath}>← {t("backToFilms")}</Link>
       <article className={styles.hero}>
         {backdrop && <div className={styles.backdrop} style={{ backgroundImage: `linear-gradient(90deg, #171717 3%, rgb(23 23 23 / 88%) 48%, rgb(23 23 23 / 35%)), linear-gradient(0deg, #171717, transparent 45%), url("${backdrop}")` }} aria-hidden="true" />}
         <div className={styles.content}>

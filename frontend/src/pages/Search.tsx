@@ -16,6 +16,7 @@ const getPageSize = () => window.matchMedia("(max-width: 820px)").matches
     ? 5 * PAGE_ROWS
     : 6 * PAGE_ROWS;
 const MAX_PAGE = 2_147_483_647; // The API binds page to a Java int.
+const MAX_TMDB_PAGE = 1250;
 
 function getVisiblePages(page: number, totalPages: number) {
   const pages = [...new Set([0, 1, 2, page - 1, page, page + 1, totalPages - 1])]
@@ -35,6 +36,14 @@ export default function Search() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const searchKey = searchParams.toString();
+  const catalogReturn = { catalogSearch: searchKey };
+  const catalogParams = new URLSearchParams(searchKey);
+  catalogParams.delete("tmdbSearchPage");
+  const catalogSearchKey = catalogParams.toString();
+  const tmdbQuery = searchParams.get("q")?.trim() ?? "";
+  const tmdbSearchYear = searchParams.get("year") || undefined;
+  const requestedTmdbPage = Number(searchParams.get("tmdbSearchPage") ?? 1);
+  const tmdbPage = Number.isSafeInteger(requestedTmdbPage) && requestedTmdbPage >= 1 && requestedTmdbPage <= MAX_TMDB_PAGE ? requestedTmdbPage : 1;
   const [query, setQuery] = useState(searchParams.get("q") ?? "");
   const [genreId, setGenreId] = useState(searchParams.get("genreId") ?? "");
   const [year, setYear] = useState(searchParams.get("year") ?? "");
@@ -55,7 +64,7 @@ export default function Search() {
   const [tmdbError, setTmdbError] = useState(false);
   const [tmdbImportId, setTmdbImportId] = useState<number | null>(null);
   const [tmdbImportError, setTmdbImportError] = useState(false);
-  const [tmdbPage, setTmdbPage] = useState(1);
+  const [tmdbSearchRetry, setTmdbSearchRetry] = useState(0);
   const [tmdbTotalPages, setTmdbTotalPages] = useState(0);
   const [tmdbDiscoverResults, setTmdbDiscoverResults] = useState<TmdbMovieCandidate[]>([]);
   const [tmdbDiscoverTotalPages, setTmdbDiscoverTotalPages] = useState(0);
@@ -75,7 +84,7 @@ export default function Search() {
   const filterToggleRef = useRef<HTMLButtonElement>(null);
   const queryInputRef = useRef<HTMLInputElement>(null);
   const filterWasOpen = useRef(false);
-  const searchRetryScope = JSON.stringify([lang, searchKey, pageSize]);
+  const searchRetryScope = JSON.stringify([lang, catalogSearchKey, pageSize]);
   const pendingSearchRetryFocus = useRef<{ target: "genres" | "results"; scope: string; origin: HTMLElement | null } | null>(null);
 
   useEffect(() => {
@@ -148,7 +157,7 @@ export default function Search() {
   }, [lang, genreRetry]);
 
   useEffect(() => {
-    const params = new URLSearchParams(searchKey);
+    const params = new URLSearchParams(catalogSearchKey);
     setQuery(params.get("q") ?? "");
     setGenreId(params.get("genreId") ?? "");
     setYear(params.get("year") ?? "");
@@ -158,8 +167,9 @@ export default function Search() {
     const requestedPage = Number(params.get("page") ?? 0);
     const validPage = Number.isSafeInteger(requestedPage) && requestedPage >= 0 && requestedPage <= MAX_PAGE;
     if (params.has("page") && !validPage) {
-      params.set("page", "0");
-      setSearchParams(params, { replace: true });
+      const next = new URLSearchParams(window.location.search);
+      next.set("page", "0");
+      setSearchParams(next, { replace: true });
       return;
     }
 
@@ -178,7 +188,7 @@ export default function Search() {
     searchMovies(request).then(({ data }) => {
       if (!current) return;
       if (isPageOutOfRange(request.page, data.totalPages)) {
-        const next = new URLSearchParams(params);
+        const next = new URLSearchParams(window.location.search);
         next.set("page", String(getLastPageIndex(data.totalPages)));
         setSearchParams(next, { replace: true });
         return;
@@ -188,27 +198,24 @@ export default function Search() {
       .catch(() => { if (current) { setResults(null); setError(t("loadFilmsError")); } })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [searchKey, lang, retry, pageSize]);
+  }, [catalogSearchKey, lang, retry, pageSize]);
 
   useEffect(() => {
-    const params = new URLSearchParams(searchKey);
-    const q = params.get("q")?.trim() ?? "";
     setTmdbResults([]);
     setTmdbError(false);
     setTmdbImportError(false);
-    setTmdbPage(1);
     setTmdbTotalPages(0);
-    if (q.length < 2) { setTmdbLoading(false); return; }
+    if (tmdbQuery.length < 2) { setTmdbLoading(false); return; }
     let current = true;
     setTmdbLoading(true);
     const timer = window.setTimeout(() => {
-      searchTmdbMovies(q, params.get("year") || undefined, 1, lang)
+      searchTmdbMovies(tmdbQuery, tmdbSearchYear, tmdbPage, lang)
         .then(({ data }) => { if (current) { setTmdbResults(data.content); setTmdbTotalPages(data.totalPages); } })
         .catch(() => { if (current) setTmdbError(true); })
         .finally(() => { if (current) setTmdbLoading(false); });
     }, 250);
     return () => { current = false; window.clearTimeout(timer); };
-  }, [searchKey, lang]);
+  }, [tmdbQuery, tmdbSearchYear, tmdbPage, tmdbSearchRetry, lang]);
 
   useEffect(() => {
     const params = new URLSearchParams(searchKey);
@@ -227,7 +234,7 @@ export default function Search() {
       const parsed = Number(value);
       return Number.isSafeInteger(parsed) && parsed > 0 && parsed <= max ? parsed : undefined;
     };
-    const page = parsePositive(params.get("tmdbPage"), 1250) ?? 1;
+    const page = parsePositive(params.get("tmdbPage"), MAX_TMDB_PAGE) ?? 1;
     const genreId = parsePositive(params.get("tmdbGenreId"), 2_147_483_647);
     const rawYear = parsePositive(params.get("tmdbYear"), 2100);
     const year = rawYear !== undefined && rawYear >= 1888 ? rawYear : undefined;
@@ -276,14 +283,17 @@ export default function Search() {
     return () => window.cancelAnimationFrame(frame);
   }, [tmdbDiscoveryOpen]);
 
-  const loadTmdbPage = (page: number) => {
-    const q = searchParams.get("q")?.trim() ?? "";
-    if (q.length < 2 || page < 1 || page > 1250) return;
-    setTmdbLoading(true); setTmdbError(false); setTmdbImportError(false);
-    searchTmdbMovies(q, searchParams.get("year") || undefined, page, lang)
-      .then(({ data }) => { setTmdbResults(data.content); setTmdbTotalPages(data.totalPages); setTmdbPage(data.page); })
-      .catch(() => setTmdbError(true))
-      .finally(() => setTmdbLoading(false));
+  const turnTmdbSearchPage = (page: number) => {
+    const next = new URLSearchParams(searchKey);
+    if (page <= 1) next.delete("tmdbSearchPage");
+    else next.set("tmdbSearchPage", String(page));
+    setSearchParams(next);
+  };
+
+  const tmdbPreviewPath = (tmdbId: number) => {
+    const params = new URLSearchParams(searchKey);
+    params.set("tmdb", String(tmdbId));
+    return `${path("/films")}?${params}`;
   };
 
   const addTmdbMovie = async (candidate: TmdbMovieCandidate) => {
@@ -294,7 +304,7 @@ export default function Search() {
     setTmdbImportId(candidate.tmdbId); setTmdbImportError(false);
     try {
       const { data } = await importTmdbMovie(candidate.tmdbId, { addToWatchlist: true });
-      navigate(path(`/films/${data.movieId}`));
+      navigate(path(`/films/${data.movieId}`), { state: catalogReturn });
     } catch {
       setTmdbImportError(true);
     } finally { setTmdbImportId(null); }
@@ -371,6 +381,7 @@ export default function Search() {
     const next = new URLSearchParams(searchKey);
     next.delete("q");
     next.delete("page");
+    next.delete("tmdbSearchPage");
     setSearchParams(next);
   };
 
@@ -489,7 +500,7 @@ export default function Search() {
           {results.content.map(movie => {
             const movieTitle = editorialText(movie.title, t("untitledFilm"));
             return <article className={styles.card} key={movie.id}>
-              <Link className={styles.posterLink} to={path(`/films/${movie.id}`)} aria-label={`${movieTitle} ${t("poster")}`}>
+              <Link className={styles.posterLink} to={path(`/films/${movie.id}`)} state={catalogReturn} aria-label={`${movieTitle} ${t("poster")}`}>
                 <ResilientImage className={styles.poster} src={movie.photoUrl} alt={movieTitle} loading="lazy" decoding="async" responsiveTmdbPoster sizes="(min-width: 1400px) 174px, (min-width: 768px) 21vw, 79px" fallback={<span className={styles.posterFallback}>{movieTitle}</span>} />
                 <span className={styles.posterHoverOverlay} data-poster-hover-overlay aria-hidden="true">
                   <span className={styles.posterActionTray} data-poster-action-tray>
@@ -499,7 +510,7 @@ export default function Search() {
                   </span>
                 </span>
               </Link>
-              <h2><Link to={path(`/films/${movie.id}`)}>{movieTitle}</Link></h2>
+              <h2><Link to={path(`/films/${movie.id}`)} state={catalogReturn}>{movieTitle}</Link></h2>
               <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.rating != null ? ` · ★ ${movie.rating}` : ""}</p>
             </article>;
           })}
@@ -541,17 +552,18 @@ export default function Search() {
           <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" aria-label="TMDB">TMDB</a>
         </div>
         {tmdbLoading && <p role="status" className={styles.tmdbStatus}>{t("loading")}</p>}
-        {tmdbError && <div className={styles.alert} role="alert">{t("tmdbSearchError")} <button type="button" onClick={() => loadTmdbPage(tmdbPage)}>{t("retry")}</button></div>}
+        {tmdbError && <div className={styles.alert} role="alert">{t("tmdbSearchError")} <button type="button" onClick={() => setTmdbSearchRetry(value => value + 1)}>{t("retry")}</button></div>}
         {tmdbImportError && <p className={styles.alert} role="alert">{t("tmdbImportMovieError")}</p>}
         {!tmdbLoading && !tmdbError && tmdbResults.length === 0 && <p className={styles.tmdbStatus}>{t("tmdbNoMatches")}</p>}
         {!tmdbLoading && !tmdbError && tmdbResults.length > 0 && <div className={styles.tmdbGrid}>
           {tmdbResults.map(movie => {
             const title = editorialText(movie.title, t("untitledFilm"));
+            const previewPath = tmdbPreviewPath(movie.tmdbId);
             return <article className={styles.tmdbCard} key={movie.tmdbId}>
-              <Link className={styles.tmdbPoster} to={`${path("/films")}?tmdb=${movie.tmdbId}`} aria-label={`${title} · TMDB`}>
+              <Link className={styles.tmdbPoster} to={previewPath} aria-label={`${title} · TMDB`}>
                 <ResilientImage className={styles.poster} src={movie.posterUrl} alt="" loading="lazy" decoding="async" fallback={<span className={styles.posterFallback}>{title}</span>} />
               </Link>
-              <h3><Link to={`${path("/films")}?tmdb=${movie.tmdbId}`}>{title}</Link></h3>
+              <h3><Link to={previewPath}>{title}</Link></h3>
               <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))} · TMDB</p>
               {movie.overview?.trim() && <p className={styles.tmdbOverview}>{movie.overview}</p>}
               {isAuth
@@ -561,9 +573,9 @@ export default function Search() {
           })}
         </div>}
         {!tmdbLoading && !tmdbError && tmdbTotalPages > 1 && <nav className={styles.tmdbPagination} aria-label={t("tmdbSearchTitle")}>
-          <button type="button" disabled={tmdbPage <= 1} onClick={() => loadTmdbPage(tmdbPage - 1)}>{t("previous")}</button>
+          <button type="button" disabled={tmdbPage <= 1} onClick={() => turnTmdbSearchPage(tmdbPage - 1)}>{t("previous")}</button>
           <span>{tmdbPage} / {tmdbTotalPages}</span>
-          <button type="button" disabled={tmdbPage >= tmdbTotalPages} onClick={() => loadTmdbPage(tmdbPage + 1)}>{t("next")}</button>
+          <button type="button" disabled={tmdbPage >= tmdbTotalPages} onClick={() => turnTmdbSearchPage(tmdbPage + 1)}>{t("next")}</button>
         </nav>}
       </section>}
 
@@ -608,10 +620,10 @@ export default function Search() {
           {tmdbDiscoverResults.map(movie => {
             const title = editorialText(movie.title, t("untitledFilm"));
             return <article className={styles.tmdbCard} key={movie.tmdbId}>
-              <Link className={styles.tmdbPoster} to={`${path("/films")}?tmdb=${movie.tmdbId}`} aria-label={`${title} · TMDB`}>
+              <Link className={styles.tmdbPoster} to={tmdbPreviewPath(movie.tmdbId)} aria-label={`${title} · TMDB`}>
                 <ResilientImage className={styles.poster} src={movie.posterUrl} alt="" loading="lazy" decoding="async" fallback={<span className={styles.posterFallback}>{title}</span>} />
               </Link>
-              <h3><Link to={`${path("/films")}?tmdb=${movie.tmdbId}`}>{title}</Link></h3>
+              <h3><Link to={tmdbPreviewPath(movie.tmdbId)}>{title}</Link></h3>
               <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.voteAverage != null ? ` · ★ ${movie.voteAverage.toFixed(1)}` : ""} · TMDB</p>
               {movie.overview?.trim() && <p className={styles.tmdbOverview}>{movie.overview}</p>}
               {isAuth

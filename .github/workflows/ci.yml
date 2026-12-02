@@ -200,6 +200,7 @@ jobs:
           tests/e2e/public-lists-empty-feed-cleanup.spec.ts
           tests/e2e/public-lists-landing-ready.spec.ts
           tests/e2e/global-search-empty-tmdb-action.spec.ts
+          tests/e2e/search-controls.spec.ts
           tests/e2e/public-list-mobile-states-figma.spec.ts
           tests/e2e/films-tmdb-continuous-pagination.spec.ts
           tests/e2e/tmdb-responsive-poster-delivery.spec.ts
