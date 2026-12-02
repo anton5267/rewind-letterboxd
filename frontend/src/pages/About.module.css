@@ -1,7 +1,7 @@
 .page { min-height: 100vh; box-sizing: border-box; padding: 80px 0 60px; background: var(--rewind-surface); color: #fff; }
 
 .content { width: min(1200px, calc(100% - 40px)); margin: 0 auto; padding-top: 62px; }
-.hero { position: relative; isolation: isolate; display: grid; min-height: 548px; gap: 32px; padding: 70px 20px 100px; background: linear-gradient(180deg, rgba(0, 0, 0, .12), #1f1f1f), url("/images/search-hero-desktop.png") center / cover no-repeat; text-align: center; }
+.hero { position: relative; isolation: isolate; display: grid; min-height: 548px; gap: 32px; padding: 70px 20px 100px; background: linear-gradient(180deg, rgba(0, 0, 0, .12), #1f1f1f), url("/images/search-hero-desktop.webp") center / cover no-repeat; text-align: center; }
 .serviceNav { width: min(1200px, 100%); margin: 0 auto; }
 .heroCopy { min-width: 0; }
 .heroCopy, .serviceNav { position: relative; z-index: 1; }
@@ -155,7 +155,7 @@
     box-sizing: border-box;
     display: block;
     padding: 280px 24px 120px;
-    background: #1f1f1f url("/images/search-hero-desktop.png") center 43.3755% / 100% 140.138% no-repeat;
+    background: #1f1f1f url("/images/search-hero-desktop.webp") center 43.3755% / 100% 140.138% no-repeat;
   }
 
   .hero::before, .hero::after { position: absolute; z-index: 0; right: 0; left: 0; pointer-events: none; content: ""; }

@@ -14,10 +14,15 @@ test("Home live film rails show real titles and either loaded posters or readabl
     await page.goto(`/${view.locale}/home`);
     await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
 
-    // The live catalog has no public lists or journal articles right now; do
-    // not leave empty promotional sections taking up space on Home.
-    await expect(page.locator("#home-lists")).toHaveCount(0);
-    await expect(page.locator("#home-recent-news")).toHaveCount(0);
+    // Hide sections when their live feed is empty, but keep populated live
+    // sections visible. The test must not assume production data stays empty.
+    for (const sectionId of ["home-lists", "home-recent-news"]) {
+      const section = page.locator(`#${sectionId}`);
+      if (await section.count() > 0) {
+        await expect(section).toHaveAttribute("aria-busy", "false");
+        expect(await section.locator("article").count(), `${sectionId} should render only when it has live cards`).toBeGreaterThan(0);
+      }
+    }
 
     for (const sectionId of ["home-newest", "home-popular"]) {
       const section = page.locator(`#${sectionId}`);

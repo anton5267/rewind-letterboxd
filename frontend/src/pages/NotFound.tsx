@@ -6,7 +6,7 @@ import styles from "./NotFound.module.css";
 export default function NotFound() {
   const { path, t } = useLocale();
   const heroStyle = {
-    "--not-found-hero-image": `url("${import.meta.env.BASE_URL}images/search-hero-desktop.png")`,
+    "--not-found-hero-image": `url("${import.meta.env.BASE_URL}images/search-hero-desktop.webp")`,
   } as CSSProperties;
 
   return <main className={styles.page} data-page="not-found" aria-labelledby="not-found-title">

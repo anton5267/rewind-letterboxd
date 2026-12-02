@@ -8,6 +8,10 @@ test("guest Home preloads its hero before stylesheets finish loading", async ({ 
   let notifyStylesheetRequest!: () => void;
   const stylesheetGate = new Promise<void>(resolve => { releaseStylesheet = resolve; });
   const stylesheetRequested = new Promise<void>(resolve => { notifyStylesheetRequest = resolve; });
+  const cspErrors: string[] = [];
+  page.on("console", message => {
+    if (/content security policy|refused to execute inline script/i.test(message.text())) cspErrors.push(message.text());
+  });
   await page.route("**/uk/home", async route => {
     const response = await route.fetch();
     const html = await response.text();
@@ -21,14 +25,54 @@ test("guest Home preloads its hero before stylesheets finish loading", async ({ 
 
   const navigation = page.goto("/uk/home", { waitUntil: "commit" });
   try {
-    await expect(page.locator('head script[src$="rewind-lists-hero-preload.js"]')).toHaveAttribute("async", "");
+    await expect(page.locator('head script[src$="rewind-lists-hero-preload.js"]')).toHaveCount(0);
     await stylesheetRequested;
     await expect(page.locator('head link[rel="preload"][as="image"]'))
       .toHaveAttribute("href", /home-hero-guest-mobile\.webp$/);
+    expect(cspErrors).toEqual([]);
   } finally {
     releaseStylesheet();
     await navigation;
   }
+});
+
+test("Films search preloads the matching desktop and mobile hero image", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/uk/films", { waitUntil: "commit" });
+  const preload = page.locator('head link[rel="preload"][as="image"]');
+  await expect(preload).toHaveAttribute("href", /search-hero-desktop\.webp$/);
+  await expect(preload).toHaveAttribute("fetchpriority", "high");
+  await expect(preload).not.toHaveAttribute("media", /.+/);
+  const desktopHero = await page.request.get("/images/search-hero-desktop.webp");
+  expect(desktopHero.ok()).toBe(true);
+  expect(desktopHero.headers()["content-type"]).toContain("image/webp");
+  expect((await desktopHero.body()).byteLength).toBeLessThan(100_000);
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.reload({ waitUntil: "commit" });
+  await expect(page.locator('head link[rel="preload"][as="image"]'))
+    .toHaveAttribute("href", /search-hero-phone\.webp$/);
+  await expect(page.locator('head link[rel="preload"][as="image"]'))
+    .toHaveAttribute("media", "(max-width: 767px)");
+
+  const phoneHero = await page.request.get("/images/search-hero-phone.webp");
+  expect(phoneHero.ok()).toBe(true);
+  expect(phoneHero.headers()["content-type"]).toContain("image/webp");
+  expect((await phoneHero.body()).byteLength).toBeLessThan(120_000);
+});
+
+test("TMDB detail routes do not preload the catalogue hero", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const cspErrors: string[] = [];
+  page.on("console", message => {
+    if (/content security policy|refused to execute inline script/i.test(message.text())) cspErrors.push(message.text());
+  });
+  await page.route(url => new URL(url).pathname.includes("/api/"), route =>
+    route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+  await page.goto("/uk/films?tmdb=550", { waitUntil: "commit" });
+
+  await expect(page.locator('head link[rel="preload"][as="image"]')).toHaveCount(0);
+  expect(cspErrors).toEqual([]);
 });
 
 test("guest Home loads a compact hero image on phone and desktop", async ({ page }) => {

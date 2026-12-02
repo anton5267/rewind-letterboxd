@@ -752,7 +752,7 @@
   .settingsPage > .hero {
     min-height: 1020px;
     padding-top: 294px;
-    background: #141717 url("/images/search-hero-desktop.png") center 43.3755% / 100% 140.138% no-repeat;
+    background: #141717 url("/images/search-hero-desktop.webp") center 43.3755% / 100% 140.138% no-repeat;
   }
 
   .settingsPage .profileHeader {
@@ -809,7 +809,7 @@
   .logsPage > .hero {
     min-height: 1020px;
     padding-top: 294px;
-    background: #141717 url("/images/search-hero-desktop.png") center 43.3755% / 100% 140.138% no-repeat;
+    background: #141717 url("/images/search-hero-desktop.webp") center 43.3755% / 100% 140.138% no-repeat;
   }
 
   .logsPage .profileHeader { display: grid; justify-items: center; gap: 16px; min-height: 0; text-align: center; }
@@ -871,7 +871,7 @@
   .activityPage > .hero {
     min-height: 1020px;
     padding-top: 294px;
-    background: #141717 url("/images/search-hero-desktop.png") center 43.3755% / 100% 140.138% no-repeat;
+    background: #141717 url("/images/search-hero-desktop.webp") center 43.3755% / 100% 140.138% no-repeat;
   }
 
   .activityPage .profileHeader { display: grid; justify-items: center; gap: 16px; min-height: 0; text-align: center; }
@@ -934,7 +934,7 @@
   .moderationPage > .hero {
     min-height: 1020px;
     padding-top: 294px;
-    background: #141717 url("/images/search-hero-desktop.png") center 43.3755% / 100% 140.138% no-repeat;
+    background: #141717 url("/images/search-hero-desktop.webp") center 43.3755% / 100% 140.138% no-repeat;
   }
 
   .moderationPage .profileHeader { display: grid; justify-items: center; gap: 16px; min-height: 0; text-align: center; }

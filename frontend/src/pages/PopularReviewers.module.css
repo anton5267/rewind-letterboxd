@@ -1,5 +1,5 @@
 .page { min-height: 100vh; padding: 0 0 96px; background: #1f1f1f; color: #f5f1eb; }
-.hero { position: relative; isolation: isolate; min-height: 628px; overflow: hidden; background: #101417 url("/images/search-hero-desktop.png") center 32% / cover no-repeat; }
+.hero { position: relative; isolation: isolate; min-height: 628px; overflow: hidden; background: #101417 url("/images/search-hero-desktop.webp") center 32% / cover no-repeat; }
 .hero::after { position: absolute; z-index: -1; inset: 330px -25% -260px; background: #000; filter: blur(116px); content: ""; pointer-events: none; }
 .toolbar { display: none; }
 .filterPanel { display: none; }

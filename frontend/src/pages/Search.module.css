@@ -6,7 +6,7 @@
 }
 
 .shell { width: min(100%, 1200px); margin: 0 auto; }
-.hero { position: relative; margin: 0 -5% 28px; padding: 58px 10% 46px; background: linear-gradient(180deg, rgba(15, 20, 22, .12), rgba(15, 20, 22, .42)), url("/images/search-hero-desktop.png") center / cover no-repeat; }
+.hero { position: relative; margin: 0 -5% 28px; padding: 58px 10% 46px; background: linear-gradient(180deg, rgba(15, 20, 22, .12), rgba(15, 20, 22, .42)), url("/images/search-hero-desktop.webp") center / cover no-repeat; }
 .heroBar { display: block; }
 .heroTitle { min-width: 0; }
 .mobileBack,
@@ -41,6 +41,7 @@
 .feedback,
 .empty { padding: 34px 20px; color: var(--rewind-muted); text-align: center; }
 .searchResultState { position: relative; display: flow-root; }
+.skeletonResultsBar { visibility: hidden; }
 .emptyState { display: flex; flex-direction: column; align-items: center; padding-bottom: 30px; }
 .searchResultStateEmpty > .grid { visibility: hidden; }
 .searchResultStateEmpty > .emptyState { position: absolute; inset: 0; justify-content: center; padding-bottom: 0; }
@@ -127,7 +128,7 @@
     min-height: 525px;
     margin: -110px calc((1200px - 100vw) / 2) 0;
     padding: 281px calc((100vw - 1200px) / 2) 0;
-    background: linear-gradient(180deg, rgba(15, 20, 22, .12), rgba(15, 20, 22, .42)), url("/images/search-hero-desktop.png") center 43% / cover no-repeat;
+    background: linear-gradient(180deg, rgba(15, 20, 22, .12), rgba(15, 20, 22, .42)), url("/images/search-hero-desktop.webp") center 43% / cover no-repeat;
   }
   .hero::after { position: absolute; top: 281px; left: 120px; width: 1200px; height: 1px; background: #33363f; content: ""; pointer-events: none; }
   .heroBar { display: flex; height: 45px; align-items: center; }
@@ -178,7 +179,9 @@
   .grid { width: 1199px; max-width: 100%; margin: 82px auto 0; row-gap: 50px; }
   .posterLink { border: 0; }
   .card h2,
-  .card p { display: none; }
+  .card p,
+  .skeletonTitle,
+  .skeletonMeta { display: none; }
   .pagination { gap: 21px; margin-top: 85px; }
   .pagination button { min-width: 23px; border: 0; border-radius: 0; padding: 0; color: #7e7e7e; font: inherit; font-size: 20px; line-height: 1.2; }
   .pagination button:hover:not(:disabled) { border-color: transparent; color: #fff; }
@@ -194,7 +197,7 @@
 @media (max-width: 767px) {
   .page { padding: 34px 16px 106px; }
   .hero { position: relative; isolation: isolate; min-height: 165px; box-sizing: border-box; margin: 0 -16px; padding: 16px; border-bottom: 1px solid transparent; background: transparent; }
-  .hero::before { position: absolute; z-index: -1; inset: -34px 0 0; background: linear-gradient(180deg, rgba(15, 20, 22, .16), rgba(15, 20, 22, .48)), url("/images/search-hero-phone.jpg") center / cover no-repeat; content: ""; pointer-events: none; }
+  .hero::before { position: absolute; z-index: -1; inset: -34px 0 0; background: linear-gradient(180deg, rgba(15, 20, 22, .16), rgba(15, 20, 22, .48)), url("/images/search-hero-phone.webp") center / cover no-repeat; content: ""; pointer-events: none; }
   .heroBar { position: relative; display: block; min-height: 133px; }
   .hero::after { position: absolute; top: 87.54px; right: 16px; left: 16px; height: 1px; background: #33363f; content: ""; pointer-events: none; }
   .mobileBack,
@@ -235,6 +238,8 @@
   .posterLink { aspect-ratio: 79 / 116; border-radius: 10px; }
   .card h2 { display: none; }
   .card p { position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px; padding: 0; clip: rect(0 0 0 0); white-space: nowrap; }
+  .skeletonTitle,
+  .skeletonMeta { display: none; }
   .resultsBar { position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px; padding: 0; border: 0; clip: rect(0 0 0 0); white-space: nowrap; }
   .pagination { justify-content: space-between; gap: 8px; }
   .pagination > .pageNumber,
@@ -271,3 +276,5 @@
   .card p { font-size: 9px; }
 }
 .skeleton { background: var(--rewind-surface-raised); }
+.skeletonTitle { height: 17.25px; margin: 11px 0 5px; border-radius: 2px; }
+.skeletonMeta { height: calc(12px * 1.45); border-radius: 2px; }

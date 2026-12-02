@@ -208,7 +208,7 @@
     min-height: 0;
     padding: 0;
     transform: none;
-    background: linear-gradient(180deg, rgba(0, 0, 0, .12), rgba(0, 0, 0, .84) 78%, #1f1f1f 100%), url("/images/search-hero-phone.jpg") center / 533.444px 300.062px no-repeat;
+    background: linear-gradient(180deg, rgba(0, 0, 0, .12), rgba(0, 0, 0, .84) 78%, #1f1f1f 100%), url("/images/search-hero-phone.webp") center / 533.444px 300.062px no-repeat;
   }
 
   .toolbar {
@@ -435,7 +435,7 @@
     padding: 0;
     background:
       linear-gradient(180deg, rgba(0, 0, 0, .04), rgba(0, 0, 0, .82) 78%, #171719 100%),
-      url("/images/search-hero-desktop.png") center / cover no-repeat;
+      url("/images/search-hero-desktop.webp") center / cover no-repeat;
   }
 
   .toolbar {

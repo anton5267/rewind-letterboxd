@@ -106,7 +106,7 @@
    followed by a black transition before the #1f1f content starts at y=957.
    Keep the live list API and action controls unchanged. */
 @media (min-width: 768px) {
-  .hero { min-height: 818px; background: linear-gradient(180deg, rgba(0, 0, 0, .08), rgba(0, 0, 0, .84) 82%, #1f1f1f), url("/images/search-hero-desktop.png") center top / cover no-repeat; }
+  .hero { min-height: 818px; background: linear-gradient(180deg, rgba(0, 0, 0, .08), rgba(0, 0, 0, .84) 82%, #1f1f1f), url("/images/search-hero-desktop.webp") center top / cover no-repeat; }
   .heroInner { width: min(1200px, calc(100% - 48px)); min-height: 818px; box-sizing: border-box; padding: 583px 0 0; }
   .heroInner .eyebrow { display: none; }
   .hero h1 { max-width: min(812px, calc(100% - 240px)); font-size: 58px; line-height: 1.19; letter-spacing: 0; }

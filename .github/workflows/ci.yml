@@ -2,12 +2,76 @@ name: CI
 
 on:
   push:
+    branches:
+      - master
   pull_request:
 
 permissions:
   contents: read
 
 jobs:
+  lighthouse:
+    name: Lighthouse user-route audit
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.19.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Install Chrome for route and Lighthouse audits
+        working-directory: frontend
+        run: npx playwright install --with-deps chrome
+      - name: Build production frontend
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: https://cuirmicbzspomijgkkwo.supabase.co/functions/v1/rewind-api/api
+          VITE_SUPABASE_URL: https://cuirmicbzspomijgkkwo.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_AUTH_ENABLED: "true"
+          VITE_PUBLIC_CATALOG_ONLY: "false"
+        run: npm run build
+      - name: Verify public routes and run Lighthouse CI
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:5174
+          REWIND_ALLOW_REMOTE_E2E_SERVICES: "true"
+        run: |
+          set -euo pipefail
+          npm run preview -- --host 127.0.0.1 --port 5174 --strictPort > /tmp/rewind-lighthouse-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:5174/uk/home > /dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat /tmp/rewind-lighthouse-preview.log
+            exit 1
+          fi
+          npx playwright test --config playwright.lighthouse.config.ts tests/lighthouse/public-routes.spec.ts --reporter=line
+          npx --yes @lhci/cli@0.16.1 autorun
+      - name: Upload Lighthouse reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: lighthouse-reports-${{ github.run_attempt }}
+          path: frontend/lighthouse-reports/
+          if-no-files-found: ignore
+          retention-days: 30
+
   supabase-migration-replay:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -133,6 +197,7 @@ jobs:
           tests/e2e/global-search-empty-tmdb-action.spec.ts
           tests/e2e/public-list-mobile-states-figma.spec.ts
           tests/e2e/films-tmdb-continuous-pagination.spec.ts
+          tests/e2e/tmdb-responsive-poster-delivery.spec.ts
           tests/e2e/films-tmdb-disclosure.spec.ts
           tests/e2e/tmdb-movie-preview.spec.ts
           --reporter=line
