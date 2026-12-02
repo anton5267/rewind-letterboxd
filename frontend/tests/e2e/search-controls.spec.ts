@@ -585,3 +585,40 @@ for (const width of [393, 1440]) test(`films and reviews opened from review resu
   await expect(page).toHaveURL(searchPath);
   await expect(reviewLink).toBeVisible();
 });
+
+for (const width of [393, 1440]) test(`public lists and profiles return to their source search at ${width}px`, async ({ page }) => {
+  const person = { id: 980301, username: "film-club", displayName: "Film Club", avatarUrl: null };
+  const list = { id: 980302, name: "Film Club Picks", ownerUsername: person.username, itemCount: 0, previewMovies: [] };
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/search/global") return route.fulfill({ json: {
+      ...emptyGlobalResults, users: { content: [person], totalElements: 1 }, lists: { content: [list], totalElements: 1 },
+    } });
+    if (pathname === `/api/users/${person.id}/profile`) return route.fulfill({ json: {
+      ...person, hq: false, socialLinks: [], ratingDistribution: [], recentReviews: [], lists: [],
+      stats: { watched: 0, ratings: 0, reviews: 0, watchlist: 0, favorites: 0 },
+    } });
+    if (pathname === `/api/lists/public/${list.id}`) return route.fulfill({ json: {
+      ...list, ownerId: person.id, ownerAvatarUrl: null, tags: [], movies: [], likeCount: 0, publishedAt: "2026-01-02T00:00:00Z",
+    } });
+    if (pathname === "/api/users/me" || pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
+    return route.fulfill({ json: emptyMoviePage });
+  });
+  await page.setViewportSize({ width, height: 900 });
+  for (const [tab, title, route] of [
+    ["lists", list.name, `/en/lists/public/${list.id}`],
+    ["users", person.displayName, `/en/users/${person.id}`],
+  ]) {
+    const destination = `/en/search?q=Film+Club&tab=${tab}`;
+    await page.goto(destination);
+    const main = page.getByRole("main");
+    const result = main.locator(`a[href="${route}"]`);
+    await result.click();
+    await expect(main.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
+    const back = main.getByRole("link", { name: "Search", exact: true });
+    await expect(back).toHaveAttribute("href", destination);
+    await back.click();
+    await expect(page).toHaveURL(destination);
+    await expect(result).toBeVisible();
+  }
+});

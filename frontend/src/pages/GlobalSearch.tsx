@@ -425,7 +425,7 @@ export default function GlobalSearch() {
                     {review.rating != null && <span className={styles.reviewRating}>· ★ {review.rating}</span>}
                   </div>
                   <div className={styles.reviewAuthorRow}>
-                    <Link to={path(`/users/${review.userId}`)}>{getUserName({ username: review.username }, t("someone"))}</Link>
+                    <Link to={path(`/users/${review.userId}`)} state={searchReturn}>{getUserName({ username: review.username }, t("someone"))}</Link>
                     <time className={styles.reviewDate} dateTime={review.createdAt}>{formatReviewDate(review.createdAt, lang)}</time>
                     <ResilientImage className={styles.reviewAvatar} src={review.userAvatarUrl} alt="" fallback={<span className={styles.reviewAvatarFallback} aria-hidden="true">{getUserInitial({ username: review.username })}</span>} />
                   </div>
@@ -443,7 +443,7 @@ export default function GlobalSearch() {
 
         {(tab === "all" || tab === "users") && results.users.content.length > 0 && <section id="users" className={`${styles.section} ${tab === "all" ? styles.expandedOnly : ""}`} aria-labelledby="global-search-users-heading" tabIndex={-1}>
           <div className={styles.sectionHeading}><div><p className={styles.sectionKicker}>02 / {t("users")}</p><h2 id="global-search-users-heading" tabIndex={-1}>{t("searchUsers")}</h2></div><span>{results.users.totalElements}</span></div>
-          <div className={styles.userGrid}>{results.users.content.map(user => <Link className={styles.userCard} to={path(`/users/${user.id}`)} key={user.id}>
+          <div className={styles.userGrid}>{results.users.content.map(user => <Link className={styles.userCard} to={path(`/users/${user.id}`)} state={searchReturn} key={user.id}>
             <ResilientImage src={user.avatarUrl} alt="" fallback={<span className={styles.avatarFallback}>{getUserInitial(user)}</span>} />
             <span><strong>{getUserName(user, t("someone"))}</strong><small>{user.followerCount != null && user.followingCount != null
               ? t(user.followerCount === 1 ? "networkStatsOne" : "networkStats").replace("{followers}", String(user.followerCount)).replace("{following}", String(user.followingCount))
@@ -473,7 +473,7 @@ export default function GlobalSearch() {
           <div className={styles.sectionHeading}><div><p className={styles.sectionKicker}>03 / {t("lists")}</p><h2 id="global-search-lists-heading" tabIndex={-1}>{t("searchLists")}</h2></div><span>{results.lists.totalElements}</span></div>
           <div className={styles.listGrid}>{results.lists.content.map(list => {
             const listName = editorialText(list.name, t("lists"));
-            return <Link className={`${styles.listCard} rewindMotionSurface`} to={path(`/lists/public/${list.id}`)} title={listName} key={list.id}>
+            return <Link className={`${styles.listCard} rewindMotionSurface`} to={path(`/lists/public/${list.id}`)} state={searchReturn} title={listName} key={list.id}>
               <div className={styles.listSummary}><h3>{listName}</h3><p><span className={styles.listOwner}>{getUserName({ username: list.ownerUsername }, t("someone"))}</span><span className={styles.listSeparator}> · </span><span className={styles.listCount}>{formatMovieCount(list.itemCount ?? 0, lang)}</span></p>{list.description && <small className={styles.listDescription}>{list.description}</small>}</div>
               <div className={styles.listPreview} aria-hidden="true">{list.previewMovies.slice(0, 5).map(movie => {
                 const movieTitle = editorialText(movie.title, t("untitledFilm"));

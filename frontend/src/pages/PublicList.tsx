@@ -21,7 +21,8 @@ export default function PublicList() {
   const { id } = useParams();
   const { path, t, lang } = useLocale();
   const { state } = useLocation();
-  const backToDiscovery = {
+  const globalSearch = typeof state?.globalSearch === "string" ? new URLSearchParams(state.globalSearch).toString() : "";
+  const backTarget = globalSearch ? { pathname: path("/search"), search: globalSearch } : {
     pathname: path("/lists/discover"),
     search: typeof state?.publicListsSearch === "string" ? new URLSearchParams(state.publicListsSearch).toString() : "",
     hash: typeof state?.publicListsHash === "string" ? state.publicListsHash : "",
@@ -221,8 +222,8 @@ export default function PublicList() {
       {list.movies.length === 0
         ? <img className={styles.heroBackdrop} src="/images/public-list-empty-backdrop.png" alt="" aria-hidden="true" />
         : <ResilientImage className={styles.heroBackdrop} src={heroImage} alt="" aria-hidden="true" loading="eager" fallback={null} />}
-      <div className={styles.mobileToolbar}>
-        <Link className={styles.mobileBack} to={backToDiscovery} aria-label={t("discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
+      <div className={`${styles.mobileToolbar} ${globalSearch ? styles.searchReturnToolbar : ""}`}>
+        <Link className={styles.mobileBack} to={backTarget} aria-label={t(globalSearch ? "search" : "discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
         <span>{t("publicLists")}</span>
         <button type="button" className={styles.mobileMore} aria-label={t("listInformation")} aria-haspopup="dialog" aria-expanded={infoOpen} aria-controls="public-list-information" onClick={event => { event.currentTarget.focus(); setInfoOpen(true); }}><img src="/images/movie-more.png" width={25} height={25} alt="" aria-hidden="true" /></button>
       </div>
