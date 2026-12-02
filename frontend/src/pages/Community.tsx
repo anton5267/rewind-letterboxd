@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import CommunityMemberCard from "../components/community/CommunityMemberCard";
 import RetryButton from "../components/RetryButton";
 import RetryNotice from "../components/RetryNotice";
@@ -12,19 +12,25 @@ import styles from "./Community.module.css";
 type CommunitySection = "reviewers" | "hq" | "directory";
 type CommunitySectionErrors = Partial<Record<CommunitySection, true>>;
 type PendingResultsFocus = { section: CommunitySection | null; origin: HTMLElement; firstNewMember?: number };
+type DirectoryResults = { key: string; pages: CommunityUserPage[] };
 
 export default function Community() {
   const { path, t, lang } = useLocale();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const directorySearch = searchParams.get("q")?.trim() ?? "";
+  const requestedPage = Number(searchParams.get("page") ?? 1);
+  const directoryPage = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage - 1 : 0;
+  const [directoryPageSize, setDirectoryPageSize] = useState(() => window.matchMedia("(max-width: 767px)").matches ? 14 : 16);
+  const directoryKey = JSON.stringify([lang, directorySearch, directoryPageSize]);
   const [reviewers, setReviewers] = useState<PopularReviewer[]>([]);
   const [hqUsers, setHqUsers] = useState<CommunityUserPage | null>(null);
-  const [directoryPages, setDirectoryPages] = useState<CommunityUserPage[]>([]);
+  const directoryCache = useRef<DirectoryResults | null>(null);
+  const [directoryResults, setDirectoryResults] = useState<DirectoryResults | null>(null);
+  const directoryPages = directoryResults?.key === directoryKey ? directoryResults.pages.slice(0, directoryPage + 1) : [];
   const directory = directoryPages.at(-1) ?? null;
   const directoryMembers = [...new Map(directoryPages.flatMap(page => page.content.map(member => [member.id, member] as const))).values()];
-  const [directoryPage, setDirectoryPage] = useState(0);
-  const [directoryPageSize, setDirectoryPageSize] = useState(() => window.matchMedia("(max-width: 767px)").matches ? 14 : 16);
   const [showDirectorySearch, setShowDirectorySearch] = useState(false);
-  const [directoryQuery, setDirectoryQuery] = useState("");
-  const [directorySearch, setDirectorySearch] = useState("");
+  const [directoryQuery, setDirectoryQuery] = useState(directorySearch);
   const [sectionLoading, setSectionLoading] = useState<Record<CommunitySection, boolean>>({ reviewers: true, hq: true, directory: true });
   const [sectionErrors, setSectionErrors] = useState<CommunitySectionErrors>({});
   const [attempt, setAttempt] = useState(0);
@@ -38,7 +44,8 @@ export default function Community() {
 
   useEffect(() => {
     clearResultsFocus();
-  }, [lang, clearResultsFocus]);
+    setDirectoryQuery(directorySearch);
+  }, [lang, directorySearch, clearResultsFocus]);
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
@@ -47,8 +54,6 @@ export default function Community() {
       if (directoryPageSize === nextSize) return;
       clearResultsFocus();
       setDirectoryPageSize(nextSize);
-      setDirectoryPage(0);
-      setDirectoryPages([]);
     };
     media.addEventListener("change", updateDirectoryPageSize);
     return () => media.removeEventListener("change", updateDirectoryPageSize);
@@ -116,28 +121,49 @@ export default function Community() {
     let current = true;
     setSectionLoading(value => ({ ...value, directory: true }));
     setSectionErrors(value => { const next = { ...value }; delete next.directory; return next; });
-    getDirectoryUsers(directorySearch, directoryPage, directoryPageSize)
-      .then(({ data }) => {
-        if (!current) return;
-        if (isPageOutOfRange(directoryPage, data.totalPages)) {
-          setDirectoryPage(getLastPageIndex(data.totalPages));
-          return;
+
+    const fetchDirectory = async () => {
+      const cached = directoryCache.current;
+      let pages = cached?.key === directoryKey ? cached.pages.slice(0, directoryPage) : [];
+      let nextPage = pages.length;
+      try {
+        while (current) {
+          const { data } = await getDirectoryUsers(directorySearch, nextPage, directoryPageSize);
+          if (!current) return;
+          if (isPageOutOfRange(nextPage, data.totalPages)) {
+            nextPage = getLastPageIndex(data.totalPages);
+            pages = pages.slice(0, nextPage);
+            continue;
+          }
+          pages = [...pages, data];
+          const results = { key: directoryKey, pages };
+          directoryCache.current = results;
+          setDirectoryResults(results);
+          if (nextPage >= directoryPage || nextPage >= getLastPageIndex(data.totalPages)) break;
+          nextPage += 1;
         }
-        setDirectoryPages(previous => [...previous.slice(0, directoryPage), data]);
-      })
-      .catch(() => { if (current) setSectionErrors(value => ({ ...value, directory: true })); })
-      .finally(() => { if (current) setSectionLoading(value => ({ ...value, directory: false })); });
+      } catch {
+        if (current) setSectionErrors(value => ({ ...value, directory: true }));
+      } finally {
+        if (current) setSectionLoading(value => ({ ...value, directory: false }));
+      }
+    };
+
+    void fetchDirectory();
     return () => { current = false; };
-  }, [lang, attempt, directoryPage, directoryPageSize, directorySearch, sectionAttempts.directory]);
+  }, [attempt, directoryKey, directoryPage, directoryPageSize, directorySearch, sectionAttempts.directory]);
 
   const submitDirectorySearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const query = directoryQuery.trim();
     if (query === directorySearch) return;
     clearResultsFocus();
-    setDirectoryPage(0);
-    setDirectoryPages([]);
-    setDirectorySearch(query);
+    setSearchParams(params => {
+      if (query) params.set("q", query);
+      else params.delete("q");
+      params.delete("page");
+      return params;
+    });
   };
 
   const retrySection = (section: CommunitySection) => {
@@ -194,7 +220,10 @@ export default function Community() {
             resultsFocus.current = document.activeElement === origin
               ? { section: "directory", origin, firstNewMember: directoryMembers.length }
               : null;
-            setDirectoryPage(directory.number + 1);
+            setSearchParams(params => {
+              params.set("page", String(directory.number + 2));
+              return params;
+            }, { replace: true });
           }}>{sectionLoading.directory ? t("loading") : t("communityViewMore")}</button>}
         </section>
       </div>

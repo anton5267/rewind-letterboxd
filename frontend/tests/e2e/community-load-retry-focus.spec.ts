@@ -10,6 +10,12 @@ async function mockCommunityDirectory(page: Page, directory: (url: URL, route: R
       return route.fulfill({ json: { content: [], number: 0, totalPages: 0, totalElements: 0 } });
     }
     if (url.pathname === "/api/users/directory") return directory(url, route);
+    if (url.pathname === "/api/users/701/profile") return route.fulfill({ json: {
+      id: 701, username: "reader-1", displayName: "Cinema second", avatarUrl: null, hq: false,
+      stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 },
+      ratingDistribution: [], socialLinks: [], lists: [], recentReviews: [],
+    } });
+    if (url.pathname.startsWith("/api/users/701/")) return route.fulfill({ json: { content: [], number: 0, totalPages: 0, totalElements: 0 } });
     return route.fulfill({ json: [] });
   });
 }
@@ -20,6 +26,48 @@ function directoryPage(number: number, displayName: string) {
     content: [{ id: 700 + number, username: `reader-${number}`, displayName, avatarUrl: null }],
   };
 }
+
+test("Community restores the searched pages after visiting a profile and going back", async ({ page }) => {
+  const requests: string[] = [];
+  let failNextSecondPage = false;
+  await mockCommunityDirectory(page, (url, route) => {
+    const number = Number(url.searchParams.get("page") ?? 0);
+    const query = url.searchParams.get("q") || "All";
+    requests.push(`${query}:${number}`);
+    if (failNextSecondPage && number === 1) {
+      failNextSecondPage = false;
+      return route.fulfill({ status: 503, json: {} });
+    }
+    return route.fulfill({ json: directoryPage(number, `${query} ${number === 0 ? "first" : "second"}`) });
+  });
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/en/community");
+  const directory = page.getByRole("region", { name: "All users" });
+  await directory.getByRole("button", { name: "Search users", exact: true }).click();
+  const query = directory.getByRole("textbox", { name: "Search users" });
+  await query.fill("Cinema");
+  await query.press("Enter");
+  const first = directory.getByRole("link", { name: "Cinema first @reader-0", exact: true });
+  const second = directory.getByRole("link", { name: "Cinema second @reader-1", exact: true });
+  await expect(first).toBeVisible();
+  await directory.getByRole("button", { name: "View More", exact: true }).click();
+  await second.click();
+  await expect(page.getByRole("heading", { name: "Cinema second", exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+  await expect(page).toHaveURL("/en/community?q=Cinema&page=2");
+  failNextSecondPage = true;
+  await page.reload();
+  const retry = directory.getByRole("button", { name: "Retry", exact: true });
+  await expect(retry).toBeVisible();
+  await expect(first).toBeVisible();
+  await retry.press("Enter");
+  await expect(second).toBeVisible();
+  expect(requests.slice(-3)).toEqual(["Cinema:0", "Cinema:1", "Cinema:1"]);
+  await directory.getByRole("button", { name: "Search users", exact: true }).click();
+  await expect(query).toHaveValue("Cinema");
+});
 
 test("repeating the same community search keeps its matching users visible", async ({ page }) => {
   await mockCommunityDirectory(page, (url, route) => route.fulfill({
