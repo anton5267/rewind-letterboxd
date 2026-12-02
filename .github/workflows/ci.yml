@@ -63,7 +63,7 @@ jobs:
           npx --yes @lhci/cli@0.16.1 autorun
       - name: Upload Lighthouse reports
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: lighthouse-reports-${{ github.run_attempt }}
           path: frontend/lighthouse-reports/
