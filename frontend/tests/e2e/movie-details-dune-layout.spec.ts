@@ -73,7 +73,7 @@ test("Dune phone composition grows with plot and storyline content", async ({ pa
       await expect.poll(() => page.locator('img[src="https://dune-movie-fixture.invalid/poster.png"]').evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
       if (locale === "uk" && width === 393) {
         await expect(page.locator('section[aria-labelledby="reviews-title"] article[class*="review"] > section').first()).toBeHidden();
-        await expect(page.getByRole("link", { name: "Matt Singer" })).toHaveAttribute("href", "/uk/reviews/610");
+        await expect(page.getByRole("link", { name: "Matt Singer" })).toHaveAttribute("href", "/uk/reviews/610?from=film");
         const crewCards = page.locator('section[aria-labelledby="mobile-crew-title"] a');
         await expect(crewCards).toHaveCount(7);
         await expect(crewCards.nth(0)).toContainText("Denis Villeneuve");

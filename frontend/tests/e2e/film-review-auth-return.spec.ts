@@ -8,6 +8,45 @@ const film = {
 };
 const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 12 };
 
+test("returning from a film review restores the review page and expanded cards", async ({ page }) => {
+  const reviews = [70, 71, 72].map(id => ({
+    id, userId: id + 10, username: `writer-${id}`, content: `Review ${id}`,
+    rating: 4, createdAt: "2026-10-18T12:30:00Z",
+  }));
+  await page.setViewportSize({ width: 393, height: 900 });
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (url.pathname === "/api/movies/35/details") return route.fulfill({ json: film });
+    if (url.pathname === "/api/movies/35/reviews") {
+      const number = Number(url.searchParams.get("page") ?? 0);
+      return route.fulfill({ json: { ...emptyPage, number, totalPages: 2, totalElements: 4, content: number === 1 ? reviews : [{ ...reviews[0], id: 69, username: "first-page-writer" }] } });
+    }
+    if (url.pathname === "/api/reviews/72") return route.fulfill({ json: {
+      ...reviews[2], movie: film, author: { id: 82, username: "writer-72", displayName: "Film Writer" }, likes: 0, likedBy: [],
+    } });
+    if (url.pathname.endsWith("/likes")) return route.fulfill({ json: 0 });
+    return route.fulfill({ json: emptyPage });
+  });
+
+  await page.goto("/en/films/35");
+  await page.getByRole("button", { name: "All reviews" }).click();
+  await page.getByRole("navigation", { name: "Review pages" }).getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "All reviews" }).click();
+  const review = page.getByRole("link", { name: "writer-72", exact: true });
+  await review.click();
+  await expect(page.locator("#review-title")).toBeVisible();
+  await page.goBack();
+  await expect(review).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Review pages" })).toContainText("Page 2 of 2");
+
+  await review.click();
+  await page.getByRole("link", { name: "Back to film", exact: true }).click();
+  await expect(review).toBeVisible();
+  await expect(page).toHaveURL("/en/films/35?reviewPage=2&reviewView=all#reviews-title");
+  await expect(page.locator("#reviews-title")).toBeFocused();
+});
+
 for (const { entry, destination, linkName, width } of [
   { entry: "/en/films/35", destination: "/en/films/35#reviews-title", linkName: /^Log in to rate or write a review/i, width: 1440 },
   { entry: "/en/films/35", destination: "/en/films/35#reviews-title", linkName: /^Log in to rate or write a review/i, width: 393 },

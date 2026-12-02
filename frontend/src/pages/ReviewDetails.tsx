@@ -23,7 +23,7 @@ export default function ReviewDetails() {
   const { isAuth, ready, user } = useAuth();
   const viewerId = isAuth ? user?.id ?? null : null;
   const { lang, path, t } = useLocale();
-  const { pathname, search, hash } = useLocation();
+  const { pathname, search, hash, state } = useLocation();
   const reviewParams = new URLSearchParams(search);
   const origin = reviewParams.get("from");
   const backTarget = origin === "reviews" ? { route: "/reviews", label: "backToReviews" } as const
@@ -224,13 +224,24 @@ export default function ReviewDetails() {
   const year = formatMovieYear(review.movie.releaseDate, t("unknownYear"));
   const metaItems = [year, review.movie.durationMinutes ? formatMovieDuration(review.movie.durationMinutes, lang) : null, review.movie.ageRating].filter((item): item is string => Boolean(item));
   const trailerUrl = safeHttpUrl(review.movie.trailerUrl);
+  const filmPath = path(`/films/${review.movie.id}`);
+  const filmReturn = origin === "film" && state?.filmReturn?.movieId === review.movie.id ? state.filmReturn : undefined;
+  const filmReviewParams = new URLSearchParams();
+  if (origin === "film") {
+    const reviewPage = reviewParams.get("reviewPage");
+    if (reviewPage) filmReviewParams.set("reviewPage", reviewPage);
+    if (reviewParams.get("reviewView") === "all") filmReviewParams.set("reviewView", "all");
+  }
+  const backToReviewSource = backTarget ? { pathname: path(backTarget.route), search: reviewParams.toString() }
+    : origin === "film" ? { pathname: filmPath, search: filmReviewParams.toString(), hash: "#reviews-title" }
+    : filmPath;
 
   return <main className={styles.page} aria-labelledby="review-title" aria-busy={likeStatusLoading || likeBusy}>
     <section className={styles.hero}>
       <ResilientImage className={styles.heroBackdrop} src={review.movie.backdropUrl} alt="" aria-hidden="true" loading="eager" fallback={null} />
       <div className={styles.heroShade} aria-hidden="true" />
       <div className={styles.heroInner}>
-        <Link className={styles.back} to={backTarget ? { pathname: path(backTarget.route), search: reviewParams.toString() } : path(`/films/${review.movie.id}`)} aria-label={t(backTarget?.label ?? "backToMovie")}><img className={styles.backIcon} src="/images/help-icon-back.png" alt="" aria-hidden="true" width={25} height={25} /></Link>
+        <Link className={styles.back} to={backToReviewSource} state={filmReturn} aria-label={t(backTarget?.label ?? "backToMovie")}><img className={styles.backIcon} src="/images/help-icon-back.png" alt="" aria-hidden="true" width={25} height={25} /></Link>
         {isAuth && <button className={styles.more} type="button" aria-haspopup="dialog" aria-controls={ratingSheetOpen ? "rating-sheet-dialog" : undefined} aria-expanded={ratingSheetOpen} aria-label={t("moreOptions")} onClick={event => { event.currentTarget.focus(); setRatingSheetOpen(true); }}>⋯</button>}
         <div className={styles.filmBlock}>
           <div className={styles.posterColumn}>

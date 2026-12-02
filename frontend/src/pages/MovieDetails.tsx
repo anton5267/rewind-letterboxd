@@ -2,7 +2,7 @@ import ReplyPreferenceField from "../components/ReplyPreferenceField";
 import { getMyContentUsage, type MyContentUsage, type ProfileReplyPreference } from "../api/profile.api";
 import { usesHostedSupabaseAuth } from "../api/supabaseClient";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { clearMovieFlag, getMovieDetails, setMovieFlag, type MovieDetails as MovieDetailsResponse } from "../api/movies.api";
 import { getSitePolicyErrorKey } from "../api/site-policy-errors";
 import ResilientImage from "../components/ResilientImage";
@@ -94,7 +94,26 @@ function ReviewLikeButton({ reviewId }: { reviewId: number }) {
 
 export default function MovieDetails() {
   const { id } = useParams();
-  const { pathname, search, hash, state } = useLocation();
+  const location = useLocation();
+  const { pathname, search, hash, state } = location;
+  const navigate = useNavigate();
+  const currentLocation = useRef(location);
+  currentLocation.current = location;
+  const searchParams = new URLSearchParams(search);
+  const requestedReviewPage = Number(searchParams.get("reviewPage"));
+  const reviewsPage = Number.isSafeInteger(requestedReviewPage) && requestedReviewPage > 0 && requestedReviewPage <= 2_147_483_648
+    ? requestedReviewPage - 1
+    : 0;
+  const showAllReviews = searchParams.get("reviewView") === "all";
+  const changeReviewPage = useCallback((page: number, expanded: boolean, replace = false) => {
+    const current = currentLocation.current;
+    const params = new URLSearchParams(current.search);
+    if (page > 0) params.set("reviewPage", String(page + 1));
+    else params.delete("reviewPage");
+    if (expanded) params.set("reviewView", "all");
+    else params.delete("reviewView");
+    navigate({ search: params.toString(), hash: current.hash }, { replace, state: current.state });
+  }, [navigate]);
   const catalogSearch = typeof state?.catalogSearch === "string" ? new URLSearchParams(state.catalogSearch).toString() : "";
   const globalSearch = typeof state?.globalSearch === "string" ? new URLSearchParams(state.globalSearch).toString() : "";
   const filmography = state?.filmography;
@@ -107,13 +126,16 @@ export default function MovieDetails() {
   const validMovieId = Number.isSafeInteger(movieId) && movieId > 0;
   const { isAuth, user } = useAuth();
   const { lang, path, t } = useLocale();
+  const reviewOrigin = new URLSearchParams({ from: "film" });
+  if (reviewsPage > 0) reviewOrigin.set("reviewPage", String(reviewsPage + 1));
+  if (showAllReviews) reviewOrigin.set("reviewView", "all");
+  const reviewLink = (reviewId: number) => `${path(`/reviews/${reviewId}`)}?${reviewOrigin}`;
+  const reviewLinkState = { filmReturn: { movieId, catalogSearch, globalSearch, filmography } };
   const backPath = fromFilmography ? `${path(`/people/${filmography.type}/${filmography.id}`)}${filmographySearch ? `?${filmographySearch}` : ""}`
     : globalSearch ? `${path("/search")}?${globalSearch}` : `${path("/films")}${catalogSearch ? `?${catalogSearch}` : ""}`;
   const [movie, setMovie] = useState<MovieDetailsResponse | null>(null);
   const [reviews, setReviews] = useState<MovieReview[]>([]);
-  const [reviewsPage, setReviewsPage] = useState(0);
   const [reviewsTotalPages, setReviewsTotalPages] = useState(0);
-  const [showAllReviews, setShowAllReviews] = useState(false);
   const [myReview, setMyReview] = useState<MovieReview | null>(null);
   const [myReviewReady, setMyReviewReady] = useState(false);
   const [myReviewError, setMyReviewError] = useState(false);
@@ -303,7 +325,6 @@ export default function MovieDetails() {
     mutationRequest.current += 1;
     setMovie(null);
     setReviews([]);
-    setReviewsPage(0);
     setReviewsTotalPages(0);
     setMyReview(null);
     setMyReviewReady(false);
@@ -360,7 +381,7 @@ export default function MovieDetails() {
       if (requestId !== reviewsRequest.current || currentMovieId.current !== movieId) return;
       if (isPageOutOfRange(reviewsPage, reviewPage.data.totalPages)) {
         setReviewsTotalPages(reviewPage.data.totalPages);
-        setReviewsPage(getLastPageIndex(reviewPage.data.totalPages));
+        changeReviewPage(getLastPageIndex(reviewPage.data.totalPages), false, true);
         return;
       }
       setReviews(reviewPage.data.content);
@@ -371,7 +392,7 @@ export default function MovieDetails() {
       setReviewsTotalPages(0);
       setReviewsLoadError(true);
     } finally { if (requestId === reviewsRequest.current && currentMovieId.current === movieId) setReviewsLoading(false); }
-  }, [movieId, reviewsAttempt, reviewsPage, validMovieId]);
+  }, [changeReviewPage, movieId, reviewsAttempt, reviewsPage, validMovieId]);
 
   const load = useCallback(async () => {
     await Promise.all([loadMovie(), loadReviews()]);
@@ -502,12 +523,8 @@ export default function MovieDetails() {
   }, [isAuth, lang, movieId, myReviewAttempt, myReviewError, myReviewReady, myReview]);
 
   useEffect(() => {
-    setShowAllReviews(false);
-    setReviewsPage(0);
-  }, [movieId]);
-
-  useEffect(() => {
     if (validMovieId) void loadReviews();
+    return () => { reviewsRequest.current += 1; };
   }, [loadReviews, validMovieId]);
 
   const startMutation = (kind: string) => {
@@ -701,10 +718,10 @@ export default function MovieDetails() {
       ? item.createdAt
       : new Intl.DateTimeFormat(lang === "uk" ? "uk-UA" : "en-US", { dateStyle: "medium" }).format(createdDate);
     return <article className={styles.review} key={item.id}>
-      <h3 className={styles.desktopReviewTitle}><Link to={path(`/reviews/${item.id}`)}>{reviewerName} · {item.rating ?? "—"}/5</Link></h3>
+      <h3 className={styles.desktopReviewTitle}><Link to={reviewLink(item.id)} state={reviewLinkState}>{reviewerName} · {item.rating ?? "—"}/5</Link></h3>
       <div className={styles.mobileReviewHeading}>
         <ResilientImage className={styles.mobileReviewAvatar} src={item.userAvatarUrl} alt="" aria-hidden="true" fallback={<span className={styles.mobileReviewAvatar} aria-hidden="true">{reviewerName.slice(0, 1).toLocaleUpperCase(lang === "uk" ? "uk-UA" : "en-US")}</span>} />
-        <span className={styles.mobileReviewByline}><Link to={path(`/reviews/${item.id}`)}>{reviewerName}</Link><time dateTime={item.createdAt}>{reviewDate}</time></span>
+        <span className={styles.mobileReviewByline}><Link to={reviewLink(item.id)} state={reviewLinkState}>{reviewerName}</Link><time dateTime={item.createdAt}>{reviewDate}</time></span>
         <strong className={styles.mobileReviewRating}>{item.rating == null ? "—" : <><img src="/images/movie-star.png" width={8} height={8} alt="" aria-hidden="true" />{item.rating}</>}</strong>
       </div>
       <p>{item.content}</p><ReviewLikeButton reviewId={item.id} /><Comments reviewId={item.id} />
@@ -857,7 +874,7 @@ export default function MovieDetails() {
           {isAuth && myReview && <article className={`${styles.review} ${styles.myReview}`}>
             <h3>{t("yourReview")} · {myReview.rating ?? "—"}/5</h3>
             {myReview.publicationPending && <p role="status">{t("publicationPendingStatus")}</p>}
-            {!editingReview && <><p><Link to={path(`/reviews/${myReview.id}`)}>{myReview.content}</Link></p>
+            {!editingReview && <><p><Link to={reviewLink(myReview.id)} state={reviewLinkState}>{myReview.content}</Link></p>
               <div className={styles.reviewActions}><button type="button" disabled={mutationBusy !== null} onClick={() => {
                 setReviewText(myReview.content);
                 setReviewRating(myReview.rating ?? rating);
@@ -872,10 +889,10 @@ export default function MovieDetails() {
           {!reviewsLoading && !reviewsLoadError && otherReviews.length === 0 && !myReview && <p className={styles.empty}>{t("noReviews")}</p>}
           {!reviewsLoading && !reviewsLoadError && otherReviews.slice(0, 2).map(renderReviewCard)}
           {!reviewsLoading && !reviewsLoadError && (otherReviews.length > 2 || reviewsTotalPages > 1) && <>
-            <button className={styles.allReviewsButton} type="button" aria-expanded={showAllReviews} aria-controls="additional-movie-reviews" onClick={() => setShowAllReviews(value => !value)}>{t(showAllReviews ? "showFewerReviews" : "allReviews")}<span aria-hidden="true">{showAllReviews ? "‹" : "›"}</span></button>
+            <button className={styles.allReviewsButton} type="button" aria-expanded={showAllReviews} aria-controls="additional-movie-reviews" onClick={() => changeReviewPage(reviewsPage, !showAllReviews, true)}>{t(showAllReviews ? "showFewerReviews" : "allReviews")}<span aria-hidden="true">{showAllReviews ? "‹" : "›"}</span></button>
             <div id="additional-movie-reviews" className={styles.additionalReviews}>{otherReviews.slice(2).map(renderReviewCard)}</div>
           </>}
-          {!reviewsLoadError && <Pagination className={styles.pagination} page={reviewsPage} totalPages={reviewsTotalPages} label={t("reviewsPagination")} busy={reviewsLoading} onPageChange={page => { setShowAllReviews(false); setReviewsPage(page); }} />}
+          {!reviewsLoadError && <Pagination className={styles.pagination} page={reviewsPage} totalPages={reviewsTotalPages} label={t("reviewsPagination")} busy={reviewsLoading} onPageChange={page => changeReviewPage(page, false)} />}
           {isAuth && !myReviewReady && <p className={styles.loading} role="status">{t("loading")}</p>}
           {isAuth && myReviewError && <RetryNotice className={styles.alert} message={t("loadMyReviewError")} retryLabel={t("retry")} onRetry={() => { myReviewRetryFocus.current = { movieId, lang, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, request: myReviewRequest.current + 1, isAuth, userTabbed: false }; setMyReviewReady(false); setMyReviewError(false); setMyReviewAttempt(value => value + 1); }} />}
           {isAuth && myReviewReady && !myReviewError && (!myReview || editingReview) && (reviewComposerOpen || editingReview) && <form className={styles.reviewForm} onSubmit={createReview}>
