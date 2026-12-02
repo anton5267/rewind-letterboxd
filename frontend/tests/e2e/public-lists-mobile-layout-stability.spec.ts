@@ -66,7 +66,7 @@ test("mobile empty Lists landing keeps cumulative layout shift below 0.1 while f
   });
 
   await page.goto("/uk/lists/discover");
-  const heroPreload = page.locator('head link[rel="preload"][as="image"][href$="search-hero-phone.jpg"]');
+  const heroPreload = page.locator('head link[rel="preload"][as="image"][href$="search-hero-phone.webp"]');
   await expect(heroPreload).toHaveAttribute("fetchpriority", "high");
   await expect(heroPreload).toHaveAttribute("media", "(max-width: 767px)");
   await expect(page.getByRole("heading", { name: "Добірки", exact: true })).toBeVisible();
@@ -90,7 +90,7 @@ test("mobile empty Lists landing keeps cumulative layout shift below 0.1 while f
     });
     return {
       imagePreloads: document.querySelectorAll('link[rel="preload"][as="image"]').length,
-      heroRequested: performance.getEntriesByType("resource").some(entry => entry.name.endsWith("search-hero-phone.jpg")),
+      heroRequested: performance.getEntriesByType("resource").some(entry => entry.name.endsWith("search-hero-phone.webp")),
     };
   });
   expect(taggedPreloadCheck).toEqual({ imagePreloads: 0, heroRequested: false });

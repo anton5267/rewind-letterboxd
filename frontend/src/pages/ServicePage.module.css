@@ -15,7 +15,7 @@
   min-height: 360px;
   align-items: center;
   padding: 56px clamp(20px, 8vw, 120px) 72px;
-  background: linear-gradient(180deg, rgba(0, 0, 0, .12), #1f1f1f), url("/images/search-hero-desktop.png") center / cover no-repeat;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .12), #1f1f1f), url("/images/search-hero-desktop.webp") center / cover no-repeat;
 }
 
 .serviceNav, .heroCopy { position: relative; z-index: 1; min-width: 0; }
@@ -70,7 +70,7 @@
     min-height: 818px;
     box-sizing: border-box;
     padding: 280px 24px 120px;
-    background: #1f1f1f url("/images/search-hero-desktop.png") center 43.3755% / 100% 140.138% no-repeat;
+    background: #1f1f1f url("/images/search-hero-desktop.webp") center 43.3755% / 100% 140.138% no-repeat;
   }
 
   .hero.helpHero { background-position: center 80.85%; }

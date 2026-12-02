@@ -18,7 +18,7 @@
   padding: 0 max(5vw, calc((100vw - 1200px) / 2)) 27px;
   isolation: isolate;
 }
-.hero::before { position: absolute; z-index: -1; inset: 0 0 auto; height: 486px; background: linear-gradient(180deg, rgba(15, 15, 18, .36), rgba(31, 31, 31, .96)), url("/images/search-hero-desktop.png") center 43% / cover no-repeat; content: ""; pointer-events: none; }
+.hero::before { position: absolute; z-index: -1; inset: 0 0 auto; height: 486px; background: linear-gradient(180deg, rgba(15, 15, 18, .36), rgba(31, 31, 31, .96)), url("/images/search-hero-desktop.webp") center 43% / cover no-repeat; content: ""; pointer-events: none; }
 .desktopToolbar { display: flex; width: min(100%, 1200px); align-items: center; justify-content: space-between; gap: 24px; }
 .filterControls { display: grid; width: 331px; height: 49px; flex: 0 1 331px; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: hidden; border-radius: 37px; background: #282828; }
 .filterControls label { position: relative; display: flex; min-width: 0; align-items: center; padding-left: 20px; color: #7e7e7e; font-size: 12px; }
@@ -147,7 +147,7 @@
     height: 356px;
     background:
       linear-gradient(180deg, rgba(15, 15, 18, .36), rgba(31, 31, 31, .96)),
-      url("/images/search-hero-desktop.png") center 43% / cover no-repeat;
+      url("/images/search-hero-desktop.webp") center 43% / cover no-repeat;
     content: "";
     pointer-events: none;
   }

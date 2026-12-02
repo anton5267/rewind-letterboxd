@@ -59,7 +59,7 @@
 @media (min-width: 768px) {
   .feedPage { padding-top: 0; }
   .feedPage .shell { width: min(1200px, calc(100% - 48px)); }
-  .feedPage .feedHero { min-height: 628px; box-sizing: border-box; margin-inline: -5vw; padding: 280px 24px 112px; justify-content: flex-start; gap: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .05), rgba(0, 0, 0, .82) 78%, #1f1f1f), url("/images/search-hero-desktop.png") center 30% / cover no-repeat; }
+  .feedPage .feedHero { min-height: 628px; box-sizing: border-box; margin-inline: -5vw; padding: 280px 24px 112px; justify-content: flex-start; gap: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .05), rgba(0, 0, 0, .82) 78%, #1f1f1f), url("/images/search-hero-desktop.webp") center 30% / cover no-repeat; }
   .popularFeed { padding-bottom: 154px; }
   .popularFeed .feedHero { margin-right: calc((1200px - 100vw) / 2); margin-left: calc((1200px - 100vw) / 2); }
   .popularFeed .feedToolbar { display: none; }
@@ -104,7 +104,7 @@
      three compact 326×249 poster-led cards with 112 px column gaps. */
   .teamFeed .feedHero {
     min-height: 572px;
-    background: linear-gradient(180deg, rgba(0, 0, 0, .05), rgba(0, 0, 0, .82) 78%, #1f1f1f), url("/images/search-hero-desktop.png") center 30% / cover no-repeat;
+    background: linear-gradient(180deg, rgba(0, 0, 0, .05), rgba(0, 0, 0, .82) 78%, #1f1f1f), url("/images/search-hero-desktop.webp") center 30% / cover no-repeat;
   }
 
   .teamFeed .shell {
@@ -366,7 +366,7 @@
 }
 
 .landingPage { position: relative; isolation: isolate; padding-top: 0; }
-.landingPage::before { position: absolute; z-index: -1; inset: 0 0 auto; height: 971px; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .6) 45%, #000 85%), #000 url("/images/search-hero-desktop.png") center top / 100% 818px no-repeat; content: ""; pointer-events: none; }
+.landingPage::before { position: absolute; z-index: -1; inset: 0 0 auto; height: 971px; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .6) 45%, #000 85%), #000 url("/images/search-hero-desktop.webp") center top / 100% 818px no-repeat; content: ""; pointer-events: none; }
 .landingPage .shell { width: min(100%, 1200px); }
 .landingHero { min-height: 531px; box-sizing: border-box; margin: 0; padding: 273px 24px 84px; background: none; }
 .landingHero .eyebrow,
@@ -448,7 +448,7 @@
 @media (max-width: 767px) {
   .feedPage { padding-top: 0; }
   .featuredFeed { padding-bottom: 44px; }
-  .feedPage .feedHero { min-height: 233px; margin-inline: -16px; padding: 120px 16px 28px; justify-content: flex-start; background: linear-gradient(180deg, rgba(9, 16, 18, .22), rgba(17, 17, 17, .92)), url("/images/search-hero-phone.jpg") center 32% / cover no-repeat; }
+  .feedPage .feedHero { min-height: 233px; margin-inline: -16px; padding: 120px 16px 28px; justify-content: flex-start; background: linear-gradient(180deg, rgba(9, 16, 18, .22), rgba(17, 17, 17, .92)), url("/images/search-hero-phone.webp") center 32% / cover no-repeat; }
   .feedPage .feedToolbar { display: none; }
   .feedPage .feedHeroCopy .eyebrow { display: none; }
   .feedPage .feedHeroCopy h1 { font-size: 24px; line-height: 1.12; }
@@ -502,7 +502,7 @@
     min-height: 250px;
     margin: 0 -16px;
     padding: 120px 16px 40px;
-    background: #101417 url("/images/search-hero-phone.jpg") center top / 135.736% auto no-repeat;
+    background: #101417 url("/images/search-hero-phone.webp") center top / 135.736% auto no-repeat;
   }
   .landingHero::before { position: absolute; z-index: -1; top: 78px; left: calc(50% - 812px); width: 1781px; height: 620px; background: #000; filter: blur(116.55px); content: ""; pointer-events: none; }
   .landingHero .eyebrow { display: none; }

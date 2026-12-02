@@ -26,8 +26,8 @@
   preload.as = "image";
   const isMobile = window.matchMedia("(max-width: 767px)").matches;
   const guestHomeImage = isMobile ? "images/home-hero-guest-mobile.webp" : "images/home-hero-guest.webp";
-  const filmsSearchImage = isMobile ? "images/search-hero-phone.jpg" : "images/search-hero-desktop.png";
-  const heroImage = isGuestHome ? guestHomeImage : isFilmsSearch ? filmsSearchImage : "images/search-hero-phone.jpg";
+  const filmsSearchImage = isMobile ? "images/search-hero-phone.webp" : "images/search-hero-desktop.webp";
+  const heroImage = isGuestHome ? guestHomeImage : isFilmsSearch ? filmsSearchImage : "images/search-hero-phone.webp";
   preload.href = new URL(heroImage, baseUrl).href;
   if ((isListsDiscovery || isFilmsSearch) && isMobile) preload.media = "(max-width: 767px)";
   preload.fetchPriority = "high";

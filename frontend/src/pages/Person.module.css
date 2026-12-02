@@ -6,7 +6,7 @@
 .hero::before { position: absolute; z-index: -2; inset: 0 0 auto; aspect-ratio: 1440 / 822; background: url("../assets/figma/home-person/actor-background-baked.png") center top / 100% 100% no-repeat; content: ""; }
 .hero::after { position: absolute; z-index: -1; inset: 0; background: linear-gradient(to top, #000 50%, rgba(0, 0, 0, .74) 116.5%) center 564px / calc(100% + 948px) 528px no-repeat, linear-gradient(to top, #000 50%, rgba(0, 0, 0, .74) 116.5%) center 782px / calc(100% + 948px) 528px no-repeat; filter: blur(112.4px); content: ""; pointer-events: none; }
 .directorPage .hero::before, .directorPage .hero::after { display: none; }
-.directorPage .hero { background: linear-gradient(180deg, transparent 40%, #000 95%), url("/images/search-hero-desktop.png") center top / max(100%, 1612px) 907px no-repeat, #000; }
+.directorPage .hero { background: linear-gradient(180deg, transparent 40%, #000 95%), url("/images/search-hero-desktop.webp") center top / max(100%, 1612px) 907px no-repeat, #000; }
 .heroIdentity { display: flex; width: min(720px, 100%); margin-inline: auto; align-items: center; flex-direction: column; gap: 12px; text-align: center; }
 .avatar, .avatarFallback { display: block; flex: 0 0 auto; width: 265px; height: 265px; box-sizing: border-box; border: 0; border-radius: 50%; object-fit: cover; background: #303030; }
 .directorPage .avatar { object-position: center 25%; }
@@ -61,7 +61,7 @@
   .directorPage .heroBackdrop { display: none; }
   .mobileToolbar, .heroIdentity { position: relative; z-index: 1; }
   .hero::before, .hero::after { display: none; }
-  .directorPage .hero { background: linear-gradient(180deg, transparent, #000 64%), url("/images/search-hero-phone.jpg") center top / 533.444px 300.062px no-repeat, #000; }
+  .directorPage .hero { background: linear-gradient(180deg, transparent, #000 64%), url("/images/search-hero-phone.webp") center top / 533.444px 300.062px no-repeat, #000; }
   .mobileToolbar { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 96px; }
   .mobileToolbar > span { overflow: hidden; clip-path: inset(50%); width: 1px; height: 1px; }
   .mobileBack, .mobileSearch { display: grid; position: relative; isolation: isolate; width: 44px; height: 44px; padding: 0; place-items: center; border: 0; border-radius: 50%; background: transparent; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
