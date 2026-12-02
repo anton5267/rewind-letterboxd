@@ -61,8 +61,16 @@ jobs:
             cat /tmp/rewind-lighthouse-preview.log
             exit 1
           fi
-          npx playwright test --config playwright.lighthouse.config.ts tests/lighthouse/public-routes.spec.ts --reporter=line
+          npx playwright test --config playwright.lighthouse.config.ts tests/lighthouse/public-routes.spec.ts --reporter=line --output=lighthouse-route-test-results
           npx --yes @lhci/cli@0.16.1 autorun
+      - name: Upload public-route browser diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: lighthouse-route-test-results-${{ github.run_attempt }}
+          path: frontend/lighthouse-route-test-results/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Upload Lighthouse reports
         if: ${{ always() }}
         uses: actions/upload-artifact@v6

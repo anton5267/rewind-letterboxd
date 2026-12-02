@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Request } from "@playwright/test";
 
 const routes = [
   { path: "/uk/home", label: "guest home" },
@@ -19,17 +19,24 @@ for (const route of routes) {
       }
     });
 
-    const configResponse = page.waitForResponse(response => {
-      try {
-        return new URL(response.url()).pathname.endsWith("/api/site/config");
-      } catch {
-        return false;
-      }
-    });
-
-    await page.goto(`${process.env.E2E_BASE_URL ?? "http://127.0.0.1:5174"}${route.path}`);
-
-    const response = await configResponse;
+    const isConfigRead = (request: Request) =>
+      request.method() === "GET" && new URL(request.url()).pathname.endsWith("/api/site/config");
+    const pageErrors: string[] = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    const configResponse = Promise.race([
+      page.waitForResponse(response => isConfigRead(response.request()), { timeout: 25_000 }).catch(error => {
+        if (error.name !== "TimeoutError") throw error;
+        const detail = pageErrors.length ? ` Browser errors: ${pageErrors.join("; ")}` : "";
+        throw new Error(`No response to GET /api/site/config on ${route.path}.${detail}`);
+      }),
+      page.waitForEvent("requestfailed", { predicate: isConfigRead, timeout: 0 }).then(request => {
+        throw new Error(`GET /api/site/config failed on ${route.path}: ${request.failure()?.errorText ?? "unknown browser error"}`);
+      }),
+    ]);
+    const [, response] = await Promise.all([
+      page.goto(route.path, { waitUntil: "domcontentloaded" }),
+      configResponse,
+    ]);
     expect(response.status(), "public site configuration should be available").toBe(200);
     expect(response.headers()["content-type"] ?? "", "site configuration should be JSON, not the SPA fallback").toMatch(/application\/json/i);
 
