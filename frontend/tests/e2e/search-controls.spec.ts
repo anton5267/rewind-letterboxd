@@ -542,3 +542,46 @@ for (const tab of ["films", "people"] as const) {
     await expect(result).toBeVisible();
   });
 }
+
+for (const width of [393, 1440]) test(`films and reviews opened from review results return to the same search tab at ${width}px`, async ({ page }) => {
+  const review = {
+    id: 980201, movieId: catalogMovie.id, movieTitle: catalogMovie.title, moviePhotoUrl: null,
+    userId: 31, username: "reviewer", userAvatarUrl: null, content: "An excellent cast.",
+    rating: 4, createdAt: "2026-01-02T00:00:00Z",
+  };
+  await page.route("**/api/search/global?**", route => route.fulfill({ json: {
+    ...emptyGlobalResults, reviews: { content: [review], totalElements: 1 },
+  } }));
+  await page.route(`**/api/reviews/${review.id}`, route => route.fulfill({ json: {
+    ...review, author: { id: 31, username: "reviewer" }, movie: catalogMovie, likes: 0, likedBy: [],
+  } }));
+  await page.route(`**/api/movies/${catalogMovie.id}/details`, route => route.fulfill({ json: {
+    ...catalogMovie, genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: [],
+  } }));
+  await page.route(`**/api/movies/${catalogMovie.id}/reviews?**`, route => route.fulfill({ json: emptyMoviePage }));
+  await page.setViewportSize({ width, height: 900 });
+  const searchPath = "/en/search?q=excellent+cast&tab=reviews";
+  await page.goto(searchPath);
+  const main = page.getByRole("main");
+  const reviewLink = main.getByRole("link", { name: review.content, exact: true });
+  await reviewLink.click();
+  await expect(main.getByRole("heading", { level: 1, name: catalogMovie.title })).toBeVisible();
+  await page.reload();
+  const back = main.getByRole("link", { name: "Search", exact: true });
+  await expect(back).toHaveAttribute("href", searchPath);
+  await back.click();
+  await expect(page).toHaveURL(searchPath);
+  await expect(reviewLink).toBeVisible();
+
+  await main.getByRole("link", { name: catalogMovie.title, exact: true }).click();
+  await expect(main.getByRole("heading", { level: 1, name: catalogMovie.title })).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(searchPath);
+  await expect(reviewLink).toBeVisible();
+
+  await reviewLink.click();
+  await main.getByRole("heading", { level: 1, name: catalogMovie.title }).getByRole("link").click();
+  await back.click();
+  await expect(page).toHaveURL(searchPath);
+  await expect(reviewLink).toBeVisible();
+});

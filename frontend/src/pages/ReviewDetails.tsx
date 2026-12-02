@@ -28,6 +28,7 @@ export default function ReviewDetails() {
   const origin = reviewParams.get("from");
   const backTarget = origin === "reviews" ? { route: "/reviews", label: "backToReviews" } as const
     : origin === "notifications" ? { route: "/notifications", label: "backToNotifications" } as const
+    : origin === "search" ? { route: "/search", label: "search" } as const
     : null;
   reviewParams.delete("from");
   const validReviewId = Number.isSafeInteger(reviewId) && reviewId > 0;
@@ -225,6 +226,7 @@ export default function ReviewDetails() {
   const metaItems = [year, review.movie.durationMinutes ? formatMovieDuration(review.movie.durationMinutes, lang) : null, review.movie.ageRating].filter((item): item is string => Boolean(item));
   const trailerUrl = safeHttpUrl(review.movie.trailerUrl);
   const filmPath = path(`/films/${review.movie.id}`);
+  const searchReturn = origin === "search" ? { globalSearch: reviewParams.toString() } : undefined;
   const filmReturn = origin === "film" && state?.filmReturn?.movieId === review.movie.id ? state.filmReturn : undefined;
   const filmReviewParams = new URLSearchParams();
   if (origin === "film") {
@@ -241,18 +243,18 @@ export default function ReviewDetails() {
       <ResilientImage className={styles.heroBackdrop} src={review.movie.backdropUrl} alt="" aria-hidden="true" loading="eager" fallback={null} />
       <div className={styles.heroShade} aria-hidden="true" />
       <div className={styles.heroInner}>
-        <Link className={styles.back} to={backToReviewSource} state={filmReturn} aria-label={t(backTarget?.label ?? "backToMovie")}><img className={styles.backIcon} src="/images/help-icon-back.png" alt="" aria-hidden="true" width={25} height={25} /></Link>
+        <Link className={`${styles.back} ${origin === "search" ? styles.searchBack : ""}`} to={backToReviewSource} state={filmReturn} aria-label={t(backTarget?.label ?? "backToMovie")}><img className={styles.backIcon} src="/images/help-icon-back.png" alt="" aria-hidden="true" width={25} height={25} /></Link>
         {isAuth && <button className={styles.more} type="button" aria-haspopup="dialog" aria-controls={ratingSheetOpen ? "rating-sheet-dialog" : undefined} aria-expanded={ratingSheetOpen} aria-label={t("moreOptions")} onClick={event => { event.currentTarget.focus(); setRatingSheetOpen(true); }}>⋯</button>}
         <div className={styles.filmBlock}>
           <div className={styles.posterColumn}>
-            <Link className={styles.poster} to={path(`/films/${review.movie.id}`)} aria-label={`${t("poster")} ${movieTitle}`}>
+            <Link className={styles.poster} to={filmPath} state={searchReturn} aria-label={`${t("poster")} ${movieTitle}`}>
               <ResilientImage src={review.movie.photoUrl} alt={`${t("poster")} ${movieTitle}`} fallback={<Initial value={movieTitle} />} />
             </Link>
             {trailerUrl && <a className={styles.trailer} href={trailerUrl} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">▶</span>{t("watchTrailer")}</a>}
           </div>
           <div className={styles.filmCopy}>
             <p className={styles.eyebrow}>{t("review")}</p>
-            <h1 id="review-title" ref={reviewTitle} tabIndex={-1}><Link to={path(`/films/${review.movie.id}`)}>{movieTitle}</Link></h1>
+            <h1 id="review-title" ref={reviewTitle} tabIndex={-1}><Link to={filmPath} state={searchReturn}>{movieTitle}</Link></h1>
             {metaItems.length > 0 && <ul className={styles.meta} aria-label={t("filmData")}>{metaItems.map((item, index) => <li className={item === review.movie.ageRating ? styles.ageRating : undefined} key={`${item}-${index}`}>{item}</li>)}</ul>}
             <div className={styles.authorMeta}>
               <Link className={styles.author} to={path(`/users/${review.author.id}`)}>

@@ -1,10 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { appApiPath, installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 const reviewId = 99203;
 const notificationId = 99201;
 
 for (const locale of ["uk", "en"] as const) {
-  test(`review-like notification marks itself read and returns to the same page in ${locale}`, async ({ page }) => {
+  test(`review-like notification marks itself read and returns to the same page in ${locale}`, async ({ context, page }) => {
+    await installHostedAuthFixture(context);
+    await seedHostedAuthSession(context, "fixture-access-7");
     const pageErrors: string[] = [];
     page.on("pageerror", error => pageErrors.push(error.message));
     const user = { id: 99200, username: "notification-reader", role: "USER", displayName: "Notification Reader" };
@@ -15,9 +18,11 @@ for (const locale of ["uk", "en"] as const) {
     };
     let readRequests = 0;
 
-    await page.route(url => url.pathname.startsWith("/api/"), route => {
+    await page.route(url => appApiPath(url.pathname) !== "", route => {
       const request = route.request();
-      const { pathname, searchParams } = new URL(request.url());
+      const url = new URL(request.url());
+      const pathname = appApiPath(url.pathname);
+      const { searchParams } = url;
       if (pathname === "/api/users/me") return route.fulfill({ json: user });
       if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "notification-review-link" } });
       if (pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });

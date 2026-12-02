@@ -1015,6 +1015,16 @@
    The desktop composition is a dark, full-bleed film page with an 811 px
    backdrop, a 275 px poster, and a 1200 px content rail below it. */
 @media (min-width: 768px) {
+  .searchReturnToolbar {
+    position: absolute;
+    inset-block-start: 112px;
+    inset-inline-start: max(24px, calc((100% - var(--rewind-content-width)) / 2));
+    display: block;
+    padding: 0;
+  }
+  .searchReturnToolbar > :not(:first-child) { display: none; }
+  .searchReturnToolbar > .heroToolbarButton { background: rgba(12, 12, 12, .65); }
+
   .page {
     padding: 0 0 160px;
     background: #1f1f1f;

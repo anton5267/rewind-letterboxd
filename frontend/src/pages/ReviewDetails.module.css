@@ -199,7 +199,7 @@
 
 @media (min-width: 1263px) {
   .page { min-height: 0; padding: 0; }
-  .back { visibility: hidden; }
+  .back:not(.searchBack) { visibility: hidden; }
   .hero { min-height: 1215px; background: #000; }
   .heroBackdrop { height: 818px; }
   .heroShade { background: linear-gradient(180deg, rgba(0, 0, 0, .05) 0%, rgba(0, 0, 0, .08) 32%, rgba(0, 0, 0, .8) 52%, #000 67.3%); }

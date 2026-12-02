@@ -38,6 +38,8 @@ export default function GlobalSearch() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const searchReturn = { globalSearch: searchParams.toString() };
+  const reviewReturn = new URLSearchParams(searchParams);
+  reviewReturn.set("from", "search");
   const query = searchParams.get("q")?.trim() ?? "";
   const rawTab = searchParams.get("tab");
   const tab: SearchTab = rawTab === "films" || rawTab === "users" || rawTab === "lists" || rawTab === "tags"
@@ -413,13 +415,13 @@ export default function GlobalSearch() {
           <div className={styles.reviewGrid}>{results.reviews.content.map(review => {
             const movieTitle = editorialText(review.movieTitle, t("untitledFilm"));
             return <article className={styles.reviewCard} key={review.id}>
-              <Link className={styles.reviewPoster} to={path(`/films/${review.movieId}`)} aria-label={`${t("poster")} ${movieTitle}`}>
+              <Link className={styles.reviewPoster} to={path(`/films/${review.movieId}`)} state={searchReturn} aria-label={`${t("poster")} ${movieTitle}`}>
                 <ResilientImage src={review.moviePhotoUrl} alt="" fallback={<span aria-hidden="true">{movieTitle.slice(0, 1)}</span>} />
               </Link>
               <div className={styles.reviewBody}>
                 <div className={styles.reviewMeta}>
                   <div className={styles.reviewTitleRow}>
-                    <Link className={styles.reviewMovie} to={path(`/films/${review.movieId}`)}>{movieTitle}</Link>
+                    <Link className={styles.reviewMovie} to={path(`/films/${review.movieId}`)} state={searchReturn}>{movieTitle}</Link>
                     {review.rating != null && <span className={styles.reviewRating}>· ★ {review.rating}</span>}
                   </div>
                   <div className={styles.reviewAuthorRow}>
@@ -428,7 +430,7 @@ export default function GlobalSearch() {
                     <ResilientImage className={styles.reviewAvatar} src={review.userAvatarUrl} alt="" fallback={<span className={styles.reviewAvatarFallback} aria-hidden="true">{getUserInitial({ username: review.username })}</span>} />
                   </div>
                 </div>
-                <p><Link to={path(`/reviews/${review.id}`)}>{review.content}</Link></p>
+                <p><Link to={{ pathname: path(`/reviews/${review.id}`), search: reviewReturn.toString() }}>{review.content}</Link></p>
               </div>
             </article>;
           })}</div>
