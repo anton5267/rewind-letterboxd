@@ -470,7 +470,12 @@ export default function Search() {
       {genreError && <div data-search-retry="genres"><RetryNotice className={styles.alert} message={t("loadGenresError")} retryLabel={t("retry")} busy={genresLoading} onRetry={() => retrySearchRequest("genres")} /></div>}
       {(loading || (!error && results?.content.length === 0)) && <div className={`${styles.searchResultState} ${loading ? "" : styles.searchResultStateEmpty}`}>
         {loading && <p className="srOnly" role="status">{t("loadingFilms")}</p>}
-        <div className={styles.grid} aria-hidden="true">{Array.from({ length: 12 }, (_, item) => <div className={styles.card} key={item}><div className={`${styles.posterLink} ${styles.skeleton}`} /></div>)}</div>
+        {(loading || (!error && results?.content.length === 0)) && <div className={`${styles.resultsBar} ${styles.skeletonResultsBar}`} aria-hidden="true"><p>{t("resultsCount")}: 0</p><span>1 / 1</span></div>}
+        <div className={styles.grid} aria-hidden="true">{Array.from({ length: pageSize }, (_, item) => <div className={styles.card} key={item}>
+          <div className={`${styles.posterLink} ${styles.skeleton}`} />
+          <div className={`${styles.skeleton} ${styles.skeletonTitle}`} />
+          <div className={`${styles.skeleton} ${styles.skeletonMeta}`} />
+        </div>)}</div>
         {!loading && !error && results?.content.length === 0 && <div className={styles.emptyState}>
           <p className={styles.empty}>{t("noFilms")}</p>
           {searchParams.get("q")?.trim() && <button className={styles.clearSearch} type="button" onClick={clearFilmQuery}>{t("clearSearch")}</button>}
@@ -485,7 +490,7 @@ export default function Search() {
             const movieTitle = editorialText(movie.title, t("untitledFilm"));
             return <article className={styles.card} key={movie.id}>
               <Link className={styles.posterLink} to={path(`/films/${movie.id}`)} aria-label={`${movieTitle} ${t("poster")}`}>
-                <ResilientImage className={styles.poster} src={movie.photoUrl} alt={movieTitle} responsiveTmdbPoster sizes="(min-width: 1400px) 174px, (min-width: 768px) 21vw, 79px" fallback={<span className={styles.posterFallback}>{movieTitle}</span>} />
+                <ResilientImage className={styles.poster} src={movie.photoUrl} alt={movieTitle} loading="lazy" decoding="async" responsiveTmdbPoster sizes="(min-width: 1400px) 174px, (min-width: 768px) 21vw, 79px" fallback={<span className={styles.posterFallback}>{movieTitle}</span>} />
                 <span className={styles.posterHoverOverlay} data-poster-hover-overlay aria-hidden="true">
                   <span className={styles.posterActionTray} data-poster-action-tray>
                     <i className="fa-regular fa-eye" />
@@ -544,7 +549,7 @@ export default function Search() {
             const title = editorialText(movie.title, t("untitledFilm"));
             return <article className={styles.tmdbCard} key={movie.tmdbId}>
               <Link className={styles.tmdbPoster} to={path(`/films/tmdb/${movie.tmdbId}`)} aria-label={`${title} · TMDB`}>
-                <ResilientImage className={styles.poster} src={movie.posterUrl} alt="" fallback={<span className={styles.posterFallback}>{title}</span>} />
+                <ResilientImage className={styles.poster} src={movie.posterUrl} alt="" loading="lazy" decoding="async" fallback={<span className={styles.posterFallback}>{title}</span>} />
               </Link>
               <h3><Link to={path(`/films/tmdb/${movie.tmdbId}`)}>{title}</Link></h3>
               <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))} · TMDB</p>
@@ -604,7 +609,7 @@ export default function Search() {
             const title = editorialText(movie.title, t("untitledFilm"));
             return <article className={styles.tmdbCard} key={movie.tmdbId}>
               <Link className={styles.tmdbPoster} to={path(`/films/tmdb/${movie.tmdbId}`)} aria-label={`${title} · TMDB`}>
-                <ResilientImage className={styles.poster} src={movie.posterUrl} alt="" fallback={<span className={styles.posterFallback}>{title}</span>} />
+                <ResilientImage className={styles.poster} src={movie.posterUrl} alt="" loading="lazy" decoding="async" fallback={<span className={styles.posterFallback}>{title}</span>} />
               </Link>
               <h3><Link to={path(`/films/tmdb/${movie.tmdbId}`)}>{title}</Link></h3>
               <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.voteAverage != null ? ` · ★ ${movie.voteAverage.toFixed(1)}` : ""} · TMDB</p>

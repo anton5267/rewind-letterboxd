@@ -22,6 +22,7 @@ test("guest Home preloads its hero before stylesheets finish loading", async ({ 
   const navigation = page.goto("/uk/home", { waitUntil: "commit" });
   try {
     await expect(page.locator('head script[src$="rewind-lists-hero-preload.js"]')).toHaveAttribute("async", "");
+    await expect(page.locator('head script[src$="rewind-lists-hero-preload.js"]')).toHaveAttribute("fetchpriority", "high");
     await stylesheetRequested;
     await expect(page.locator('head link[rel="preload"][as="image"]'))
       .toHaveAttribute("href", /home-hero-guest-mobile\.webp$/);

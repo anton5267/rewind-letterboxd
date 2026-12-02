@@ -7,18 +7,18 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' data: https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; media-src 'self' https: blob:; connect-src 'self' https://cuirmicbzspomijgkkwo.supabase.co wss://cuirmicbzspomijgkkwo.supabase.co https://raw.githubusercontent.com; upgrade-insecure-requests"
+      content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' https: blob:; connect-src 'self' https://cuirmicbzspomijgkkwo.supabase.co wss://cuirmicbzspomijgkkwo.supabase.co https://raw.githubusercontent.com; upgrade-insecure-requests"
     />
     <title>Rewind</title>
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
     <!-- Let the hero preload run as soon as its tiny script is ready, without waiting for CSS. -->
-    <script async src="%BASE_URL%rewind-lists-hero-preload.js"></script>
+    <script async fetchpriority="high" src="%BASE_URL%rewind-lists-hero-preload.js"></script>
 
     <!-- Fetch Font Awesome early without blocking the first render. -->
     <link
       rel="preload"
       as="style"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+      href="%BASE_URL%fontawesome/css/all.min.css"
       data-font-awesome-stylesheet
     />
     <script defer src="%BASE_URL%fontawesome-nonblocking.js"></script>
