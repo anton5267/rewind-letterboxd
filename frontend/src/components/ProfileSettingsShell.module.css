@@ -127,8 +127,6 @@
   .settingsSection > form.mobileOnly { display: grid; }
   .settingsSection > form.mobileOnly[aria-labelledby="social-links-settings"] { margin-top: 7px; padding-top: 0; }
   .settingsSection > form.mobileOnly > [data-social-platform="website"] { display: none; }
-  .settingsSection > form[data-settings-form="profile"] > :global([data-profile-pinned-list]) { display: none; }
-  .settingsSection > form[data-settings-form="profile"] > :global([data-profile-mobile-pinned-list]) { display: none; }
   .settingsSection > form[data-settings-form="profile"] > h2 { margin-bottom: 17px; }
   .settingsSection > form[data-settings-form="profile"] > [data-profile-location-website] { display: contents; }
   .settingsSection > form[data-settings-form="profile"] > [data-profile-location-website] > div { grid-column: 1 / -1; }

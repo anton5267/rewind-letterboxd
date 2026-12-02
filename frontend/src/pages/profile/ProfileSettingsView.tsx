@@ -196,14 +196,9 @@ export default function ProfileSettingsView({ settingsTab, identity, account, co
           onChange={setPronoun}
         />
         <ReplyPreferenceField className={identityStyles.replies} key={`replies-${user?.id}-${lang}`} value={replyPreference} disabled={nameBusy} onChange={setReplyPreference} />
-        {usesHostedSupabaseAuth && <div className={identityStyles.mobilePinnedList} data-profile-mobile-pinned-list><ProfilePinnedListField className={identityStyles.pinnedList} lists={profile.lists} value={pinnedListId} disabled={nameBusy} onChange={setPinnedListId} /></div>}
         <button className={identityStyles.save} type="submit" disabled={nameBusy}>{nameBusy ? t("saving") : t("saveChanges")}</button>
       </form>
       <ProfileFavoriteSettings favorites={favorites} />
-      {usesHostedSupabaseAuth && settingsTab === "profile" && <details className={identityStyles.desktopAdvanced} data-profile-settings-more>
-        <summary>{t("moreProfileSettings")}</summary>
-        <ProfilePinnedListField className={identityStyles.pinnedList} lists={profile.lists} value={pinnedListId} disabled={nameBusy} onChange={setPinnedListId} />
-      </details>}
     </>}
     {usesHostedSupabaseAuth && (settingsTab === "avatar" || settingsTab === "profile") && <ProfileMediaSettings
       key={`${user?.id}-${profile.id}-${lang}`} userId={profile.id} avatarUrl={profile.avatarUrl} bannerUrl={profile.bannerUrl ?? null}
@@ -249,5 +244,9 @@ export default function ProfileSettingsView({ settingsTab, identity, account, co
         {socialLinkFeedback && error && <p className={`${settingsStyles.socialLinkFeedback} ${settingsStyles.error}`} data-settings-feedback="social-links" tabIndex={-1} role="alert">{error}</p>}
       </form>}
     </>}
+    {usesHostedSupabaseAuth && settingsTab === "profile" && <details className={identityStyles.advanced} data-profile-settings-more>
+      <summary>{t("moreProfileSettings")}</summary>
+      <ProfilePinnedListField lists={profile.lists} value={pinnedListId} disabled={nameBusy} onChange={setPinnedListId} />
+    </details>}
   </>}</ProfileSettingsShell>;
 }

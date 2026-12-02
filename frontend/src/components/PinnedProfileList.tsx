@@ -8,33 +8,28 @@ import ListPosterStack from "./ListPosterStack";
 import RetryNotice from "./RetryNotice";
 import styles from "./PinnedProfileList.module.css";
 
+type PinnedListState = { status: "loading" | "retrying" | "error" | "unavailable" }
+  | { status: "ready"; list: PublicListDetails };
+
 export default function PinnedProfileList(
   { listId, ownerId }: { listId: number; ownerId: number },
 ) {
   const { t, path, lang } = useLocale();
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const retryOrigin = useRef<Element | null>(null);
-  const [list, setList] = useState<PublicListDetails | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const retryFocus = useRef<{ attempt: number; origin: Element | null } | null>(null);
+  const [state, setState] = useState<PinnedListState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let current = true;
-    setLoading(true);
-    setList(null);
-    setError(false);
+    setState(previous => previous.status === "retrying" ? previous : { status: "loading" });
     getPublicList(listId).then(({ data }) => {
-      if (current && data.id === listId && data.ownerId === ownerId) {
-        setList(data);
-      }
+      if (!current) return;
+      setState(data.id === listId && data.ownerId === ownerId ? { status: "ready", list: data } : { status: "unavailable" });
     }).catch((failure) => {
-      if (
-        current && (!isAxiosError(failure) || failure.response?.status !== 404)
-      ) setError(true);
-    }).finally(() => {
-      if (current) setLoading(false);
+      if (!current) return;
+      setState({ status: isAxiosError(failure) && failure.response?.status === 404 ? "unavailable" : "error" });
     });
     return () => {
       current = false;
@@ -42,41 +37,51 @@ export default function PinnedProfileList(
   }, [listId, ownerId, attempt]);
 
   useEffect(() => {
-    if (loading || !retryOrigin.current) return;
-    const origin = retryOrigin.current;
+    const pending = retryFocus.current;
+    if (pending?.attempt !== attempt || state.status === "loading" || state.status === "retrying") return;
+    if (state.status !== "ready") {
+      retryFocus.current = null;
+      return;
+    }
     const frame = requestAnimationFrame(() => {
-      retryOrigin.current = null;
-      if (
-        document.activeElement === document.body ||
-        document.activeElement === origin
-      ) heading.current?.focus();
+      if (retryFocus.current !== pending) return;
+      retryFocus.current = null;
+      if (document.activeElement === document.body || document.activeElement === pending.origin) heading.current?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [loading]);
+  }, [attempt, state.status]);
 
-  const visibleList = list?.id === listId && list.ownerId === ownerId
-    ? list
+  const retry = () => {
+    const nextAttempt = attempt + 1;
+    if (state.status !== "error" || retryFocus.current?.attempt === nextAttempt) return;
+    retryFocus.current = { attempt: nextAttempt, origin: document.activeElement };
+    setState({ status: "retrying" });
+    setAttempt(nextAttempt);
+  };
+
+  const visibleList = state.status === "ready" && state.list.id === listId && state.list.ownerId === ownerId
+    ? state.list
     : null;
-  if (!loading && !error && !visibleList) return null;
+  if (state.status === "unavailable" || (state.status === "ready" && !visibleList)) return null;
+  const retrying = state.status === "retrying";
   const name = editorialText(visibleList?.name, t("lists"));
   const href = path(`/lists/public/${listId}`);
   return (
     <section
       className={styles.root}
       aria-labelledby={headingId}
-      aria-busy={loading}
+      aria-busy={state.status === "loading" || retrying}
     >
       <h2 id={headingId} ref={heading} tabIndex={-1}>{t("pinnedList")}</h2>
-      {loading && <p role="status">{t("loading")}</p>}
-      {error && (
+      {state.status === "loading" && <p role="status">{t("loading")}</p>}
+      {(state.status === "error" || retrying) && (
         <RetryNotice
           className={styles.error}
           message={t("loadPublicListError")}
           retryLabel={t("retry")}
-          onRetry={() => {
-            retryOrigin.current = document.activeElement;
-            setAttempt((value) => value + 1);
-          }}
+          busy={retrying}
+          keepFocusWhileBusy
+          onRetry={retry}
         />
       )}
       {visibleList && (
