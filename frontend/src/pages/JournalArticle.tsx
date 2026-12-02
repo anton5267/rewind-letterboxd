@@ -1,7 +1,7 @@
 import JournalArticleHeader, { JournalArticleHeaderSkeleton } from "../components/journal/JournalArticleHeader";
 import JournalBody from "../components/journal/JournalBody";
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { getJournalArticle, type JournalArticle as Article } from "../api/journal.api";
 import RetryButton from "../components/RetryButton";
 import RetryNotice from "../components/RetryNotice";
@@ -12,6 +12,9 @@ import styles from "./JournalArticle.module.css";
 export default function JournalArticle() {
   const { slug = "" } = useParams();
   const { lang, path, t } = useLocale();
+  const { state } = useLocation();
+  const journalSearch = typeof state?.journalSearch === "string" ? new URLSearchParams(state.journalSearch).toString() : "";
+  const backToJournal = `${path("/journal")}${journalSearch ? `?${journalSearch}` : ""}`;
   const [article, setArticle] = useState<Article | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -87,7 +90,7 @@ export default function JournalArticle() {
           <p>{t("journalLoadError")}</p>
           <RetryButton label={t("retry")} size="large" onClick={retryArticle} />
         </div>
-        <Link className={styles.errorBack} to={path("/journal")}>{t("journal")}</Link>
+        <Link className={styles.errorBack} to={backToJournal}>{t("journal")}</Link>
       </main>
     );
   }
@@ -121,6 +124,7 @@ export default function JournalArticle() {
           articleLanguage={articleLang}
           titleRef={titleRef}
           hasAudio={Boolean(audioUrl)}
+          backToJournal={backToJournal}
         />
         <div className={styles.articleContent}>
           {article.excerpt?.trim() && <p className={styles.excerpt} lang={articleLang}>{article.excerpt.trim()}</p>}
