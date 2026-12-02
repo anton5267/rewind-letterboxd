@@ -14,7 +14,7 @@ const profile = {
 };
 const emptyPage = { content: [], number: 0, size: 12, totalElements: 0, totalPages: 0 };
 
-async function installFixture(page: Page, delaySuccess = false) {
+async function installFixture(page: Page, waitForSuccess?: () => Promise<void>) {
   let socialAttempts = 0;
   await page.route(/^https?:\/\/[^/]+\/api\//, async (route: Route) => {
     const { pathname } = new URL(route.request().url());
@@ -23,7 +23,7 @@ async function installFixture(page: Page, delaySuccess = false) {
     if (pathname === "/api/profile/me/social-links") {
       socialAttempts++;
       if (socialAttempts < 3) return route.fulfill({ status: 503, json: {} });
-      if (delaySuccess) await new Promise(resolve => setTimeout(resolve, 300));
+      await waitForSuccess?.();
       return route.fulfill({ json: [] });
     }
     if (pathname === "/api/profile/me/favorites" || pathname.endsWith("/ratings") || pathname.endsWith("/reviews")) return route.fulfill({ json: emptyPage });
@@ -43,22 +43,33 @@ for (const { lang, width, settings, label } of [
   { lang: "en", width: 1440, settings: true, label: "Connections desktop EN" },
 ]) {
   test(`Social Links Retry recovers focus on repeated failure and success: ${label}`, async ({ page }) => {
-    const getAttempts = await installFixture(page);
+    const mobileSettings = settings && width < 500;
+    let releaseResponse!: () => void;
+    const responseGate = new Promise<void>(resolve => { releaseResponse = resolve; });
+    const getAttempts = await installFixture(page, mobileSettings ? () => responseGate : undefined);
     await page.setViewportSize({ width, height: width < 500 ? 844 : 1000 });
     await page.goto(`/${lang}/profile${settings ? "?settings=connections" : "#social-links-settings"}`);
     const root = settings ? page.locator("main[aria-labelledby='account-settings-title']") : page.locator("section[aria-labelledby='social-links-settings']");
+    const toolbarSave = root.locator('button[form="settings-form-connections"]');
     const retry = root.getByRole("button", { name: /retry|try again|спробувати/i });
     await expect(retry).toBeVisible();
+    if (mobileSettings) await expect(toolbarSave).toBeDisabled();
     await retry.focus();
     await retry.press("Enter");
     await expect.poll(getAttempts).toBe(2);
     await expect(root.getByRole("button", { name: /retry|try again|спробувати/i })).toBeFocused();
 
     await root.getByRole("button", { name: /retry|try again|спробувати/i }).press("Enter");
-    await expect.poll(getAttempts).toBe(3);
+    try {
+      await expect.poll(getAttempts).toBe(3);
+      if (mobileSettings) await expect(toolbarSave).toBeDisabled();
+    } finally {
+      releaseResponse();
+    }
     const heading = page.locator("#social-links-settings");
     await expect(heading).toBeFocused();
     await expect(heading).toHaveCSS("outline-style", "solid");
+    if (mobileSettings) await expect(toolbarSave).toBeEnabled();
     if (settings) await root.getByText("Other links", { exact: true }).click();
     await expect(page.locator("#social-link-website")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -72,7 +83,7 @@ for (const { width, label } of [
   { width: 1440, label: "desktop" },
 ]) {
   test(`Social Links Retry preserves manual Tab while success is pending on ${label}`, async ({ page }) => {
-    const getAttempts = await installFixture(page, true);
+    const getAttempts = await installFixture(page, () => new Promise(resolve => setTimeout(resolve, 300)));
     await page.setViewportSize({ width, height: width < 500 ? 844 : 1000 });
     await page.goto("/uk/profile#social-links-settings");
     const section = page.locator("section[aria-labelledby='social-links-settings']");

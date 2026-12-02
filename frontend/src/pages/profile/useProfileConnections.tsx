@@ -118,7 +118,7 @@ export function useProfileConnections({ route, feedback }: {
 
   const saveSocialLinks = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (socialLinksBusy) return;
+    if (socialLinksBusy || socialLinksLoading || socialLinksError) return;
     const requestId = ++socialLinksMutation.current;
     const requestUserId = activeUserId.current;
     const scope = ++settingsFeedbackGeneration.current;

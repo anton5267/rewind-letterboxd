@@ -55,6 +55,7 @@ for (const locale of ["uk", "en"] as const) test(`${locale} profile settings sav
   await expect(form).toHaveAttribute("aria-busy", "true");
   await expect(savingButton).toBeDisabled();
   await expect(savingButton).toHaveText(locale === "uk" ? "Збереження…" : "Saving…");
+  await expect.poll(() => finishSave).toBeDefined();
   finishSave?.();
   expect((await save).status()).toBe(200);
   const success = page.getByRole("status").filter({ hasText: locale === "uk" ? "Соціальні посилання збережено." : "Social links saved." });

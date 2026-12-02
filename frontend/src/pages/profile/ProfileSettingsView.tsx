@@ -154,6 +154,7 @@ export default function ProfileSettingsView({ settingsTab, identity, account, co
     loading={profileLoading || (!profile && !profileLoadError)}
     loadError={profileLoadError}
     busy={passwordBusy || supabaseLinkBusy || nameBusy || socialLinksBusy}
+    saveDisabled={settingsTab === "connections" && (socialLinksLoading || socialLinksError)}
     error={error}
     message={message}
     feedback={settingsFeedback}
