@@ -10,6 +10,7 @@ async function mockCommunityDirectory(page: Page, directory: (url: URL, route: R
       return route.fulfill({ json: { content: [], number: 0, totalPages: 0, totalElements: 0 } });
     }
     if (url.pathname === "/api/users/directory") return directory(url, route);
+    if (url.pathname === "/api/users/popular-reviewers/page") return route.fulfill({ json: { content: [], number: 0, totalPages: 0, totalElements: 0 } });
     if (url.pathname === "/api/users/701/profile") return route.fulfill({ json: {
       id: 701, username: "reader-1", displayName: "Cinema second", avatarUrl: null, hq: false,
       stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 },
@@ -26,6 +27,29 @@ function directoryPage(number: number, displayName: string) {
     content: [{ id: 700 + number, username: `reader-${number}`, displayName, avatarUrl: null }],
   };
 }
+
+test("the reviewer directory back control restores the Community search and loaded pages", async ({ page }) => {
+  await mockCommunityDirectory(page, (url, route) => {
+    const number = Number(url.searchParams.get("page") ?? 0);
+    const query = url.searchParams.get("q") || "All";
+    return route.fulfill({ json: directoryPage(number, `${query} ${number === 0 ? "first" : "second"}`) });
+  });
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/en/community?q=Cinema&page=2");
+  const second = page.getByRole("link", { name: "Cinema second @reader-1", exact: true });
+  await expect(second).toBeVisible();
+  await page.getByRole("link", { name: "View all", exact: true }).click();
+  const back = page.locator("main > header").getByRole("link", { name: "Community", exact: true });
+  await expect(back).toHaveAttribute("href", "/en/community?q=Cinema&page=2");
+  await page.reload();
+  await page.getByRole("button", { name: "Filter reviewers" }).click();
+  await page.getByRole("searchbox", { name: "Search reviewers" }).fill("Other");
+  await expect(page).toHaveURL(/[?&]q=Other(?:&|$)/);
+  await expect(back).toHaveAttribute("href", "/en/community?q=Cinema&page=2");
+  await back.click();
+  await expect(page).toHaveURL("/en/community?q=Cinema&page=2");
+  await expect(second).toBeVisible();
+});
 
 test("Community restores the searched pages after visiting a profile and going back", async ({ page }) => {
   const requests: string[] = [];

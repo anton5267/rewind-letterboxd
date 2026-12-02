@@ -20,6 +20,9 @@ export default function Community() {
   const directorySearch = searchParams.get("q")?.trim() ?? "";
   const requestedPage = Number(searchParams.get("page") ?? 1);
   const directoryPage = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage - 1 : 0;
+  const reviewerParams = new URLSearchParams();
+  if (directorySearch) reviewerParams.set("returnQuery", directorySearch);
+  if (directoryPage > 0) reviewerParams.set("returnPage", String(directoryPage + 1));
   const [directoryPageSize, setDirectoryPageSize] = useState(() => window.matchMedia("(max-width: 767px)").matches ? 14 : 16);
   const directoryKey = JSON.stringify([lang, directorySearch, directoryPageSize]);
   const [reviewers, setReviewers] = useState<PopularReviewer[]>([]);
@@ -194,7 +197,7 @@ export default function Community() {
           {sectionLoading.hq ? <p className={styles.loading} role="status">{t("loading")}</p> : sectionErrors.hq ? <RetryNotice className={styles.sectionStatus} message={t("loadCommunityError")} retryLabel={t("retry")} onRetry={() => retrySection("hq")} /> : !hqUsers || hqUsers.content.length === 0 ? <p className={styles.empty}>{t("noFeaturedMembers")}</p> : <ul className={`${styles.list} ${styles.showcaseList}`}>{hqUsers.content.slice(0, 5).map(member => <CommunityMemberCard key={member.id} user={member} showcase />)}</ul>}
         </section>
         <section className={styles.card} data-community-section="reviewers" aria-labelledby="community-reviewers" aria-busy={sectionLoading.reviewers}>
-          <div className={styles.cardHeading}><div className={styles.headingRow}><h2 id="community-reviewers" tabIndex={-1}>{t("popularThisWeek")}</h2><Link to={path("/community/reviewers")}>{t("viewAll")}</Link></div></div>
+          <div className={styles.cardHeading}><div className={styles.headingRow}><h2 id="community-reviewers" tabIndex={-1}>{t("popularThisWeek")}</h2><Link to={{ pathname: path("/community/reviewers"), search: reviewerParams.toString() }}>{t("viewAll")}</Link></div></div>
           {sectionLoading.reviewers ? <p className={styles.loading} role="status">{t("loading")}</p> : sectionErrors.reviewers ? <RetryNotice className={styles.sectionStatus} message={t("loadCommunityError")} retryLabel={t("retry")} onRetry={() => retrySection("reviewers")} /> : reviewers.length === 0 ? <p className={styles.empty}>{t("noPopularReviewers")}</p> : <ul className={`${styles.list} ${styles.showcaseList}`}>{reviewers.slice(0, 5).map(reviewer => <CommunityMemberCard key={reviewer.id} user={reviewer} showcase />)}</ul>}
         </section>
         <section className={`${styles.card} ${styles.directoryCard}`} data-community-section="directory" aria-labelledby="community-directory" aria-busy={sectionLoading.directory}>

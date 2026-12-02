@@ -34,6 +34,13 @@ export default function PopularReviewers() {
   const query = searchParams.get("q")?.trim().slice(0, 80) ?? "";
   const requestedPage = Number(searchParams.get("page") ?? 1);
   const pageIndex = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage - 1 : 0;
+  const fromReviews = searchParams.get("from") === "reviews";
+  const returnParams = new URLSearchParams();
+  const returnQuery = searchParams.get("returnQuery")?.trim();
+  const returnPage = Number(searchParams.get("returnPage") ?? 1);
+  if (fromReviews && searchParams.get("returnSort") === "recent") returnParams.set("sort", "recent");
+  if (!fromReviews && returnQuery) returnParams.set("q", returnQuery);
+  if (Number.isSafeInteger(returnPage) && returnPage > 1) returnParams.set("page", String(returnPage));
   const [reviewers, setReviewers] = useState<PopularReviewer[]>([]);
   const [results, setResults] = useState<{ query: string; page: PopularReviewerPage } | null>(null);
   const reviewersPage = results?.query === query ? results.page : null;
@@ -163,7 +170,7 @@ export default function PopularReviewers() {
   return <FollowActionsProvider><main className={styles.page} aria-labelledby="popular-reviewers-title" aria-busy={loading}>
     <header className={styles.hero}>
       <div className={styles.toolbar}>
-        <Link className={styles.toolbarButton} to={path("/community")} aria-label={t("community")}><img className={styles.toolbarBackIcon} src="/images/popular-reviewers-back.png" alt="" /></Link>
+        <Link className={styles.toolbarButton} to={{ pathname: path(fromReviews ? "/reviews" : "/community"), search: returnParams.toString() }} aria-label={t(fromReviews ? "backToReviews" : "community")}><img className={styles.toolbarBackIcon} src="/images/popular-reviewers-back.png" alt="" /></Link>
         <span className={styles.toolbarTitle} aria-hidden="true">{t("popularReviewers")}</span>
         <button ref={filterButtonRef} className={styles.toolbarButton} type="button" aria-label={t("filterReviewers")} aria-expanded={filterOpen} aria-controls={filterOpen ? "reviewer-filter-panel" : undefined} onClick={toggleFilter}><img className={styles.toolbarFilterIcon} src="/images/popular-reviewers-filter.png" alt="" /></button>
       </div>

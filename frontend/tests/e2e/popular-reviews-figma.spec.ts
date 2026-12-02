@@ -85,6 +85,12 @@ test("the phone reviews toolbar sorts in place and the review returns to the sam
   await expect(result).toBeVisible();
   await expect(pagination.getByRole("status")).toHaveText("Page 2 of 2");
   await expect(page.getByRole("button", { name: "Sort by Newest" })).toBeVisible();
+  await page.getByRole("link", { name: "More Popular reviewers" }).click();
+  const back = page.locator("main > header").getByRole("link", { name: "Back to reviews" });
+  await expect(back).toHaveAttribute("href", "/en/reviews?sort=recent&page=2");
+  await back.click();
+  await expect(result).toBeVisible();
+  await expect(pagination.getByRole("status")).toHaveText("Page 2 of 2");
 });
 
 test("popular reviews follows the measured desktop Figma rail and card geometry", async ({ page }) => {
@@ -181,8 +187,8 @@ test("popular reviews source avatars, phone content, focus and More navigation w
   await page.route("**/api/*/unread-count", route => route.fulfill({ json: { count: 0 } }));
 
   for (const scenario of [
-    { lang: "uk", width: 320, moreName: "Більше Популярні рецензенти", destination: "/uk/community/reviewers", destinationHeading: "Популярні рецензенти" },
-    { lang: "en", width: 393, moreName: "More Popular reviewers", destination: "/en/community/reviewers", destinationHeading: "Popular reviewers" },
+    { lang: "uk", width: 320, moreName: "Більше Популярні рецензенти", destination: "/uk/community/reviewers?from=reviews", destinationHeading: "Популярні рецензенти" },
+    { lang: "en", width: 393, moreName: "More Popular reviewers", destination: "/en/community/reviewers?from=reviews", destinationHeading: "Popular reviewers" },
   ]) {
     await page.setViewportSize({ width: scenario.width, height: 844 });
     await page.goto(`/${scenario.lang}/reviews`);

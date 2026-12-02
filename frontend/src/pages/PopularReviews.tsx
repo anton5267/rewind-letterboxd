@@ -44,6 +44,9 @@ export default function PopularReviews() {
   const reviewLinkParams = new URLSearchParams({ from: "reviews" });
   if (sortMode === "recent") reviewLinkParams.set("sort", "recent");
   if (reviewsPage > 0) reviewLinkParams.set("page", String(reviewsPage + 1));
+  const reviewerParams = new URLSearchParams({ from: "reviews" });
+  if (sortMode === "recent") reviewerParams.set("returnSort", "recent");
+  if (reviewsPage > 0) reviewerParams.set("returnPage", String(reviewsPage + 1));
   const [sortOpen, setSortOpen] = useState<{ placement: SortPlacement; trigger: HTMLButtonElement } | null>(null);
   const [reviewsTotalPages, setReviewsTotalPages] = useState(0);
   const [reviewsLoading, setReviewsLoading] = useState(true);
@@ -229,7 +232,7 @@ export default function PopularReviews() {
       <section ref={reviewersSectionRef} className={styles.reviewerSection} aria-labelledby="popular-reviewers-title" aria-busy={reviewersLoading} tabIndex={-1}>
         <div className={styles.sectionHeading}>
           <h2 id="popular-reviewers-title">{t("popularReviewers")}</h2>
-          <Link className={styles.reviewerMore} to={path("/community/reviewers")} aria-label={`${t("homeMore")} ${t("popularReviewers")}`}>{t("homeMore")}</Link>
+          <Link className={styles.reviewerMore} to={{ pathname: path("/community/reviewers"), search: reviewerParams.toString() }} aria-label={`${t("homeMore")} ${t("popularReviewers")}`}>{t("homeMore")}</Link>
         </div>
         {reviewersLoading && <><p className="srOnly" role="status">{t("loading")}</p><div className={styles.reviewerRail} aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map(item => <div className={`${styles.reviewerAvatar} ${styles.skeleton}`} key={item} />)}</div></>}
         {reviewersError && <RetryNotice className={styles.status} message={t("loadCommunityError")} retryLabel={t("retry")} busy={reviewersLoading} onRetry={() => retrySection("reviewers")} />}
