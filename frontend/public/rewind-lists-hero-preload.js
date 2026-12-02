@@ -23,7 +23,9 @@
   const preload = document.createElement("link");
   preload.rel = "preload";
   preload.as = "image";
-  preload.href = new URL(isGuestHome ? "images/home-hero-guest.webp" : "images/search-hero-phone.jpg", baseUrl).href;
+  const isMobile = window.matchMedia("(max-width: 767px)").matches;
+  const guestHomeImage = isMobile ? "images/home-hero-guest-mobile.webp" : "images/home-hero-guest.webp";
+  preload.href = new URL(isGuestHome ? guestHomeImage : "images/search-hero-phone.jpg", baseUrl).href;
   if (isListsDiscovery) preload.media = "(max-width: 767px)";
   preload.fetchPriority = "high";
   document.head.append(preload);
