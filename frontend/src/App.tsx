@@ -7,6 +7,7 @@ import { getPublicDefaultLocale, type SiteLocale } from "./api/site.api";
 import { useSiteConfig } from "./context/SiteConfigContext";
 import { useAuth } from "./context/AuthContext";
 import MaintenancePage from "./pages/MaintenancePage";
+import Home from "./pages/Home";
 
 const Login = lazy(() => import("./auth/Login"));
 const Register = lazy(() => import("./auth/Register"));
@@ -18,7 +19,6 @@ const EmailAction = lazy(() => import("./auth/EmailAction"));
 const Search = lazy(() => import("./pages/Search"));
 const FilmsDiscover = lazy(() => import("./pages/FilmsDiscover"));
 const GlobalSearch = lazy(() => import("./pages/GlobalSearch"));
-const Home = lazy(() => import("./pages/Home"));
 const MovieDetails = lazy(() => import("./pages/MovieDetails"));
 const TmdbMoviePreview = lazy(() => import("./pages/TmdbMoviePreview"));
 const ReviewDetails = lazy(() => import("./pages/ReviewDetails"));
