@@ -194,6 +194,23 @@ async function openMessages(page: Page, lang: "uk" | "en") {
 const tick = (page: Page) =>
   page.evaluate(() => (window as PollingWindow).tickMessagePolling());
 
+test("switching conversations keeps each unsent draft with its recipient", async ({ context, page }) => {
+  await fixture(context);
+  await openMessages(page, "en");
+  const composer = page.getByRole("textbox", { name: "Message text" });
+  await composer.fill("Draft for Alice");
+
+  await page.getByRole("button", { name: /Bob/ }).click();
+  await expect(page.getByRole("heading", { name: "Bob", exact: true })).toBeVisible();
+  await expect(composer).toHaveValue("");
+  await composer.fill("Draft for Bob");
+
+  await page.getByRole("button", { name: /Alice/ }).click();
+  await expect(composer).toHaveValue("Draft for Alice");
+  await page.getByRole("button", { name: /Bob/ }).click();
+  await expect(composer).toHaveValue("Draft for Bob");
+});
+
 for (const lang of ["uk", "en"] as const) {
   test(`open messages receive incoming content, keep the draft and pause background reads in ${lang}`, async ({ context, page }) => {
     const { state } = await fixture(context);

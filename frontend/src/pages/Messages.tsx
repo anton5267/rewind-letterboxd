@@ -35,7 +35,8 @@ export default function Messages() {
   const [messagesError, setMessagesError] = useState(false);
   const [readError, setReadError] = useState(false);
   const [readRetrying, setReadRetrying] = useState(false);
-  const [body, setBody] = useState("");
+  const [drafts, setDrafts] = useState<ReadonlyMap<number, string>>(() => new Map());
+  const body = selected ? drafts.get(selected.id) ?? "" : "";
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(false);
   const targetConversationRequest = useRef(0);
@@ -112,7 +113,7 @@ export default function Messages() {
     setSelected(null);
     setConversations(null);
     setMessages(null);
-    setBody("");
+    setDrafts(new Map());
     setSendError(false);
     setReadError(false);
     sendFocus.current = null;
@@ -149,6 +150,9 @@ export default function Messages() {
     sendRequest.current += 1;
     readRequest.current += 1;
     let current = true;
+    setSending(false);
+    setSendError(false);
+    sendFocus.current = null;
     setSelected(null);
     setTargetConversationLoading(true);
     setTargetConversationError(false);
@@ -275,7 +279,7 @@ export default function Messages() {
     try {
       await sendMessage(conversationId, body.trim());
       if (!isCurrentSend()) return;
-      setBody("");
+      setDraft(conversationId, "");
       setMessagePage(0);
       setMessageRevision(value => value + 1);
       setConversationPage(0);
@@ -285,6 +289,15 @@ export default function Messages() {
     } finally {
       if (isCurrentSend()) setSending(false);
     }
+  };
+
+  const setDraft = (conversationId: number, value: string) => {
+    setDrafts(current => {
+      const next = new Map(current);
+      if (value) next.set(conversationId, value);
+      else next.delete(conversationId);
+      return next;
+    });
   };
 
   const retryMarkRead = async () => {
@@ -357,7 +370,7 @@ export default function Messages() {
             {messages && <Pagination className={styles.pagination} page={messagePage} totalPages={messages.totalPages} label={t("messagesPagination")} busy={messagesLoading || sending} previousLabel={t("newerMessages")} nextLabel={t("olderMessages")} onPageChange={setMessagePage} />}
             <form className={styles.composer} onSubmit={submit} aria-busy={sending}>
               {sendError && <RetryNotice className={`${styles.error} ${styles.sendError} ${lang === "en" ? styles.compactSendError : ""}`} messageClassName={lang === "en" ? styles.compactSendErrorText : undefined} message={t("sendMessageError")} retryLabel={t("retry")} disabled={sending || !body.trim()} busy={sending} onRetry={() => void sendCurrentMessage()} />}
-              <input aria-label={t("messageText")} value={body} maxLength={2000} readOnly={sending} onChange={event => { setBody(event.target.value); setSendError(false); }} placeholder={t("messageText")} />
+              <input aria-label={t("messageText")} value={body} maxLength={2000} readOnly={sending} onChange={event => { setDraft(selected.id, event.target.value); setSendError(false); }} placeholder={t("messageText")} />
               <button type="submit" aria-busy={sending} disabled={!body.trim() || sending}>{sending ? t("loading") : t("sendMessage")}</button>
             </form>
           </>}
