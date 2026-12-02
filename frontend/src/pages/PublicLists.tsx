@@ -224,7 +224,7 @@ export default function PublicLists() {
     setLists([]);
     setTotalPages(0);
     setLoadedFeedRequestKey(null);
-    getPublicListFeed(feed, page, tag, pageSize)
+    getPublicListFeed(feed, page, tag, pageSize, { timeout: PUBLIC_LISTS_REQUEST_TIMEOUT_MS })
       .then(({ data }) => {
         if (!current) return;
         if (isPageOutOfRange(page, data.totalPages)) {

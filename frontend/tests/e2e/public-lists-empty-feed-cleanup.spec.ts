@@ -98,3 +98,20 @@ test("failed list feed remains retryable while empty feeds stay hidden", async (
   await expect(featured.getByText("A useful film collection")).toBeVisible();
   expect(fixture.getFeaturedRequests()).toBe(2);
 });
+
+test("a stalled non-landing public feed times out into a retryable state", async ({ page }) => {
+  await page.route(url => new URL(url).pathname.startsWith("/api/"), async route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (pathname === "/api/lists/public/popular") {
+      await new Promise(resolve => setTimeout(resolve, 12_000));
+      try { return await route.abort("timedout"); } catch { return; }
+    }
+    return route.fulfill({ json: emptyPage });
+  });
+
+  await page.goto("/uk/lists/discover?feed=popular");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("button", { name: "Спробувати ще", exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(main).toHaveAttribute("aria-busy", "false");
+});
