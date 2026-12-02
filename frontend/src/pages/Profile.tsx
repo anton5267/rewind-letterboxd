@@ -440,7 +440,7 @@ export default function Profile() {
         {newsletterLoading && <p className={styles.feedback} role="status">{t("loading")}</p>}
         {newsletterLoadError && <RetryNotice className={styles.feedback} message={t("loadNewsletterError")} retryLabel={t("retry")} onRetry={() => { pendingNewsletterFocus.current = { origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, scope: currentNewsletterFocusScope.current, target: "load", request: newsletterLoadRequest.current + 1, attempt: newsletterAttempt + 1 }; setNewsletterLoading(true); setNewsletterLoadError(false); setNewsletterAttempt(value => value + 1); }} />}
         {newsletterSaveError && newsletterRetry !== null && <RetryNotice className={styles.feedback} message={t("newsletterError")} retryLabel={t("retry")} disabled={newsletterBusy} busy={newsletterBusy} onRetry={retryNewsletter} />}
-        {!newsletterLoading && !newsletterLoadError && <label><input type="checkbox" aria-busy={newsletterBusy} checked={newsletterSubscribed} disabled={newsletterBusy} onChange={event => { void toggleNewsletter(event.target.checked); }} /> {t("newsletterEnabled")}</label>}
+        {!newsletterLoading && !newsletterLoadError && <label><input type="checkbox" aria-busy={newsletterBusy} checked={newsletterSubscribed} disabled={newsletterBusy} onChange={event => { void toggleNewsletter(event.currentTarget.checked, event.currentTarget); }} /> {t("newsletterEnabled")}</label>}
       </section>
       <section className={`${styles.section} ${styles.settingsSection}`} aria-labelledby="social-links-settings" aria-busy={socialLinksLoading || socialLinksBusy}>
         <h2 id="social-links-settings" tabIndex={-1} className={styles.retryFocusHeading}>{t("socialLinks")}</h2>

@@ -199,6 +199,7 @@ jobs:
           tests/e2e/public-profile-relationship-action-retry-focus.spec.ts
           tests/e2e/profile-alignment.spec.ts
           tests/e2e/profile-social-links-retry-focus.spec.ts
+          tests/e2e/newsletter-retry-focus.spec.ts
           tests/e2e/movie-lists-retry-focus.spec.ts
           tests/e2e/movie-retry-focus.spec.ts
           tests/e2e/register-mobile-figma-states.spec.ts

@@ -37,11 +37,13 @@ for (const locale of ["uk", "en"] as const) test(`${locale} newsletter preferenc
   await expect(checkbox).not.toBeChecked();
 
   const enableResponse = page.waitForResponse(response => response.url().endsWith("/api/newsletter/subscription") && response.request().method() === "PUT");
-  await checkbox.click();
+  await checkbox.focus();
+  await checkbox.press("Space");
   const enabled = await enableResponse;
   expect(enabled.status()).toBe(200);
   await expect(enabled.json()).resolves.toMatchObject({ subscribed: true });
   await expect(page.getByRole("status").filter({ hasText: locale === "uk" ? "Налаштування бюлетеня збережено." : "Newsletter settings saved." })).toBeVisible();
+  await expect(checkbox).toBeFocused();
 
   await page.reload();
   await expect(section.getByRole("checkbox", { name: checkboxName })).toBeChecked();
