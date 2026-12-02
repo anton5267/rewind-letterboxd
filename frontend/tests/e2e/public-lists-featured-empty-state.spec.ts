@@ -2,6 +2,24 @@ import { expect, test } from "@playwright/test";
 
 const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 12 };
 
+test("featured list loading skeleton respects reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css", route => route.fulfill({ contentType: "text/css", body: "" }));
+  await page.route("**/api/auth/csrf", route => route.fulfill({ json: { token: "reduced-motion" } }));
+  await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: {} }));
+  await page.route("**/api/users/popular-reviewers**", route => route.fulfill({ json: [] }));
+  await page.route("**/api/tags/popular**", route => route.fulfill({ json: [] }));
+  await page.route("**/api/lists/public/featured**", async route => {
+    await new Promise(resolve => setTimeout(resolve, 4_000));
+    await route.fulfill({ json: emptyPage });
+  });
+
+  await page.goto("/en/lists/discover?feed=featured", { waitUntil: "domcontentloaded", timeout: 8_000 });
+  const skeleton = page.locator('[class*="featuredCategorySections"] [class*="skeleton"]').first();
+  await expect(skeleton).toBeVisible();
+  await expect.poll(() => skeleton.evaluate(element => getComputedStyle(element).animationName)).toBe("none");
+});
+
 async function installCommonResponses(page: import("@playwright/test").Page, featuredResponse: unknown) {
   await page.route("**/api/auth/csrf", route => route.fulfill({ json: { token: "featured-empty-state" } }));
   await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: {} }));

@@ -13,11 +13,14 @@
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
     <script defer src="%BASE_URL%rewind-lists-hero-preload.js"></script>
 
-    <!-- Font Awesome -->
+    <!-- Fetch Font Awesome early without blocking the first render. -->
     <link
-      rel="stylesheet"
+      rel="preload"
+      as="style"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+      data-font-awesome-stylesheet
     />
+    <script defer src="%BASE_URL%fontawesome-nonblocking.js"></script>
   </head>
 
   <body>
