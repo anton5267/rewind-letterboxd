@@ -6,7 +6,8 @@
   const routePath = window.location.pathname.slice(baseUrl.pathname.length);
   const isListsDiscovery = /^(uk|en)\/lists\/discover\/?$/.test(routePath);
   const isGuestHome = /^(uk|en)\/home\/?$/.test(routePath);
-  if (!isListsDiscovery && !isGuestHome) return;
+  const isFilmsSearch = /^(uk|en)\/films\/?$/.test(routePath);
+  if (!isListsDiscovery && !isGuestHome && !isFilmsSearch) return;
   if (isListsDiscovery && new URLSearchParams(window.location.search).has("tag")) return;
 
   if (isGuestHome) {
@@ -25,8 +26,10 @@
   preload.as = "image";
   const isMobile = window.matchMedia("(max-width: 767px)").matches;
   const guestHomeImage = isMobile ? "images/home-hero-guest-mobile.webp" : "images/home-hero-guest.webp";
-  preload.href = new URL(isGuestHome ? guestHomeImage : "images/search-hero-phone.jpg", baseUrl).href;
-  if (isListsDiscovery) preload.media = "(max-width: 767px)";
+  const filmsSearchImage = isMobile ? "images/search-hero-phone.jpg" : "images/search-hero-desktop.png";
+  const heroImage = isGuestHome ? guestHomeImage : isFilmsSearch ? filmsSearchImage : "images/search-hero-phone.jpg";
+  preload.href = new URL(heroImage, baseUrl).href;
+  if ((isListsDiscovery || isFilmsSearch) && isMobile) preload.media = "(max-width: 767px)";
   preload.fetchPriority = "high";
   document.head.append(preload);
 })();

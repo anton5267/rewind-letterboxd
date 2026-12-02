@@ -31,6 +31,22 @@ test("guest Home preloads its hero before stylesheets finish loading", async ({ 
   }
 });
 
+test("Films search preloads the matching desktop and mobile hero image", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/uk/films", { waitUntil: "commit" });
+  const preload = page.locator('head link[rel="preload"][as="image"]');
+  await expect(preload).toHaveAttribute("href", /search-hero-desktop\.png$/);
+  await expect(preload).toHaveAttribute("fetchpriority", "high");
+  await expect(preload).not.toHaveAttribute("media", /.+/);
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.reload({ waitUntil: "commit" });
+  await expect(page.locator('head link[rel="preload"][as="image"]'))
+    .toHaveAttribute("href", /search-hero-phone\.jpg$/);
+  await expect(page.locator('head link[rel="preload"][as="image"]'))
+    .toHaveAttribute("media", "(max-width: 767px)");
+});
+
 test("guest Home loads a compact hero image on phone and desktop", async ({ page }) => {
   await page.route(url => new URL(url).pathname.startsWith("/api/"), route => {
     const { pathname } = new URL(route.request().url());
