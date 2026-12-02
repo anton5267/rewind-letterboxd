@@ -121,14 +121,21 @@ test("public list comments preserve a denied draft and support retry, edit and d
   await expect(thread.getByLabel("Your comment")).toHaveValue("My list reply");
   await thread.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(thread.getByText("My list reply", { exact: true })).toBeVisible();
+  const newComment = thread.getByLabel("Your comment");
+  await newComment.fill("My next reply, still unfinished");
   await thread.getByRole("button", { name: "Edit comment", exact: true }).click();
+  await expect(newComment).toHaveValue("My next reply, still unfinished");
   await thread.getByRole("textbox", { name: "Edit comment", exact: true }).fill("Edited reply");
   await thread.getByRole("button", { name: "Save", exact: true }).click();
   await expect(thread.getByText("Edited reply", { exact: true })).toBeVisible();
+  await expect(newComment).toHaveValue("My next reply, still unfinished");
   await thread.getByRole("button", { name: "Delete comment", exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete comment", exact: true }).click();
   await expect(thread.getByText("Edited reply", { exact: true })).toHaveCount(0);
-  expect(state.writes.map(w => w.method)).toEqual(["POST", "POST", "PATCH", "DELETE"]);
+  await thread.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(thread.getByText("My next reply, still unfinished", { exact: true })).toBeVisible();
+  await expect(newComment).toHaveValue("");
+  expect(state.writes.map(w => w.method)).toEqual(["POST", "POST", "PATCH", "DELETE", "POST"]);
 });
 
 test("guest can open comments on an empty public list", async ({ context, page }) => {

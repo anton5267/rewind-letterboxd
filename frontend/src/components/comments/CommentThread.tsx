@@ -39,8 +39,9 @@ function CommentThreadContent(props: ThreadTarget) {
   const { lang, t } = useLocale();
   const [expanded, setExpanded] = useState(false);
   const [comments, setComments] = useState<Comment[]>([]);
-  const [text, setText] = useState("");
+  const [newComment, setNewComment] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
+  const [editDrafts, setEditDrafts] = useState(() => new Map<number, string>());
   const [failedPage, setFailedPage] = useState<number | null>(null);
   const [actionError, setActionError] = useState("");
   const [pendingAction, setPendingAction] = useState<CommentAction | null>(null);
@@ -67,8 +68,9 @@ function CommentThreadContent(props: ThreadTarget) {
     mutationRequest.current += 1;
     setExpanded(false);
     setComments([]);
-    setText("");
+    setNewComment("");
     setEditing(null);
+    setEditDrafts(new Map());
     setFailedPage(null);
     setActionError("");
     setPendingAction(null);
@@ -149,6 +151,16 @@ function CommentThreadContent(props: ThreadTarget) {
   const isCurrentMutation = (currentMutation: number) =>
     currentMutation === mutationRequest.current && currentReviewId.current === targetId;
 
+  const clearEditDraft = (commentId: number) => {
+    setEditDrafts(current => {
+      if (!current.has(commentId)) return current;
+      const remaining = new Map(current);
+      remaining.delete(commentId);
+      return remaining;
+    });
+    setEditing(current => current === commentId ? null : current);
+  };
+
   const saveComment = async (value: string, commentId: number | null) => {
     if (!value.trim()) return;
     const currentMutation = startMutation("save");
@@ -161,8 +173,8 @@ function CommentThreadContent(props: ThreadTarget) {
       else if (isList) ({ data: created } = await addListComment(targetId, value));
       else ({ data: created } = await addComment(targetId, value));
       if (!isCurrentMutation(currentMutation)) return;
-      setText("");
-      setEditing(null);
+      if (commentId === null) setNewComment("");
+      else clearEditDraft(commentId);
       if (created?.publicationPending) {
         setComments(current => [...current, created!]);
       } else await load();
@@ -180,14 +192,12 @@ function CommentThreadContent(props: ThreadTarget) {
     }
   };
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = (event: React.FormEvent, text: string, commentId: number | null) => {
     event.preventDefault();
-    await saveComment(text.trim(), editing);
+    void saveComment(text.trim(), commentId);
   };
 
-  const changeDraft = (commentId: number | null, value: string) => {
-    setEditing(commentId);
-    setText(value);
+  const clearPendingSave = () => {
     if (pendingAction?.type === "save") {
       setPendingAction(null);
       setActionError("");
@@ -203,6 +213,7 @@ function CommentThreadContent(props: ThreadTarget) {
     try {
       await deleteComment(id);
       if (!isCurrentMutation(currentMutation)) return;
+      clearEditDraft(id);
       await load(page > 0 && comments.length === 1 ? page - 1 : page);
       if (!isCurrentMutation(currentMutation)) return;
     } catch {
@@ -226,6 +237,8 @@ function CommentThreadContent(props: ThreadTarget) {
     else void deleteCommentAction(pendingAction.id);
   };
 
+  const editingVisibleComment = comments.some(comment => comment.id === editing);
+
   return <section className={`${styles.section} ${isList && props.presentation === "public-list" ? styles.publicList : ""}`} aria-label={t("commentsSection")} aria-busy={loading || mutationBusy !== null}>
     <button type="button" onClick={toggle} aria-expanded={expanded}>{expanded ? t("hideComments") : t("showComments")}</button>
     {expanded && <div className={styles.panel} ref={panelRef} tabIndex={-1} data-comments-panel>
@@ -238,22 +251,27 @@ function CommentThreadContent(props: ThreadTarget) {
           const canEdit = isAuth && comment.userId === user?.id;
           const canDelete = isAuth && (canEdit || user?.role === "ADMIN");
           const isEditing = editing === comment.id;
+          const editText = editDrafts.get(comment.id) ?? comment.text;
           return <li className={styles.item} key={comment.id}>
-            <strong>{getUserName({ username: comment.username }, t("someone"))}</strong>{isEditing ? <form onSubmit={submit} aria-busy={mutationBusy === "save"}>
-              <textarea className={styles.textarea} aria-label={t("editComment")} required maxLength={2000} value={text} disabled={mutationBusy !== null} onChange={event => changeDraft(comment.id, event.target.value)} />
-              <button type="submit" aria-busy={mutationBusy === "save"} disabled={mutationBusy !== null || !text.trim()}>{mutationBusy === "save" ? t("saving") : t("save")}</button>{" "}
-              <button type="button" disabled={mutationBusy !== null} onClick={() => changeDraft(null, "")}>{t("cancel")}</button>
+            <strong>{getUserName({ username: comment.username }, t("someone"))}</strong>{isEditing ? <form onSubmit={event => submit(event, editText, comment.id)} aria-busy={mutationBusy === "save"}>
+              <textarea className={styles.textarea} aria-label={t("editComment")} required maxLength={2000} value={editText} disabled={mutationBusy !== null} onChange={event => {
+                const value = event.target.value;
+                setEditDrafts(current => new Map(current).set(comment.id, value));
+                clearPendingSave();
+              }} />
+              <button type="submit" aria-busy={mutationBusy === "save"} disabled={mutationBusy !== null || !editText.trim()}>{mutationBusy === "save" ? t("saving") : t("save")}</button>{" "}
+              <button type="button" disabled={mutationBusy !== null} onClick={() => { clearEditDraft(comment.id); clearPendingSave(); }}>{t("cancel")}</button>
             </form> : <p className={styles.itemText}>{comment.text}</p>}
             {comment.publicationPending && canEdit && <p role="status">{t("publicationPendingStatus")}</p>}
-            {canDelete && !isEditing && <>{canEdit && <button type="button" disabled={mutationBusy !== null} onClick={() => changeDraft(comment.id, comment.text)}>{t("editComment")}</button>}{" "}<button type="button" disabled={mutationBusy !== null} aria-busy={mutationBusy === "delete"} onClick={event => remove(comment.id, event.currentTarget)}>{mutationBusy === "delete" ? t("deleting") : t("deleteComment")}</button></>}
+            {canDelete && !isEditing && <>{canEdit && <button type="button" disabled={mutationBusy !== null} onClick={() => { setEditing(comment.id); clearPendingSave(); }}>{t("editComment")}</button>}{" "}<button type="button" disabled={mutationBusy !== null} aria-busy={mutationBusy === "delete"} onClick={event => remove(comment.id, event.currentTarget)}>{mutationBusy === "delete" ? t("deleting") : t("deleteComment")}</button></>}
             {isAuth && comment.userId !== user?.id && <ContentReportAction key={`${user?.id}:${comment.id}`} type="comment" id={comment.id} />}
           </li>;
         })}
       </ul>
-      {!loading && failedPage === null && <Pagination className={styles.pagination} page={page} totalPages={totalPages} label={t("commentsPagination")} busy={loading || mutationBusy !== null} onPageChange={requestedPage => void load(requestedPage)} />}
-      {isAuth ? <form className={styles.form} onSubmit={submit}>
-        <label className={styles.field}>{t("yourComment")}<textarea className={styles.textarea} required maxLength={2000} value={editing === null ? text : ""} disabled={editing !== null || mutationBusy !== null} onChange={event => changeDraft(null, event.target.value)} /></label>
-        {editing === null && <button type="submit" aria-busy={mutationBusy === "save"} disabled={mutationBusy !== null || !text.trim()}>{mutationBusy === "save" ? t("saving") : t("sendComment")}</button>}
+      {!loading && failedPage === null && <Pagination className={styles.pagination} page={page} totalPages={totalPages} label={t("commentsPagination")} busy={loading || mutationBusy !== null} onPageChange={requestedPage => { clearPendingSave(); void load(requestedPage); }} />}
+      {isAuth ? <form className={styles.form} onSubmit={event => submit(event, newComment, null)}>
+        <label className={styles.field}>{t("yourComment")}<textarea className={styles.textarea} required maxLength={2000} value={newComment} disabled={editingVisibleComment || mutationBusy !== null} onChange={event => { setNewComment(event.target.value); clearPendingSave(); }} /></label>
+        {!editingVisibleComment && <button type="submit" aria-busy={mutationBusy === "save"} disabled={mutationBusy !== null || !newComment.trim()}>{mutationBusy === "save" ? t("saving") : t("sendComment")}</button>}
       </form> : isList && props.presentation === "public-list" ? <>
         <form className={styles.form} onSubmit={event => event.preventDefault()}>
           <label className={styles.field}>{t("yourComment")}<textarea className={styles.textarea} disabled aria-label={t("yourComment")} /></label>

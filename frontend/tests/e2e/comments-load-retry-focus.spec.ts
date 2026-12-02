@@ -41,11 +41,12 @@ test("Review comments Retry returns focus after another failure and empty recove
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);
 });
 
-test("comment pagination Retry loads the requested page after a temporary failure", async ({ page }) => {
+test("comment pagination Retry loads the requested page and preserves an edit on return", async ({ page }) => {
   const requestedPages: number[] = [];
   await page.route(/^https?:\/\/[^/]+\/api\//, route => {
     const url = new URL(route.request().url());
-    if (url.pathname === "/api/users/me" || url.pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
+    if (url.pathname === "/api/users/me") return route.fulfill({ json: { id: 4403, username: "reviewer", role: "USER" } });
+    if (url.pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
     if (url.pathname === "/api/reviews/4402") return route.fulfill({ json: {
       id: 4402, content: "Review with two pages of comments.", rating: 4, createdAt: "2026-10-01T12:00:00Z",
       author: { id: 4403, username: "reviewer" },
@@ -68,12 +69,19 @@ test("comment pagination Retry loads the requested page after a temporary failur
   await page.goto("/en/reviews/4402");
   const comments = page.getByRole("region", { name: "Comments", exact: true });
   await comments.getByRole("button", { name: "Show comments" }).click();
+  await comments.getByRole("button", { name: "Edit comment", exact: true }).click();
+  const editor = comments.getByRole("textbox", { name: "Edit comment", exact: true });
+  await editor.fill("Unfinished edit on page one.");
   await comments.getByRole("button", { name: "Next", exact: true }).click();
   const retry = comments.getByRole("button", { name: "Retry", exact: true });
   await retry.press("Enter");
   await expect.poll(() => requestedPages).toEqual([0, 1, 1]);
   await expect(comments.getByText("Comment from page 2.")).toBeVisible();
   await expect(comments.locator("[data-comments-panel]")).toBeFocused();
+  await expect(comments.getByLabel("Your comment", { exact: true })).toBeEnabled();
+  await comments.getByRole("button", { name: "Previous", exact: true }).click();
+  await expect(editor).toHaveValue("Unfinished edit on page one.");
+  expect(requestedPages).toEqual([0, 1, 1, 0]);
 });
 
 test("Review comment edit Retry restores focus after repeated save failure and successful save", async ({ page }) => {
@@ -101,7 +109,8 @@ async function exerciseCommentEdit(page: Page, cancelEdit: boolean) {
     if (pathname === `/api/reviews/${review.id}/like-status`) return route.fulfill({ json: { liked: false, likes: 0 } });
     if (pathname === `/api/reviews/${review.id}/comments` && route.request().method() === "GET") {
       commentReads++;
-      return route.fulfill({ json: { content: [{ id: 4404, reviewId: review.id, userId: user.id, username: user.username, userAvatarUrl: null, text: lastSaved, createdAt: "2026-10-02T12:00:00Z", updatedAt: "2026-10-02T12:00:00Z" }], number: 0, size: 20, totalElements: 1, totalPages: 1 } });
+      const first = { id: 4404, reviewId: review.id, userId: user.id, username: user.username, userAvatarUrl: null, text: lastSaved, createdAt: "2026-10-02T12:00:00Z", updatedAt: "2026-10-02T12:00:00Z" };
+      return route.fulfill({ json: { content: [first, { ...first, id: 4405, text: "Second comment text." }], number: 0, size: 20, totalElements: 2, totalPages: 1 } });
     }
     if (pathname === "/api/comments/4404" && route.request().method() === "PATCH") {
       saveAttempts++;
@@ -118,8 +127,15 @@ async function exerciseCommentEdit(page: Page, cancelEdit: boolean) {
   await comments.getByRole("button", { name: /показати коментарі/i }).click();
   const panel = comments.locator("[data-comments-panel]");
   await expect(panel.getByText(lastSaved)).toBeVisible();
-  await panel.getByRole("button", { name: /редагувати коментар/i }).click();
-  await panel.getByRole("textbox", { name: /редагувати коментар/i }).fill("Updated after retries.");
+  const first = panel.getByRole("listitem").filter({ hasText: "Original comment text." });
+  const second = panel.getByRole("listitem").filter({ hasText: "Second comment text." });
+  const editor = panel.getByRole("textbox", { name: /редагувати коментар/i });
+  await first.getByRole("button", { name: /редагувати коментар/i }).click();
+  await editor.fill("Updated after retries.");
+  await second.getByRole("button", { name: /редагувати коментар/i }).click();
+  await editor.fill("Separate unfinished edit.");
+  await first.getByRole("button", { name: /редагувати коментар/i }).click();
+  await expect(editor).toHaveValue("Updated after retries.");
   await panel.getByRole("button", { name: /зберегти/i }).click();
   const retry = panel.getByRole("button", { name: /спробувати ще/i });
   await expect(retry).toBeVisible();
@@ -127,6 +143,8 @@ async function exerciseCommentEdit(page: Page, cancelEdit: boolean) {
     await panel.getByRole("button", { name: "Скасувати", exact: true }).click();
     await expect(retry).toHaveCount(0);
     await expect(panel.getByText("Original comment text.", { exact: true })).toBeVisible();
+    await second.getByRole("button", { name: /редагувати коментар/i }).click();
+    await expect(editor).toHaveValue("Separate unfinished edit.");
     expect(saveAttempts).toBe(1);
     return;
   }
@@ -139,6 +157,8 @@ async function exerciseCommentEdit(page: Page, cancelEdit: boolean) {
   await expect.poll(() => saveAttempts).toBe(3);
   await expect(panel).toBeFocused();
   await expect(panel).toContainText("Updated after retries.");
+  await second.getByRole("button", { name: /редагувати коментар/i }).click();
+  await expect(editor).toHaveValue("Separate unfinished edit.");
   expect(commentReads).toBeGreaterThanOrEqual(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);
 }
