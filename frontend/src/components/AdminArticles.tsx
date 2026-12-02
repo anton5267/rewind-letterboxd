@@ -279,19 +279,19 @@ export default function AdminArticles() {
     {actionError && <p className={styles.error} role="alert">{actionError}</p>}
     <form className={styles.form} onSubmit={saveArticle} aria-busy={creating}>
       {editingId !== null && <p className={styles.feedback}>{t("editArticle")} · {article.title}</p>}
-      <input ref={slugInput} className={styles.input} required maxLength={180} aria-label={t("articleSlug")} placeholder={t("articleSlug")} value={article.slug} onChange={event => setArticle({ ...article, slug: event.target.value })} />
-      <input className={styles.input} required maxLength={255} aria-label={t("articleTitle")} placeholder={t("articleTitle")} value={article.title} onChange={event => setArticle({ ...article, title: event.target.value })} />
-      <select className={styles.select} required aria-label={t("articleCategory")} value={article.category} onChange={event => setArticle({ ...article, category: event.target.value })}>
+      <input ref={slugInput} className={styles.input} required maxLength={180} disabled={creating} aria-label={t("articleSlug")} placeholder={t("articleSlug")} value={article.slug} onChange={event => setArticle({ ...article, slug: event.target.value })} />
+      <input className={styles.input} required maxLength={255} disabled={creating} aria-label={t("articleTitle")} placeholder={t("articleTitle")} value={article.title} onChange={event => setArticle({ ...article, title: event.target.value })} />
+      <select className={styles.select} required disabled={creating} aria-label={t("articleCategory")} value={article.category} onChange={event => setArticle({ ...article, category: event.target.value })}>
         <option value="" disabled>{t("articleCategory")}</option>
         {legacyCategory !== null && <option value={legacyCategory}>{t("articleCurrentCategory")}: {legacyCategory}</option>}
         {journalCategories.map(category => <option key={category} value={category}>{localizeJournalCategory(category, t)}</option>)}
       </select>
-      <select className={styles.select} aria-label={t("articleLanguage")} value={article.language} onChange={event => setArticle({ ...article, language: event.target.value as Language })}><option value="uk">{t("articleLanguageUk")}</option><option value="en">{t("articleLanguageEn")}</option></select>
-      <input className={styles.input} maxLength={500} aria-label={t("articleExcerpt")} placeholder={t("articleExcerpt")} value={article.excerpt} onChange={event => setArticle({ ...article, excerpt: event.target.value })} />
-      <input className={styles.input} maxLength={180} aria-label={t("articleCreditLine")} placeholder={t("articleCreditLine")} value={article.creditLine} onChange={event => setArticle({ ...article, creditLine: event.target.value })} />
+      <select className={styles.select} disabled={creating} aria-label={t("articleLanguage")} value={article.language} onChange={event => setArticle({ ...article, language: event.target.value as Language })}><option value="uk">{t("articleLanguageUk")}</option><option value="en">{t("articleLanguageEn")}</option></select>
+      <input className={styles.input} maxLength={500} disabled={creating} aria-label={t("articleExcerpt")} placeholder={t("articleExcerpt")} value={article.excerpt} onChange={event => setArticle({ ...article, excerpt: event.target.value })} />
+      <input className={styles.input} maxLength={180} disabled={creating} aria-label={t("articleCreditLine")} placeholder={t("articleCreditLine")} value={article.creditLine} onChange={event => setArticle({ ...article, creditLine: event.target.value })} />
       {usesHostedSupabaseAuth ? <JournalCoverFields values={article.coverImages ?? [article.coverUrl]} disabled={creating}
         onChange={coverImages => setArticle({ ...article, coverImages, coverUrl: coverImages[0] ?? "" })} /> :
-        <input className={styles.input} type="url" maxLength={500} aria-label={t("articleCoverUrl")} placeholder={t("articleCoverUrl")} value={article.coverUrl} onChange={event => setArticle({ ...article, coverUrl: event.target.value })} />}
+        <input className={styles.input} type="url" maxLength={500} disabled={creating} aria-label={t("articleCoverUrl")} placeholder={t("articleCoverUrl")} value={article.coverUrl} onChange={event => setArticle({ ...article, coverUrl: event.target.value })} />}
       {usesHostedSupabaseAuth && <JournalPosterFields values={article.posterImages ?? []} disabled={creating}
         onChange={posterImages => setArticle({ ...article, posterImages })} />}
       {usesHostedSupabaseAuth && <fieldset className={styles.contributorPicker} disabled={creating}>
@@ -314,11 +314,11 @@ export default function AdminArticles() {
         </ul>)}
         <small>{t("articleContributorLimit")}</small>
       </fieldset>}
-      <input className={styles.input} type="url" maxLength={500} aria-label={t("audioUrl")} placeholder={t("audioUrl")} value={article.audioUrl} onChange={event => setArticle({ ...article, audioUrl: event.target.value })} />
+      <input className={styles.input} type="url" maxLength={500} disabled={creating} aria-label={t("audioUrl")} placeholder={t("audioUrl")} value={article.audioUrl} onChange={event => setArticle({ ...article, audioUrl: event.target.value })} />
       {usesHostedSupabaseAuth ? <JournalContentEditor key={editingId ?? "new"} text={article.content} blocks={article.contentBlocks ?? null} disabled={creating}
         onChange={(content, contentBlocks) => setArticle({ ...article, content, contentBlocks })} /> :
-        <textarea className={styles.textarea} required aria-label={t("articleContent")} placeholder={t("articleContent")} value={article.content} onChange={event => setArticle({ ...article, content: event.target.value })} rows={8} />}
-      <label className={styles.publishToggle}><input type="checkbox" checked={article.published} onChange={event => setArticle({ ...article, published: event.target.checked })} /> {t("publishArticle")}</label>
+        <textarea className={styles.textarea} required disabled={creating} aria-label={t("articleContent")} placeholder={t("articleContent")} value={article.content} onChange={event => setArticle({ ...article, content: event.target.value })} rows={8} />}
+      <label className={styles.publishToggle}><input type="checkbox" disabled={creating} checked={article.published} onChange={event => setArticle({ ...article, published: event.target.checked })} /> {t("publishArticle")}</label>
       <button type="submit" aria-busy={creating} disabled={creating || !article.slug.trim() || !article.category.trim() || !article.title.trim() || !article.content.trim()}>{creating ? t("loading") : t(editingId === null ? "create" : "save")}</button>
       {editingId !== null && <button type="button" disabled={creating} onClick={event => requestEditorChange(null, event.currentTarget)}>{t("cancel")}</button>}
     </form>

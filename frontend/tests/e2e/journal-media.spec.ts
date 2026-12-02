@@ -133,6 +133,35 @@ test("Journal Admin confirms before replacing or closing an unsaved draft", asyn
   expect(writes).toEqual([]);
 });
 
+test("Journal Admin locks the submitted fields until a save finishes", async ({ context, page }) => {
+  const writes = await admin(context, page, "en", article);
+  const edit = page.getByRole("button", { name: "Edit article: Media story", exact: true });
+  let releaseSave!: () => void;
+  const pendingSave = new Promise<void>(resolve => { releaseSave = resolve; });
+  await page.route("**/api/admin/journal/articles/17", async route => {
+    await pendingSave;
+    await route.fallback();
+  });
+  await edit.click();
+  const title = page.getByRole("textbox", { name: "Title", exact: true });
+  const publish = page.getByRole("checkbox", { name: "Publish", exact: false });
+  await title.fill("Updated headline");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  try {
+    await expect(title).toBeDisabled({ timeout: 3000 });
+    await expect(publish).toBeDisabled();
+  } finally {
+    releaseSave();
+  }
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(title).toBeEnabled();
+  await expect(title).toHaveValue("Updated headline");
+  await expect(publish).toBeEnabled();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit article: Updated headline", exact: true })).toBeVisible();
+  expect(writes.map(write => write.title)).toEqual(["Updated headline", "Updated headline"]);
+});
+
 for (const lang of ["uk", "en"] as const) {
   test(`Journal Admin creates, retries, reorders and clears illustrated content in ${lang}`, async ({ context, page }) => {
     await page.setViewportSize({ width: lang === "uk" ? 393 : 1440, height: 1000 });
