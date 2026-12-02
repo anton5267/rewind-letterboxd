@@ -2,6 +2,41 @@ import { expect, test } from "@playwright/test";
 import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 for (const language of ["uk", "en"] as const) {
+  test(`Privacy opens current profile details after sign-in in ${language}`, async ({ context, page }) => {
+    const uk = language === "uk";
+    const profile = {
+      id: 7, username: "privacy-reader", email: "fixture@example.invalid", role: "USER", displayName: "Privacy reader",
+      avatarUrl: null, givenName: "Reader", familyName: "Fixture", supabaseLinked: true, lists: [], recentRatings: [], recentReviews: [],
+      stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 },
+    };
+    await installHostedAuthFixture(context);
+    await context.route(url => url.pathname.startsWith("/api/"), route => {
+      const request = route.request();
+      const { pathname } = new URL(request.url());
+      if (pathname === "/api/users/me" || pathname === "/api/profile/me") return request.headers().authorization
+        ? route.fulfill({ json: profile })
+        : route.fulfill({ status: 401, json: {} });
+      if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
+      if (pathname.endsWith("/social-links") || pathname === "/api/lists/my") return route.fulfill({ json: [] });
+      return route.fulfill({ json: { content: [], totalElements: 0, totalPages: 0, number: 0 } });
+    });
+
+    await page.setViewportSize({ width: uk ? 393 : 1440, height: 900 });
+    await page.goto(`/${language}/privacy`);
+    await page.getByRole("link", { name: uk ? "переглянути й оновити дані" : "view and update your profile details", exact: true }).click();
+    await expect(page).toHaveURL(`/${language}/login`);
+    await page.getByLabel(uk ? "Електронна пошта" : "Email", { exact: true }).fill("fixture@example.invalid");
+    await page.getByLabel(uk ? "Пароль" : "Password", { exact: true }).fill("fixture-password-only");
+    await page.getByRole("button", { name: uk ? "Увійти" : "Log in", exact: true }).click();
+
+    await expect(page).toHaveURL(`/${language}/profile?settings=profile#profile-identity-form-title`);
+    const form = page.locator("#settings-form-profile");
+    await expect(form.locator("#settings-email")).toHaveText(profile.email);
+    await expect(form.locator("#profile-identity-form-title")).toBeFocused();
+  });
+}
+
+for (const language of ["uk", "en"] as const) {
   test(`profile settings use source desktop columns and preserve phone drafts in ${language}`, async ({ context, page }) => {
     await installHostedAuthFixture(context);
     const profile = {

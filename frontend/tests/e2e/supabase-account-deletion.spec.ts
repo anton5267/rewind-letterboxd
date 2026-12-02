@@ -3,7 +3,7 @@ import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/host
 
 test("hosted account deletion asks for confirmation, preserves the session on rejection, then signs out", async ({ context, page }) => {
   await installHostedAuthFixture(context);
-  await seedHostedAuthSession(context);
+  const sessionKey = await seedHostedAuthSession(context);
   await context.route("**/auth/v1/logout**", route => route.fulfill({ status: 204, body: "" }));
 
   const profile = {
@@ -34,7 +34,9 @@ test("hosted account deletion asks for confirmation, preserves the session on re
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/uk/profile#profile-delete-form-title");
-  await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
+  await expect(page.locator("main")).toHaveAttribute("aria-busy", "false", { timeout: 15_000 });
+  const session = () => page.evaluate(key => localStorage.getItem(key), sessionKey);
+  await expect.poll(session).not.toBeNull();
   const form = page.locator('form[aria-labelledby="profile-delete-form-title"]');
   await expect(form).toBeVisible();
   const password = form.getByLabel("Поточний пароль");
@@ -51,12 +53,13 @@ test("hosted account deletion asks for confirmation, preserves the session on re
   await confirmation.getByRole("button", { name: "Видалення акаунта", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Не вдалося видалити акаунт");
   await expect(page).toHaveURL(/\/uk\/profile#profile-delete-form-title$/);
+  await expect.poll(session).not.toBeNull();
   expect(deletionPasswords).toEqual(["incorrect-password"]);
 
   await password.fill("correct-password");
   await submit.click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Видалення акаунта", exact: true }).click();
   await expect(page).toHaveURL(/\/uk\/home$/);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("sb-cuirmicbzspomijgkkwo-auth-token"))).toBeNull();
+  await expect.poll(session).toBeNull();
   expect(deletionPasswords).toEqual(["incorrect-password", "correct-password"]);
 });

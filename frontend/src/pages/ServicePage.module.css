@@ -159,6 +159,7 @@
 .editorialBody a:hover { color: var(--rewind-cyan); }
 .editorialBody a:focus-visible { outline: 2px solid var(--rewind-cyan); outline-offset: 4px; }
 .editorialBody a { display: inline-flex; min-height: 44px; max-width: 100%; align-items: center; overflow-wrap: anywhere; }
+.faqContent .editorialBody a { display: inline; min-height: 0; }
 .editorialIntro { padding-bottom: 30px; }
 .editorialIntro > p:first-child { max-width: 1126px; }
 .editorialIntro .contactAvailability { margin-top: 15px; color: #b9b9b9; }
