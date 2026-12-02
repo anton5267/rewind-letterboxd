@@ -109,6 +109,17 @@ function ResetPasswordForm({ token, authSessionReady }: { token: string; authSes
     return () => window.cancelAnimationFrame(frame);
   }, [done, error, loading, submission, lang, location.key]);
 
+  const validateEdit = (input: HTMLInputElement, nextPassword: string, nextConfirm: string) => {
+    validation.onInput(input);
+    const mismatchFixed = error === "confirmMismatch" && nextPassword === nextConfirm;
+    const byteLimitFixed = error === "passwordByteLimitError"
+      && isPasswordWithinByteLimit(nextPassword) && isPasswordWithinByteLimit(nextConfirm);
+    if (mismatchFixed || byteLimitFixed) {
+      focusIntent.current = null;
+      setError(null);
+    }
+  };
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy.current) return;
@@ -137,6 +148,9 @@ function ResetPasswordForm({ token, authSessionReady }: { token: string; authSes
   };
 
   const missingToken = !token && !usesHostedSupabaseAuth;
+  const passwordRejected = error === "passwordByteLimitError" && !isPasswordWithinByteLimit(password);
+  const confirmRejected = error === "confirmMismatch"
+    || (error === "passwordByteLimitError" && !isPasswordWithinByteLimit(confirm));
 
   return <main className={styles.page} data-rewind-auth-page data-auth-language={lang} data-auth-state={done ? "success" : error ? "error" : "form"} aria-labelledby="reset-password-title" aria-busy={loading}>
     <section className={styles.card}>
@@ -148,7 +162,25 @@ function ResetPasswordForm({ token, authSessionReady }: { token: string; authSes
         <div className={styles.field}>
           <label htmlFor="reset-password">{t("newPassword")}</label>
           <div className={styles.passwordField}>
-            <input className={styles.input} id="reset-password" name="newPassword" type={passwordVisible ? "text" : "password"} required disabled={loading} minLength={8} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={password} onChange={event => { setPassword(event.target.value); setError(current => current === "confirmMismatch" ? null : current); validation.onInput(event.currentTarget); }} aria-invalid={Boolean(error) || validation.invalid("reset-password")} aria-describedby={validation.describedBy("reset-password", `reset-password-hint${error ? " reset-password-error" : ""}`)} />
+            <input
+              className={styles.input}
+              id="reset-password"
+              name="newPassword"
+              type={passwordVisible ? "text" : "password"}
+              required
+              disabled={loading}
+              minLength={8}
+              maxLength={MAX_PASSWORD_BYTES}
+              autoComplete="new-password"
+              value={password}
+              onChange={event => {
+                const value = event.currentTarget.value;
+                setPassword(value);
+                validateEdit(event.currentTarget, value, confirm);
+              }}
+              aria-invalid={passwordRejected || validation.invalid("reset-password")}
+              aria-describedby={validation.describedBy("reset-password", `reset-password-hint${passwordRejected ? " reset-password-error" : ""}`)}
+            />
             <button type="button" className={styles.passwordVisibility} aria-label={passwordVisible ? t("hidePassword") : t("showPassword")} aria-pressed={passwordVisible} onClick={() => setPasswordVisible(visible => !visible)} disabled={loading}>
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
@@ -163,7 +195,25 @@ function ResetPasswordForm({ token, authSessionReady }: { token: string; authSes
         <div className={styles.field}>
           <label htmlFor="reset-password-confirm">{t("confirmPassword")}</label>
           <div className={styles.passwordField}>
-            <input className={styles.input} id="reset-password-confirm" name="confirmPassword" type={confirmVisible ? "text" : "password"} required disabled={loading} minLength={8} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={confirm} onChange={event => { setConfirm(event.target.value); setError(current => current === "confirmMismatch" ? null : current); validation.onInput(event.currentTarget); }} aria-invalid={Boolean(error) || validation.invalid("reset-password-confirm")} aria-describedby={validation.describedBy("reset-password-confirm", `reset-password-hint${error ? " reset-password-error" : ""}`)} />
+            <input
+              className={styles.input}
+              id="reset-password-confirm"
+              name="confirmPassword"
+              type={confirmVisible ? "text" : "password"}
+              required
+              disabled={loading}
+              minLength={8}
+              maxLength={MAX_PASSWORD_BYTES}
+              autoComplete="new-password"
+              value={confirm}
+              onChange={event => {
+                const value = event.currentTarget.value;
+                setConfirm(value);
+                validateEdit(event.currentTarget, password, value);
+              }}
+              aria-invalid={confirmRejected || validation.invalid("reset-password-confirm")}
+              aria-describedby={validation.describedBy("reset-password-confirm", `reset-password-hint${confirmRejected ? " reset-password-error" : ""}`)}
+            />
             <button type="button" className={styles.passwordVisibility} aria-label={confirmVisible ? t("hidePassword") : t("showPassword")} aria-pressed={confirmVisible} onClick={() => setConfirmVisible(visible => !visible)} disabled={loading}>
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />

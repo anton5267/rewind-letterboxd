@@ -267,3 +267,61 @@ test("an expired reset link lets the user request a new one without returning to
   await expect(page).toHaveURL(/\/en\/forgot-password\/?$/);
   await expect(page.locator("#forgot-password-email")).toBeVisible();
 });
+
+test("password reset points to a mismatched confirmation and preserves both values on retry", async ({ page }) => {
+  await isolateFormApi(page);
+  const submitted: string[] = [];
+  await page.route("**/api/auth/reset-password", async route => {
+    submitted.push(route.request().postDataJSON().newPassword);
+    await route.fulfill({ status: submitted.length === 1 ? 503 : 200, json: {} });
+  });
+  await page.goto("/en/reset-password?token=retry-fixture-token");
+  await waitForPageContent(page);
+  const password = page.locator("#reset-password");
+  const confirm = page.locator("#reset-password-confirm");
+  const submit = page.locator('main button[type="submit"]');
+  const error = page.locator("#reset-password-error");
+  await password.fill("new-password");
+  await confirm.fill("different-password");
+  await submit.click();
+  await expect(error).toHaveText("Passwords do not match.");
+  await expect(password).toHaveAttribute("aria-invalid", "false");
+  await expect(confirm).toHaveAttribute("aria-invalid", "true");
+  await confirm.fill("still-different");
+  await expect(error).toBeVisible();
+  await expect(submit).toBeDisabled();
+  expect(submitted).toHaveLength(0);
+
+  await confirm.fill("new-password");
+  await expect(error).toHaveCount(0);
+  await submit.click();
+  await expect(error).toContainText("Check your connection");
+  await expect(error).toBeFocused();
+  for (const field of [password, confirm]) {
+    await expect(field).toHaveValue("new-password");
+    await expect(field).toHaveAttribute("aria-invalid", "false");
+  }
+  await submit.click();
+  await expect(page.getByRole("status").filter({ hasText: "Password changed." })).toBeFocused();
+  expect(submitted).toEqual(["new-password", "new-password"]);
+});
+
+test("password reset clears a corrected byte-limit error from the affected field", async ({ page }) => {
+  await isolateFormApi(page);
+  await page.goto("/uk/reset-password?token=byte-limit-fixture-token");
+  await waitForPageContent(page);
+  const password = page.locator("#reset-password");
+  const confirm = page.locator("#reset-password-confirm");
+  const submit = page.locator('main button[type="submit"]');
+  const error = page.locator("#reset-password-error");
+  await password.fill("new-password");
+  await confirm.fill("ї".repeat(37));
+  await submit.click();
+  await expect(error).toHaveText(messages.uk);
+  await expect(password).toHaveAttribute("aria-invalid", "false");
+  await expect(confirm).toHaveAttribute("aria-invalid", "true");
+  await confirm.fill("new-password");
+  await expect(error).toHaveCount(0);
+  await expect(confirm).toHaveAttribute("aria-invalid", "false");
+  await expect(submit).toBeEnabled();
+});
