@@ -27,6 +27,8 @@ async function fixture(context: BrowserContext) {
     reads: [] as number[],
     messageRequests: [] as number[],
     conversationRequests: 0,
+    startRequests: 0,
+    aliceMoved: false,
     fail: false,
     denied: false,
     hold: false,
@@ -119,13 +121,20 @@ async function fixture(context: BrowserContext) {
         });
       }
       if (apiPath === "/api/conversations") {
+        if (request.method() === "POST") {
+          state.startRequests++;
+          return route.fulfill({ status: 405 });
+        }
         state.conversationRequests++;
+        const number = Number(url.searchParams.get("page") ?? 0);
+        const ids = state.actor === 7 ? state.aliceMoved ? number === 0 ? [12] : [11] : [11, 12] : [12];
         return route.fulfill({
           json: {
             ...empty,
-            totalPages: 1,
+            number,
+            totalPages: state.aliceMoved ? 2 : 1,
             totalElements: state.actor === 7 ? 2 : 1,
-            content: (state.actor === 7 ? [11, 12] : [12]).map((id) => ({
+            content: ids.map((id) => ({
               id,
               otherUser: {
                 id: id === 11 ? 8 : 9,
@@ -139,6 +148,11 @@ async function fixture(context: BrowserContext) {
           },
         });
       }
+      if (apiPath === "/api/users/8/profile") return route.fulfill({ json: {
+        id: 8, username: "alice", displayName: "Alice", avatarUrl: null, hq: false,
+        socialLinks: [], lists: [], recentReviews: [], ratingDistribution: [],
+        stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 },
+      } });
       const match = apiPath.match(
         /^\/api\/conversations\/(\d+)\/(messages|read)$/,
       );
@@ -193,6 +207,22 @@ async function openMessages(page: Page, lang: "uk" | "en") {
 }
 const tick = (page: Page) =>
   page.evaluate(() => (window as PollingWindow).tickMessagePolling());
+
+test("returning from a participant's profile restores the existing conversation without creating one", async ({ context, page }) => {
+  const { state } = await fixture(context);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await openMessages(page, "en");
+  await page.getByRole("link", { name: "Alice", exact: true }).click();
+  await expect(page).toHaveURL("/en/users/8");
+  await expect(page.getByRole("heading", { name: "Alice", exact: true })).toBeVisible();
+  state.aliceMoved = true;
+  await page.goBack();
+  await expect(page.getByRole("log")).toContainText("First message");
+  await expect(page.getByRole("button", { name: /Alice/ })).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(page.getByRole("log")).toContainText("First message");
+  expect(state.startRequests).toBe(0);
+});
 
 test("switching conversations keeps each unsent draft with its recipient", async ({ context, page }) => {
   await fixture(context);

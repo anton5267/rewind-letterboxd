@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { getConversations, getMessages, markConversationRead, sendMessage, startConversation, type Conversation, type Message } from "../api/messages.api";
 import Pagination from "../components/Pagination";
@@ -19,8 +19,14 @@ export default function Messages() {
   const [searchParams, setSearchParams] = useSearchParams();
   const targetUserId = Number(searchParams.get("user"));
   const validTargetUserId = Number.isSafeInteger(targetUserId) && targetUserId > 0;
+  const historySelection = location.state?.messageSelection;
+  const restoreId = historySelection?.ownerId === user?.id && Number.isSafeInteger(historySelection?.id) && historySelection.id > 0
+    ? Number(historySelection.id) : null;
   const [conversations, setConversations] = useState<Page<Conversation> | null>(null);
-  const [conversationPage, setConversationPage] = useState(0);
+  const [conversationPage, setConversationPage] = useState(() => {
+    const page = historySelection?.page;
+    return Number.isSafeInteger(page) && page > 0 ? Number(page) : 0;
+  });
   const [conversationRevision, setConversationRevision] = useState(0);
   const [conversationsLoading, setConversationsLoading] = useState(true);
   const [conversationsError, setConversationsError] = useState(false);
@@ -49,6 +55,14 @@ export default function Messages() {
   const conversationsPanel = useRef<HTMLElement | null>(null);
   const messagePanel = useRef<HTMLElement | null>(null);
   const scrollToLatest = useRef(false);
+  const rememberConversation = useCallback((id: number, page: number) => {
+    if (!user?.id) return;
+    setSearchParams(params => {
+      const next = new URLSearchParams(params);
+      next.delete("user");
+      return next;
+    }, { replace: true, state: { messageSelection: { ownerId: user.id, id, page } } });
+  }, [setSearchParams, user?.id]);
 
   useLayoutEffect(() => {
     if (!scrollToLatest.current) return;
@@ -163,7 +177,7 @@ export default function Messages() {
         setMessagePage(0);
         setConversationPage(0);
         setConversationRevision(value => value + 1);
-        setSearchParams({}, { replace: true });
+        rememberConversation(data.id, 0);
       })
       .catch(() => { if (current && targetConversationRequest.current === requestId) setTargetConversationError(true); })
       .finally(() => { if (current && targetConversationRequest.current === requestId) setTargetConversationLoading(false); });
@@ -171,7 +185,43 @@ export default function Messages() {
       current = false;
       if (targetConversationRequest.current === requestId) targetConversationRequest.current += 1;
     };
-  }, [isAuth, setSearchParams, targetConversationAttempt, targetUserId, user?.id, validTargetUserId]);
+  }, [isAuth, rememberConversation, targetConversationAttempt, targetUserId, user?.id, validTargetUserId]);
+
+  useEffect(() => {
+    if (!isAuth || validTargetUserId || restoreId === null || selected || conversationsLoading || conversationsError || !conversations) return;
+    const match = conversations.content.find(item => item.id === restoreId);
+    if (match) {
+      setSelected(match);
+      return;
+    }
+
+    let current = true;
+    setTargetConversationLoading(true);
+    setTargetConversationError(false);
+    const findConversation = async () => {
+      try {
+        for (let otherPage = 0; current && otherPage < conversations.totalPages; otherPage += 1) {
+          if (otherPage === conversationPage) continue;
+          const { data } = await getConversations(otherPage);
+          if (!current) return;
+          const match = data.content.find(item => item.id === restoreId);
+          if (match) {
+            setConversationPage(otherPage);
+            setSelected(match);
+            rememberConversation(match.id, otherPage);
+            return;
+          }
+        }
+        if (current) setTargetConversationError(true);
+      } catch {
+        if (current) setTargetConversationError(true);
+      } finally {
+        if (current) setTargetConversationLoading(false);
+      }
+    };
+    void findConversation();
+    return () => { current = false; };
+  }, [conversationPage, conversations, conversationsError, conversationsLoading, isAuth, rememberConversation, restoreId, selected, targetConversationAttempt, validTargetUserId]);
 
   useEffect(() => {
     const readGeneration = ++readRequest.current;
@@ -253,7 +303,7 @@ export default function Messages() {
     setReadError(false);
     setTargetConversationLoading(false);
     setTargetConversationError(false);
-    if (searchParams.has("user")) setSearchParams({}, { replace: true });
+    rememberConversation(conversation.id, conversationPage);
     setSelected(conversation);
     setMessagePage(0);
   };
