@@ -22,6 +22,7 @@ export default function Journal() {
   const setPage = (nextPage: number) => setPagination({ lang, page: nextPage });
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [hasLoadedFeed, setHasLoadedFeed] = useState(false);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [archiveLoading, setArchiveLoading] = useState(true);
@@ -39,6 +40,7 @@ export default function Journal() {
   const [featureCover, setFeatureCover] = useState<{ key: string; wide: boolean } | null>(null);
   const entirelyEmpty = !loading && !error && !archiveLoading && !archiveError
     && articles.length === 0 && archive.length === 0 && !category && !archiveMonth;
+  const initialLoading = loading && !hasLoadedFeed;
   const featureCoverKey = JSON.stringify([lang, page, category, archiveMonth?.year, archiveMonth?.month, articles[0]?.id, articles[0]?.coverUrl]);
   const currentFeatureCoverKey = useRef(featureCoverKey);
   currentFeatureCoverKey.current = featureCoverKey;
@@ -118,13 +120,16 @@ export default function Journal() {
         feedResultReady.current = true;
       })
       .finally(() => {
-        if (current) setLoading(false);
+        if (current) {
+          setLoading(false);
+          setHasLoadedFeed(true);
+        }
       });
     return () => { current = false; };
   }, [lang, category, archiveMonth, page, attempt]);
 
   return (
-    <main className={`${styles.page} ${entirelyEmpty ? styles.emptyPage : ""}`} aria-labelledby="journal-page-title" aria-busy={loading || archiveLoading}>
+    <main className={`${styles.page} ${entirelyEmpty ? styles.emptyPage : ""} ${initialLoading ? styles.loadingPage : ""}`} aria-labelledby="journal-page-title" aria-busy={loading || archiveLoading}>
       <section className={styles.intro}>
         <p className={styles.eyebrow}>{t("journalEyebrow")}</p>
         <h1 id="journal-page-title" ref={pageTitleRef} tabIndex={-1}>{t("journal")}</h1>
@@ -147,6 +152,7 @@ export default function Journal() {
           <h2 id="journal-content-title" className="srOnly">{t("journal")}</h2>
           {loading && <>
             <p className="srOnly" role="status">{t("loading")}</p>
+            <div className={styles.loadingStatus} aria-hidden="true"><span className={styles.loadingSpinner} />{t("loading")}</div>
             <div className={`${styles.grid} ${styles.loadingGrid}`} aria-hidden="true">
               {[0, 1].map(index => <div className={`${styles.card} ${styles.loadingCard} ${index === 0 ? styles.feature : ""}`} key={index}>
                 <div className={`${styles.cover} ${styles.skeleton}`} />

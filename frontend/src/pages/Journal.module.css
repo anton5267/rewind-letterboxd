@@ -203,6 +203,11 @@
 .skeletonLine { width: 100%; height: 16px; margin: 16px 0; border-radius: 8px; background: var(--rewind-surface-raised); }
 .skeletonLine:nth-child(2) { height: 32px; }
 .skeletonLine:last-child { width: 65%; }
+.loadingStatus { display: none; }
+.loadingPage {}
+.loadingSpinner { width: 16px; height: 16px; flex: 0 0 16px; border: 2px solid rgba(120, 216, 230, .28); border-top-color: var(--rewind-cyan); border-radius: 50%; animation: journal-loading-spin .9s linear infinite; }
+@keyframes journal-loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loadingSpinner { animation: none; } }
 
 .cardMeta {
   display: flex;
@@ -410,6 +415,21 @@
      article cover in both feed and skeleton states instead of implying a
      separate film poster from the same image. */
   .page { padding: 64px 0 48px; background: #151515; }
+  .loadingPage .toolbar { display: none; }
+  .loadingGrid { display: none; }
+  .loadingStatus {
+    display: flex;
+    height: 112px;
+    box-sizing: border-box;
+    align-items: center;
+    gap: 10px;
+    padding: 17px;
+    border: 1px solid var(--rewind-line);
+    border-radius: 12px;
+    background: var(--rewind-surface);
+    color: var(--rewind-text);
+    font-size: 15px;
+  }
   .intro, .layout, .archive { margin-inline: 16px; }
   .intro { min-height: 96px; padding-top: 20px; border-bottom-color: #404040; background: transparent; }
   .intro h1 { width: 150px; min-height: 38px; margin-bottom: 20px; border-color: #555; border-radius: 20px; padding: 0 18px; background: #252525; font-size: 20px; font-weight: 600; letter-spacing: 0; }
@@ -781,14 +801,14 @@
 
 @media (max-width: 767px) {
   .emptyPage + :global(footer) { margin-top: 0; }
-  .emptyPage { padding: 128px 0 40px; }
+  .emptyPage { min-height: 100vh; box-sizing: border-box; padding: 64px 0 40px; }
   .emptyPage .intro,
   .emptyPage .layout { margin-inline: 16px; }
-  .emptyPage .intro { padding-top: 20px; }
+  .emptyPage .intro { min-height: 96px; padding-top: 20px; }
   .emptyPage .intro .eyebrow,
   .emptyPage .intro > p:last-child { display: none; }
   .emptyPage .intro h1 { width: 150px; height: 38px; min-height: 38px; padding-inline: 18px; font-size: 24px; }
-  .emptyPage .layout { margin-top: 16px; }
+  .emptyPage .layout { margin-top: 0; }
   .emptyState { box-sizing: border-box; height: 112px; gap: 10px; padding: 17px; border-radius: 12px; }
   .emptyState p { font-size: 16px; line-height: 24px; color: var(--rewind-text); }
   .emptyAction { width: 207px; box-sizing: border-box; justify-content: flex-start; padding-inline: 15px; border-radius: 8px; }
@@ -796,6 +816,6 @@
 
 @media (max-width: 380px) {
   .emptyPage { padding-inline: 10px; }
-  .emptyPage .intro { margin-inline: 14px; }
-  .emptyPage .layout { margin-inline: 0; }
+  .emptyPage .intro { margin-inline: 16px; padding-inline: 14px; }
+  .emptyPage .layout { margin-inline: 16px; }
 }

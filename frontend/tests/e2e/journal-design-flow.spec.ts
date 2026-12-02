@@ -651,7 +651,7 @@ test("empty Journal skips unusable filters and archive and offers a useful next 
   ] as const) {
     await page.setViewportSize({ width, height: width === 393 ? 852 : 900 });
     await page.goto(`/${locale}/journal`);
-    const main = page.locator("main");
+    const main = page.locator("main:not([class*='routeLoading'])");
     await expect(main).toHaveAttribute("aria-busy", "false");
     await expect(main.getByRole("heading", { level: 1, name: expectedTitle })).toBeVisible();
     await expect(main.getByText(expectedEmpty, { exact: true })).toBeVisible();
@@ -661,10 +661,10 @@ test("empty Journal skips unusable filters and archive and offers a useful next 
       const card = main.locator("[class*='emptyState']");
       const action = card.getByRole("link", { name: expectedAction });
       const box = async (locator: typeof title) => locator.boundingBox();
-      expect(await box(title)).toMatchObject({ x: 16, y: 148, width: 150, height: 38 });
-      expect(await box(card)).toMatchObject({ x: 16, y: 202, width: 361, height: 112 });
-      expect(await box(action)).toMatchObject({ x: 34, y: 254, width: 207, height: 44 });
-      expect(await page.locator("footer").boundingBox()).toMatchObject({ y: 354 });
+      expect(await box(title)).toMatchObject({ x: 16, y: 84, width: 150, height: 38 });
+      expect(await box(card)).toMatchObject({ x: 16, y: 160, width: 361, height: 112 });
+      expect(await box(action)).toMatchObject({ x: 34, y: 212, width: 207, height: 44 });
+      expect(await page.locator("footer").boundingBox()).toMatchObject({ y: 852 });
       const mobileNavigation = page.locator("header nav[class*='mobileNav']");
       await expect(mobileNavigation).toBeVisible();
       expect(await mobileNavigation.boundingBox()).toMatchObject({ y: 760 });
@@ -673,7 +673,7 @@ test("empty Journal skips unusable filters and archive and offers a useful next 
     await expect(main.getByRole("combobox")).toHaveCount(0);
     await expect(main.getByRole("heading", { name: /Архів|Archive/ })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    expect((await main.boundingBox())?.height).toBeLessThan(600);
+    expect((await main.boundingBox())?.height).toBeLessThan(width === 393 ? 900 : 600);
   }
   await page.setViewportSize({ width: 320, height: 852 });
   await page.goto("/en/journal");
