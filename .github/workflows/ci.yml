@@ -198,6 +198,7 @@ jobs:
           tests/e2e/community-follow.spec.ts
           tests/e2e/public-profile-relationship-action-retry-focus.spec.ts
           tests/e2e/profile-alignment.spec.ts
+          tests/e2e/own-profile-reviews-list-figma.spec.ts
           tests/e2e/profile-social-links-retry-focus.spec.ts
           tests/e2e/newsletter-retry-focus.spec.ts
           tests/e2e/movie-lists-retry-focus.spec.ts
@@ -273,6 +274,7 @@ jobs:
           tests/e2e/user-lists-retry-focus.spec.ts
           tests/e2e/own-list-edit-desktop-ready-figma.spec.ts
           tests/e2e/profile-settings-layout.spec.ts
+          tests/e2e/own-profile-review-detail-figma.spec.ts
           tests/e2e/profile-media.spec.ts
           tests/e2e/profile-password-feedback.spec.ts
           tests/e2e/supabase-account-deletion.spec.ts

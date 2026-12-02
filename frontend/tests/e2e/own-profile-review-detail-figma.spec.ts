@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
+import { appApiPath, installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
 
 const ownerId = 95161;
 const reviewId = 95280;
@@ -114,4 +114,41 @@ test("READY own-profile review detail matches mobile and desktop frames", async 
   expect(desktopGeometry.footer.y).toBe(1973);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
   await page.screenshot({ path: "../artifacts/visual-audit-20261124/profile/rewind-own-review-detail-en-desktop-1440.png", fullPage: true });
+});
+
+test("switching accounts discards a confirmation on the previous viewer’s profile review", async ({ context, page }) => {
+  await installHostedAuthFixture(context);
+  const deletions: string[] = [];
+  await context.route(url => Boolean(appApiPath(url.pathname)), route => {
+    const request = route.request();
+    const path = appApiPath(new URL(request.url()).pathname);
+    const viewer = request.headers().authorization?.endsWith("6")
+      ? { ...profile, id: ownerId + 1, username: "second-viewer", displayName: "Second Viewer" }
+      : profile;
+    if (path === "/api/users/me" || path === "/api/profile/me") return route.fulfill({ json: viewer });
+    if (path === `/api/reviews/${reviewId}`) {
+      if (request.method() === "DELETE") {
+        deletions.push(path);
+        return route.fulfill({ status: 204 });
+      }
+      return route.fulfill({ json: review });
+    }
+    if (path.endsWith("unread-count")) return route.fulfill({ json: { count: 0 } });
+    if (path.endsWith("social-links") || path === "/api/lists/my") return route.fulfill({ json: [] });
+    return route.fulfill({ json: emptyPage });
+  });
+
+  await signInHostedFixture(page, "en");
+  await page.goto(`/en/profile?view=reviews&review=${reviewId}`);
+  await page.getByRole("button", { name: `Delete review: ${title}`, exact: true }).click();
+  const confirmation = page.getByRole("alertdialog", { name: "Delete review", exact: true });
+  await expect(confirmation).toBeVisible();
+  const other = await context.newPage();
+  await other.goto("/en/email-action/#rewind_action=signup&type=email&token_hash=fixture-next-account");
+  await other.getByRole("button", { name: "Confirm email", exact: true }).click();
+  await expect(other).toHaveURL(/\/en\/films\/?$/);
+  await expect(page.getByRole("heading", { name: "Review by Second Viewer", exact: true })).toBeVisible();
+  await expect(confirmation).toBeHidden();
+  await expect(page.getByRole("button", { name: `Delete review: ${title}`, exact: true })).toHaveCount(0);
+  expect(deletions).toEqual([]);
 });

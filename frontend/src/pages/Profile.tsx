@@ -474,6 +474,6 @@ export default function Profile() {
     </>}
     </div>
     <ConfirmDialog open={accountDeletePending} title={t("deleteAccount")} description={t("deleteAccountConfirm")} cancelLabel={t("cancel")} confirmLabel={t("deleteAccount")} trigger={deleteAccountButton.current} onCancel={() => setAccountDeletePending(false)} onConfirm={() => void confirmRemoveAccount()} busy={deleteBusy} />
-    <ConfirmDialog open={pendingReviewDelete !== null} title={t("deleteReview")} description={t("deleteReviewConfirm")} cancelLabel={t("cancel")} confirmLabel={t("deleteReview")} trigger={pendingReviewDelete?.trigger ?? null} onCancel={() => setPendingReviewDelete(null)} onConfirm={() => { const pending = pendingReviewDelete; setPendingReviewDelete(null); if (pending) void confirmProfileReviewDelete(pending.item, pending.trigger); }} busy={reviewActionBusy !== null} />
+    <ConfirmDialog open={pendingReviewDelete !== null} title={t("deleteReview")} description={t("deleteReviewConfirm")} cancelLabel={t("cancel")} confirmLabel={t("deleteReview")} trigger={pendingReviewDelete?.trigger ?? null} onCancel={() => setPendingReviewDelete(null)} onConfirm={() => void confirmProfileReviewDelete()} busy={reviewActionBusy !== null} />
   </main></FollowActionsProvider>;
 }

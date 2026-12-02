@@ -44,7 +44,7 @@ export function useProfileReviews({ route, identity }: {
 
   const [reviewActionBusy, setReviewActionBusy] = useState<"save" | "delete" | null>(null);
 
-  const [pendingReviewDelete, setPendingReviewDelete] = useState<{ item: ProfileReview; trigger: HTMLButtonElement } | null>(null);
+  const [pendingReviewDelete, setPendingReviewDelete] = useState<{ item: ProfileReview; trigger: HTMLButtonElement; scope: number; actor: number } | null>(null);
 
   const [reviewActionMessage, setReviewActionMessage] = useState<"reviewUpdated" | "reviewDeleted" | null>(null);
 
@@ -95,6 +95,7 @@ export function useProfileReviews({ route, identity }: {
     pendingReviewFocus.current = carry && profileView === "reviews" && !settingsTab && carry.page === reviewsPage && carry.lang === lang && carry.actor === reviewActor && pendingReviewFocus.current === carry.focus
       ? { ...carry.focus, scope: reviewScopeGeneration.current } : null;
     reviewPageCarry.current = null;
+    setPendingReviewDelete(null);
     setEditingReviewId(null);
     setReviewDraft("");
     setReviewActionMessage(null);
@@ -270,17 +271,19 @@ export function useProfileReviews({ route, identity }: {
   };
 
   const requestProfileReviewDelete = (item: ProfileReview, trigger: HTMLButtonElement) => {
-    if (reviewActionBusy !== null || reviewMutation.current !== null) return;
-    setPendingReviewDelete({ item, trigger });
+    if (reviewActor === null || reviewActionBusy !== null || reviewMutation.current !== null) return;
+    setPendingReviewDelete({ item, trigger, scope: reviewScopeGeneration.current, actor: reviewActor });
   };
 
-  const confirmProfileReviewDelete = async (item: ProfileReview, origin: HTMLButtonElement) => {
-    if (reviewActionBusy !== null || reviewMutation.current !== null) return;
+  const confirmProfileReviewDelete = async () => {
+    const pending = pendingReviewDelete;
+    setPendingReviewDelete(null);
+    if (!pending || pending.scope !== reviewScopeGeneration.current || pending.actor !== currentReviewActor.current
+      || reviewActionBusy !== null || reviewMutation.current !== null) return;
+    const { item, trigger: origin, actor, scope } = pending;
     const token = {};
     reviewMutation.current = token;
-    const actor = reviewActor;
-    const scope = reviewScopeGeneration.current;
-    const sameActor = () => reviewMounted.current && actor !== null && currentReviewActor.current === actor && reviewMutation.current === token;
+    const sameActor = () => reviewMounted.current && currentReviewActor.current === actor && reviewMutation.current === token;
     const sameScope = () => sameActor() && reviewScopeGeneration.current === scope;
     pendingReviewFocus.current = null;
     setReviewActionBusy("delete");
