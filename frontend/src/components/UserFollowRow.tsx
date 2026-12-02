@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { blockUser, getBlockStatus, unblockUser, type CommunityUser } from "../api/social.api";
 import { useFollowAction } from "../context/FollowActionsContext";
@@ -34,10 +34,13 @@ export default function UserFollowRow({ user, href, linkState, meta, subtitle, l
   const sheetFollowActionRef = useRef<HTMLButtonElement>(null);
   const blockStatusRetryRef = useRef<HTMLButtonElement>(null);
   const blockStatusActionRef = useRef<HTMLButtonElement>(null);
+  const blockActionRetryRef = useRef<HTMLButtonElement>(null);
+  const blockActionOrigin = useRef<HTMLButtonElement | null>(null);
   const pendingBlockStatusFocus = useRef<{ origin: HTMLElement | null; attempt: number } | null>(null);
   const pendingFollowRetryFocus = useRef<{ origin: HTMLElement | null; attempt: number } | null>(null);
   const pendingFollowActionFocus = useRef<{ origin: HTMLElement | null; attempt: number; actorId: number | null } | null>(null);
   const blockRequestId = useRef(0);
+  useLayoutEffect(() => () => { blockRequestId.current += 1; }, []);
   const actorIdRef = useRef(actorId);
   actorIdRef.current = actorId;
   const openedByActor = useRef<number | null>(null);
@@ -90,6 +93,16 @@ export default function UserFollowRow({ user, href, linkState, meta, subtitle, l
     });
     return () => window.cancelAnimationFrame(frame);
   }, [blockStatus, blockStatusError, blockStatusFocusAttempt, blockStatusLoading]);
+  useEffect(() => {
+    if (!memberSheetOpen || blockBusy || !blockActionError) return;
+    const origin = blockActionOrigin.current;
+    const frame = window.requestAnimationFrame(() => {
+      if (document.activeElement === origin || document.activeElement === document.body) {
+        blockActionRetryRef.current?.focus();
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [blockActionError, blockBusy, memberSheetOpen]);
   useEffect(() => {
     const pending = pendingFollowRetryFocus.current;
     if (!pending || pending.attempt !== followRetryFocusAttempt || state.phase === "loading" || state.busy) return;
@@ -152,10 +165,11 @@ export default function UserFollowRow({ user, href, linkState, meta, subtitle, l
     setFollowActionFocusAttempt(value => value + 1);
     retry();
   };
-  const changeSheetBlock = async () => {
-    if (actorId === null || actorId === user.id || blockStatus === null || blockBusy || state.busy) return;
+  const changeSheetBlock = async (origin: HTMLButtonElement) => {
+    if (!memberSheetOpen || actorId === null || actorId === user.id || blockStatus === null || blockBusy || state.busy) return;
     const actor = actorId;
     const requestId = ++blockRequestId.current;
+    blockActionOrigin.current = origin;
     setBlockBusy(true);
     setBlockActionError(false);
     try {
@@ -210,7 +224,7 @@ export default function UserFollowRow({ user, href, linkState, meta, subtitle, l
         </header>
         <div className={styles.memberActions}>
           {guest ? <Link to={path("/login")} state={loginState} onClick={closeMemberSheet}>{t("follow")}</Link> : <button ref={sheetFollowActionRef} type="button" disabled={state.phase !== "ready" || state.busy || state.blocked || blockBusy} aria-busy={state.busy} onClick={changeSheetFollow}>{state.busy ? t("loading") : state.following ? t("unfollow") : t("follow")}</button>}
-          {guest ? <Link className={styles.memberBlock} to={path("/login")} state={loginState} onClick={closeMemberSheet}>{t("blockProfileUser")}</Link> : <button ref={blockStatusActionRef} type="button" className={styles.memberBlock} disabled={blockStatusLoading || blockStatusError || blockBusy || state.busy || blockStatus === null} aria-busy={blockBusy} onClick={() => void changeSheetBlock()}>{blockBusy ? t("loading") : blockStatus ? t("unblockUser") : t("blockProfileUser")}</button>}
+          {guest ? <Link className={styles.memberBlock} to={path("/login")} state={loginState} onClick={closeMemberSheet}>{t("blockProfileUser")}</Link> : <button ref={blockStatusActionRef} type="button" className={styles.memberBlock} disabled={blockStatusLoading || blockStatusError || blockBusy || state.busy || blockStatus === null} aria-busy={blockBusy} onClick={event => void changeSheetBlock(event.currentTarget)}>{blockBusy ? t("loading") : blockStatus ? t("unblockUser") : t("blockProfileUser")}</button>}
           <Link to={href} state={linkState} onClick={closeMemberSheet}>{t("goToMember")}</Link>
         </div>
         {!guest && state.phase === "loading" && <p className={styles.memberMessage} role="status">{t("loading")}</p>}
@@ -227,7 +241,7 @@ export default function UserFollowRow({ user, href, linkState, meta, subtitle, l
           setBlockStatusError(false);
           setBlockStatusAttempt(value => value + 1);
         }}>{t("retry")}</button></p>}
-        {blockActionError && <p className={styles.memberError} role="alert">{t("blockError")}</p>}
+        {blockActionError && <p className={styles.memberError} role="alert">{t("blockError")} <button ref={blockActionRetryRef} type="button" disabled={blockBusy || state.busy} onClick={event => void changeSheetBlock(event.currentTarget)}>{t("retry")}</button></p>}
         <button className={styles.memberDone} type="button" ref={doneButtonRef} onClick={closeMemberSheet}>{t("done")}</button>
       </section>
     </div>}

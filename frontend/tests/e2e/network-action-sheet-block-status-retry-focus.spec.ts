@@ -133,3 +133,38 @@ test("member sheet follow Retry restores focus after the failed action status is
   await expect(dialog.getByRole("button", { name: "Підписатися", exact: true })).toBeFocused();
   expect(mutationCount()).toBe(1);
 });
+
+test("member sheet can retry a failed block with the keyboard and then unblock", async ({ page }) => {
+  await installFixture(page);
+  let blocked = false;
+  const writes: string[] = [];
+  await page.route("**/api/users/95162/block-status", route => route.fulfill({ json: { blocked } }));
+  await page.route("**/api/users/95162/block", route => {
+    const method = route.request().method();
+    writes.push(method);
+    if (writes.length === 1) return route.fulfill({ status: 503, json: {} });
+    blocked = method === "POST";
+    return route.fulfill({ json: { blocked } });
+  });
+  await page.setViewportSize({ width: 393, height: 844 });
+  await page.goto("/uk/users/95161?view=following");
+  const row = page.locator('[data-network-member-id="95162"]');
+  const more = row.locator('[data-network-action="more"]');
+  await more.click();
+  const dialog = page.getByRole("dialog");
+  const block = dialog.getByRole("button", { name: "Заблокувати", exact: true });
+  await block.focus();
+  await block.press("Enter");
+  const retry = dialog.getByRole("alert").filter({ hasText: "Не вдалося змінити блокування." }).getByRole("button", { name: "Спробувати ще", exact: true });
+  await expect(retry).toBeFocused();
+  await retry.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(row.locator('[data-network-action="follow"]')).toBeDisabled();
+  expect(writes).toEqual(["POST", "POST"]);
+
+  await more.click();
+  await dialog.getByRole("button", { name: "Розблокувати", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row.locator('[data-network-action="follow"]')).toBeEnabled();
+  expect(writes).toEqual(["POST", "POST", "DELETE"]);
+});
