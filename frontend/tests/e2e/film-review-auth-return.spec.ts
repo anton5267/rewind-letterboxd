@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installHostedAuthFixture } from "./fixtures/hosted-auth";
+import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
 
 const film = {
   id: 35, title: "Dune", releaseDate: "2021-10-22", durationMinutes: 155,
@@ -51,3 +51,61 @@ for (const { entry, destination, linkName, width } of [
     } else await expect(page.getByRole("button", { name: /^Like\b/i })).toBeVisible();
   });
 }
+
+test("review reaction is refreshed for the next account while a previous like is pending", async ({ context, page }) => {
+  await installHostedAuthFixture(context);
+  let releaseLike!: () => void;
+  const gate = new Promise<void>(resolve => { releaseLike = resolve; });
+  const writes: number[] = [];
+  const statusReaders: number[] = [];
+  await context.route(url => url.pathname.startsWith("/api/"), async route => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    const id = request.headers().authorization?.endsWith("6") ? 6 : 7;
+    if (pathname === "/api/users/me") return route.fulfill({ json: { id, username: `reader-${id}`, role: "USER" } });
+    if (pathname === "/api/reviews/72") return route.fulfill({ json: {
+      id: 72, movie: film, author: { id: 9, username: "writer", displayName: "Film Writer", avatarUrl: null },
+      content: "A film worth revisiting.", rating: 4, createdAt: "2026-10-18T12:30:00Z", likes: 1,
+      likedBy: [{ id: 6, username: "reader-6", displayName: null, avatarUrl: null }],
+    } });
+    if (pathname === "/api/reviews/72/like-status") {
+      statusReaders.push(id);
+      return route.fulfill({ json: { liked: id === 6, likes: 1 } });
+    }
+    if (pathname === "/api/reviews/72/likes") {
+      writes.push(id);
+      await gate;
+      return route.fulfill({ status: 204 });
+    }
+    if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
+    return route.fulfill({ json: emptyPage });
+  });
+
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signInHostedFixture(page, "en");
+    await page.goto("/en/reviews/72");
+    await page.getByRole("button", { name: "Like (1)", exact: true }).click();
+    await expect.poll(() => writes).toEqual([7]);
+
+    const other = await context.newPage();
+    const initialProfile = other.waitForResponse(response => response.url().endsWith("/api/users/me") && response.request().headers().authorization?.endsWith("7") === true);
+    await other.goto("/en/email-action/#rewind_action=signup&type=email&token_hash=fixture-next-account");
+    await (await initialProfile).finished();
+    await other.getByRole("button", { name: "Confirm email", exact: true }).click();
+    await expect(other).toHaveURL(/\/en\/films\/?$/);
+    await expect.poll(() => statusReaders).toContain(6);
+    const unlike = page.getByRole("button", { name: "Unlike (1)", exact: true });
+    await expect(unlike).toBeEnabled();
+    await expect(unlike).toHaveAttribute("aria-pressed", "true");
+
+    const oldResponse = page.waitForResponse(response => response.url().endsWith("/api/reviews/72/likes"));
+    releaseLike();
+    await (await oldResponse).finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(unlike).toBeEnabled();
+    await expect(page.getByRole("link", { name: "reader-7", exact: true })).toHaveCount(0);
+  } finally {
+    releaseLike();
+  }
+});

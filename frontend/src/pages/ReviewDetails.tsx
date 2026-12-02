@@ -1,5 +1,5 @@
 import { isAxiosError } from "axios";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { getReviewDetails, getReviewLikeStatus, likeReview, type ReviewDetails as ReviewDetailsModel, unlikeReview } from "../api/reviews.api";
@@ -21,6 +21,7 @@ export default function ReviewDetails() {
   const { id } = useParams();
   const reviewId = Number(id);
   const { isAuth, ready, user } = useAuth();
+  const viewerId = isAuth ? user?.id ?? null : null;
   const { lang, path, t } = useLocale();
   const { pathname, search, hash } = useLocation();
   const validReviewId = Number.isSafeInteger(reviewId) && reviewId > 0;
@@ -86,14 +87,17 @@ export default function ReviewDetails() {
     void toggleLike();
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     mutationRequest.current += 1;
+    setLiked(false);
+    setLikeStatusLoading(ready && viewerId !== null && validReviewId);
+    setLikeStatusError(false);
     setLikeBusy(false);
     setLikeError(false);
     setRatingSheetOpen(false);
     pageLikeRetryFocus.current = null;
     retryFocus.current = null;
-  }, [reviewId, isAuth]);
+  }, [reviewId, ready, validReviewId, viewerId]);
 
   useEffect(() => {
     const pending = retryFocus.current;
@@ -139,7 +143,7 @@ export default function ReviewDetails() {
   useEffect(() => { void load(); }, [load, retry]);
 
   useEffect(() => {
-    if (!ready || !isAuth || !validReviewId) {
+    if (!ready || viewerId === null || !validReviewId) {
       setLiked(false);
       setLikeStatusLoading(false);
       setLikeStatusError(false);
@@ -162,10 +166,10 @@ export default function ReviewDetails() {
       })
       .finally(() => { if (current) setLikeStatusLoading(false); });
     return () => { current = false; };
-  }, [isAuth, ready, reviewId, validReviewId, likeStatusAttempt]);
+  }, [viewerId, ready, reviewId, validReviewId, likeStatusAttempt]);
 
   const toggleLike = async () => {
-    if (!review || likeBusy) return;
+    if (!review || review.id !== reviewId || viewerId === null || likeBusy || likeStatusLoading || likeStatusError) return;
     const requestId = ++mutationRequest.current;
     const reviewIdAtStart = review.id;
     const likedAtStart = liked;
