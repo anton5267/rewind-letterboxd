@@ -5,6 +5,7 @@ interface RetryButtonProps {
   onClick: () => void;
   disabled?: boolean;
   busy?: boolean;
+  keepFocusWhileBusy?: boolean;
   size?: "standard" | "large";
 }
 
@@ -18,6 +19,7 @@ export default function RetryButton({
   onClick,
   disabled = false,
   busy = false,
+  keepFocusWhileBusy = false,
   size = "standard",
 }: RetryButtonProps) {
   return (
@@ -25,9 +27,10 @@ export default function RetryButton({
       className={`${styles.button} ${size === "large" ? styles.large : ""}`}
       type="button"
       data-retry-button="true"
-      disabled={disabled || busy}
+      disabled={disabled || (busy && !keepFocusWhileBusy)}
+      aria-disabled={busy && keepFocusWhileBusy ? true : undefined}
       aria-busy={busy}
-      onClick={onClick}
+      onClick={() => { if (!disabled && !busy) onClick(); }}
     >
       {label}
     </button>

@@ -17,7 +17,7 @@
   vertical-align: middle;
 }
 
-.button:hover:not(:disabled) { background: rgba(255, 255, 255, .16); }
+.button:hover:not(:disabled, [aria-disabled="true"]) { background: rgba(255, 255, 255, .16); }
 
 .large { min-height: 44px; }
 
@@ -26,7 +26,8 @@
   outline-offset: 3px;
 }
 
-.button:disabled {
+.button:disabled,
+.button[aria-disabled="true"] {
   cursor: wait;
   opacity: .58;
 }

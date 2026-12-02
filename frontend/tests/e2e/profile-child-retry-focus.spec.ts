@@ -14,7 +14,7 @@ const reviewDetails = {
   likes: 0, likedBy: [],
 };
 
-async function installPublicProfile(page: Page, detailsPath: string) {
+async function installPublicProfile(page: Page, detailsPath: string, beforeReply?: (attempt: number) => Promise<void>) {
   let attempts = 0;
   await page.route(/^https?:\/\/[^/]+\/api\//, async (route: Route) => {
     const { pathname } = new URL(route.request().url());
@@ -26,7 +26,9 @@ async function installPublicProfile(page: Page, detailsPath: string) {
     } });
     if (pathname === detailsPath) {
       attempts++;
-      if (attempts < 3) return route.fulfill({ status: 503, json: {} });
+      const currentAttempt = attempts;
+      await beforeReply?.(currentAttempt);
+      if (currentAttempt < 3) return route.fulfill({ status: 503, json: {} });
       return route.fulfill({ json: detailsPath.includes("/reviews/") ? reviewDetails : movieDetails });
     }
     if (pathname.endsWith("/followers") || pathname.endsWith("/following")) return route.fulfill({ json: emptyPage });
@@ -38,18 +40,30 @@ async function installPublicProfile(page: Page, detailsPath: string) {
 }
 
 test("public profile activity poster retry keeps focus after repeat error and focuses the poster link after recovery", async ({ page }) => {
-  const getAttempts = await installPublicProfile(page, "/api/movies/77802/details");
+  let releaseRetry!: () => void;
+  const pendingRetry = new Promise<void>(resolve => { releaseRetry = resolve; });
+  const getAttempts = await installPublicProfile(page, "/api/movies/77802/details", async attempt => {
+    if (attempt === 2) await pendingRetry;
+  });
   await page.setViewportSize({ width: 393, height: 900 });
   await page.goto("/uk/users/95161");
   const activity = page.locator('[data-retry-focus-section="activity"]');
   const retry = activity.getByRole("button", { name: "Спробувати ще", exact: true });
   await expect(retry).toBeVisible();
   await retry.focus();
-  await retry.press("Enter");
-  await expect.poll(getAttempts).toBe(2);
-  const retryAgain = activity.getByRole("button", { name: "Спробувати ще", exact: true });
-  await expect(retryAgain).toBeFocused();
-  await retryAgain.press("Enter");
+  try {
+    await page.keyboard.press("Enter");
+    await expect.poll(getAttempts).toBe(2);
+    await expect(retry).toBeDisabled();
+    await expect(retry).toBeFocused();
+    await page.keyboard.press("Enter");
+    expect(getAttempts()).toBe(2);
+  } finally {
+    releaseRetry();
+  }
+  await expect(retry).toBeEnabled();
+  await expect(retry).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect.poll(getAttempts).toBe(3);
   await expect(activity.locator('a[aria-label="Activity Film"]')).toBeFocused();
 });
