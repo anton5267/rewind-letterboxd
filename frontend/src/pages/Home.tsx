@@ -239,9 +239,9 @@ function HomeContent() {
       {!isAuth && <p className={styles.eyebrow}>{t("homeEyebrow")}</p>}
       <h1 id="home-title" tabIndex={-1} aria-label={isAuth ? t("homeWelcomeTitle") : guestTitle}>{isAuth ? t("homeWelcomeTitle") : guestTitleSentences.map(sentence => <span className={styles.heroTitleSentence} key={sentence}>{sentence}</span>)}</h1>
       <p>{t(isAuth ? "homeWelcomeSubtitle" : "homeSubtitle")}</p>
-      {ready && !isAuth && <div className={styles.actions}>
-        <Link className={styles.primary} to={path("/register")} onFocus={keepGuestHeroVisibleOnFocus}>{t("getStarted")}</Link>
-        <Link className={styles.secondary} to={path("/register")}>{t("joinRewind")}</Link>
+      {!isAuth && <div className={styles.actions} aria-hidden={!ready}>
+        <Link className={styles.primary} to={path("/register")} tabIndex={ready ? 0 : -1} onFocus={keepGuestHeroVisibleOnFocus}>{t("getStarted")}</Link>
+        <Link className={styles.secondary} to={path("/register")} tabIndex={ready ? 0 : -1}>{t("joinRewind")}</Link>
       </div>}
     </section>
 
