@@ -36,8 +36,7 @@ function HeaderContent() {
   const accountToggleRef = useRef<HTMLButtonElement>(null);
   const accountAreaRef = useRef<HTMLDivElement>(null);
   const mobileNavRef = useRef<HTMLElement>(null);
-  const locationKey = `${location.pathname}${location.search}`;
-  const lastLocationKeyRef = useRef(locationKey);
+  const lastLocation = useRef(location);
 
   const focusVisibleNavigation = () => {
     const targets = [accountToggleRef.current, menuToggleRef.current, mobileNavRef.current?.querySelector<HTMLAnchorElement>("a")];
@@ -82,15 +81,19 @@ function HeaderContent() {
   }, [isAuth]);
 
   useEffect(() => {
-    const locationChanged = lastLocationKeyRef.current !== locationKey;
-    lastLocationKeyRef.current = locationKey;
-    if (!locationChanged) return;
+    const previous = lastLocation.current;
+    if (previous.key === location.key) return;
+    lastLocation.current = location;
+    if (accountOpen && previous.pathname === location.pathname && previous.search === location.search
+      && previous.hash === location.hash && accountAreaRef.current?.contains(document.activeElement)) {
+      accountToggleRef.current?.focus();
+    }
     setAccountOpen(false);
     if (mobileMenuOpen) {
       setMobileMenuOpen(false);
       window.requestAnimationFrame(() => menuToggleRef.current?.focus());
     }
-  }, [locationKey, mobileMenuOpen]);
+  }, [location, accountOpen, mobileMenuOpen]);
 
   useEffect(() => {
     if (!accountOpen) return;

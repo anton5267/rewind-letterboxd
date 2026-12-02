@@ -52,6 +52,22 @@ for (const language of ["uk", "en"] as const) {
   }
 }
 
+test("desktop Account closes and restores focus when a link selects the current page", async ({ context, page }) => {
+  await installHostedAuthFixture(context);
+  await context.route(url => url.pathname.startsWith("/api/"), route => route.fulfill({ status: 401, json: {} }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/login");
+  const account = page.getByRole("banner").getByRole("button", { name: "Account", exact: true });
+  await account.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.locator("#desktop-account-links");
+  await menu.locator('a[href="/en/login"]').focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/en/login");
+  await expect(menu).toHaveCount(0);
+  await expect(account).toBeFocused();
+});
+
 for (const width of [393, 1440]) test(`navigation locks sign-out while pending and allows retry after failure at ${width}px`, async ({ context, page }) => {
   await installHostedAuthFixture(context);
   await seedHostedAuthSession(context);
