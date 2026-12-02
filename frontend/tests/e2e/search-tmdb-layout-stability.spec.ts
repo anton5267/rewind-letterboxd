@@ -15,13 +15,13 @@ for (const width of [320, 412, 767, 768, 820, 821, 1100, 1101, 1280, 1600]) test
   const catalogGate = new Promise<void>(resolve => { releaseCatalog = resolve; });
   const catalogRequested = new Promise<void>(resolve => { notifyCatalogRequest = resolve; });
   await page.addInitScript(() => {
-    type Shift = { value: number; sources: { labelledBy: string | null }[] };
+    type Shift = { value: number };
     const shifts: Shift[] = [];
     Object.defineProperty(window, "__rewindSearchLayoutShifts", { configurable: true, value: shifts });
     new PerformanceObserver(entries => {
       for (const entry of entries.getEntries() as (PerformanceEntry & { hadRecentInput?: boolean; value?: number; sources?: { node?: Element }[] })[]) {
         if (entry.hadRecentInput) continue;
-        shifts.push({ value: entry.value ?? 0, sources: (entry.sources ?? []).map(({ node }) => ({ labelledBy: node?.getAttribute("aria-labelledby") ?? null })) });
+        shifts.push({ value: entry.value ?? 0 });
       }
     }).observe({ type: "layout-shift", buffered: true });
   });
@@ -46,14 +46,14 @@ for (const width of [320, 412, 767, 768, 820, 821, 1100, 1101, 1280, 1600]) test
     const tmdbSection = page.getByRole("region", { name: "Шукати серед фільмів TMDB" });
     await expect(tmdbSection.getByText("TMDB не знайшла фільмів за цим запитом.", { exact: true })).toBeVisible();
     const topWhileLoading = await tmdbSection.evaluate(element => element.getBoundingClientRect().top);
+    await page.evaluate(() => (window as Window & { __rewindSearchLayoutShifts: unknown[] }).__rewindSearchLayoutShifts.splice(0));
     releaseCatalog();
     await expect(page.getByText("Фільмів не знайдено.", { exact: true })).toBeVisible();
     await page.waitForTimeout(100);
     const topAfterLoading = await tmdbSection.evaluate(element => element.getBoundingClientRect().top);
-    const shifts = await page.evaluate(() => (window as Window & { __rewindSearchLayoutShifts: { value: number; sources: { labelledBy: string | null }[] }[] }).__rewindSearchLayoutShifts);
+    const shifts = await page.evaluate(() => (window as Window & { __rewindSearchLayoutShifts: { value: number }[] }).__rewindSearchLayoutShifts);
     expect(Math.abs(topAfterLoading - topWhileLoading), JSON.stringify(shifts)).toBeLessThan(1);
-    const tmdbSectionShifts = shifts.filter(shift => shift.sources.some(source => source.labelledBy === "tmdb-film-results-title"));
-    expect(tmdbSectionShifts.reduce((total, shift) => total + shift.value, 0), JSON.stringify(shifts)).toBeLessThan(0.1);
+    expect(shifts.reduce((total, shift) => total + shift.value, 0), JSON.stringify(shifts)).toBeLessThan(0.1);
   } finally {
     releaseCatalog();
   }
@@ -65,13 +65,13 @@ test("mobile TMDB search results do not shift when delayed results arrive", asyn
   const tmdbGate = new Promise<void>(resolve => { releaseTmdb = resolve; });
   const tmdbRequested = new Promise<void>(resolve => { notifyTmdbRequest = resolve; });
   await page.addInitScript(() => {
-    type Shift = { value: number; sources: { labelledBy: string | null }[] };
+    type Shift = { value: number };
     const shifts: Shift[] = [];
     Object.defineProperty(window, "__rewindSearchLayoutShifts", { configurable: true, value: shifts });
     new PerformanceObserver(entries => {
       for (const entry of entries.getEntries() as (PerformanceEntry & { hadRecentInput?: boolean; value?: number; sources?: { node?: Element }[] })[]) {
         if (entry.hadRecentInput) continue;
-        shifts.push({ value: entry.value ?? 0, sources: (entry.sources ?? []).map(({ node }) => ({ labelledBy: node?.getAttribute("aria-labelledby") ?? null })) });
+        shifts.push({ value: entry.value ?? 0 });
       }
     }).observe({ type: "layout-shift", buffered: true });
   });
@@ -99,9 +99,8 @@ test("mobile TMDB search results do not shift when delayed results arrive", asyn
     releaseTmdb();
     await expect(page.getByRole("heading", { name: "Dune result 1" })).toBeVisible();
     await page.waitForTimeout(150);
-    const shifts = await page.evaluate(() => (window as Window & { __rewindSearchLayoutShifts: { value: number; sources: { labelledBy: string | null }[] }[] }).__rewindSearchLayoutShifts);
-    const tmdbSectionShifts = shifts.filter(shift => shift.sources.some(source => source.labelledBy === "tmdb-film-results-title"));
-    expect(tmdbSectionShifts.reduce((total, shift) => total + shift.value, 0), JSON.stringify(shifts)).toBeLessThan(0.1);
+    const shifts = await page.evaluate(() => (window as Window & { __rewindSearchLayoutShifts: { value: number }[] }).__rewindSearchLayoutShifts);
+    expect(shifts.reduce((total, shift) => total + shift.value, 0), JSON.stringify(shifts)).toBeLessThan(0.1);
   } finally {
     releaseTmdb();
   }
