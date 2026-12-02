@@ -83,6 +83,11 @@
   display: none;
 }
 
+.header button[aria-disabled="true"][aria-busy="true"] {
+  opacity: .65;
+  cursor: progress;
+}
+
 .logoutError {
   position: absolute;
   top: 100%;

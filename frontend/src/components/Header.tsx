@@ -24,6 +24,8 @@ function HeaderContent() {
   const { config, loaded: siteConfigLoaded } = useSiteConfig();
   const journalEnabled = !siteConfigLoaded || config?.journalEnabled !== false;
   const [logoutError, setLogoutError] = useState(false);
+  const [logoutBusy, setLogoutBusy] = useState(false);
+  const logoutPending = useRef(false);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -149,12 +151,18 @@ function HeaderContent() {
   };
 
   const handleLogout = async () => {
+    if (logoutPending.current) return;
+    logoutPending.current = true;
+    setLogoutBusy(true);
     setLogoutError(false);
     try {
       await logout();
       navigate(path("/login"));
     } catch {
       setLogoutError(true);
+    } finally {
+      logoutPending.current = false;
+      setLogoutBusy(false);
     }
   };
 
@@ -251,7 +259,7 @@ function HeaderContent() {
               <Link to={path("/notifications")}><span>{t("notifications")}</span>{unreadNotifications > 0 && <span className={styles.badge} aria-label={`${t("unread")}: ${unreadNotifications}`}>{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}</Link>
               <Link to={path("/messages")}><span>{t("messages")}</span>{unreadMessages > 0 && <span className={styles.badge} aria-label={`${t("unread")}: ${unreadMessages}`}>{unreadMessages > 99 ? "99+" : unreadMessages}</span>}</Link>
               {user?.role === "ADMIN" && <Link to={path("/admin")}>{t("adminDashboard")}</Link>}
-              <button type="button" onClick={() => { void handleLogout(); }}>{t("logout")}</button>
+              <button type="button" aria-disabled={logoutBusy || undefined} aria-busy={logoutBusy} onClick={() => { void handleLogout(); }}>{t("logout")}</button>
             </> : <>
               <Link to={path("/auth")}>{t("account")}</Link>
               <Link to={path("/login")}>{t("login")}</Link>
@@ -284,7 +292,7 @@ function HeaderContent() {
             <Link to={path("/notifications")}><span>{t("notifications")}</span>{unreadNotifications > 0 && <span className={styles.badge} aria-label={`${t("unread")}: ${unreadNotifications}`}>{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}</Link>
             <Link to={path("/messages")}><span>{t("messages")}</span>{unreadMessages > 0 && <span className={styles.badge} aria-label={`${t("unread")}: ${unreadMessages}`}>{unreadMessages > 99 ? "99+" : unreadMessages}</span>}</Link>
             {user?.role === "ADMIN" && <Link to={path("/admin")}>{t("adminDashboard")}</Link>}
-            <button type="button" onClick={() => { void handleLogout(); }}>{t("logout")}</button>
+            <button type="button" aria-disabled={logoutBusy || undefined} aria-busy={logoutBusy} onClick={() => { void handleLogout(); }}>{t("logout")}</button>
           </> : <>
             <Link to={path("/auth")}>{t("account")}</Link>
             <Link to={path("/login")}>{t("login")}</Link>

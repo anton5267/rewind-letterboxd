@@ -264,6 +264,7 @@ jobs:
         run: >-
           npx playwright test
           tests/e2e/auth-recovery-figma.spec.ts
+          tests/e2e/header-mobile-menu-figma.spec.ts
           tests/e2e/global-search-auth-return.spec.ts
           tests/e2e/film-review-auth-return.spec.ts
           tests/e2e/movie-action-feedback.spec.ts
