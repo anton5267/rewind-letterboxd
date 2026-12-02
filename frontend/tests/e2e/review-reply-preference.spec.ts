@@ -6,7 +6,7 @@ const labels = {
   en: { edit: "Edit", save: "Save review", cancel: "Cancel", permission: "Allow replies from", anyone: "Anyone", followed: "Friends (people you follow)", self: "You", inherited: "Use profile setting", back: "Settings" },
 };
 
-async function fixture(context: BrowserContext, options: { create?: boolean; rejectFirst?: boolean; hold?: boolean } = {}) {
+async function fixture(context: BrowserContext, options: { create?: boolean; rejectFirst?: boolean; hold?: boolean; initialRating?: number } = {}) {
   let review = options.create ? null : { id: 91, userId: 7, username: "review-owner", content: "Saved review", rating: 4, replyPreference: "SELF" as string | null, createdAt: "2026-11-14T00:00:00Z" };
   const patches: Record<string, unknown>[] = [];
   const creates: Record<string, unknown>[] = [];
@@ -30,12 +30,13 @@ async function fixture(context: BrowserContext, options: { create?: boolean; rej
       ageRating: null, rating: 4, trailerUrl: null, genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: [],
       myFlags: { watched: false, watchlist: false, favorites: false },
     } });
-    if (path === "/api/movies/5/rating/me") return route.fulfill({ json: { rating: 4 } });
+    if (path === "/api/movies/5/rating/me") return route.fulfill({ json: { rating: review?.rating ?? options.initialRating ?? 4 } });
     if (path === "/api/movies/5/reviews/me") return review && actor === review.userId
       ? route.fulfill({ json: review }) : route.fulfill({ status: 204 });
     if (path === "/api/movies/5/reviews" && request.method() === "POST") {
       const body = request.postDataJSON();
       creates.push(body);
+      if (options.rejectFirst && creates.length === 1) return route.fulfill({ status: 503, json: { message: "Fixture retry" } });
       review = { id: 91, userId: actor, username: `review-${actor}`, content: body.content, rating: body.rating, replyPreference: body.replyPreference, createdAt: "2026-11-14T00:00:00Z" };
       return route.fulfill({ json: review });
     }
@@ -135,11 +136,35 @@ test("new review submits its explicit reply permission through the existing crea
   const { creates } = await fixture(context, { create: true });
   await signIn(page, "en");
   await page.getByRole("button", { name: "Review", exact: true }).click();
+  await expect(page.locator("#review-rating")).toHaveValue("4");
   await page.locator("#review-content").fill("New review");
   await choose(page, "en", "SELF");
   await page.getByRole("button", { name: "Publish review", exact: true }).click();
   await expect(page.locator("#review-content")).toHaveCount(0);
   expect(creates).toEqual([{ content: "New review", rating: 4, replyPreference: "SELF" }]);
+});
+
+test("a first-time reviewer can rate and publish from the mobile review form", async ({ context, page }) => {
+  const { creates } = await fixture(context, { create: true, initialRating: 0, rejectFirst: true });
+  await page.setViewportSize({ width: 393, height: 900 });
+  await signIn(page, "en");
+  await page.getByRole("button", { name: "My actions", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Review", exact: true }).click();
+  const content = page.locator("#review-content");
+  await content.fill("My first review of this film.");
+  const publish = page.getByRole("button", { name: "Publish review", exact: true });
+  await expect(publish).toBeDisabled();
+  const form = page.locator("form").filter({ has: content });
+  const rating = form.getByLabel("Your rating", { exact: true });
+  await rating.selectOption("5");
+  await publish.click();
+  await expect(form.getByRole("alert").filter({ hasText: "Could not publish the review." })).toBeInViewport();
+  await expect(content).toHaveValue("My first review of this film.");
+  await expect(rating).toHaveValue("5");
+  await publish.click();
+  await expect(page.getByRole("link", { name: "My first review of this film.", exact: true })).toBeVisible();
+  const submitted = { content: "My first review of this film.", rating: 5, replyPreference: null };
+  expect(creates).toEqual([submitted, submitted]);
 });
 
 test("an account switch discards the prior review draft and ignores its delayed save", async ({ context, page }) => {

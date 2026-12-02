@@ -263,6 +263,7 @@ jobs:
           tests/e2e/global-search-auth-return.spec.ts
           tests/e2e/film-review-auth-return.spec.ts
           tests/e2e/movie-action-feedback.spec.ts
+          tests/e2e/review-reply-preference.spec.ts
           tests/e2e/messages-background-updates.spec.ts
           tests/e2e/messages-send-focus.spec.ts
           tests/e2e/notification-mark-focus.spec.ts

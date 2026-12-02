@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import ReplyPreferenceField from "../components/ReplyPreferenceField";
 import { getMyContentUsage, type MyContentUsage, type ProfileReplyPreference } from "../api/profile.api";
 import { usesHostedSupabaseAuth } from "../api/supabaseClient";
@@ -165,6 +166,7 @@ export default function MovieDetails() {
   const [ratingAttempt, setRatingAttempt] = useState(0);
   const [reviewText, setReviewText] = useState("");
   const [reviewReplyPreference, setReviewReplyPreference] = useState<ProfileReplyPreference | null>(null);
+  const [reviewError, setReviewError] = useState("");
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -342,6 +344,7 @@ export default function MovieDetails() {
     setReviewComposerOpen(false);
     setReviewText("");
     setReviewReplyPreference(null);
+    setReviewError("");
     setReviewRating(0);
     setRating(0);
     setRatingLoadError(false);
@@ -362,6 +365,8 @@ export default function MovieDetails() {
     setReviewComposerOpen(false);
     setReviewText("");
     setReviewReplyPreference(null);
+    setReviewError("");
+    setReviewRating(0);
     setMyReview(null);
     setMyReviewReady(false);
     setMyReviewError(false);
@@ -590,26 +595,32 @@ export default function MovieDetails() {
     }
   };
 
+  const chosenReviewRating = reviewRating || (ratingLoading || ratingLoadError ? 0 : rating);
+
   const createReview = async (event: React.FormEvent) => {
     event.preventDefault();
     if (mutationBusy || currentMovieId.current !== movieId) return;
     const content = reviewText.trim();
     if (!content) return;
-    const chosenRating = editingReview ? reviewRating : rating;
-    if (!chosenRating) { setError(t("rateFirst")); return; }
+    if (!chosenReviewRating) return;
     const wasEditing = editingReview;
     const requestId = startMutation("review");
     if (requestId === null) return;
+    setReviewError("");
     try {
       if (wasEditing && myReview) {
-        await updateReview(myReview.id, { content, rating: chosenRating,
+        await updateReview(myReview.id, { content, rating: chosenReviewRating,
           ...(usesHostedSupabaseAuth ? { replyPreference: reviewReplyPreference } : {}),
         });
       } else {
-        await createMovieReview(movieId, content, chosenRating, usesHostedSupabaseAuth ? reviewReplyPreference : undefined);
+        await createMovieReview(movieId, content, chosenReviewRating, usesHostedSupabaseAuth ? reviewReplyPreference : undefined);
       }
       if (!isCurrentMutation(requestId)) return;
-      setRating(chosenRating);
+      ratingRequest.current += 1;
+      setRating(chosenReviewRating);
+      setRatingLoading(false);
+      setRatingLoadError(false);
+      setReviewRating(0);
       setReviewText("");
       setReviewReplyPreference(null);
       setEditingReview(false);
@@ -620,7 +631,11 @@ export default function MovieDetails() {
       await Promise.all([load(), loadMyReview()]);
       if (!isCurrentMutation(requestId)) return;
     } catch (cause) {
-      if (isCurrentMutation(requestId)) setError(t(getSitePolicyErrorKey(cause) ?? (wasEditing ? "updateReviewError" : "createReviewError")));
+      if (isCurrentMutation(requestId)) {
+        const duplicate = !wasEditing && isAxiosError(cause) && cause.response?.status === 409;
+        const errorKey = wasEditing ? "updateReviewError" : duplicate ? "reviewAlreadyExists" : "createReviewError";
+        setReviewError(t(getSitePolicyErrorKey(cause) ?? errorKey));
+      }
     } finally {
       if (isCurrentMutation(requestId)) setMutationBusy(null);
     }
@@ -637,6 +652,7 @@ export default function MovieDetails() {
       setReviewComposerOpen(false);
       setReviewText("");
       setReviewReplyPreference(null);
+      setReviewRating(0);
       setMessage(t("reviewDeleted"));
       setError("");
       await Promise.all([load(), loadMyReview()]);
@@ -926,10 +942,14 @@ export default function MovieDetails() {
               onReset={() => setReviewReplyPreference(null)}
               hint={t("reviewRepliesHint")}
             />}
-            {editingReview && <label htmlFor="review-rating">{t("myRating")}</label>}
-            {editingReview && <select id="review-rating" disabled={mutationBusy !== null} value={reviewRating} onChange={event => setReviewRating(Number(event.target.value))}>{[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value}/5</option>)}</select>}
-             <div className={styles.reviewFormActions}><button className={styles.primaryButton} type="submit" disabled={mutationBusy !== null || !reviewText.trim()} aria-busy={mutationBusy === "review"}>{mutationBusy === "review" ? t("saving") : t(editingReview ? "saveReview" : "publishReview")}</button>
-              {editingReview && <button type="button" disabled={mutationBusy !== null} onClick={() => { setEditingReview(false); setReviewComposerOpen(false); setReviewText(""); setReviewReplyPreference(null); }}>{t("cancel")}</button>}</div>
+            <label htmlFor="review-rating">{t("myRating")}</label>
+            <select id="review-rating" required disabled={mutationBusy !== null} value={chosenReviewRating || ""} onChange={event => setReviewRating(Number(event.target.value))}>
+              <option value="" disabled>{t("reviewChooseRating")}</option>
+              {[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value}/5</option>)}
+            </select>
+            {reviewError && <p className={styles.inlineError} role="alert">{reviewError}</p>}
+            <div className={styles.reviewFormActions}><button className={styles.primaryButton} type="submit" disabled={mutationBusy !== null || !reviewText.trim() || !chosenReviewRating} aria-busy={mutationBusy === "review"}>{mutationBusy === "review" ? t("saving") : t(editingReview ? "saveReview" : "publishReview")}</button>
+              {editingReview && <button type="button" disabled={mutationBusy !== null} onClick={() => { setEditingReview(false); setReviewComposerOpen(false); setReviewText(""); setReviewReplyPreference(null); setReviewRating(0); setReviewError(""); }}>{t("cancel")}</button>}</div>
           </form>}
           {reviewSignInLink && !signInInReviewHeading && <p className={styles.signIn}>{reviewSignInLink}</p>}
         </section>
