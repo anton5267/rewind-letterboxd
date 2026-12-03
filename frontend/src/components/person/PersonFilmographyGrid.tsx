@@ -1,8 +1,17 @@
 import { Link } from "react-router-dom";
 import type { PersonFilmography } from "../../api/people.api";
-import { editorialText, formatMovieYear, useLocale } from "../../i18n";
+import { editorialText, formatMovieYear, useLocale, type TranslationKey } from "../../i18n";
 import ResilientImage from "../ResilientImage";
 import styles from "../../pages/Person.module.css";
+
+const crewJobLabels = new Map<string, TranslationKey>([
+  ["director", "personDirectorRole"],
+  ["producer", "personProducerRole"],
+  ["executive producer", "personExecutiveRole"],
+  ["writer", "personWriterRole"],
+  ["screenplay", "personScreenplayCredit"],
+  ["songs", "personSongsCredit"],
+]);
 
 interface Props {
   id: string;
@@ -21,14 +30,13 @@ export default function PersonFilmographyGrid(
     <div id={id} className={styles.grid}>
       {visibleFilms.map((film) => {
         const title = editorialText(film.title, t("untitledFilm"));
-        const accessibleDetails = [
-          formatMovieYear(film.releaseDate, t("unknownYear")),
-          film.characterName?.trim(),
-          film.crewCredits?.map((credit) => credit.job).join(", "),
-          film.rating === null
-            ? null
-            : `${t("rating")}: ${film.rating.toLocaleString(lang)}`,
-        ].filter(Boolean).join(" · ");
+        const crewCredits = film.crewCredits?.map(({ job }) => {
+          const label = lang === "uk" ? crewJobLabels.get(job.trim().toLowerCase()) : undefined;
+          return label ? t(label) : job;
+        }).join(", ");
+        const details = [formatMovieYear(film.releaseDate, t("unknownYear")), film.characterName?.trim(), crewCredits];
+        const rating = film.rating?.toLocaleString(lang);
+        const accessibleDetails = [...details, rating && `${t("rating")}: ${rating}`].filter(Boolean).join(" · ");
         return (
           <article className={styles.filmCard} key={film.id}>
             <Link
@@ -49,13 +57,7 @@ export default function PersonFilmographyGrid(
               <div className={styles.filmInfo}>
                 <h3 className={styles.filmTitle}>{title}</h3>
                 <p className={styles.filmMeta}>
-                  {formatMovieYear(film.releaseDate, t("unknownYear"))}
-                  {film.characterName?.trim() &&
-                    ` · ${film.characterName.trim()}`}
-                  {(film.crewCredits?.length ?? 0) > 0
-                    ? ` · ${film.crewCredits?.map(credit => credit.job).join(", ")}`
-                    : null}
-                  {film.rating !== null && ` · ★ ${film.rating}`}
+                  {[...details, rating && `★ ${rating}`].filter(Boolean).join(" · ")}
                 </p>
               </div>
             </Link>
