@@ -131,9 +131,8 @@ for (const width of [320, 1440]) {
       await page.goto(initialRoute);
       await ready(page, "#films-page-title");
       await expect(page.locator("#films-page-title")).not.toBeFocused();
-      await page.keyboard.press("Control+End");
       const film = page.getByRole("region", { name: "Films" }).locator("article > a").last();
-      await film.scrollIntoViewIfNeeded();
+      await film.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
       await film.focus();
       const before = await page.evaluate(() => scrollY);
       expect(before).toBeGreaterThan(100);

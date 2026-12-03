@@ -50,8 +50,13 @@ test("writer filmography exposes writing credits in accessible film links withou
       await expect.poll(() => page.evaluate(() =>
         document.documentElement.scrollWidth - document.documentElement.clientWidth
       )).toBeLessThanOrEqual(1);
-      if (width < 768) await expect(page.locator("header").first()).toBeHidden();
-      else await expect(page.locator("header").first()).toBeVisible();
+      if (width < 768) {
+        await expect(page.locator("header").first()).toBeHidden();
+        await expect(page.locator("footer")).toBeHidden();
+      } else {
+        await expect(page.locator("header").first()).toBeVisible();
+        await expect(page.locator("footer")).toBeVisible();
+      }
     }
   }
 });

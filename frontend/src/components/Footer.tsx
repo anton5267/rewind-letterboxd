@@ -14,7 +14,7 @@ export default function Footer() {
   const mobilePopularReviewsFooter = /^\/(uk|en)\/reviews\/?$/.test(location.pathname);
   const mobileSearchFooter = /^\/(uk|en)\/search\/?$/.test(location.pathname);
   const mobileHomeFooter = /^\/(uk|en)\/home\/?$/.test(location.pathname);
-  const mobilePersonFooter = /^\/(uk|en)\/people\/(actor|director|producer)\/[^/]+\/?$/.test(location.pathname);
+  const mobilePersonFooter = /^\/(uk|en)\/people\/(actor|director|producer|writer)\/[^/]+\/?$/.test(location.pathname);
   const hqAccountsFooter = /^\/(uk|en)\/hq-accounts\/?$/.test(location.pathname);
   const mobileAboutFooter = /^\/(uk|en)\/about\/?$/.test(location.pathname);
   const settingsTab = new URLSearchParams(location.search).get("settings");
