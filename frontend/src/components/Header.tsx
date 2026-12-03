@@ -246,10 +246,10 @@ function HeaderContent() {
       </Link>
 
       <nav className={styles.desktopNav} aria-label={t("mainNavigation")}>
-        <Link to={path("/films/discover")}>{accountLinkHeader ? "Films" : t("films")}</Link>
-        <Link to={path("/lists/discover")}>{accountLinkHeader ? "Lists" : t("searchLists")}</Link>
-        <Link to={path("/community")}>{accountLinkHeader ? "Members" : t("searchMembers")}</Link>
-        {journalEnabled && <Link to={path("/journal")}>{accountLinkHeader ? "Journal" : t("journal")}</Link>}
+        <Link to={path("/films/discover")}>{t("films")}</Link>
+        <Link to={path("/lists/discover")}>{t("searchLists")}</Link>
+        <Link to={path("/community")}>{t("searchMembers")}</Link>
+        {journalEnabled && <Link to={path("/journal")}>{t("journal")}</Link>}
         <div ref={accountAreaRef} className={styles.accountArea}
           onBlurCapture={event => {
             if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setAccountOpen(false);
@@ -261,7 +261,7 @@ function HeaderContent() {
             accountToggleRef.current?.focus();
           }}>
           <button ref={accountToggleRef} className={styles.accountToggle} type="button" aria-expanded={accountOpen} aria-controls={accountOpen ? "desktop-account-links" : undefined} onClick={() => setAccountOpen(open => !open)}>
-            <span>{accountLinkHeader ? "Account" : t("account")}</span>
+            <span>{t("account")}</span>
             {isAuth && unreadMessages + unreadNotifications > 0 && <span className={styles.badge} aria-label={`${t("unread")}: ${unreadMessages + unreadNotifications}`}>{unreadMessages + unreadNotifications > 99 ? "99+" : unreadMessages + unreadNotifications}</span>}
           </button>
           {accountOpen && <div className={styles.accountPopover} id="desktop-account-links">

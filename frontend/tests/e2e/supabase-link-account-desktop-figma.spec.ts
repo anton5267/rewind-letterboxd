@@ -15,7 +15,7 @@ for (const lang of ["uk", "en"] as const) {
 
   test(`${lang} desktop account-link form matches Figma`, async ({ page }) => {
     await installAccountLinkToken(page, lang);
-    await expectDesktopShell(page, copy);
+    await expectDesktopShell(page, copy, lang);
     const input = page.getByLabel(copy.password);
     const hint = page.locator("main p").filter({ hasText: lang === "uk" ? "Введіть поточний пароль" : "Enter your current Rewind password" });
     const submit = page.getByRole("button", { name: copy.connect });
@@ -65,7 +65,7 @@ for (const lang of ["uk", "en"] as const) {
   test(`${lang} desktop account-link expired state matches Figma`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1614 });
     await page.goto(`/${lang}/link-account#error=access_denied&error_description=expired`);
-    await expectDesktopShell(page, copy, true);
+    await expectDesktopShell(page, copy, lang, true);
     const alert = page.getByRole("alert");
     const box = await alert.boundingBox();
     near(box?.x, 407); near(box?.y, 610); near(box?.width, 627); near(box?.height, 118);
@@ -78,7 +78,7 @@ async function installAccountLinkToken(page: Page, lang: string) {
   await page.goto(`/${lang}/link-account#access_token=figma-account-link&type=signup`);
 }
 
-async function expectDesktopShell(page: Page, copy: { title: string; settings: string; login: string }, expired = false) {
+async function expectDesktopShell(page: Page, copy: { title: string; settings: string; login: string }, lang: "uk" | "en", expired = false) {
   const main = page.locator("main[data-rewind-auth-page]");
   const card = main.locator("section");
   const heading = main.getByRole("heading", { name: copy.title });
@@ -87,14 +87,25 @@ async function expectDesktopShell(page: Page, copy: { title: string; settings: s
   const titleBox = await heading.boundingBox();
   const backBox = await back.boundingBox();
   const backTextBox = await back.locator("span").nth(1).boundingBox();
-  const navFilm = await page.getByRole("link", { name: "Films", exact: true }).boundingBox();
+  const nav = page.getByRole("banner").getByRole("navigation", { name: lang === "uk" ? "Головна навігація" : "Main navigation", exact: true });
+  const navLabels = lang === "uk" ? ["Фільми", "Списки", "Учасники", "Журнал"] : ["Films", "Lists", "Members", "Journal"];
+  await expect(nav.getByRole("link")).toHaveText(navLabels);
+  await expect(nav.getByRole("button", { name: lang === "uk" ? "Акаунт" : "Account", exact: true })).toBeVisible();
+  const navBox = await nav.boundingBox();
+  const navFilm = await nav.getByRole("link", { name: navLabels[0], exact: true }).boundingBox();
   const search = await page.getByRole("link", { name: /search|пошук/i }).first().boundingBox();
   near(cardBox?.x, 121); near(cardBox?.y, 316); near(cardBox?.width, 1198); near(cardBox?.height, 873);
   near(titleBox?.x, 410); near(titleBox?.y, 486); near(titleBox?.width, 620);
   near(backBox?.x, 173); near(backBox?.y, 360);
   near(backTextBox?.x, 228); near(backTextBox?.y, 368);
-  near(navFilm?.x, 453); near(navFilm?.width, 46);
-  near(search?.x, 939); near(search?.width, 47);
+  if (lang === "en") {
+    near(navFilm?.x, 453); near(navFilm?.width, 46);
+    near(search?.x, 939);
+  }
+  near(search?.width, 47);
+  expect(navBox!.x).toBeGreaterThanOrEqual(0);
+  expect(search!.x).toBeGreaterThan(navBox!.x + navBox!.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
 
 async function capture(page: Page, name: string) {
