@@ -17,13 +17,13 @@ interface Props {
     | "refreshNetwork"
     | "followingPage"
     | "setFollowingPage"
-    | "networkFilter"
+    | "networkQuery"
   >;
   route: Pick<ProfileRoute, "profileView">;
 }
 
 export default function ProfileFollowingSection({ network, route }: Props) {
-  const { followingLoading, followingError, retryNetwork, following, refreshNetwork, followingPage, setFollowingPage, networkFilter } = network;
+  const { followingLoading, followingError, retryNetwork, following, refreshNetwork, followingPage, setFollowingPage, networkQuery } = network;
   const { profileView } = route;
   const { t, path } = useLocale();
 
@@ -32,9 +32,8 @@ export default function ProfileFollowingSection({ network, route }: Props) {
         {followingLoading && <ProfileLoading label={t("loading")} layout="rows" />}
         {followingError && <RetryNotice className={styles.feedback} message={t("loadNetworkError")} retryLabel={t("retry")} onRetry={() => retryNetwork("profile-following")} />}
         {!followingLoading && !followingError && following && (() => {
-          const query = networkFilter.trim().toLocaleLowerCase();
-          const visible = following.content.filter(networkUser => !query || `${networkUser.displayName ?? ""} ${networkUser.username}`.toLocaleLowerCase().includes(query));
-          return visible.length === 0 ? <p>{networkFilter ? t("noGlobalResults") : t("noFollowing")}</p> : <ul className={styles.networkList}>
+          const visible = following.content;
+          return visible.length === 0 ? <p>{networkQuery ? t("noGlobalResults") : t("noFollowing")}</p> : <ul className={styles.networkList}>
             {(!profileView || profileView === "following") && visible.map(networkUser => <UserFollowRow key={networkUser.id} user={networkUser} href={path(`/users/${networkUser.id}`)} presentation="profileNetwork" hideMobileNetworkStats avatarFallback="silhouette" reviewerMetrics={networkUser.watchedCount != null && networkUser.listCount != null && networkUser.likes != null ? { watched: networkUser.watchedCount, lists: networkUser.listCount, likes: networkUser.likes } : undefined} onFollowSettled={refreshNetwork} />)}
           </ul>;
         })()}

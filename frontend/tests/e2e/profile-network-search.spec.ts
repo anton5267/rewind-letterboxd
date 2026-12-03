@@ -1,0 +1,49 @@
+import { expect, test } from "@playwright/test";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
+
+for (const [view, lang] of [["followers", "en"], ["following", "uk"]] as const) {
+  test(`profile ${view} search finds a member from another page`, async ({ page }) => {
+    await installHostedAuthFixture(page.context());
+    await seedHostedAuthSession(page.context());
+    const owner = { id: 510, username: "film-reader", role: "USER" };
+    const firstPage = Array.from({ length: 16 }, (_, index) => ({
+      id: 600 + index,
+      username: `reader-${index}`,
+      displayName: `Reader ${index}`,
+    }));
+    const otherMember = { id: 660, username: "midnight-reels", displayName: "Midnight Reels" };
+    await page.route(url => url.pathname.startsWith("/api/"), route => {
+      const { pathname, searchParams } = new URL(route.request().url());
+      if (pathname === "/api/users/me") return route.fulfill({ json: owner });
+      if (pathname === "/api/profile/me") return route.fulfill({ json: {
+        ...owner, stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 },
+        lists: [], recentRatings: [], recentReviews: [],
+      } });
+      if (pathname === "/api/profile/me/social-links") return route.fulfill({ json: [] });
+      if (pathname === `/api/users/${owner.id}/${view}`) {
+        const pageNumber = Number(searchParams.get("page"));
+        const query = searchParams.get("q") ?? "";
+        const matches = [...firstPage, otherMember].filter(member => member.displayName.toLowerCase().includes(query.toLowerCase()));
+        return route.fulfill({ json: {
+          content: matches.slice(pageNumber * 16, (pageNumber + 1) * 16),
+          totalPages: Math.ceil(matches.length / 16), totalElements: matches.length, number: pageNumber, size: 16,
+        } });
+      }
+      return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0, count: 0 } });
+    });
+
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto(`/${lang}/profile?view=${view}`);
+    const section = page.locator(`#profile-${view}`);
+    await expect(section.getByText("Reader 0", { exact: true })).toBeVisible();
+    const filterButton = page.getByRole("button", { name: lang === "uk" ? "Фільтри" : "Filters", exact: true });
+    await filterButton.click();
+    const search = page.getByRole("searchbox", { name: lang === "uk" ? "Пошук користувачів" : "Search users" });
+    await search.fill("midnight");
+    await expect(section.getByText(otherMember.displayName, { exact: true })).toBeVisible();
+    await expect(section.getByRole("navigation")).toHaveCount(0);
+    await search.press("Escape");
+    await expect(filterButton).toBeFocused();
+    await expect(section.getByText("Reader 0", { exact: true })).toBeVisible();
+  });
+}

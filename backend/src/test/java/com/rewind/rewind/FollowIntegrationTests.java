@@ -74,6 +74,14 @@ class FollowIntegrationTests {
         assertEquals(8, second.getContent().size());
         assertEquals(1, third.getContent().size());
         assertEquals(17, ids.size());
+
+        var matches = follows.followers(targetId, 0, 8, "  " + suffix.toUpperCase(java.util.Locale.ROOT) + "_0  ");
+        assertEquals(1, matches.getTotalElements());
+        assertEquals("network_follower_" + suffix + "_0", matches.getContent().get(0).username());
+
+        Long firstFollowerId = matches.getContent().get(0).id();
+        assertEquals(1, follows.following(firstFollowerId, 0, 8, "target_" + suffix).getTotalElements());
+        assertEquals(0, follows.following(firstFollowerId, 0, 8, "target%" + suffix).getTotalElements());
     }
 
     private Long register(String username, String email) {

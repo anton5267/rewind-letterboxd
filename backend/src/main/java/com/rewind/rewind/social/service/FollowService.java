@@ -63,16 +63,32 @@ public class FollowService {
 
     @Transactional(readOnly = true)
     public Page<PublicUserResponse> followers(Long userId, int page, int size) {
+        return followers(userId, page, size, "");
+    }
+
+    @Transactional(readOnly = true)
+    public Page<PublicUserResponse> followers(Long userId, int page, int size, String query) {
         findActiveUser(userId);
-        return follows.findFollowersPage(userId, pageRequest(page, size))
+        return follows.findFollowersPage(userId, normalizeNetworkQuery(query), pageRequest(page, size))
                 .map(follow -> publicUser(follow.getFollower()));
     }
 
     @Transactional(readOnly = true)
     public Page<PublicUserResponse> following(Long userId, int page, int size) {
+        return following(userId, page, size, "");
+    }
+
+    @Transactional(readOnly = true)
+    public Page<PublicUserResponse> following(Long userId, int page, int size, String query) {
         findActiveUser(userId);
-        return follows.findFollowingPage(userId, pageRequest(page, size))
+        return follows.findFollowingPage(userId, normalizeNetworkQuery(query), pageRequest(page, size))
                 .map(follow -> publicUser(follow.getFollowing()));
+    }
+
+    private String normalizeNetworkQuery(String query) {
+        var term = query.strip();
+        if (term.length() > 80) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User search is too long");
+        return term;
     }
 
     private Pageable pageRequest(int page, int size) {
