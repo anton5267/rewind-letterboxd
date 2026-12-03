@@ -1,5 +1,43 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
+test("posting from an earlier review comment page confirms the send and preserves pagination", async ({ page }) => {
+  const review = {
+    id: 4402, content: "A short test review.", rating: 4, createdAt: "2026-10-01T12:00:00Z",
+    author: { id: 4403, username: "reviewer", displayName: "Reviewer", avatarUrl: null },
+    movie: { id: 4401, title: "Retry Movie", releaseDate: "2024-01-01", durationMinutes: 100, photoUrl: null, backdropUrl: null },
+    likes: 0, likedBy: [],
+  };
+  const existing = { id: 4410, reviewId: review.id, userId: 4403, username: "reviewer", text: "First page comment" };
+  const firstPage = [existing, ...Array.from({ length: 19 }, (_, index) => ({ ...existing, id: 4411 + index, text: `Earlier comment ${index + 2}` }))];
+  const created = { ...existing, id: 4430, userId: 4404, username: "reader", text: "Newest comment" };
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === "/api/users/me") return route.fulfill({ json: { id: created.userId, username: created.username, role: "USER" } });
+    if (url.pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "comment-page-fixture" } });
+    if (url.pathname === `/api/reviews/${review.id}`) return route.fulfill({ json: review });
+    if (url.pathname.endsWith("/like-status")) return route.fulfill({ json: { likes: 0, liked: false } });
+    if (url.pathname === `/api/reviews/${review.id}/comments`) {
+      if (request.method() === "POST") return route.fulfill({ json: created });
+      const number = Number(url.searchParams.get("page") ?? 0);
+      return route.fulfill({ json: { content: number === 0 ? firstPage : [created], number, totalPages: 2, totalElements: 21 } });
+    }
+    return route.fulfill({ json: {} });
+  });
+  await page.goto(`/en/reviews/${review.id}`);
+  const thread = page.getByRole("region", { name: "Comments", exact: true });
+  await thread.getByRole("button", { name: "Show comments" }).click();
+  await expect(thread.getByText(existing.text, { exact: true })).toBeVisible();
+  await thread.getByLabel("Your comment").fill(created.text);
+  await thread.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(thread.getByRole("status").filter({ hasText: "Comment sent." })).toBeVisible();
+  await expect(thread.getByText(existing.text, { exact: true })).toBeVisible();
+  await expect(thread.getByText(created.text, { exact: true })).toHaveCount(0);
+  await thread.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(thread.getByText(created.text, { exact: true })).toHaveCount(1);
+  await expect(thread.getByRole("status").filter({ hasText: "Comment sent." })).toHaveCount(0);
+});
+
 test("Review comments Retry returns focus after another failure and empty recovery", async ({ page }) => {
   let commentAttempts = 0;
   const movie = { id: 4401, title: "Retry Movie", imdbId: null, shortPlot: null, photoUrl: null, backdropUrl: null, releaseDate: "2024-01-01", durationMinutes: 100, ageRating: null, rating: null, trailerUrl: null, genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: [], myFlags: null };

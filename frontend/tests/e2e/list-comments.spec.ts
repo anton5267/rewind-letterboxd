@@ -4,6 +4,7 @@ const empty = { content: [], number: 0, totalPages: 0, totalElements: 0 };
 async function fixture(context: BrowserContext, options: { holdCommentWrite?: boolean; failCommentLoad?: boolean; holdCommentLoad?: boolean; commentFailure?: number | null; commentFailureMessage?: string; authenticated?: boolean; emptyComments?: boolean; manualPublication?: boolean } = {}) {
   const { holdCommentWrite = false, holdCommentLoad = false, authenticated = true, emptyComments = false } = options;
   let failCommentLoad = options.failCommentLoad ?? false;
+  let rejectCommentReads = false;
   let commentFailure = options.commentFailure === undefined ? 403 : options.commentFailure;
   let list = { id: 8, name: "Commentable list", description: "A public collection", listType: "CUSTOM", isPublic: true, isRanked: false, tags: [], replyPreference: "SELF" as string | null };
   let comments: { id: number; reviewId: number | null; listId: number | null; userId: number; username: string; userAvatarUrl: string | null; text: string; createdAt: string; updatedAt: string; publicationPending?: boolean }[] = emptyComments ? [] : [{ id: 21, reviewId: null, listId: 8, userId: 9, username: "other-reader", userAvatarUrl: null, text: "Existing reply", createdAt: "2026-11-14T00:00:00Z", updatedAt: "2026-11-14T00:00:00Z" }];
@@ -46,6 +47,7 @@ async function fixture(context: BrowserContext, options: { holdCommentWrite?: bo
     if (path === "/api/lists/public/8/comments") {
       if (method === "GET") {
         if (holdCommentLoad) await commentLoadGate;
+        if (rejectCommentReads) return route.fulfill({ status: 503, json: {} });
         if (failCommentLoad) { failCommentLoad = false; return route.fulfill({ status: 503, json: {} }); }
         const owner = request.headers().authorization?.endsWith("7") === true;
         const visible = comments.filter(comment => !comment.publicationPending || owner && comment.userId === 7);
@@ -67,8 +69,42 @@ async function fixture(context: BrowserContext, options: { holdCommentWrite?: bo
     if (path.endsWith("/report")) return route.fulfill({ json: { reported: false, report: null } });
     return route.fulfill({ json: empty });
   });
-  return { writes, release, releaseCommentLoad };
+  return { writes, release, releaseCommentLoad, failReads: (value: boolean) => { rejectCommentReads = value; } };
 }
+
+test("confirmed comment changes stay visible when the list cannot refresh", async ({ context, page }) => {
+  const state = await fixture(context, { commentFailure: null });
+  await login(page);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/en/lists/public/8");
+  const thread = page.getByRole("region", { name: "Comments", exact: true });
+  await thread.getByRole("button", { name: "Show comments" }).click();
+  await expect(thread.getByText("Existing reply", { exact: true })).toBeVisible();
+  state.failReads(true);
+
+  await thread.getByLabel("Your comment").fill("Confirmed new comment");
+  await thread.getByRole("button", { name: "Send", exact: true }).click();
+  const refreshError = thread.getByRole("alert").filter({ hasText: "Could not load comments." });
+  await expect(refreshError).toBeVisible();
+  await expect(thread.getByText("Confirmed new comment", { exact: true })).toBeVisible();
+
+  await thread.getByRole("button", { name: "Edit comment", exact: true }).click();
+  await thread.getByRole("textbox", { name: "Edit comment", exact: true }).fill("Confirmed edited comment");
+  await thread.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(thread.getByText("Confirmed edited comment", { exact: true })).toBeVisible();
+  await expect(refreshError).toBeVisible();
+
+  await thread.getByRole("button", { name: "Delete comment", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete comment", exact: true }).click();
+  await expect(thread.getByText("Confirmed edited comment", { exact: true })).toHaveCount(0);
+  await expect(refreshError).toBeVisible();
+  await expect(thread.getByText("Existing reply", { exact: true })).toBeVisible();
+  state.failReads(false);
+  await refreshError.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(refreshError).toHaveCount(0);
+  await expect(thread.getByText("Existing reply", { exact: true })).toBeVisible();
+  expect(state.writes.map(write => write.method)).toEqual(["POST", "PATCH", "DELETE"]);
+});
 
 test("the author still sees a pending list comment after reloading", async ({ context, page }) => {
   const state = await fixture(context, { emptyComments: true, manualPublication: true, commentFailure: null });

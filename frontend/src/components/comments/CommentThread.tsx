@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
-import { addComment, addListComment, deleteComment, getComments, getListComments, updateComment, type Comment } from "../../api/comments.api";
+import { addComment, addListComment, commentPageSize, deleteComment, getComments, getListComments, updateComment, type Comment } from "../../api/comments.api";
 import { getSitePolicyErrorKey } from "../../api/site-policy-errors";
 import Pagination from "../Pagination";
 import RetryButton from "../RetryButton";
@@ -44,6 +44,7 @@ function CommentThreadContent(props: ThreadTarget) {
   const [editDrafts, setEditDrafts] = useState(() => new Map<number, string>());
   const [failedPage, setFailedPage] = useState<number | null>(null);
   const [actionError, setActionError] = useState("");
+  const [sendConfirmed, setSendConfirmed] = useState(false);
   const [pendingAction, setPendingAction] = useState<CommentAction | null>(null);
   const [loading, setLoading] = useState(false);
   const [mutationBusy, setMutationBusy] = useState<"save" | "delete" | null>(null);
@@ -73,6 +74,7 @@ function CommentThreadContent(props: ThreadTarget) {
     setEditDrafts(new Map());
     setFailedPage(null);
     setActionError("");
+    setSendConfirmed(false);
     setPendingAction(null);
     setLoading(false);
     setMutationBusy(null);
@@ -139,12 +141,14 @@ function CommentThreadContent(props: ThreadTarget) {
     const next = !expanded;
     setExpanded(next);
     if (next) void load(failedPage ?? page);
+    else setSendConfirmed(false);
   };
 
   const startMutation = (kind: "save" | "delete") => {
     if (mutationBusy || currentReviewId.current !== targetId) return null;
     const currentMutation = ++mutationRequest.current;
     setMutationBusy(kind);
+    setSendConfirmed(false);
     return currentMutation;
   };
 
@@ -168,17 +172,25 @@ function CommentThreadContent(props: ThreadTarget) {
     setActionError("");
     setPendingAction(null);
     try {
-      let created: Comment | null = null;
-      if (commentId !== null) await updateComment(commentId, value);
-      else if (isList) ({ data: created } = await addListComment(targetId, value));
-      else ({ data: created } = await addComment(targetId, value));
+      const { data: saved } = commentId !== null ? await updateComment(commentId, value)
+        : isList ? await addListComment(targetId, value) : await addComment(targetId, value);
       if (!isCurrentMutation(currentMutation)) return;
-      if (commentId === null) setNewComment("");
-      else clearEditDraft(commentId);
-      if (created?.publicationPending) {
-        setComments(current => [...current, created!]);
-      } else await load();
-      if (!isCurrentMutation(currentMutation)) return;
+      if (commentId === null) {
+        setNewComment("");
+        const appendOnCurrentPage = !loading && page >= totalPages - 1 && comments.length < commentPageSize;
+        if (saved?.id && (saved.publicationPending || appendOnCurrentPage)) {
+          setComments(current => current.some(comment => comment.id === saved.id) ? current : [...current, saved]);
+        } else {
+          setSendConfirmed(true);
+        }
+      } else {
+        setComments(current => current.map(comment => {
+          if (comment.id !== commentId) return comment;
+          return saved?.id === commentId ? saved : { ...comment, text: value };
+        }));
+        clearEditDraft(commentId);
+      }
+      if (commentId !== null || !saved?.publicationPending) await load();
     } catch (error) {
       if (!isCurrentMutation(currentMutation)) return;
       setPendingAction({ type: "save", commentId, text: value });
@@ -213,9 +225,9 @@ function CommentThreadContent(props: ThreadTarget) {
     try {
       await deleteComment(id);
       if (!isCurrentMutation(currentMutation)) return;
+      setComments(current => current.filter(comment => comment.id !== id));
       clearEditDraft(id);
       await load(page > 0 && comments.length === 1 ? page - 1 : page);
-      if (!isCurrentMutation(currentMutation)) return;
     } catch {
       if (!isCurrentMutation(currentMutation)) return;
       setPendingAction({ type: "delete", id });
@@ -245,6 +257,7 @@ function CommentThreadContent(props: ThreadTarget) {
       {loading && <p className={styles.loading} role="status">{t("loading")}</p>}
       {failedPage !== null && <CommentErrorNotice message={t("loadCommentsError")} compactType={lang === "en" ? "load" : undefined} retryLabel={t("retry")} disabled={loading} busy={loading} onRetry={retryLoad} />}
       {actionError && <CommentErrorNotice message={actionError} compactType={lang === "en" && actionError !== t("listCommentRepliesRestricted") ? "add" : undefined} retryLabel={mutationBusy ? t("loading") : t("retry")} disabled={mutationBusy !== null} busy={mutationBusy !== null} onRetry={retryAction} />}
+      {sendConfirmed && <p role="status">{t("commentSent")}</p>}
       {!loading && failedPage === null && comments.length === 0 && <p>{t("noComments")}</p>}
       <ul className={styles.list}>
         {comments.map(comment => {
@@ -268,7 +281,11 @@ function CommentThreadContent(props: ThreadTarget) {
           </li>;
         })}
       </ul>
-      {!loading && failedPage === null && <Pagination className={styles.pagination} page={page} totalPages={totalPages} label={t("commentsPagination")} busy={loading || mutationBusy !== null} onPageChange={requestedPage => { clearPendingSave(); void load(requestedPage); }} />}
+      {!loading && failedPage === null && <Pagination className={styles.pagination} page={page} totalPages={totalPages} label={t("commentsPagination")} busy={loading || mutationBusy !== null} onPageChange={requestedPage => {
+        clearPendingSave();
+        setSendConfirmed(false);
+        void load(requestedPage);
+      }} />}
       {isAuth ? <form className={styles.form} onSubmit={event => submit(event, newComment, null)}>
         <label className={styles.field}>{t("yourComment")}<textarea className={styles.textarea} required maxLength={2000} value={newComment} disabled={editingVisibleComment || mutationBusy !== null} onChange={event => { setNewComment(event.target.value); clearPendingSave(); }} /></label>
         {!editingVisibleComment && <button type="submit" aria-busy={mutationBusy === "save"} disabled={mutationBusy !== null || !newComment.trim()}>{mutationBusy === "save" ? t("saving") : t("sendComment")}</button>}
