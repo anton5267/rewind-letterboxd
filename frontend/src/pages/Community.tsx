@@ -143,7 +143,16 @@ export default function Community() {
           const results = { key: directoryKey, pages };
           directoryCache.current = results;
           setDirectoryResults(results);
-          if (nextPage >= directoryPage || nextPage >= getLastPageIndex(data.totalPages)) break;
+          const lastPage = getLastPageIndex(data.totalPages);
+          if (nextPage >= lastPage && directoryPage > lastPage) {
+            setSearchParams(params => {
+              const next = new URLSearchParams(params);
+              if (lastPage === 0) next.delete("page");
+              else next.set("page", String(lastPage + 1));
+              return next;
+            }, { replace: true });
+          }
+          if (nextPage >= directoryPage || nextPage >= lastPage) break;
           nextPage += 1;
         }
       } catch {
@@ -155,7 +164,7 @@ export default function Community() {
 
     void fetchDirectory();
     return () => { current = false; };
-  }, [attempt, directoryKey, directoryPage, directoryPageSize, directorySearch, sectionAttempts.directory]);
+  }, [attempt, directoryKey, directoryPage, directoryPageSize, directorySearch, sectionAttempts.directory, setSearchParams]);
 
   const changeDirectorySearch = (query: string) => {
     if (query === directorySearch) return;

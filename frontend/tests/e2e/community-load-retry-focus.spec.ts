@@ -28,6 +28,30 @@ function directoryPage(number: number, displayName: string) {
   };
 }
 
+test("Community corrects a stale page while preserving the directory search", async ({ page }) => {
+  const requestedPages: number[] = [];
+  await mockCommunityDirectory(page, (url, route) => {
+    const number = Number(url.searchParams.get("page"));
+    requestedPages.push(number);
+    const query = url.searchParams.get("q");
+    return route.fulfill({ json: {
+      ...directoryPage(number, `${query} reader ${number + 1}`), totalPages: 2, totalElements: 2,
+    } });
+  });
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/en/community?q=Cinema&page=9");
+
+  const directory = page.getByRole("region", { name: "All users" });
+  await expect(directory.getByRole("link", { name: "Cinema reader 1 @reader-0", exact: true })).toBeVisible();
+  await expect(directory.getByRole("link", { name: "Cinema reader 2 @reader-1", exact: true })).toBeVisible();
+  await expect(page).toHaveURL("/en/community?q=Cinema&page=2");
+  await expect(directory.getByRole("button", { name: "View More", exact: true })).toHaveCount(0);
+  expect(requestedPages.every(number => number === 0 || number === 1)).toBe(true);
+  await page.getByRole("link", { name: "View all", exact: true }).click();
+  const back = page.locator("main > header").getByRole("link", { name: "Community", exact: true });
+  await expect(back).toHaveAttribute("href", "/en/community?q=Cinema&page=2");
+});
+
 test("the reviewer directory back control restores the Community search and loaded pages", async ({ page }) => {
   await mockCommunityDirectory(page, (url, route) => {
     const number = Number(url.searchParams.get("page") ?? 0);
