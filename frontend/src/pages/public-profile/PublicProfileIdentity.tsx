@@ -23,7 +23,8 @@ export default function PublicProfileIdentity({ profile, followingCount, followe
   const { pathname, search, hash, state } = useLocation();
   const { isAuth, user } = useAuth();
   const identityName = getUserName(profile, t("someone"));
-  const communitySearch = typeof state?.communitySearch === "string" ? state.communitySearch : "";
+  const fromCommunity = typeof state?.communitySearch === "string";
+  const communitySearch = fromCommunity ? state.communitySearch : "";
   const globalSearch = typeof state?.globalSearch === "string" ? new URLSearchParams(state.globalSearch).toString() : "";
   const backTarget = globalSearch ? { pathname: path("/search"), search: globalSearch }
     : { pathname: path("/community"), search: communitySearch };
@@ -35,7 +36,7 @@ export default function PublicProfileIdentity({ profile, followingCount, followe
   const followerCount = followStatus?.followers ?? followersCount;
   return <>
 <section style={profileBannerStyle(profile.bannerUrl)} className={styles.hero} aria-labelledby="public-profile-title">
-        <div className={`${styles.mobileToolbar} ${globalSearch ? styles.searchReturnToolbar : ""}`}>
+        <div className={`${styles.mobileToolbar} ${globalSearch || fromCommunity ? styles.contextReturnToolbar : ""}`}>
           <Link className={styles.mobileBack} to={backTarget} aria-label={t(globalSearch ? "search" : "community")}>
             <img src="/images/public-profile-back.png" width="25" height="25" alt="" />
           </Link>

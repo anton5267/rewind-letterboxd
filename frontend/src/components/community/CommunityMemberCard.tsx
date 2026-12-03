@@ -12,7 +12,7 @@ export default function CommunityMemberCard(
   const { lang, path, t } = useLocale();
   const { search } = useLocation();
   const href = path(`/users/${user.id}`);
-  const linkState = search ? { communitySearch: search } : undefined;
+  const linkState = { communitySearch: search };
   const number = new Intl.NumberFormat(lang);
   const filmsAndReviews =
     user.watchedCount !== undefined && user.reviewCount !== undefined

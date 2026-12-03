@@ -255,6 +255,20 @@
   font-weight: 700;
 }
 
+.activeSearch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.activeSearch p { margin: 0; color: #ddd; overflow-wrap: anywhere; min-width: 0; }
+.activeSearch button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #666;
+  border-radius: 24px;
+  background: #282828;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.activeSearch button:hover { background: #383838; }
+
 .searchForm > div {
   display: flex;
   min-width: 0;
@@ -308,6 +322,7 @@
 .sectionStatus button:not([class]):focus-visible,
 .searchForm input:focus-visible,
 .searchForm button:focus-visible,
+.activeSearch button:focus-visible,
 .pagination button:focus-visible {
   outline: 2px solid var(--rewind-cyan);
   outline-offset: 3px;

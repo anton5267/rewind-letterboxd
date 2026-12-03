@@ -39,6 +39,7 @@ export default function Community() {
   const [attempt, setAttempt] = useState(0);
   const [sectionAttempts, setSectionAttempts] = useState<Record<CommunitySection, number>>({ reviewers: 0, hq: 0, directory: 0 });
   const searchToggleRef = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const resultsFocus = useRef<PendingResultsFocus | null>(null);
   const globalErrorRef = useRef<HTMLParagraphElement>(null);
   const clearResultsFocus = useCallback(() => {
@@ -156,9 +157,7 @@ export default function Community() {
     return () => { current = false; };
   }, [attempt, directoryKey, directoryPage, directoryPageSize, directorySearch, sectionAttempts.directory]);
 
-  const submitDirectorySearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const query = directoryQuery.trim();
+  const changeDirectorySearch = (query: string) => {
     if (query === directorySearch) return;
     clearResultsFocus();
     setSearchParams(params => {
@@ -167,6 +166,11 @@ export default function Community() {
       params.delete("page");
       return params;
     });
+  };
+
+  const submitDirectorySearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    changeDirectorySearch(directoryQuery.trim());
   };
 
   const retrySection = (section: CommunitySection) => {
@@ -210,8 +214,15 @@ export default function Community() {
             searchToggleRef.current?.focus();
           }}>
             <label htmlFor="community-user-search">{t("searchUsers")}</label>
-            <div><input id="community-user-search" autoFocus aria-label={t("searchUsers")} value={directoryQuery} onChange={event => setDirectoryQuery(event.target.value)} placeholder={t("searchUsers")} /><button type="submit">{t("search")}</button></div>
+            <div><input id="community-user-search" ref={searchInputRef} autoFocus aria-label={t("searchUsers")} value={directoryQuery} onChange={event => setDirectoryQuery(event.target.value)} placeholder={t("searchUsers")} /><button type="submit">{t("search")}</button></div>
           </form>}
+          {directorySearch && <div className={styles.activeSearch}>
+            <p>{t("communitySearchResults").replace("{query}", () => directorySearch)}</p>
+            <button type="button" onClick={() => {
+              changeDirectorySearch("");
+              (searchInputRef.current ?? searchToggleRef.current)?.focus();
+            }}>{t("clearSearch")}</button>
+          </div>}
           {directoryMembers.some(member => member.watchedCount !== undefined) && <div className={styles.directoryMetricsHeading} aria-hidden="true"><span>{t("watched")}</span><span>{t("searchLists")}</span><span>{t("likes")}</span></div>}
           {directoryMembers.length > 0 && <ul className={styles.list}>{directoryMembers.map(member => <CommunityMemberCard key={member.id} user={member} />)}</ul>}
           {sectionLoading.directory && !directory && <p className={styles.loading} role="status">{t("loading")}</p>}

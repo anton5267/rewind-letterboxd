@@ -87,10 +87,16 @@ test("Community restores the searched pages after visiting a profile and going b
   await profile.locator("dl").getByRole("link", { name: "Following", exact: true }).click();
   await expect(page).toHaveURL(/view=following/);
   await profile.locator('[class*="collectionToolbar"] a').click();
-  await profile.getByRole("link", { name: "Community", exact: true }).click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const back = profile.getByRole("link", { name: "Community", exact: true });
+  await expect(back).toBeVisible();
+  await back.click();
   await expect(page).toHaveURL("/en/community?q=Cinema&page=2");
   await expect(first).toBeVisible();
   await expect(second).toBeVisible();
+  const clear = directory.getByRole("button", { name: "Clear search", exact: true });
+  await expect(clear).toBeVisible();
+  await expect(directory.getByText("Search results for Cinema", { exact: true })).toBeVisible();
   failNextSecondPage = true;
   await page.reload();
   const retry = directory.getByRole("button", { name: "Retry", exact: true });
@@ -101,6 +107,12 @@ test("Community restores the searched pages after visiting a profile and going b
   expect(requests.slice(-3)).toEqual(["Cinema:0", "Cinema:1", "Cinema:1"]);
   await directory.getByRole("button", { name: "Search users", exact: true }).click();
   await expect(query).toHaveValue("Cinema");
+  await clear.press("Enter");
+  await expect(page).toHaveURL("/en/community");
+  await expect(query).toBeFocused();
+  await expect(query).toHaveValue("");
+  await expect(directory.getByRole("link", { name: "All first @reader-0", exact: true })).toBeVisible();
+  await expect(directory.getByRole("link", { name: "All second @reader-1", exact: true })).toHaveCount(0);
 });
 
 test("repeating the same community search keeps its matching users visible", async ({ page }) => {
@@ -124,6 +136,10 @@ test("repeating the same community search keeps its matching users visible", asy
   await expect(query).toHaveCount(0);
   await expect(search).toBeFocused();
   await expect(reader).toBeVisible();
+  await directory.getByRole("button", { name: "Clear search", exact: true }).click();
+  await expect(page).toHaveURL("/en/community");
+  await expect(search).toBeFocused();
+  await expect(directory.getByRole("link", { name: "All readers @reader-0", exact: true })).toBeVisible();
 });
 
 test("Community retries an additional page without hiding or appending duplicate results", async ({ page }) => {
