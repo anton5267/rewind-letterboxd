@@ -19,6 +19,7 @@ interface Props {
   onReplyPreference: (value: ProfileReplyPreference | null) => void;
   items: UserListItem[];
   busy: boolean;
+  saving: boolean;
   itemsReady: boolean;
   nameRef: RefObject<HTMLInputElement>;
   entriesRef: RefObject<HTMLButtonElement>;
@@ -83,7 +84,7 @@ export default function MobileListSettings(props: Props) {
     </div>
     <div className={styles.actions}>
       <button type="button" disabled={props.busy} onClick={props.onCancel}>{t("cancel")}</button>
-      <button type="submit" disabled={props.busy || !props.name.trim()}>{props.busy ? t("saving") : t("save")}</button>
+      <button type="submit" aria-busy={props.saving} aria-disabled={props.saving} disabled={!props.name.trim() || (props.busy && !props.saving)}>{props.saving ? t("saving") : t("save")}</button>
     </div>
     {usesHostedSupabaseAuth && <details className={styles.replySettings}>
       <summary>{t("moreProfileSettings")}</summary>

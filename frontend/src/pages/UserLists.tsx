@@ -606,7 +606,7 @@ export default function UserLists() {
 
   const saveList = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selectedList || selectedList.listType !== "CUSTOM" || !editName.trim() || saveBusy || itemsBusy || deleting) return;
+    if (!selectedList || selectedList.listType !== "CUSTOM" || !editName.trim() || listControlsBusy) return;
     const requestId = ++listMutation.current;
     const requestUserId = activeUserId.current;
     const listId = selectedList.id;
@@ -614,6 +614,7 @@ export default function UserLists() {
     const isCurrentRequest = () => isCurrentMutation() && isSelectedList(listId);
     setSaveBusy(true);
     setError("");
+    setStatus("");
     try {
       const trimmedDescription = editDescription.trim();
       const descriptionUpdate = trimmedDescription === (selectedList.description ?? "") ? undefined : trimmedDescription;
@@ -800,7 +801,7 @@ export default function UserLists() {
         key={`${user?.id}:${selectedList.id}:${lang}`}
         name={editName} description={editDescription} tags={editTags} isPublic={editPublic} isRanked={editRanked}
         replyPreference={editReplyPreference} onReplyPreference={setEditReplyPreference}
-        items={items} itemsReady={!itemsLoading && !itemsLoadError} busy={listControlsBusy}
+        items={items} itemsReady={!itemsLoading && !itemsLoadError} busy={listControlsBusy} saving={saveBusy}
         nameRef={editorNameRef} entriesRef={mobileEntriesRef}
         initialTagsFocus={viewportEditorFocus.current?.field === "tags"}
         publicHref={selectedList.isPublic ? path(`/lists/public/${selectedList.id}`) : undefined}
@@ -851,7 +852,7 @@ export default function UserLists() {
           <button type="button" className={styles.secondaryButton} disabled={itemsBusy || saveBusy || deleting} onClick={() => { clearSelection(); setError(""); }}>{t("cancelListChanges")}</button>
           <button type="button" className={styles.dangerButton} aria-busy={deleting} disabled={itemsBusy || deleting || saveBusy} onClick={event => requestListDelete(event.currentTarget)}>{deleting ? t("deletingList") : t("deleteList")}</button>
           {selectedList.isPublic && <Link className={styles.viewListButton} to={path(`/lists/public/${selectedList.id}`)} aria-disabled={listControlsBusy || undefined} onClick={event => { if (listControlsBusy) event.preventDefault(); }}>{t("viewList")}</Link>}
-          <button type="submit" aria-busy={saveBusy} disabled={itemsBusy || saveBusy || deleting || !editName.trim()}>{saveBusy ? t("saving") : t("save")}</button>
+          <button type="submit" aria-busy={saveBusy} aria-disabled={saveBusy} disabled={!editName.trim() || (listControlsBusy && !saveBusy)}>{saveBusy ? t("saving") : t("save")}</button>
         </div>
       </form>}
       {!phoneCustomEditor && itemsFeedback}

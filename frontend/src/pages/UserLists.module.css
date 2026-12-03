@@ -50,6 +50,7 @@
 .form button:not([data-retry-button]),
 .section:not(.phoneCustomSection) button:not([data-retry-button]) { width: fit-content; min-height: 44px; border: 1px solid #d4a85f; border-radius: 2px; padding: 9px 14px; background: #d4a85f; color: #1f1f1f; font-weight: 700; cursor: pointer; }
 .form button:not([data-retry-button]):disabled,
+.form button[type="submit"][aria-disabled="true"],
 .section button:not([data-retry-button]):disabled { cursor: not-allowed; opacity: .45; }
 .createForm { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
 .createForm > label:first-child { grid-column: 1; }
