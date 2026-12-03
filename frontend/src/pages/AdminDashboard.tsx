@@ -74,7 +74,7 @@ export default function AdminDashboard() {
     { id: "reviews", label: t("adminReviews"), icon: "fa-solid fa-star" },
     { id: "comments", label: t("adminComments"), icon: "fa-solid fa-comment" },
     { id: "lists", label: t("adminLists"), icon: "fa-solid fa-list" },
-    { id: "moderation", label: activeView === "moderator-logs" ? "System Moderation" : activeView === "settings" ? "System Parameters" : t("moderationQueue"), icon: "fa-solid fa-shield-halved" },
+    { id: "moderation", label: t(activeView === "moderator-logs" ? "moderatorLogs" : "moderationQueue"), icon: "fa-solid fa-shield-halved" },
     { id: "conversations", label: t("adminConversations"), icon: "fa-solid fa-comments" },
     { id: "notifications", label: t("adminNotifications"), icon: "fa-solid fa-bell" },
     { id: "articles", label: t("journalEditor"), icon: "fa-solid fa-newspaper" },
