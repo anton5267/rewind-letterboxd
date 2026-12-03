@@ -89,6 +89,47 @@ for (const target of ["dashboard", "settings"] as const) {
   });
 }
 
+test("Admin Settings waits for current values before enabling edits on return", async ({ page }) => {
+  await installHostedAuthFixture(page.context());
+  await seedHostedAuthSession(page.context());
+  let settingsReads = 0;
+  let release = () => {};
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route(url => url.pathname.startsWith("/api/"), async route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/users/me") return route.fulfill({ json: admin });
+    if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
+    if (pathname === "/api/admin/settings") {
+      settingsReads += 1;
+      if (settingsReads > 1) await pending;
+      return route.fulfill({ json: [{ key: "site_name", value: settingsReads === 1 ? "Rewind" : "Rewind on return" }] });
+    }
+    return route.fulfill({ json: emptyPage });
+  });
+
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/en/admin?view=settings");
+    const section = page.getByRole("region", { name: "General Settings" });
+    const siteName = section.getByRole("textbox", { name: "Site name" });
+    await expect(siteName).toHaveValue("Rewind");
+
+    const nav = page.getByRole("navigation", { name: "Admin dashboard", exact: true });
+    await nav.locator('a[href="/en/admin?view=users"]').click();
+    await nav.getByRole("link", { name: "Site settings", exact: true }).click();
+    await expect.poll(() => settingsReads).toBe(2);
+    await expect(section).toHaveAttribute("aria-busy", "true");
+    await expect(siteName).toBeHidden();
+    await expect(section.getByRole("button", { name: "Save", exact: true })).toBeHidden();
+
+    release();
+    await expect(siteName).toHaveValue("Rewind on return");
+    await expect(section.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  } finally {
+    release();
+  }
+});
+
 test("Admin Settings save Retry focuses the new Retry after repeated failure and Save after recovery", async ({ page }) => {
   await installHostedAuthFixture(page.context());
   await seedHostedAuthSession(page.context());

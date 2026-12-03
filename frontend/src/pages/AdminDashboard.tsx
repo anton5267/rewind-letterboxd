@@ -189,6 +189,7 @@ export default function AdminDashboard() {
     setSaveBusyKey(null);
     setSaveError(false);
     setFailedSettingKey(null);
+    if (activeView === "settings") setSettingsLoading(true);
   }, [activeView, lang, ready, isAuth, user?.id, user?.role]);
 
   useEffect(() => {
@@ -254,7 +255,7 @@ export default function AdminDashboard() {
   if (!isAuth || user?.role !== "ADMIN") return <Navigate to={path("/home")} replace />;
   if (activeView === "user-profile" && profileUserId === undefined) return <Navigate to={path("/admin?view=users")} replace />;
   const saveSetting = async (setting: AdminSetting, origin: HTMLElement | null) => {
-    if (settingSaveToken.current !== null) return;
+    if (settingsLoading || settingSaveToken.current !== null) return;
     const token = {};
     settingSaveToken.current = token;
     const scope = settingsScope.current;
@@ -377,7 +378,7 @@ export default function AdminDashboard() {
     <section className={styles.settings} aria-labelledby="admin-settings-title" aria-busy={settingsLoading || saveBusyKey !== null}>
       <h2 className={styles.settingsTitle} id="admin-settings-title" ref={settingsTitle} tabIndex={-1}>{t("adminGeneralSettings")}</h2>
       <div className={styles.settingsWorkspace}>
-      {settingsLoading && settings.length === 0 ? <AdminLoading label={t("loading")} layout="settings" />
+      {settingsLoading ? <AdminLoading label={t("loading")} layout="settings" />
         : settingsError ? <RetryNotice className={`${styles.error} ${styles.settingsLoadError}`} message={t("adminLoadError")} retryLabel={t("retry")} disabled={settingsLoading} busy={settingsLoading} onRetry={() => {
           settingsFocus.current = { scope: settingsScope.current, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, target: "retry" };
           setSettingsLoading(true);
@@ -399,7 +400,7 @@ export default function AdminDashboard() {
                 </Fragment>)}</ul>
               </details>}
             </>}
-      {themeSetting && <details className={styles.themeColors} open={themeColorsOpen} onToggle={event => setThemeColorsOpen(event.currentTarget.open)}>
+      {!settingsLoading && !settingsError && themeSetting && <details className={styles.themeColors} open={themeColorsOpen} onToggle={event => setThemeColorsOpen(event.currentTarget.open)}>
         <summary>{t("adminThemeColors")}</summary>
         <div className={styles.themeColorGrid}>
           {([
