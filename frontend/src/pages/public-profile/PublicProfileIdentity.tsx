@@ -12,22 +12,18 @@ import type { usePublicRelationships } from "./usePublicRelationships";
 
 interface Props {
   profile: PublicProfileResponse;
+  backNavigation: { pathname: string; search: string; label: string; contextual: boolean };
   followingCount?: number;
   followersCount?: number;
   relationships: ReturnType<typeof usePublicRelationships>;
   sectionTarget: (sectionId: string, kind: PublicCollection | null) => { search: string; hash: string };
 }
 
-export default function PublicProfileIdentity({ profile, followingCount, followersCount, relationships, sectionTarget }: Props) {
+export default function PublicProfileIdentity({ profile, backNavigation, followingCount, followersCount, relationships, sectionTarget }: Props) {
   const { lang, path, t } = useLocale();
   const { pathname, search, hash, state } = useLocation();
   const { isAuth, user } = useAuth();
   const identityName = getUserName(profile, t("someone"));
-  const fromCommunity = typeof state?.communitySearch === "string";
-  const communitySearch = fromCommunity ? state.communitySearch : "";
-  const globalSearch = typeof state?.globalSearch === "string" ? new URLSearchParams(state.globalSearch).toString() : "";
-  const backTarget = globalSearch ? { pathname: path("/search"), search: globalSearch }
-    : { pathname: path("/community"), search: communitySearch };
   const {
     followStatus, followBusy, followStatusLoading, followStatusError, followError, changeFollow,
     blockStatus, blockBusy, blockStatusLoading, blockStatusError, blockError, changeBlock,
@@ -36,8 +32,8 @@ export default function PublicProfileIdentity({ profile, followingCount, followe
   const followerCount = followStatus?.followers ?? followersCount;
   return <>
 <section style={profileBannerStyle(profile.bannerUrl)} className={styles.hero} aria-labelledby="public-profile-title">
-        <div className={`${styles.mobileToolbar} ${globalSearch || fromCommunity ? styles.contextReturnToolbar : ""}`}>
-          <Link className={styles.mobileBack} to={backTarget} aria-label={t(globalSearch ? "search" : "community")}>
+        <div className={`${styles.mobileToolbar} ${backNavigation.contextual ? styles.contextReturnToolbar : ""}`}>
+          <Link className={styles.mobileBack} to={backNavigation} aria-label={backNavigation.label}>
             <img src="/images/public-profile-back.png" width="25" height="25" alt="" />
           </Link>
           <span className={styles.mobileMore} aria-hidden="true">

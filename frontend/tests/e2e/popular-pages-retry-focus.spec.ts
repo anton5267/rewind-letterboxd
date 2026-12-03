@@ -176,6 +176,7 @@ test("reviewer directory retries the same search and page after a temporary fail
 test("reviewer search and page are restored after visiting a profile and remain editable on desktop", async ({ page }) => {
   const member = { ...reviewers[0], displayName: "Cinema reviewer" };
   const emptyPage: ApiReply = route => route.fulfill({ json: { content: [], number: 0, totalPages: 0, totalElements: 0 } });
+  let profileStatus = 200;
   await installApi(page, {
     ...Object.fromEntries(["collections/watched", "collections/favorites", "followers", "following", "activity", "lists", "liked-reviews"]
       .map(section => [`/api/users/${member.id}/${section}`, emptyPage])),
@@ -187,7 +188,7 @@ test("reviewer search and page are restored after visiting a profile and remain 
       const content = query && number === 1 ? [member] : reviewers;
       return route.fulfill({ json: { content, number, size: 10, totalPages: 2, totalElements: 11 } });
     },
-    [`/api/users/${member.id}/profile`]: route => route.fulfill({ json: {
+    [`/api/users/${member.id}/profile`]: route => profileStatus !== 200 ? route.fulfill({ status: profileStatus, json: {} }) : route.fulfill({ json: {
       ...member, hq: false, ratingDistribution: [], socialLinks: [], lists: [], recentReviews: [],
       stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 },
     } }),
@@ -221,6 +222,26 @@ test("reviewer search and page are restored after visiting a profile and remain 
   await page.goto("/en/community/reviewers?q=Cinema&page=12");
   await expect(page).toHaveURL("/en/community/reviewers?q=Cinema&page=2");
   await expect(result).toBeVisible();
+
+  const source = "/en/community/reviewers?q=Cinema&page=2&from=reviews&returnSort=recent&returnPage=3";
+  await page.goto(source);
+  const profileBack = page.getByRole("main").getByRole("link", { name: "Popular reviewers", exact: true });
+  await result.click();
+  await expect(page.getByRole("heading", { name: "Cinema reviewer", exact: true })).toBeVisible();
+  await expect(profileBack).toHaveAttribute("href", source);
+  await profileBack.click();
+  await expect(page).toHaveURL(source);
+
+  for (const { status, width } of [{ status: 503, width: 393 }, { status: 404, width: 1440 }]) {
+    profileStatus = status;
+    await page.setViewportSize({ width, height: 900 });
+    await result.click();
+    await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+    await expect(profileBack).toHaveAttribute("href", source);
+    await profileBack.click();
+    await expect(page).toHaveURL(source);
+    await expect(result).toBeVisible();
+  }
 });
 
 test("a delayed directory page cannot overwrite a newer reviewer search", async ({ page }) => {

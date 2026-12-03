@@ -31,6 +31,7 @@ function getPageItems(currentPage: number, totalPages: number): PageItem[] {
 export default function PopularReviewers() {
   const { lang, path, t } = useLocale();
   const [searchParams, setSearchParams] = useSearchParams();
+  const profileSource = { reviewerSearch: searchParams.toString() };
   const query = searchParams.get("q")?.trim().slice(0, 80) ?? "";
   const requestedPage = Number(searchParams.get("page") ?? 1);
   const pageIndex = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage - 1 : 0;
@@ -204,7 +205,7 @@ export default function PopularReviewers() {
           {visibleReviewers.map(reviewer => {
             const reviewCount = reviewer.reviewCount;
             const hasMetrics = reviewCount != null && reviewer.watchedCount != null && reviewer.listCount != null;
-            return <UserFollowRow key={reviewer.id} user={reviewer} href={path(`/users/${reviewer.id}`)}
+            return <UserFollowRow key={reviewer.id} user={reviewer} href={path(`/users/${reviewer.id}`)} linkState={profileSource}
               subtitle={hasMetrics ? formatReviewCount(reviewCount, lang) : `${reviewer.likes} ${t("likes")}`}
               reviewerMetrics={hasMetrics ? { watched: reviewer.watchedCount!, lists: reviewer.listCount!, likes: reviewer.likes } : undefined}
               showMobileMoreAction
@@ -222,7 +223,7 @@ export default function PopularReviewers() {
       {!showSkeleton && !error && !query && reviewers.length > PAGE_SIZE && <section className={styles.popularMembers} aria-labelledby="popular-members-title">
         <div className={styles.popularMembersHeading}><h2 id="popular-members-title">{t("popularMembers")}</h2><Link to={path("/community")}>{t("homeMore")}</Link></div>
         <div className={styles.popularMembersRail}>
-          {reviewers.slice(PAGE_SIZE, API_SIZE).map(member => <Link key={member.id} to={path(`/users/${member.id}`)} aria-label={getUserIdentity(member, t("someone"))}>
+          {reviewers.slice(PAGE_SIZE, API_SIZE).map(member => <Link key={member.id} to={path(`/users/${member.id}`)} state={profileSource} aria-label={getUserIdentity(member, t("someone"))}>
             {member.avatarUrl ? <img src={member.avatarUrl} alt="" loading="lazy" /> : <span aria-hidden="true">{getUserInitial(member)}</span>}
           </Link>)}
         </div>

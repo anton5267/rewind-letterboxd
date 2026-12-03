@@ -72,6 +72,20 @@ export default function PublicProfile() {
 
   const { path, t, lang } = useLocale();
 
+  const source = location.state;
+  const reviewerSearch = typeof source?.reviewerSearch === "string" ? source.reviewerSearch : null;
+  const globalSearch = typeof source?.globalSearch === "string" ? new URLSearchParams(source.globalSearch).toString() : "";
+  const communitySearch = typeof source?.communitySearch === "string" ? source.communitySearch : null;
+  const backTarget = reviewerSearch !== null
+    ? { pathname: path("/community/reviewers"), search: reviewerSearch, label: t("popularReviewers") }
+    : globalSearch
+      ? { pathname: path("/search"), search: globalSearch, label: t("search") }
+      : { pathname: path("/community"), search: communitySearch ?? "", label: t("community") };
+  const backNavigation = { ...backTarget, contextual: reviewerSearch !== null || Boolean(globalSearch) || communitySearch !== null };
+  const stateBackLink = backNavigation.contextual && <Link className={styles.stateBackLink} to={backTarget}>
+    <span aria-hidden="true">←</span> {backTarget.label}
+  </Link>;
+
   const { isAuth, user } = useAuth();
 
   const { profile, error, notFound, profileRetryAlertRef, retryProfile } = usePublicProfileIdentity(profileId);
@@ -208,9 +222,21 @@ export default function PublicProfile() {
 
   const pageBusy = !profile || favoritePreviewLoading || collectionLoading || likedListsLoading || followersLoading || followingLoading || followStatusLoading || blockStatusLoading || activityLoading || publicListsLoading || likedReviewsLoading || followBusy || blockBusy;
 
-  if (error) return <main className={styles.state} aria-labelledby="public-profile-state-title" aria-busy={false}><div className={styles.shell}><h1 id="public-profile-state-title" className="srOnly">{t("profile")}</h1><p className={styles.alert} ref={profileRetryAlertRef} tabIndex={-1} role="alert">{!validProfileId ? t("invalidProfileId") : notFound ? t("profileNotFound") : t("loadPublicProfileError")} {validProfileId && !notFound && <RetryButton label={t("retry")} onClick={() => { retryProfile(); }} />}</p></div></main>;
+  if (error) return <main className={styles.state} aria-labelledby="public-profile-state-title" aria-busy={false}>
+    <div className={styles.shell}>
+      <h1 id="public-profile-state-title" className="srOnly">{t("profile")}</h1>
+      {stateBackLink}
+      <p className={styles.alert} ref={profileRetryAlertRef} tabIndex={-1} role="alert">{!validProfileId ? t("invalidProfileId") : notFound ? t("profileNotFound") : t("loadPublicProfileError")} {validProfileId && !notFound && <RetryButton label={t("retry")} onClick={() => { retryProfile(); }} />}</p>
+    </div>
+  </main>;
 
-  if (!profile || profile.id !== profileId) return <main className={styles.state} aria-labelledby="public-profile-state-title" aria-busy={true}><div className={styles.shell}><h1 id="public-profile-state-title" className="srOnly">{t("profile")}</h1><ProfileLoading label={t("loading")} layout="identity" /></div></main>;
+  if (!profile || profile.id !== profileId) return <main className={styles.state} aria-labelledby="public-profile-state-title" aria-busy={true}>
+    <div className={styles.shell}>
+      <h1 id="public-profile-state-title" className="srOnly">{t("profile")}</h1>
+      {stateBackLink}
+      <ProfileLoading label={t("loading")} layout="identity" />
+    </div>
+  </main>;
 
   const socialLinks = profile.socialLinks.flatMap(link => {
     const url = safeHttpUrl(link.url);
@@ -238,7 +264,7 @@ export default function PublicProfile() {
         <h1 id="public-profile-view-title" tabIndex={-1}>{viewTitle}</h1>
         {profileView === "collection" ? <button ref={collectionFiltersButtonRef} type="button" aria-label={t("filters")} aria-expanded={collectionFiltersOpen} aria-controls="public-profile-collection-filters" onClick={() => setCollectionFiltersOpen(value => !value)} onKeyDown={handleCollectionFiltersKeyDown}><i className="fa-solid fa-sliders" aria-hidden="true" /></button> : <span />}
       </div>}
-      <PublicProfileIdentity profile={profile} followingCount={following?.totalElements} followersCount={followers?.totalElements} relationships={relationships} sectionTarget={sectionTarget} />
+      <PublicProfileIdentity profile={profile} backNavigation={backNavigation} followingCount={following?.totalElements} followersCount={followers?.totalElements} relationships={relationships} sectionTarget={sectionTarget} />
     <nav className={styles.profileRail} aria-label={t("profile")}>
       {publicProfileNavigation.map(({ id: sectionId, label, collectionKind: kind }) => {
         const visibleSection = profileView === "collection" ? "public-profile-collections" : profileView === "lists" ? "public-profile-lists" : networkView ? "public-profile-overview" : activeProfileSection;
