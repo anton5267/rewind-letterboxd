@@ -151,7 +151,7 @@ test("Create List mobile empty form matches the READY frame and keeps Save disab
     const element = document.querySelector(selector);
     return element ? getComputedStyle(element).fontFamily.split(",")[0].replace(/[\"']/g, "").trim() : "missing";
   }))).toEqual(["Inter", "Inter", "Inter"]);
-  await expect(main.locator(':scope > [class*="createMobileHeader"]')).toBeVisible();
+  await expect(main.getByRole("link", { name: "Back to profile", exact: true })).toBeVisible();
   await page.locator("#new-list-name").fill("My Top");
   await page.locator("#new-list-description").fill("A personal collection of films that shaped my taste and defined my rewatches. These are the movies I come back to again and again.");
   await page.locator("#new-list-tags").fill("mytop, favorites, rewatch");
