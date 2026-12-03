@@ -26,9 +26,11 @@ export default function Person() {
   const { path, t, lang } = useLocale();
   const sourceFilmId = location.state?.personFromFilmId;
   const fromFilm = typeof sourceFilmId === "number" && Number.isSafeInteger(sourceFilmId) && sourceFilmId > 0;
+  const sourceFilmSearch = typeof location.state?.personFromFilmSearch === "string" ? location.state.personFromFilmSearch : "";
+  const sourceFilmHash = typeof location.state?.personFromFilmHash === "string" ? location.state.personFromFilmHash : "";
   const globalSearch = typeof location.state?.globalSearch === "string" ? new URLSearchParams(location.state.globalSearch).toString() : "";
   const backPath = fromFilm
-    ? path(`/films/${sourceFilmId}`)
+    ? { pathname: path(`/films/${sourceFilmId}`), search: sourceFilmSearch, hash: sourceFilmHash }
     : globalSearch ? `${path("/search")}?${globalSearch}`
     : publicCatalogOnly ? `/${lang}/home/` : path("/search");
   const filmSource = {
@@ -47,7 +49,10 @@ export default function Person() {
   const filmState = {
     filmography: {
       type, id: personId, search: location.search,
-      source: { personFromFilmId: sourceFilmId, ...filmSource },
+      source: {
+        personFromFilmId: sourceFilmId, personFromFilmSearch: sourceFilmSearch, personFromFilmHash: sourceFilmHash,
+        ...filmSource,
+      },
     },
   };
   const [person, setPerson] = useState<PersonFilmography | null>(null);

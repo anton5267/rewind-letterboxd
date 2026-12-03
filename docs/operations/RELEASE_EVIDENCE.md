@@ -2282,3 +2282,8 @@ The current frontend also passed `npm run verify:build` (TypeScript check and Vi
 
 - Confirmed that an outdated Community search link kept a nonexistent page number in the URL after loading the available results. The directory now replaces that page number with the last available one and preserves the query. The regression checks that both valid result pages render, no out-of-range API page is requested, and the Popular Reviewers return link carries the corrected Community URL.
 - All 48 local Chromium cases passed for Community search and navigation, member details and responsive layouts, follow/unfollow, block/unblock, keyboard retries and account-switch isolation with intercepted API responses. `npm run verify:build` passed. No hosted account or relationship was changed.
+
+## Film credits and return navigation — 3 December 2026
+
+- Reproduced the writer page returning to a bare film URL and dropping the review page, expanded review view, and section anchor. Cast and crew links now carry the original film query and anchor. The writer regression verifies desktop and mobile return links, the unavailable writer screen, and a filmography detour before returning to the original film.
+- All 18 local Chromium cases passed across writer links, career credits, biographies, responsive filmographies, decade and genre filters, and related roles. `npm run verify:build` passed.

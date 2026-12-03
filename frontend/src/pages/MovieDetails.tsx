@@ -139,7 +139,7 @@ export default function MovieDetails() {
   const publicListId = publicListSource?.id;
   const fromPublicList = Number.isSafeInteger(publicListId) && publicListId > 0;
   const filmSource = { catalogSearch, globalSearch, filmography, similarFilmSource, publicListSource };
-  const personSource = { personFromFilmId: movieId, ...filmSource };
+  const personSource = { personFromFilmId: movieId, personFromFilmSearch: search, personFromFilmHash: hash, ...filmSource };
   const validMovieId = Number.isSafeInteger(movieId) && movieId > 0;
   const { isAuth, user } = useAuth();
   const { lang, path, t } = useLocale();
