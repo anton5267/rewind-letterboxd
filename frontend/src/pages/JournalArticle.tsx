@@ -17,6 +17,7 @@ export default function JournalArticle() {
   const journalSearch = typeof state?.journalSearch === "string" ? new URLSearchParams(state.journalSearch).toString() : "";
   const backHref = globalSearch ? `${path("/search")}?${globalSearch}` : `${path("/journal")}${journalSearch ? `?${journalSearch}` : ""}`;
   const backLabel = t(globalSearch ? "search" : "journal");
+  const backState = !globalSearch && typeof state?.journalSearch === "string" ? { journalArticleSlug: slug } : undefined;
   const [article, setArticle] = useState<Article | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -92,7 +93,7 @@ export default function JournalArticle() {
           <p>{t("journalLoadError")}</p>
           <RetryButton label={t("retry")} size="large" onClick={retryArticle} />
         </div>
-        <Link className={styles.errorBack} to={backHref}>{backLabel}</Link>
+        <Link className={styles.errorBack} to={backHref} state={backState}>{backLabel}</Link>
       </main>
     );
   }
@@ -128,6 +129,7 @@ export default function JournalArticle() {
           hasAudio={Boolean(audioUrl)}
           backHref={backHref}
           backLabel={backLabel}
+          backState={backState}
         />
         <div className={styles.articleContent}>
           {article.excerpt?.trim() && <p className={styles.excerpt} lang={articleLang}>{article.excerpt.trim()}</p>}

@@ -13,20 +13,21 @@ interface Props {
   hasAudio: boolean;
   backHref: string;
   backLabel: string;
+  backState?: { journalArticleSlug: string };
 }
 
-export default function JournalArticleHeader({ article, title, articleLanguage, titleRef, hasAudio, backHref, backLabel }: Props) {
+export default function JournalArticleHeader({ article, title, articleLanguage, titleRef, hasAudio, backHref, backLabel, backState }: Props) {
   const { lang, t } = useLocale();
   const authorName = article.authorName?.trim();
   const contributors = article.contributors ?? [];
   return (
     <>
       <div className={styles.mobileToolbar}>
-        <Link className={styles.mobileBack} to={backHref} aria-label={backLabel}>←</Link>
+        <Link className={styles.mobileBack} to={backHref} state={backState} aria-label={backLabel}>←</Link>
         <span>{t("journal")}</span>
       </div>
       <div className={styles.articleHeader}>
-        <Link className={styles.back} to={backHref}>
+        <Link className={styles.back} to={backHref} state={backState}>
           <span className={styles.backPill}>
             {backLabel}
             <img src={`${import.meta.env.BASE_URL}images/journal-chevron.svg`} alt="" />

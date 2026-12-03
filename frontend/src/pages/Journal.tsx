@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { getJournal, getJournalArchive, type JournalArticle, type JournalArchiveEntry } from "../api/journal.api";
 import Pagination from "../components/Pagination";
 import ResilientImage from "../components/ResilientImage";
@@ -15,6 +15,8 @@ const MAX_JOURNAL_PAGE = 1000;
 
 export default function Journal() {
   const { lang, path, t } = useLocale();
+  const { key: locationKey, state } = useLocation();
+  const returnSlug = typeof state?.journalArticleSlug === "string" ? state.journalArticleSlug : null;
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedCategory = searchParams.get("category") ?? "";
   const category = isJournalCategory(requestedCategory) ? requestedCategory : "";
@@ -40,6 +42,8 @@ export default function Journal() {
   const pageTitleRef = useRef<HTMLHeadingElement>(null);
   const archiveTitleRef = useRef<HTMLHeadingElement>(null);
   const categoryRef = useRef<HTMLSelectElement>(null);
+  const returnArticleRef = useRef<HTMLAnchorElement>(null);
+  const restoredLocation = useRef<string | null>(null);
   const focusFeedAfterRetry = useRef(false);
   const focusArchiveAfterRetry = useRef(false);
   const retryOrigin = useRef<{ feed: Element | null; archive: Element | null }>({ feed: null, archive: null });
@@ -68,6 +72,20 @@ export default function Journal() {
   useEffect(() => {
     focusArchiveAfterRetry.current = false;
   }, [lang]);
+
+  useEffect(() => {
+    if (!returnSlug || loading || archiveLoading || restoredLocation.current === locationKey) return;
+    const frame = window.requestAnimationFrame(() => {
+      restoredLocation.current = locationKey;
+      const link = returnArticleRef.current;
+      const active = document.activeElement;
+      // RouteTransition can focus the page heading before the feed settles.
+      if (!link || (active !== document.body && active !== pageTitleRef.current)) return;
+      link.focus({ preventScroll: true });
+      link.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [returnSlug, loading, archiveLoading, locationKey]);
 
   useEffect(() => {
     if (!focusFeedAfterRetry.current || loading || !feedResultReady.current) return;
@@ -215,7 +233,7 @@ export default function Journal() {
                     <span>{localizeJournalCategory(article.category, t)}</span>
                     {article.publishedAt && <time dateTime={article.publishedAt}>{formatJournalFeedDate(article.publishedAt, lang)}</time>}
                   </div>
-                  <h3 lang={titleLang}><Link to={articlePath} state={journalReturn}>{title}</Link></h3>
+                  <h3 lang={titleLang}><Link ref={article.slug === returnSlug ? returnArticleRef : undefined} to={articlePath} state={journalReturn}>{title}</Link></h3>
                   {article.excerpt?.trim() && <p lang={articleLang}>{article.excerpt.trim()}</p>}
                   <div className={styles.cardFooter}>
                     <Link className={styles.readLink} to={articlePath} state={journalReturn}><span className={styles.desktopReadText}>{t("journalRead")}</span><span className={styles.mobileReadText}>{t("journalReadStory")}</span></Link>

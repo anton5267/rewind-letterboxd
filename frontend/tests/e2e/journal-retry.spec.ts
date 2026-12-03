@@ -7,13 +7,17 @@ for (const width of [393, 1440]) {
       excerpt: null, creditLine: null, content: "An interview from the archive.", coverUrl: null, audioUrl: null,
       publishedAt: "2026-07-14T12:00:00Z",
     };
+    const earlierStory = { ...article, id: 20, slug: "earlier-film-story", title: "Earlier film story" };
     const requests: URL[] = [];
+    let articleUnavailable = false;
     await page.route("**/api/journal/articles**", route => {
       const url = new URL(route.request().url());
       if (url.pathname.endsWith("/archive")) return route.fulfill({ json: [{ year: 2026, month: 7, articleCount: 22 }] });
-      if (url.pathname.endsWith(article.slug)) return route.fulfill({ json: article });
+      if (url.pathname.endsWith(article.slug)) {
+        return articleUnavailable ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: article });
+      }
       requests.push(url);
-      return route.fulfill({ json: { content: [article], totalPages: 2, totalElements: 22 } });
+      return route.fulfill({ json: { content: [earlierStory, article], totalPages: 2, totalElements: 22 } });
     });
 
     await page.setViewportSize({ width, height: 900 });
@@ -41,7 +45,17 @@ for (const width of [393, 1440]) {
     await expect(category).toHaveValue("Interviews");
     await expect(archive).toHaveAttribute("aria-pressed", "true");
     await expect(pagination.getByRole("status")).toHaveText("Page 2 of 2");
+    await expect(story).toBeFocused();
+    await expect(story).toBeInViewport();
     expect(Object.fromEntries(requests.at(-1)!.searchParams)).toMatchObject({ category: "Interviews", year: "2026", month: "7", page: "1" });
+
+    articleUnavailable = true;
+    await story.press("Enter");
+    await expect(main.getByRole("alert")).toBeVisible();
+    await main.getByRole("link", { name: "Journal", exact: true }).click();
+    await expect(page).toHaveURL(filteredFeed);
+    await expect(story).toBeFocused();
+    await expect(story).toBeInViewport();
 
     await main.getByRole("button", { name: "Show all months" }).click();
     await expect(page).toHaveURL("/en/journal?category=Interviews");
