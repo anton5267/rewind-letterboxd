@@ -152,6 +152,11 @@ test("member sheet can retry a failed block with the keyboard and then unblock",
   const more = row.locator('[data-network-action="more"]');
   await more.click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(more).toBeFocused();
+  await more.click();
   const block = dialog.getByRole("button", { name: "Заблокувати", exact: true });
   await block.focus();
   await block.press("Enter");

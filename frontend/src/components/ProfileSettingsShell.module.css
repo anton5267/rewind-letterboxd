@@ -137,7 +137,7 @@
   .settingsSection > form.mobileOnly[aria-labelledby="social-links-settings"] > div:last-of-type { margin-bottom: 0; }
   .settingsSection > form.mobileOnly[aria-labelledby="social-links-settings"] > button { height: 44px; min-height: 44px; }
   .settingsSection > form[data-settings-form="profile"] > :global([data-profile-email]) > label { font-size: 14px; white-space: nowrap; }
-  .settingsSection > form[data-settings-form="profile"] > :global([data-profile-email]) :global(#settings-email) { min-height: 45px; border: 0; padding: 0; background: transparent; font-size: 14px; line-height: 1.2; text-align: right; white-space: nowrap; }
+  .settingsSection > form[data-settings-form="profile"] > :global([data-profile-email]) :global(#settings-email) { min-height: 45px; border: 0; padding: 0; background: transparent; font-size: 14px; line-height: 1.2; text-align: right; overflow-wrap: anywhere; }
   .settingsSection > form > h2 { margin-bottom: 24px; font-size: 14px; line-height: 16px; text-transform: uppercase; }
   .settingsSection > form > div { gap: 12px; margin-bottom: 24px; }
   .settingsSection label { font-size: 16px; line-height: 1.3; }

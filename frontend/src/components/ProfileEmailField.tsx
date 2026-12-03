@@ -126,7 +126,9 @@ export default function ProfileEmailField({ email, userId, disabled, onConfirmed
         aria-haspopup="dialog"
         aria-expanded={open}
         disabled={disabled || busy}
-        onClick={() => {
+        onClick={event => {
+          // Give the dialog a return focus target in WebKit after a pointer click.
+          event.currentTarget.focus({ preventScroll: true });
           setDraft(email);
           setFeedback(null);
           setOpen(true);

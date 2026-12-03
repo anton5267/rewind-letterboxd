@@ -144,8 +144,9 @@ export default function UserFollowRow({ user, href, linkState, meta, subtitle, l
   const self = actorId === user.id;
   const loading = !authReady || state.phase === "loading" || state.busy;
   const actionLabel = `${t(state.phase === "error" ? "retry" : loading ? "loading" : state.blocked ? "interactionBlocked" : state.following ? "unfollow" : "follow")}: ${identity}`;
-  const openMemberSheet = () => {
+  const openMemberSheet = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (!authReady || (actorId !== null && actorId === user.id) || state.busy || blockBusy) return;
+    event.currentTarget.focus({ preventScroll: true });
     openedByActor.current = actorId;
     setMemberSheetOpen(true);
   };

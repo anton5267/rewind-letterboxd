@@ -63,7 +63,10 @@ export default function ReplyPreferenceField({ value, disabled, onChange, onRese
       aria-haspopup="dialog"
       aria-expanded={open}
       aria-controls={open ? `${id}-dialog` : undefined}
-      onClick={() => setOpen(true)}
+      onClick={event => {
+        event.currentTarget.focus({ preventScroll: true });
+        setOpen(true);
+      }}
     >
       <span id={`${id}-value`}>{selectedLabel}</span>
       <img src="/images/profile-pronoun-back.png" width={22} height={22} alt="" />
