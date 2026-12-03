@@ -50,6 +50,32 @@ async function installFixture(page: Page, watched = false) {
   return { flagWrites, dateWrites, dateReads: () => dateReads };
 }
 
+test("film links to its IMDb ratings page only when the IMDb identifier is valid", async ({ page }) => {
+  await installFixture(page);
+  let imdbId: string | null = "tt1160419";
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/details", route =>
+    route.fulfill({ json: { ...film, imdbId, externalRatings: [{ source: "TMDB", rating: 7.8 }] } }));
+
+  for (const [lang, width, name] of [["uk", 320, "Оцінки на IMDb"], ["en", 1440, "Ratings on IMDb"]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/${lang}/films/35`);
+    const imdb = page.getByRole("link", { name, exact: true });
+    await expect(imdb).toBeVisible();
+    await expect(imdb).toHaveAttribute("href", "https://www.imdb.com/title/tt1160419/ratings/");
+    await expect(imdb).toHaveAttribute("target", "_blank");
+    await expect(imdb).toHaveAttribute("rel", "noopener noreferrer");
+    await expect(page.getByText("TMDB 7.8", { exact: true }).filter({ visible: true })).toBeVisible();
+    expect(await page.locator("html").evaluate(element => element.scrollWidth)).toBe(width);
+  }
+
+  for (const invalidId of [null, "tt1160419/alternate"]) {
+    imdbId = invalidId;
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: film.title })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Ratings on IMDb", exact: true })).toHaveCount(0);
+  }
+});
+
 for (const { width, dateEditor } of [{ width: 393, dateEditor: false }, { width: 1440, dateEditor: false }, { width: 393, dateEditor: true }]) {
   test(`rating waits for the user's review and recovers after a failed lookup in ${dateEditor ? "the watched-date editor" : `actions at ${width}px`}`, async ({ page }) => {
     await installFixture(page, dateEditor);

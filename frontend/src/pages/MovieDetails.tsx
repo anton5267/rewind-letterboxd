@@ -873,6 +873,12 @@ export default function MovieDetails() {
   };
   const heroImage = movie?.backdropUrl || movie?.photoUrl;
   const trailerUrl = safeHttpUrl(movie?.trailerUrl);
+  const imdbId = movie?.imdbId?.trim();
+  const imdbRatingsLink = imdbId && /^tt\d{7,}$/.test(imdbId) ? (
+    <a className={`${styles.textLink} ${styles.imdbRatingsLink}`} href={`https://www.imdb.com/title/${imdbId}/ratings/`} target="_blank" rel="noopener noreferrer">
+      {t("ratingsOnImdb")} <span aria-hidden="true">↗</span>
+    </a>
+  ) : null;
   const mobileCrew = movie ? [
     ...movie.directors.slice(0, 2).map(item => ({ id: `director-${item.id}`, personId: item.id, name: editorialText(item.name, t("unknownPerson")), photoUrl: item.photoUrl, type: "director" as const, role: t("personDirectorRole") })),
     ...movie.actors.slice(0, 7).map(item => ({ id: `actor-${item.id}`, personId: item.id, name: editorialText(item.name, t("unknownPerson")), photoUrl: item.photoUrl, type: "actor" as const, role: editorialText(item.characterName, t("actors")) })),
@@ -937,8 +943,9 @@ export default function MovieDetails() {
                   <h2>{t("trailer")}</h2>
                   {trailerUrl ? <a className={styles.textLink} href={trailerUrl} target="_blank" rel="noopener noreferrer">{t("watchTrailer")}</a> : <p>{t("trailerUnavailable")}</p>}
                 </div>
-                {movie.externalRatings.length > 0 && <div className={styles.externalRatings} role="group" aria-label={t("ratings")}>
+                {(movie.externalRatings.length > 0 || imdbRatingsLink) && <div className={styles.externalRatings} role="group" aria-label={t("ratings")}>
                   {movie.externalRatings.map(item => <span key={item.source}><strong>{item.source}</strong> {formatExternalRating(item.source, item.rating)}</span>)}
+                  {imdbRatingsLink}
                 </div>}
               </div>
             </div>
@@ -980,6 +987,7 @@ export default function MovieDetails() {
           <div className={styles.ratingSummaryRow}>
             <strong className={styles.movieRating}>{movie.rating != null ? <><img src="/images/movie-star.png" width={18} height={18} alt="" aria-hidden="true" />{movie.rating}</> : "—"}</strong>
             {movie.externalRatings.map(item => <span className={styles.externalRatingPill} key={item.source}><strong>{item.source}</strong> {formatExternalRating(item.source, item.rating)}</span>)}
+            {imdbRatingsLink}
           </div>
         </section>
         <section className={styles.mobileDetailSection} aria-labelledby="mobile-crew-title">
