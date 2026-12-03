@@ -2245,3 +2245,8 @@ The current frontend also passed `npm run verify:build` (TypeScript check and Vi
 
 - Reproduced a focus error at 393px when a conversation's background refresh and mark-read requests both failed. Retrying mark-read with the keyboard moved focus to the refresh action. Retry focus now targets the specific notice, and a failed send focuses the retry action inside its own form. The regression test verifies the intended focus, intact draft, one successful delivery after retry, and restored composer focus.
 - All 54 local browser scenarios passed across messaging and notifications with intercepted Auth/API responses. These covered returning from a profile to a thread, draft isolation between conversations, delayed updates, unread totals, notification links, keyboard retries and mobile layouts in Ukrainian and English. `npm run verify:build` passed. No hosted account, message or notification was used in this pass.
+
+## Mobile profile settings cancellation — 3 December 2026
+
+- Confirmed that the mobile Cancel action retained unsaved profile fields and a rejected social-link edit when settings were opened again. Cancel now restores the signed-in user's last confirmed profile fields and social links. The bilingual regressions check that a cancelled website and location edit sends no update, and that reopening Connections after a failed save shows the last saved link.
+- All 26 local Chromium scenarios passed for profile settings, biography, website, social links, avatar/banner, email change and account deletion. `npm run verify:build` passed. The browser used intercepted Auth/API responses, including the email and account-deletion scenarios.

@@ -76,6 +76,10 @@ export function useProfileConnections({ route, feedback }: {
     });
   };
 
+  const discardSocialLinksDraft = () => {
+    if (savedSocialLinks && savedSocialLinks.userId === activeUserId.current) applySocialLinks(savedSocialLinks.links);
+  };
+
   useEffect(() => {
     socialLinksMutation.current += 1;
     setSocialLinksBusy(false);
@@ -164,6 +168,7 @@ export function useProfileConnections({ route, feedback }: {
     setSocialLinksError,
     setSocialLinksAttempt,
     saveSocialLinks,
+    discardSocialLinksDraft,
     socialLinkLabelKeys,
     socialLinkValues,
     setSocialLinkValues,

@@ -42,6 +42,7 @@ interface Props {
     | "setProfileLoadError"
     | "setProfileAttempt"
     | "saveName"
+    | "discardProfileDraft"
     | "beginMediaChange"
     | "finishMediaChange"
     | "displayName"
@@ -79,6 +80,7 @@ interface Props {
     | "setSocialLinksError"
     | "setSocialLinksAttempt"
     | "saveSocialLinks"
+    | "discardSocialLinksDraft"
     | "socialLinkLabelKeys"
     | "socialLinkValues"
     | "setSocialLinkValues"
@@ -161,6 +163,10 @@ export default function ProfileSettingsView({ settingsTab, identity, account, co
     error={error}
     message={message}
     feedback={settingsFeedback}
+    onCancel={() => {
+      identity.discardProfileDraft();
+      connections.discardSocialLinksDraft();
+    }}
     onRetry={() => { pendingProfileLoadFocus.current = { origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, attempt: profileAttempt + 1, scope: currentProfileLoadFocusScope.current, request: profileLoadRequest.current + 1 }; setProfileLoading(true); setProfileLoadError(false); setProfileAttempt(value => value + 1); }}
   >{profile && <>
     {settingsTab === "authentication" && <>{passwordForm}{supabaseLinkForm}</>}

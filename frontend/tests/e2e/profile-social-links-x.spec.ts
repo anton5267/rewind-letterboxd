@@ -72,6 +72,15 @@ for (const locale of ["uk", "en"] as const) test(`${locale} profile settings sav
   await expect(failure).toBeVisible();
   await expect(failure).toHaveCSS("background-color", "rgb(74, 31, 36)");
   await expect(failure).toHaveCSS("color", "rgb(255, 210, 210)");
+
+  await expect(form.locator("#social-link-x")).toHaveValue("https://x.com/failed-save");
+  await page.getByRole("link", { name: locale === "uk" ? "Скасувати" : "Cancel", exact: true }).click();
+  await expect(page).toHaveURL(`/${locale}/profile`);
+  await page.goBack();
+  await expect(page).toHaveURL(`/${locale}/profile?settings=connections`);
+  await form.getByRole("button", { name: locale === "uk" ? /Змінити посилання/ : /Edit link/ }).click();
+  await expect(form.locator("#social-link-x")).toHaveValue("https://x.com/social-links-owner");
+
   await page.reload();
   await form.getByRole("button", { name: locale === "uk" ? /Змінити посилання/ : /Edit link/ }).click();
   await expect(form.locator("#social-link-x")).toHaveValue("https://x.com/social-links-owner");
