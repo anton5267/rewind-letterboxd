@@ -49,7 +49,8 @@ export default function Messages() {
   const { drafts, deliveries, confirmedMessages, reconcileMessages, setDraft, sendDraft } = useMessageDrafts();
   const threadView = messageView && messageView.ownerId === viewerId && messageView.conversationId === selected?.id ? messageView : null;
   const messages = threadView?.page === messagePage ? threadView.data : null;
-  const pendingMessages = selected && messagePage === 0 && threadView?.data !== null
+  const threadUnavailable = threadView?.data === null;
+  const pendingMessages = selected && messagePage === 0 && !threadUnavailable
     ? confirmedMessages.get(selected.id)
     : undefined;
   const unseenMessages = pendingMessages?.filter(message => !messages?.content.some(item => item.id === message.id));
@@ -346,7 +347,7 @@ export default function Messages() {
   };
 
   const sendCurrentMessage = () => {
-    if (!selected || !body.trim() || sending) return;
+    if (!selected || !body.trim() || sending || threadUnavailable) return;
     const origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     sendFocus.current = { conversationId: selected.id, origin, composerOrigin: origin instanceof HTMLInputElement };
     void sendDraft(selected.id);
@@ -408,7 +409,7 @@ export default function Messages() {
           {selected && <>
             <h2 className={styles.conversationTitle} id="conversation-title" tabIndex={-1}><Link to={path(`/users/${selected.otherUser.id}`)}>{getUserIdentity(selected.otherUser, t("someone"))}</Link></h2>
             {messagesLoading && messageItems.length === 0 && <p className={styles.notice} role="status">{t("loading")}</p>}
-            {messagesError && <RetryNotice className={styles.error} message={t("loadMessagesError")} retryLabel={t("retry")} onRetry={() => { retryFocus.current = { target: "messages", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; setMessagesLoading(true); setMessagesError(false); setMessageRevision(value => value + 1); }} />}
+            {messagesError && <RetryNotice id="message-load-error" className={styles.error} message={t(threadUnavailable ? "messageThreadUnavailable" : "loadMessagesError")} retryLabel={t("retry")} onRetry={() => { retryFocus.current = { target: "messages", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; setMessagesLoading(true); setMessagesError(false); setMessageRevision(value => value + 1); }} />}
             {readError && <RetryNotice className={`${styles.error} ${styles.mutedError} ${lang === "en" ? styles.compactError : ""}`} messageClassName={lang === "en" ? styles.compactErrorText : undefined} message={t("markMessagesReadError")} retryLabel={readRetrying ? t("loading") : t("retry")} disabled={readRetrying} busy={readRetrying} onRetry={() => { retryFocus.current = { target: "read", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; void retryMarkRead(); }} />}
             {!messagesLoading && !messagesError && messages && messageItems.length === 0 && <p className={`${styles.empty} ${styles.emptyMessages}`}><span>{t("noMessages")}</span></p>}
             {messageItems.length > 0 && <ul className={styles.messageList} role="log" aria-label={t("messages")} aria-live="polite" aria-relevant="additions">
@@ -421,9 +422,9 @@ export default function Messages() {
             }}>{t("newMessagesAvailable")}</button>}
             {messages && <Pagination className={styles.pagination} page={messagePage} totalPages={messages.totalPages} label={t("messagesPagination")} busy={messagesLoading || sending} previousLabel={t("newerMessages")} nextLabel={t("olderMessages")} onPageChange={setMessagePage} />}
             <form className={styles.composer} onSubmit={submit} aria-busy={sending}>
-              {sendError && <RetryNotice className={`${styles.error} ${styles.sendError} ${lang === "en" ? styles.compactSendError : ""}`} messageClassName={lang === "en" ? styles.compactSendErrorText : undefined} message={t("sendMessageError")} retryLabel={t("retry")} disabled={sending || !body.trim()} busy={sending} onRetry={sendCurrentMessage} />}
-              <input aria-label={t("messageText")} value={body} maxLength={2000} readOnly={sending} onChange={event => setDraft(selected.id, event.target.value)} placeholder={t("messageText")} />
-              <button type="submit" aria-busy={sending} disabled={!body.trim() || sending}>{sending ? t("loading") : t("sendMessage")}</button>
+              {sendError && !threadUnavailable && <RetryNotice className={`${styles.error} ${styles.sendError} ${lang === "en" ? styles.compactSendError : ""}`} messageClassName={lang === "en" ? styles.compactSendErrorText : undefined} message={t("sendMessageError")} retryLabel={t("retry")} disabled={sending || !body.trim()} busy={sending} onRetry={sendCurrentMessage} />}
+              <input aria-label={t("messageText")} aria-describedby={threadUnavailable && messagesError ? "message-load-error" : undefined} value={body} maxLength={2000} readOnly={sending || threadUnavailable} onChange={event => setDraft(selected.id, event.target.value)} placeholder={t("messageText")} />
+              <button type="submit" aria-busy={sending} disabled={!body.trim() || sending || threadUnavailable}>{sending ? t("loading") : t("sendMessage")}</button>
             </form>
           </>}
         </section>

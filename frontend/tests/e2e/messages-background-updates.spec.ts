@@ -317,7 +317,9 @@ for (const status of [503, 403]) {
     await expect(log).toContainText("First message");
     await composer.fill("Confirmed outgoing message");
     await submit.click();
-    const alert = page.getByRole("alert").filter({ hasText: "Could not load messages." });
+    const alert = page.getByRole("alert").filter({
+      hasText: status === 403 ? "This conversation is unavailable." : "Could not load messages.",
+    });
     await expect(alert).toBeVisible();
     await expect(composer).toHaveValue("");
     if (status === 503) {
@@ -483,8 +485,9 @@ test("message polling serializes requests and ignores a delayed previous convers
   expect(state.reads.filter((id) => id === 11)).toHaveLength(1);
 });
 
-test("a background access denial clears unavailable message content while preserving the draft", async ({ context, page }) => {
+test("a background access denial locks sending until Retry restores the thread and draft", async ({ context, page }) => {
   const { state } = await fixture(context);
+  await page.setViewportSize({ width: 393, height: 852 });
   await openMessages(page, "en");
   const composer = page.getByRole("textbox", {
     name: "Message text",
@@ -494,8 +497,24 @@ test("a background access denial clears unavailable message content while preser
   state.denied = true;
   await tick(page);
   await expect(page.getByRole("log")).toHaveCount(0);
-  await expect(page.getByRole("alert")).toBeVisible();
+  const alert = page.getByRole("alert");
+  await expect(alert).toBeVisible();
+  const send = page.locator("form button[type=submit]");
+  await expect(send).toBeDisabled();
+  await expect(composer).not.toBeEditable();
   await expect(composer).toHaveValue("Retained draft");
+
+  await alert.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(alert).toBeVisible();
+  await expect(send).toBeDisabled();
+
+  state.denied = false;
+  await alert.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.getByRole("log")).toContainText("First message");
+  await expect(alert).toHaveCount(0);
+  await expect(composer).toBeEditable();
+  await expect(composer).toHaveValue("Retained draft");
+  await expect(send).toBeEnabled();
 });
 
 test("an old account's delayed poll cannot populate the next account", async ({ context, page }) => {
