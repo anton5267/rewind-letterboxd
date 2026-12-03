@@ -159,6 +159,7 @@ const appShellRoutes = [
   { path: "forgot-password", uk: ["Відновлення пароля", "Відновіть доступ до акаунта REWIND."], en: ["Reset password", "Restore access to your REWIND account."] },
   { path: "reset-password", uk: ["Новий пароль", "Змініть пароль акаунта REWIND."], en: ["New password", "Change your REWIND account password."] },
   { path: "email-action", uk: ["Підтвердження пошти", "Підтвердьте дію для акаунта REWIND."], en: ["Email confirmation", "Confirm an action for your REWIND account."] },
+  { path: "link-account", uk: ["Завершити підключення акаунта", "Завершіть підключення акаунта REWIND."], en: ["Finish connecting your account", "Finish connecting your REWIND account."] },
 ];
 
 let appShellRouteCount = 0;
