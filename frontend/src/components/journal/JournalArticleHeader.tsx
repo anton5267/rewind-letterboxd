@@ -11,22 +11,25 @@ interface Props {
   articleLanguage: "uk" | "en";
   titleRef: RefObject<HTMLHeadingElement>;
   hasAudio: boolean;
+  backHref: string;
+  backLabel: string;
+  backState?: { journalArticleSlug: string };
 }
 
-export default function JournalArticleHeader({ article, title, articleLanguage, titleRef, hasAudio }: Props) {
-  const { lang, path, t } = useLocale();
+export default function JournalArticleHeader({ article, title, articleLanguage, titleRef, hasAudio, backHref, backLabel, backState }: Props) {
+  const { lang, t } = useLocale();
   const authorName = article.authorName?.trim();
   const contributors = article.contributors ?? [];
   return (
     <>
       <div className={styles.mobileToolbar}>
-        <Link className={styles.mobileBack} to={path("/journal")} aria-label={t("journal")}>←</Link>
+        <Link className={styles.mobileBack} to={backHref} state={backState} aria-label={backLabel}>←</Link>
         <span>{t("journal")}</span>
       </div>
       <div className={styles.articleHeader}>
-        <Link className={styles.back} to={path("/journal")}>
+        <Link className={styles.back} to={backHref} state={backState}>
           <span className={styles.backPill}>
-            {t("journal")}
+            {backLabel}
             <img src={`${import.meta.env.BASE_URL}images/journal-chevron.svg`} alt="" />
           </span>
         </Link>

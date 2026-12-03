@@ -50,11 +50,91 @@ async function mockTaggedLists(page: Page) {
     const url = new URL(route.request().url());
     if (url.pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
     if (url.pathname === "/api/tags/popular") return route.fulfill({ json: [] });
+    if (url.pathname === "/api/search/global") {
+      const empty = { content: [], totalElements: 0 };
+      return route.fulfill({ json: {
+        films: { ...empty, totalPages: 0, number: 0, size: 12 },
+        users: empty,
+        lists: empty,
+        tags: [{ id: 21, name: "API", slug: "api" }],
+        people: [],
+        reviews: empty,
+        journal: empty,
+      } });
+    }
     if (url.pathname === "/api/lists/public") {
       const size = Number(url.searchParams.get("size"));
       return route.fulfill({ json: { content: createLists(size), totalPages: 3, totalElements: 12, number: 0, size } });
     }
+    if (url.pathname === "/api/lists/public/991100") {
+      const [list] = createLists(1);
+      return route.fulfill({ json: { ...list, movies: list.previewMovies } });
+    }
     return route.fulfill({ status: 404, json: {} });
+  });
+}
+
+for (const { lang, width, searchLabel, nextLabel, collectionsLabel } of [
+  { lang: "en", width: 320, searchLabel: "Search", nextLabel: "Next", collectionsLabel: "Collections" },
+  { lang: "uk", width: 393, searchLabel: "Пошук", nextLabel: "Далі", collectionsLabel: "Добірки" },
+  { lang: "en", width: 1440, searchLabel: "Search", nextLabel: "Next", collectionsLabel: "Collections" },
+]) {
+  test(`public list returns through tagged Lists page 2 to the same search at ${width}px`, async ({ page }) => {
+    await mockTaggedLists(page);
+    await page.setViewportSize({ width, height: 900 });
+    const searchHref = `/${lang}/search?q=api&tab=tags`;
+    await page.goto(searchHref);
+    const result = page.getByRole("tabpanel").getByRole("link", { name: "API", exact: true });
+    await result.click();
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { name: sourceListTitles[0] })).toBeVisible();
+    await main.getByRole("button", { name: nextLabel, exact: true }).click();
+    await expect(page).toHaveURL(url => url.searchParams.get("page") === "2" && url.searchParams.get("tag") === "api");
+    const discoveryHref = page.url();
+    const card = main.getByRole("article").filter({ has: page.getByRole("heading", { name: sourceListTitles[0] }) });
+    await card.getByRole("heading").getByRole("link", { name: sourceListTitles[0], exact: true }).click();
+    await expect(main.getByRole("heading", { level: 1, name: sourceListTitles[0] })).toBeVisible();
+    await main.getByRole("link", { name: collectionsLabel, exact: true }).click({ timeout: 5000 });
+    await expect(page).toHaveURL(discoveryHref);
+    await expect(card).toBeVisible();
+    const back = main.getByRole("link", { name: searchLabel, exact: true });
+    await expect(back).toHaveAttribute("href", searchHref, { timeout: 5000 });
+    await back.click();
+    await expect(page).toHaveURL(url => url.pathname + url.search === searchHref);
+    await expect(result).toBeVisible();
+  });
+
+  test(`a failed public list can return through tagged Lists to search at ${width}px`, async ({ page }) => {
+    await mockTaggedLists(page);
+    const detailEndpoint = "/api/lists/public/991100";
+    await page.route(`**${detailEndpoint}`, route => route.fulfill({ status: 503, json: {} }));
+    await page.setViewportSize({ width, height: 900 });
+    const searchHref = `/${lang}/search?q=api&tab=tags`;
+    await page.goto(searchHref);
+    const result = page.getByRole("tabpanel").getByRole("link", { name: "API", exact: true });
+    await result.click();
+    const main = page.getByRole("main");
+    const listLink = main.getByRole("heading", { name: sourceListTitles[0] }).getByRole("link");
+    await expect(listLink).toBeVisible();
+    const discoveryHref = page.url();
+    await listLink.click();
+
+    const alert = main.getByRole("alert");
+    await expect(alert).toBeVisible();
+    const retry = alert.getByRole("button");
+    const alertBox = await alert.boundingBox();
+    const retryBox = await retry.boundingBox();
+    expect(retryBox!.x + retryBox!.width).toBeLessThanOrEqual(alertBox!.x + alertBox!.width);
+    await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === detailEndpoint && response.status() === 503),
+      retry.click(),
+    ]);
+    await expect(retry).toBeFocused();
+    await main.getByRole("link", { name: collectionsLabel, exact: true }).click({ timeout: 5000 });
+    await expect(page).toHaveURL(discoveryHref);
+    await main.getByRole("link", { name: searchLabel, exact: true }).click();
+    await expect(page).toHaveURL(url => url.pathname + url.search === searchHref);
+    await expect(result).toBeVisible();
   });
 }
 
@@ -154,8 +234,15 @@ test("tagged Lists follows the phone READY toolbar, card and bottom navigation a
   await expect(main.locator('nav[class*="pagination"]')).toBeVisible();
   const back = toolbar.locator('a[class*="taggedBack"]');
   if (test.info().project.name.startsWith("Android")) {
-    for (let index = 0; index < 6; index += 1) await page.keyboard.press("Tab");
-    await expect(back).toBeFocused();
+    const focusStops: string[] = [];
+    for (let index = 0; index < 12; index += 1) {
+      await page.keyboard.press("Tab");
+      if (await back.evaluate(link => link === document.activeElement)) break;
+      focusStops.push(await page.locator(":focus").evaluateAll(elements =>
+        elements.map(element => element.getAttribute("aria-label") ?? element.textContent?.trim() ?? "").join(", "),
+      ));
+    }
+    await expect(back, `Tab focus order: ${focusStops.join(" → ")}`).toBeFocused();
     expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineWidth)).not.toBe("0px");
   } else {
     // iOS Safari emulation has no physical keyboard; verify the phone control

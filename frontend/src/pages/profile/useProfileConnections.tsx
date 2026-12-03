@@ -76,6 +76,10 @@ export function useProfileConnections({ route, feedback }: {
     });
   };
 
+  const discardSocialLinksDraft = () => {
+    if (savedSocialLinks && savedSocialLinks.userId === activeUserId.current) applySocialLinks(savedSocialLinks.links);
+  };
+
   useEffect(() => {
     socialLinksMutation.current += 1;
     setSocialLinksBusy(false);
@@ -118,7 +122,7 @@ export function useProfileConnections({ route, feedback }: {
 
   const saveSocialLinks = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (socialLinksBusy) return;
+    if (socialLinksBusy || socialLinksLoading || socialLinksError) return;
     const requestId = ++socialLinksMutation.current;
     const requestUserId = activeUserId.current;
     const scope = ++settingsFeedbackGeneration.current;
@@ -164,6 +168,7 @@ export function useProfileConnections({ route, feedback }: {
     setSocialLinksError,
     setSocialLinksAttempt,
     saveSocialLinks,
+    discardSocialLinksDraft,
     socialLinkLabelKeys,
     socialLinkValues,
     setSocialLinkValues,

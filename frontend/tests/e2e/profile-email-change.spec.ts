@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 for (const lang of ["uk", "en"] as const) {
   test(`hosted email editor requests confirmation and refreshes only the address in ${lang}`, async ({ page }, testInfo) => {
     const user = { id: 7, username: "email-fixture", role: "USER" };
-    const oldEmail = "current@example.invalid";
+    const oldEmail = "current-profile-address@example.invalid";
     const newEmail = "confirmed@example.invalid";
     let confirmed = false;
     let requests = 0;
@@ -49,8 +49,11 @@ for (const lang of ["uk", "en"] as const) {
     await page.goto(`/${lang}/profile?settings=profile`);
     const name = page.locator("#profile-display-name");
     const trigger = page.getByRole("button", { name: lang === "uk" ? "Змінити email" : "Change email", exact: true });
-    await page.setViewportSize({ width: 393, height: 852 });
+    await page.setViewportSize({ width: 320, height: 568 });
     await expect(trigger).toBeVisible();
+    await expect(trigger).toHaveText(oldEmail);
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
+    await page.setViewportSize({ width: 393, height: 852 });
     const evidenceDirectory = resolve(process.cwd(), "../artifacts/visual-audit-20261126/account-email");
     await mkdir(evidenceDirectory, { recursive: true });
     await name.fill("Unsaved name draft");

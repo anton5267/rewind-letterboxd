@@ -1,8 +1,8 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 const empty = { content: [], number: 0, totalPages: 0, totalElements: 0 };
-async function fixture(context: BrowserContext, options: { hold?: boolean; failFirst?: boolean; unavailable?: boolean } = {}) {
-  const pins = new Map<number, number | null>([[7, options.unavailable ? 11 : null]]);
+async function fixture(context: BrowserContext, options: { hold?: boolean; failFirst?: boolean; unavailable?: boolean; pinnedInitially?: boolean } = {}) {
+  const pins = new Map<number, number | null>([[7, options.unavailable || options.pinnedInitially ? 11 : null]]);
   const writes: { actor: number; expectedUserId: string | null; pinnedListId: number | null }[] = [];
   const commentReads: string[] = [];
   let failed = false;
@@ -65,21 +65,26 @@ async function login(page: Page, lang: "uk" | "en") {
   await expect(page).toHaveURL(new RegExp(`/${lang}/films/?$`));
   await page.goto(`/${lang}/profile?settings=profile`);
 }
+
+async function openPinSettings(page: Page, lang: "uk" | "en") {
+  await page.getByText(lang === "uk" ? "Додаткові налаштування профілю" : "More profile settings", { exact: true }).click();
+  return page.getByRole("combobox", { name: lang === "uk" ? "Закріплений список" : "Pinned list", exact: true });
+}
 for (const lang of ["uk", "en"] as const) {
   test(`pin selection survives retry, renders its comments in both profiles and clears in ${lang}`, async ({ context, page }) => {
     const state = await fixture(context, { failFirst: true });
     await page.setViewportSize({ width: lang === "uk" ? 393 : 1440, height: 900 });
     await login(page, lang);
-    const select = page.getByLabel(lang === "uk" ? "Закріплений список" : "Pinned list", { exact: true });
+    const select = await openPinSettings(page, lang);
     await expect(select.locator("option")).toHaveText([lang === "uk" ? "Без закріпленого списку" : "No pinned list", "Public selection"]);
     const field = select.locator("..");
     await expect.poll(() => field.locator("p").evaluate(element => element.getBoundingClientRect().width)).toBeCloseTo(await field.evaluate(element => element.getBoundingClientRect().width), 0);
     await select.selectOption("11");
-    const save = lang === "uk" ? page.locator('button[form="settings-form-profile"]') : page.locator("#settings-form-profile").getByRole("button", { name: "Save", exact: true });
+    const save = lang === "uk" ? page.locator('button[form="settings-form-profile"]') : page.locator("#settings-form-profile").getByRole("button", { name: "Save changes", exact: true });
     await save.click(); await expect(page.getByRole("alert")).toBeVisible(); await expect(select).toHaveValue("11");
     await save.click();
     await expect(page.getByText(lang === "uk" ? "Профіль оновлено." : "Profile updated.", { exact: true })).toBeVisible();
-    await page.reload(); await expect(select).toHaveValue("11");
+    await page.reload(); await openPinSettings(page, lang); await expect(select).toHaveValue("11");
     await page.goto(`/${lang}/profile`);
     const pinned = page.getByRole("region", { name: lang === "uk" ? "Закріплений список" : "Pinned list", exact: true });
     await pinned.getByRole("button", { name: lang === "uk" ? "Показати коментарі" : "Show comments", exact: true }).click();
@@ -97,7 +102,7 @@ for (const lang of ["uk", "en"] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: test.info().outputPath(`profile-pinned-list-${lang}.png`), fullPage: true });
     await pinned.screenshot({ path: test.info().outputPath(`pinned-card-${lang}.png`) });
-    await page.goto(`/${lang}/profile?settings=profile`); await select.selectOption(""); await save.click();
+    await page.goto(`/${lang}/profile?settings=profile`); await openPinSettings(page, lang); await select.selectOption(""); await save.click();
     await expect(page.getByText(lang === "uk" ? "Профіль оновлено." : "Profile updated.", { exact: true })).toBeVisible();
     await page.goto(`/${lang}/profile`); await expect(pinned).toHaveCount(0);
     expect(state.writes.map(write => [write.expectedUserId, write.pinnedListId])).toEqual([["7", 11], ["7", 11], ["7", null]]);
@@ -111,18 +116,56 @@ test("an unavailable pinned list reveals no card or comment thread", async ({ co
   await expect(page.getByRole("region", { name: "Pinned list", exact: true })).toHaveCount(0);
   expect(state.commentReads).toEqual([]);
 });
+
+test("a pinned list keeps the retry button focused through another failed request", async ({ context, page }) => {
+  const state = await fixture(context, { pinnedInitially: true });
+  let attempts = 0;
+  let releaseRetry!: () => void;
+  const pendingRetry = new Promise<void>(resolve => { releaseRetry = resolve; });
+  await context.route("**/api/lists/public/11", async route => {
+    const attempt = ++attempts;
+    if (attempt === 2) await pendingRetry;
+    if (attempt < 3) return route.fulfill({ status: 503, json: {} });
+    return route.fallback();
+  });
+  await page.setViewportSize({ width: 393, height: 900 });
+  await page.goto("/en/users/7");
+  const pinned = page.getByRole("region", { name: "Pinned list", exact: true });
+  const retry = pinned.getByRole("button", { name: "Retry", exact: true });
+  await expect(retry).toBeVisible();
+  await retry.focus();
+  try {
+    await page.keyboard.press("Enter");
+    await expect.poll(() => attempts).toBe(2);
+    await expect(retry).toBeDisabled();
+    await expect(retry).toBeFocused();
+    await page.keyboard.press("Enter");
+    expect(attempts).toBe(2);
+  } finally {
+    releaseRetry();
+  }
+  await expect(retry).toBeEnabled();
+  await expect(retry).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(pinned.getByRole("heading", { name: "Pinned list", exact: true })).toBeFocused();
+  await expect(pinned.getByRole("link", { name: "Public selection", exact: true }).first()).toBeVisible();
+  expect(attempts).toBe(3);
+  expect(state.writes).toEqual([]);
+});
 test("a delayed previous-account pin save preserves the current account selection", async ({ context, page }) => {
   const state = await fixture(context, { hold: true });
   try {
     await login(page, "en");
-    const select = page.getByLabel("Pinned list", { exact: true });
+    const select = await openPinSettings(page, "en");
     await select.selectOption("11");
-    await page.locator("#settings-form-profile").getByRole("button", { name: "Save", exact: true }).click();
+    await page.locator("#settings-form-profile").getByRole("button", { name: "Save changes", exact: true }).click();
     await expect.poll(() => state.writes.length).toBe(1);
     const other = await context.newPage();
     await other.goto("/en/email-action/#rewind_action=signup&type=email&token_hash=fixture-next-account");
     await other.getByRole("button", { name: "Confirm email", exact: true }).click();
     await expect(other).toHaveURL(/\/en\/films\/?$/);
+    await openPinSettings(page, "en");
+    await expect(select.locator('option[value="61"]')).toHaveText("Public selection");
     await expect(select).toBeEnabled(); await select.selectOption("61");
     const delayed = page.waitForResponse(response => response.request().method() === "PATCH");
     state.release(); await (await delayed).finished(); await page.waitForLoadState("networkidle");

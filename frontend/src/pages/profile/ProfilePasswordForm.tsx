@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale } from "../../i18n";
 import styles from "../Profile.module.css";
 import { MAX_PASSWORD_BYTES, isPasswordWithinByteLimit } from "../../utils/passwordValidation";
@@ -40,6 +40,19 @@ export default function ProfilePasswordForm({ account, feedback }: Props) {
   const [currentPasswordVisible, setCurrentPasswordVisible] = useState(false);
   const [newPasswordVisible, setNewPasswordVisible] = useState(false);
   const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false);
+  useEffect(() => () => {
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmNewPassword("");
+    setPasswordConfirmError(false);
+  }, [setCurrentPassword, setNewPassword, setConfirmNewPassword, setPasswordConfirmError]);
+
+  const byteLimitError = t("passwordByteLimitError");
+  const changeNewPassword = (value: string) => {
+    setNewPassword(value);
+    setPasswordConfirmError(false);
+    setError(current => current === t("confirmMismatch") || (current === byteLimitError && isPasswordWithinByteLimit(value)) ? "" : current);
+  };
   const visibilityButton = (visible: boolean, setVisible: (value: boolean) => void) => <button
     type="button"
     className={styles.passwordVisibility}
@@ -67,7 +80,7 @@ export default function ProfilePasswordForm({ account, feedback }: Props) {
     <div className={styles.passwordField}>
       <label htmlFor="profile-new-password">{t("newPassword")}</label>
       <div className={styles.passwordInput}>
-        <input id="profile-new-password" type={newPasswordVisible ? "text" : "password"} required disabled={passwordBusy} minLength={8} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={newPassword} onChange={e => { setNewPassword(e.target.value); setPasswordConfirmError(false); setError(current => current === t("confirmMismatch") ? "" : current); }} aria-invalid={Boolean(error) && !isPasswordWithinByteLimit(newPassword)} aria-describedby={`profile-password-hint${error ? " profile-action-error" : ""}`} />
+        <input id="profile-new-password" type={newPasswordVisible ? "text" : "password"} required disabled={passwordBusy} minLength={8} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={newPassword} onChange={event => changeNewPassword(event.target.value)} aria-invalid={error === byteLimitError && !isPasswordWithinByteLimit(newPassword)} aria-describedby={`profile-password-hint${error ? " profile-action-error" : ""}`} />
         {visibilityButton(newPasswordVisible, setNewPasswordVisible)}
       </div>
     </div>

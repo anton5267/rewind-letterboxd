@@ -44,25 +44,68 @@ test("featured lists shows the localized TMDB fallback when no featured lists ex
   }
 });
 
-test("TMDB fallback opens a shareable film detail URL", async ({ page }) => {
+test("TMDB fallback opens a shareable film detail URL and returns to Featured Lists", async ({ page }) => {
   await installCommonResponses(page, emptyPage);
   await page.route("**/api/site/config", route => route.fulfill({ json: { defaultLocale: "en", journalEnabled: true, maintenanceMode: false, siteName: "REWIND" } }));
   await page.route("**/api/tmdb/movies/discover**", route => route.fulfill({ json: {
     content: [{ tmdbId: 101, title: "TMDB fixture", releaseDate: "2025-01-01", posterUrl: null, overview: "A film from TMDB." }],
     page: 1, totalPages: 1, totalResults: 1,
   } }));
-  await page.route("**/api/tmdb/movies/101?**", route => route.fulfill({ json: {
+  let unavailable = false;
+  await page.route("**/api/tmdb/movies/101?**", route => unavailable ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: {
     tmdbId: 101, imdbId: null, originalLanguage: "en", title: "TMDB fixture", runtime: 100,
     releaseDate: "2025-01-01", overview: "A film from TMDB.", posterUrl: null, backdropUrl: null,
     trailerUrl: null, voteAverage: 7, voteCount: 100, genres: [], cast: [], directors: [], producers: [], similarTmdbIds: [],
   } }));
 
-  await page.goto("/en/lists/discover?feed=featured");
+  const featured = "/en/lists/discover?feed=featured";
+  const preview = "/en/films/?tmdb=101";
+  await page.setViewportSize({ width: 393, height: 900 });
+  await page.goto(featured);
   const filmLink = page.getByRole("link", { name: "TMDB fixture · TMDB", exact: true });
-  await expect(filmLink).toHaveAttribute("href", "/en/films?tmdb=101");
+  await expect(filmLink).toHaveAttribute("href", preview);
   await filmLink.click();
-  await expect(page.getByRole("heading", { name: "TMDB fixture", exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/en\/films\?tmdb=101$/);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "TMDB fixture", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(preview);
+  const backToCollections = main.getByRole("link", { name: /Collections$/ });
+  await expect(backToCollections).toHaveAttribute("href", featured);
+  await backToCollections.click();
+  await expect(page).toHaveURL(featured);
+
+  unavailable = true;
+  await filmLink.click();
+  const error = main.getByRole("alert");
+  await expect(error.getByRole("link")).toHaveAttribute("href", featured);
+  await error.getByRole("link").click();
+  await expect(page).toHaveURL(featured);
+
+  unavailable = false;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await filmLink.click();
+  const header = page.locator("header").first();
+  await header.getByRole("button", { name: "Account", exact: true }).click();
+  await header.getByRole("link", { name: "УКР", exact: true }).click();
+  await expect(page).toHaveURL("/uk/films/?tmdb=101");
+  await page.route(url => url.pathname === "/uk/films" && url.searchParams.get("tmdb") === "101", route =>
+    route.fulfill({ status: 308, headers: { location: "/uk/films/?tmdb=101" } }),
+  );
+  await page.reload();
+  await expect(page).toHaveURL("/uk/films/?tmdb=101");
+  const localizedBack = main.getByRole("link", { name: /Добірки$/ });
+  await expect(localizedBack).toHaveAttribute("href", "/uk/lists/discover?feed=featured");
+  await localizedBack.click();
+  await expect(page).toHaveURL("/uk/lists/discover?feed=featured");
+
+  await page.goto(preview);
+  await expect(main.getByRole("link", { name: /back to film catalog/i })).toHaveAttribute("href", "/en/films");
+  await main.getByRole("link", { name: "Sign in to add film", exact: true }).click();
+  await expect(page).toHaveURL("/en/login");
+  await expect(main.getByRole("heading", { name: "Welcome back", exact: true })).toBeVisible();
+  await header.getByRole("button", { name: "Account", exact: true }).click();
+  await header.getByRole("link", { name: "УКР", exact: true }).click();
+  await expect(page).toHaveURL("/uk/login");
+  expect(await page.evaluate(() => window.history.state?.usr?.returnTo)).toBe("/uk/films/?tmdb=101");
 });
 
 test("featured lists omits empty categories when real category data exists", async ({ page }) => {
@@ -90,6 +133,35 @@ test("featured lists omits empty categories when real category data exists", asy
   await expect(categories.locator("article h2 a")).toHaveText("Films to revisit");
   await expect(main.getByText("No featured lists have been published yet.", { exact: true })).toHaveCount(0);
 });
+
+for (const category of ["REWIND_COMMUNITY", "FILMMAKER_RECOMMENDATIONS"] as const) {
+  test(`featured list retry restores focus when ${category} is returned`, async ({ page }) => {
+    await installCommonResponses(page, emptyPage);
+    let attempts = 0;
+    await page.route("**/api/lists/public/featured**", route => {
+      attempts += 1;
+      if (attempts < 3) return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({ json: {
+        ...emptyPage, totalPages: 1, totalElements: 1,
+        content: [{ id: 21, name: "Recovered list", ownerId: 22, ownerUsername: "Editor", itemCount: 0, likeCount: 0, featuredCategory: category, tags: [], previewMovies: [] }],
+      } });
+    });
+    await page.setViewportSize({ width: 393, height: 900 });
+    await page.goto("/en/lists/discover?feed=featured");
+    const retry = page.getByRole("button", { name: "Retry", exact: true });
+    await expect(retry).toBeVisible();
+    await retry.press("Enter");
+    await expect.poll(() => attempts).toBe(2);
+    await expect(retry).toBeEnabled();
+    await expect(retry).toBeFocused();
+    await retry.press("Enter");
+    await expect(page.getByRole("link", { name: "Recovered list", exact: true }).first()).toBeVisible();
+    const heading = page.locator('section[class*="featuredCategorySection"]').getByRole("heading", { name: category === "REWIND_COMMUNITY" ? /rewind community/i : /filmmaker recommendations/i });
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveCSS("outline-style", "solid");
+    expect(attempts).toBe(3);
+  });
+}
 
 test("featured empty status waits for the current view response after landing navigation", async ({ page }) => {
   await page.addInitScript(() => {

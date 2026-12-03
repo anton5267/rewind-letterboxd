@@ -225,6 +225,31 @@ test("community duplicate rows share keyboard follow state and prevent a second 
   } finally { gate.resolve(); }
 });
 
+for (const returnPath of ["/en/community", "/en/community?q=Ada", "/en/community/reviewers", "/en/community/reviewers?q=Ada"] as const) {
+test(`signing in from Follow returns to ${returnPath} without following automatically`, async ({ page }) => {
+  const state = await communityFixture(page);
+  state.actor = null;
+  const filteredReviewers = returnPath === "/en/community/reviewers?q=Ada";
+  if (filteredReviewers) state.reviewers.push(bo);
+  await page.goto(returnPath);
+  const results = filteredReviewers ? page.locator("#reviewer-list")
+    : returnPath.includes("q=") ? page.getByRole("region", { name: "All users" }) : page;
+  await results.getByRole("link", { name: "Follow: Ada Finch", exact: true }).first().click();
+  await expect(page).toHaveURL("/en/login");
+  await page.getByLabel("Email", { exact: true }).fill("fixture@example.invalid");
+  await page.getByLabel("Password", { exact: true }).fill("fixture-password-only");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page).toHaveURL(returnPath);
+
+  const follow = results.getByRole("button", { name: "Follow: Ada Finch", exact: true }).first();
+  await expect(follow).toBeEnabled();
+  if (filteredReviewers) await expect(results.getByRole("link", { name: "Bo Chen", exact: true })).toHaveCount(0);
+  expect(state.mutations).toEqual([]);
+  await follow.click();
+  await expect.poll(() => state.mutations).toEqual([{ actorId: nextActor.id, targetId: ada.id, method: "POST" }]);
+});
+}
+
 test("community guards guests, the current user and blocked interactions", async ({ page }) => {
   const state = await communityFixture(page);
   state.actor = null;

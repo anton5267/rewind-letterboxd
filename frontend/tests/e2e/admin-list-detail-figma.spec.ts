@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import { seedHostedAuthSession } from "./fixtures/hosted-auth";
 
-test("Admin list editor matches Figma and supports the reported-list workflow", async ({ page }) => {
+test("Admin list editor matches Figma and supports the reported-list workflow", async ({ context, page }) => {
+  await seedHostedAuthSession(context);
   const admin = { id: 960001, username: "Lola James", displayName: "Lola James", role: "ADMIN", email: "admin@example.invalid", avatarUrl: "https://fixtures.example.test/admin-review-receipt-avatar.png", isActive: true, isHq: false };
   let list = {
     id: 960023, userId: 960071, username: "FilmOracle", email: "oracle@example.invalid", ownerIsActive: true,
@@ -24,6 +26,7 @@ test("Admin list editor matches Figma and supports the reported-list workflow", 
     const { pathname, searchParams } = new URL(route.request().url());
     const method = route.request().method();
     if (pathname === "/api/users/me") return route.fulfill({ json: admin });
+    if (pathname === "/api/site/config") return route.fulfill({ json: { siteName: "REWIND", defaultLocale: "en", journalEnabled: true } });
     if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "admin-list-detail" } });
     if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
     if (pathname === "/api/admin/dashboard") return route.fulfill({ json: { users: 12, activeUsers: 10, hqUsers: 1, movies: 50, reviews: 20, hiddenReviews: 1 } });

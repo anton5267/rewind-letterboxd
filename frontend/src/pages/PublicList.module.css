@@ -5,6 +5,7 @@
 .stateError:focus { outline: 3px solid var(--rewind-cyan); outline-offset: 4px; }
 .statePage { min-height: 70vh; padding: 150px 5%; background: #1f1f1f; color: #f5f1eb; }
 .page a:focus-visible,
+.stateBack:focus-visible,
 .page button:not([data-retry-button]):focus-visible { outline: 2px solid #f0c56b; outline-offset: 3px; }
 .stateLoading,
 .stateError { max-width: 560px; margin: 0 auto; padding: 16px; border-radius: 8px; }
@@ -12,6 +13,16 @@
 .stateError { border: 1px solid #704047; background: #4a1f24; color: #ffd2d2; }
 .stateError p { margin: 0; }
 .stateError button:not([class]) { margin-left: 8px; border: 1px solid currentColor; border-radius: 3px; padding: 7px 10px; background: transparent; color: inherit; cursor: pointer; }
+.stateBack {
+  display: flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  margin: 12px auto 0;
+  padding-inline: 12px;
+  color: inherit;
+  text-underline-offset: 3px;
+}
 
 .hero { position: relative; overflow: hidden; background: linear-gradient(105deg, #0d171a 0%, #21434b 52%, #151515 100%); background-position: center; background-size: cover; color: #fff; }
 .heroBackdrop { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .46; }
@@ -106,6 +117,9 @@
    followed by a black transition before the #1f1f content starts at y=957.
    Keep the live list API and action controls unchanged. */
 @media (min-width: 768px) {
+  .returnToolbar { position: absolute; z-index: 2; inset-block-start: 112px; inset-inline-start: max(24px, calc((100% - 1200px) / 2)); display: block; }
+  .returnToolbar > :not(.mobileBack) { display: none; }
+  .returnToolbar > .mobileBack { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid rgba(255, 255, 255, .45); border-radius: 50%; background: rgba(12, 12, 12, .65); }
   .hero { min-height: 818px; background: linear-gradient(180deg, rgba(0, 0, 0, .08), rgba(0, 0, 0, .84) 82%, #1f1f1f), url("/images/search-hero-desktop.webp") center top / cover no-repeat; }
   .heroInner { width: min(1200px, calc(100% - 48px)); min-height: 818px; box-sizing: border-box; padding: 583px 0 0; }
   .heroInner .eyebrow { display: none; }
@@ -185,7 +199,7 @@
     gap: 4px;
     padding: 0 16px;
   }
-  .stateErrorEn > p { width: 240px; height: 20px; flex: 0 0 240px; line-height: 20px; transform: translateY(-1px); }
+  .stateErrorEn > p { min-width: 0; height: auto; flex: 0 1 240px; line-height: 20px; transform: translateY(-1px); }
   .stateErrorEn > button { width: 70px; flex-basis: 70px; padding: 8px 6px; transform: translateY(-1px); }
   .page[aria-labelledby="public-list-state-title"][aria-busy="true"] { min-height: 852px; background: #1f1f1f; }
   .page[aria-labelledby="public-list-state-title"][aria-busy="true"] .hero { height: 382px; min-height: 382px; background: transparent; }

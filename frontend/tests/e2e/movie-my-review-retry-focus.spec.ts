@@ -107,6 +107,7 @@ test("review cannot be published with whitespace-only content", async ({ page })
   await page.getByRole("dialog").getByRole("button", { name: "Огляд", exact: true }).click();
   const composer = page.locator("#review-content");
   await expect(composer).toBeVisible();
+  await page.locator("#review-rating").selectOption("4");
   const publish = page.getByRole("button", { name: "Опублікувати огляд" });
   await composer.fill("   \n\t   ");
   await expect(publish).toBeDisabled();

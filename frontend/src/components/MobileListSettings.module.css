@@ -32,7 +32,8 @@
 .replySettings > summary { display: flex; min-height: 44px; align-items: center; justify-content: center; color: #b9b9b9; font-size: 13px; cursor: pointer; }
 .replySettings[open] > summary { border-top: 1px solid #191919; }
 .replyPreference { display: grid; gap: 12px; margin: 0 18px 16px; padding-top: 18px; border-top: 1px solid #191919; }
-.form button:disabled { opacity: .55; cursor: not-allowed; }
+.form button:disabled,
+.form button[type="submit"][aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 @keyframes settingsReveal { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .form { animation: none; } }
 

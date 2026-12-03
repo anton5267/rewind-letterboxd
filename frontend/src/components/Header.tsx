@@ -6,6 +6,7 @@ import { useLocale } from "../i18n";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { getUnreadMessageCount } from "../api/messages.api";
 import { getUnreadNotificationCount } from "../api/notifications.api";
+import { getAuthReturnTo } from "../auth/authReturnTo";
 import { UNREAD_COUNTS_CHANGED_EVENT } from "../utils/unreadEvents";
 import { isDocumentVisible } from "../utils/documentVisibility";
 import { toTagSlug } from "../utils/tagSlug";
@@ -21,9 +22,17 @@ function HeaderContent() {
   const navigate = useNavigate();
   const location = useLocation();
   const { lang, path, t, otherLanguagePath } = useLocale();
+  const otherLanguage = lang === "uk" ? "en" : "uk";
+  const authReturn = getAuthReturnTo(location.state, path);
+  const otherLanguageState = !location.state?.returnTo ? location.state : {
+    ...location.state,
+    returnTo: authReturn ? `/${otherLanguage}${authReturn.slice(3)}` : undefined,
+  };
   const { config, loaded: siteConfigLoaded } = useSiteConfig();
   const journalEnabled = !siteConfigLoaded || config?.journalEnabled !== false;
   const [logoutError, setLogoutError] = useState(false);
+  const [logoutBusy, setLogoutBusy] = useState(false);
+  const logoutPending = useRef(false);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -34,8 +43,7 @@ function HeaderContent() {
   const accountToggleRef = useRef<HTMLButtonElement>(null);
   const accountAreaRef = useRef<HTMLDivElement>(null);
   const mobileNavRef = useRef<HTMLElement>(null);
-  const locationKey = `${location.pathname}${location.search}`;
-  const lastLocationKeyRef = useRef(locationKey);
+  const lastLocation = useRef(location);
 
   const focusVisibleNavigation = () => {
     const targets = [accountToggleRef.current, menuToggleRef.current, mobileNavRef.current?.querySelector<HTMLAnchorElement>("a")];
@@ -56,15 +64,18 @@ function HeaderContent() {
       return;
     }
     let active = true;
+    let unreadRequest = 0;
     const refreshUnread = () => {
       if (!isDocumentVisible()) return;
+      const requestId = ++unreadRequest;
+      const isCurrentRequest = () => active && requestId === unreadRequest;
       void getUnreadMessageCount()
-        .then(({ data }) => { if (active) setUnreadMessages(data.count); })
+        .then(({ data }) => { if (isCurrentRequest()) setUnreadMessages(data.count); })
         .catch(() => {
           // The navigation remains usable when the optional message counter fails.
         });
       void getUnreadNotificationCount()
-        .then(({ data }) => { if (active) setUnreadNotifications(data.count); })
+        .then(({ data }) => { if (isCurrentRequest()) setUnreadNotifications(data.count); })
         .catch(() => {
           // The navigation remains usable when the optional notification counter fails.
         });
@@ -80,15 +91,19 @@ function HeaderContent() {
   }, [isAuth]);
 
   useEffect(() => {
-    const locationChanged = lastLocationKeyRef.current !== locationKey;
-    lastLocationKeyRef.current = locationKey;
-    if (!locationChanged) return;
+    const previous = lastLocation.current;
+    if (previous.key === location.key) return;
+    lastLocation.current = location;
+    if (accountOpen && previous.pathname === location.pathname && previous.search === location.search
+      && previous.hash === location.hash && accountAreaRef.current?.contains(document.activeElement)) {
+      accountToggleRef.current?.focus();
+    }
     setAccountOpen(false);
     if (mobileMenuOpen) {
       setMobileMenuOpen(false);
       window.requestAnimationFrame(() => menuToggleRef.current?.focus());
     }
-  }, [locationKey, mobileMenuOpen]);
+  }, [location, accountOpen, mobileMenuOpen]);
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -149,12 +164,18 @@ function HeaderContent() {
   };
 
   const handleLogout = async () => {
+    if (logoutPending.current) return;
+    logoutPending.current = true;
+    setLogoutBusy(true);
     setLogoutError(false);
     try {
       await logout();
       navigate(path("/login"));
     } catch {
       setLogoutError(true);
+    } finally {
+      logoutPending.current = false;
+      setLogoutBusy(false);
     }
   };
 
@@ -251,13 +272,13 @@ function HeaderContent() {
               <Link to={path("/notifications")}><span>{t("notifications")}</span>{unreadNotifications > 0 && <span className={styles.badge} aria-label={`${t("unread")}: ${unreadNotifications}`}>{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}</Link>
               <Link to={path("/messages")}><span>{t("messages")}</span>{unreadMessages > 0 && <span className={styles.badge} aria-label={`${t("unread")}: ${unreadMessages}`}>{unreadMessages > 99 ? "99+" : unreadMessages}</span>}</Link>
               {user?.role === "ADMIN" && <Link to={path("/admin")}>{t("adminDashboard")}</Link>}
-              <button type="button" onClick={() => { void handleLogout(); }}>{t("logout")}</button>
+              <button type="button" aria-disabled={logoutBusy || undefined} aria-busy={logoutBusy} onClick={() => { void handleLogout(); }}>{t("logout")}</button>
             </> : <>
               <Link to={path("/auth")}>{t("account")}</Link>
               <Link to={path("/login")}>{t("login")}</Link>
               <Link to={path("/register")}>{t("register")}</Link>
             </>}
-            <Link to={otherLanguagePath} lang={lang === "uk" ? "en" : "uk"}>{lang === "uk" ? "EN" : "УКР"}</Link>
+            <Link to={otherLanguagePath} state={otherLanguageState} lang={otherLanguage}>{lang === "uk" ? "EN" : "УКР"}</Link>
           </div>}
         </div>
       </nav>
@@ -284,13 +305,13 @@ function HeaderContent() {
             <Link to={path("/notifications")}><span>{t("notifications")}</span>{unreadNotifications > 0 && <span className={styles.badge} aria-label={`${t("unread")}: ${unreadNotifications}`}>{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}</Link>
             <Link to={path("/messages")}><span>{t("messages")}</span>{unreadMessages > 0 && <span className={styles.badge} aria-label={`${t("unread")}: ${unreadMessages}`}>{unreadMessages > 99 ? "99+" : unreadMessages}</span>}</Link>
             {user?.role === "ADMIN" && <Link to={path("/admin")}>{t("adminDashboard")}</Link>}
-            <button type="button" onClick={() => { void handleLogout(); }}>{t("logout")}</button>
+            <button type="button" aria-disabled={logoutBusy || undefined} aria-busy={logoutBusy} onClick={() => { void handleLogout(); }}>{t("logout")}</button>
           </> : <>
             <Link to={path("/auth")}>{t("account")}</Link>
             <Link to={path("/login")}>{t("login")}</Link>
             <Link to={path("/register")}>{t("register")}</Link>
           </>}
-          <Link to={otherLanguagePath} lang={lang === "uk" ? "en" : "uk"}>{lang === "uk" ? "EN" : "УКР"}</Link>
+          <Link to={otherLanguagePath} state={otherLanguageState} lang={otherLanguage}>{lang === "uk" ? "EN" : "УКР"}</Link>
         </nav>
       </>}
 

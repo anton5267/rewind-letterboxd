@@ -46,7 +46,11 @@ export default function ProfileBioField({ value, disabled, onChange, className }
       aria-haspopup="dialog"
       aria-expanded={open}
       aria-controls={open ? `${id}-dialog` : undefined}
-      onClick={() => { setDraft(value); setOpen(true); }}
+      onClick={event => {
+        event.currentTarget.focus({ preventScroll: true });
+        setDraft(value);
+        setOpen(true);
+      }}
     >
       {t("bio")}
     </button>

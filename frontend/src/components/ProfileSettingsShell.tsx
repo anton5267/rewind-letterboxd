@@ -23,14 +23,16 @@ interface Props {
   loading: boolean;
   loadError: boolean;
   busy: boolean;
+  saveDisabled?: boolean;
   error: string;
   message: string;
   feedback?: ProfileSettingsFeedback | null;
+  onCancel: () => void;
   onRetry: () => void;
 }
 
 /** Shared composition of the four settings frames; Profile owns mutations. */
-export default function ProfileSettingsShell({ activeTab, children, loading, loadError, busy, error, message, feedback, onRetry }: Props) {
+export default function ProfileSettingsShell({ activeTab, children, loading, loadError, busy, saveDisabled, error, message, feedback, onCancel, onRetry }: Props) {
   const { path, t, lang } = useLocale();
   const navigationType = useNavigationType();
   const location = useLocation();
@@ -124,9 +126,11 @@ export default function ProfileSettingsShell({ activeTab, children, loading, loa
       <h1 ref={titleRef} id="account-settings-title" tabIndex={-1} className={styles.retryFocusHeading}>{t("accountSettings")}</h1>
       <p>{t("accountSettingsIntro")}</p>
       <div className={styles.mobileToolbar}>
-        <Link to={path("/profile")} aria-label={t("cancel")}>{activeTab === "authentication" ? <><span aria-hidden="true">‹</span><span>{lang === "uk" ? "Назад" : "Back"}</span></> : t("cancel")}</Link>
+        <Link to={path("/profile")} aria-label={t("cancel")} onClick={event => {
+          if (event.button === 0 && !event.defaultPrevented && !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey) onCancel();
+        }}>{activeTab === "authentication" ? <><span aria-hidden="true">‹</span><span>{lang === "uk" ? "Назад" : "Back"}</span></> : t("cancel")}</Link>
         <h2 ref={mobileTitleRef} id="account-settings-mobile-title" tabIndex={-1} className={styles.retryFocusHeading}>{activeTab === "authentication" ? "Settings" : t("settings")}</h2>
-        {activeTab === "authentication" ? <span aria-hidden="true" /> : usesHostedSupabaseAuth && activeTab === "avatar" ? <Link to={path("/profile")}>{t("done")}</Link> : <button type="submit" form={saveFormId} disabled={busy || loading || loadError}>{busy ? t("saving") : t("save")}</button>}
+        {activeTab === "authentication" ? <span aria-hidden="true" /> : usesHostedSupabaseAuth && activeTab === "avatar" ? <Link to={path("/profile")}>{t("done")}</Link> : <button type="submit" form={saveFormId} disabled={busy || loading || loadError || saveDisabled}>{busy ? t("saving") : t("save")}</button>}
       </div>
     </header>
     <div className={styles.content}>

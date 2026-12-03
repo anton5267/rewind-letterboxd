@@ -1,9 +1,14 @@
+import { isAxiosError } from "axios";
 import api from "./axios";
 import { DEFAULT_THEME_COLORS, parseThemeColors, type ThemeColors } from "../utils/themeColors";
 
 export type SiteLocale = "uk" | "en";
 export type SiteFont = "sf-pro-display" | "inter";
 export type PublicSiteConfig = { defaultLocale: SiteLocale; journalEnabled: boolean; maintenanceMode: boolean; siteName: string; siteTimezone: string; siteFont: SiteFont; siteLogoUrl: string | null; themeColors: ThemeColors };
+
+type PublicSiteConfigPayload = Partial<Record<keyof PublicSiteConfig, unknown>>;
+const hostedRewindApi = "https://cuirmicbzspomijgkkwo.supabase.co/functions/v1/rewind-api/api";
+const usesHostedRewindApi = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, "") === hostedRewindApi;
 
 export function parseSiteTimezone(value: unknown): string {
   if (typeof value !== "string" || !value.trim() || value.length > 100) return "Europe/Kyiv";
@@ -31,10 +36,22 @@ export function parseSiteLogoUrl(value: unknown): string | null {
 
 let publicSiteConfigRequest: Promise<PublicSiteConfig> | null = null;
 
+function fetchPublicSiteConfig() {
+  if (!usesHostedRewindApi) return api.get<PublicSiteConfigPayload>("/site/config");
+  // The configuration is read from the Frankfurt database on every request.
+  return api.get<PublicSiteConfigPayload>("/site/config", {
+    params: { forceFunctionRegion: "eu-central-1" },
+    timeout: 5_000,
+  }).catch(error => {
+    if (!isAxiosError(error) || (error.response && error.response.status < 500)) throw error;
+    return api.get<PublicSiteConfigPayload>("/site/config", { timeout: 10_000 });
+  });
+}
+
 export function getPublicSiteConfig(options: { fresh?: boolean } = {}): Promise<PublicSiteConfig> {
   if (options.fresh) publicSiteConfigRequest = null;
   if (!publicSiteConfigRequest) {
-    publicSiteConfigRequest = api.get<{ defaultLocale?: unknown; journalEnabled?: unknown; maintenanceMode?: unknown; siteName?: unknown; siteTimezone?: unknown; siteFont?: unknown; siteLogoUrl?: unknown; themeColors?: unknown }>("/site/config")
+    const request = fetchPublicSiteConfig()
       .then(({ data }) => {
         const rawSiteName = typeof data.siteName === "string" ? data.siteName.replace(/\s+/g, " ").trim().slice(0, 80) : "";
         return {
@@ -49,9 +66,10 @@ export function getPublicSiteConfig(options: { fresh?: boolean } = {}): Promise<
         };
       })
       .catch(error => {
-        publicSiteConfigRequest = null;
+        if (publicSiteConfigRequest === request) publicSiteConfigRequest = null;
         throw error;
       });
+    publicSiteConfigRequest = request;
   }
   return publicSiteConfigRequest;
 }

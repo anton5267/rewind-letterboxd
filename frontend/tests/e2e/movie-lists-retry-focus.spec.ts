@@ -13,7 +13,7 @@ const details = {
 };
 const emptyReviews = { content: [], number: 0, size: 10, totalElements: 0, totalPages: 0 };
 
-async function installFixture(page: Page, delayedSuccess = false) {
+async function installFixture(page: Page, delayedSuccess = false, failRating = false) {
   let attempts = 0;
   await page.route(/^https?:\/\/[^/]+\/api\//, async (route: Route) => {
     const { pathname } = new URL(route.request().url());
@@ -27,7 +27,7 @@ async function installFixture(page: Page, delayedSuccess = false) {
       if (delayedSuccess) await new Promise(resolve => setTimeout(resolve, 300));
       return route.fulfill({ json: [] });
     }
-    if (pathname.includes("/rating")) return route.fulfill({ status: 204 });
+    if (pathname.includes("/rating")) return route.fulfill({ status: failRating ? 503 : 204 });
     if (pathname.includes("unread-count")) return route.fulfill({ json: { count: 0 } });
     return route.fulfill({ json: [] });
   });
@@ -41,27 +41,21 @@ for (const { lang, width, label } of [
   { lang: "en", width: 1440, label: "desktop EN" },
 ]) {
   test(`movie list Retry restores focus after repeated failure and recovery on ${label}`, async ({ page }) => {
-    const getAttempts = await installFixture(page);
+    const getAttempts = await installFixture(page, false, width >= 500);
     await page.setViewportSize({ width, height: width < 500 ? 900 : 1100 });
     await page.goto(`/${lang}/films/35`);
-    let retry: ReturnType<typeof page.getByRole>;
-    if (width < 500) {
-      await page.getByRole("button", { name: /my actions|мої дії/i }).click();
-      const dialog = page.getByRole("dialog", { name: "Dune" });
-      await dialog.getByRole("button", { name: /add to lists|додати до списків/i }).click();
-      retry = dialog.getByRole("button", { name: /retry|try again|спробувати/i });
-    } else {
-      retry = page.getByRole("region", { name: /my actions|мої дії/i }).getByRole("button", { name: /retry|try again|спробувати/i });
-    }
+    const mobile = width < 500;
+    if (mobile) await page.getByRole("button", { name: /my actions|мої дії/i }).click();
+    const surface = mobile ? page.getByRole("dialog", { name: "Dune" }) : page.getByRole("region", { name: /my actions|мої дії/i });
+    await surface.getByRole("button", { name: /add to lists|додати до списків/i }).click();
+    const picker = surface.locator(mobile ? "#mobile-movie-list-picker" : "#desktop-movie-list-picker");
+    const retry = picker.getByRole("button", { name: /retry|try again|спробувати/i });
     await expect(retry).toBeVisible();
     await retry.focus();
     await retry.press("Enter");
     await expect.poll(getAttempts).toBe(2);
-    const retryAgain = width < 500
-      ? page.getByRole("dialog", { name: "Dune" }).getByRole("button", { name: /retry|try again|спробувати/i })
-      : page.getByRole("region", { name: /my actions|мої дії/i }).getByRole("button", { name: /retry|try again|спробувати/i });
-    await expect(retryAgain).toBeFocused();
-    await retryAgain.press("Enter");
+    await expect(retry).toBeFocused();
+    await retry.press("Enter");
     await expect.poll(getAttempts).toBe(3);
     const target = width < 500
       ? page.getByRole("dialog", { name: "Dune" }).getByRole("button", { name: /add to lists|додати до списків/i })

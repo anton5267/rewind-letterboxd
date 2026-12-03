@@ -66,6 +66,10 @@ for (const { target, lang, width, label } of [
     const retryMessage = target === "follow" ? /follow status|стеження|підпис/i : /block status|блокування|заблок/i;
     const retry = root.getByRole("alert").filter({ hasText: retryMessage }).getByRole("button", { name: /retry|try again|спробувати/i });
     await expect(retry).toBeVisible();
+    if (target === "block") {
+      await expect(root.locator('[data-relationship-action="follow"]')).toHaveCount(0);
+      await expect(root.getByRole("link", { name: lang === "en" ? "Message" : "Написати", exact: true })).toHaveCount(0);
+    }
     await retry.focus();
     await retry.press("Enter");
     await expect.poll(getAttempts).toBe(2);
@@ -76,6 +80,10 @@ for (const { target, lang, width, label } of [
     await expect.poll(getAttempts).toBe(3);
     const action = root.locator(`[data-relationship-action="${target}"]`);
     await expect(action).toBeVisible();
+    if (target === "block") {
+      await expect(root.locator('[data-relationship-action="follow"]')).toBeEnabled();
+      await expect(root.getByRole("link", { name: lang === "en" ? "Message" : "Написати", exact: true })).toBeVisible();
+    }
     await expect(action).toBeFocused();
     await expect(action).toHaveCSS("outline-style", "solid");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);

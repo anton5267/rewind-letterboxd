@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { getPublicSiteConfig, type PublicSiteConfig } from "../api/site.api";
 import { DEFAULT_THEME_COLORS } from "../utils/themeColors";
 
@@ -9,7 +9,8 @@ export function SiteConfigProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Omit<SiteConfigState, "refresh">>({ config: null, loaded: false });
   const [version, setVersion] = useState(0);
   const refresh = useCallback(() => setVersion(current => current + 1), []);
-  useEffect(() => {
+  // Start before page effects enqueue their own API requests.
+  useLayoutEffect(() => {
     let active = true;
     getPublicSiteConfig({ fresh: version > 0 })
       .then(config => { if (active) setState({ config, loaded: true }); })

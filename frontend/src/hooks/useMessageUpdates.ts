@@ -1,9 +1,9 @@
 import { type MutableRefObject, useEffect, useRef, useState } from "react";
-import { isAxiosError } from "axios";
 import {
   type Conversation,
   getConversations,
   getMessages,
+  isMessageAccessUnavailable,
   markConversationRead,
   type Message,
 } from "../api/messages.api";
@@ -24,11 +24,6 @@ interface Options {
   onConversationsUnavailable(): void;
   onMessagesUnavailable(): void;
   onReadError(error: boolean): void;
-}
-
-function unavailable(error: unknown) {
-  return isAxiosError(error) &&
-    (error.response?.status === 403 || error.response?.status === 404);
 }
 
 export function useMessageUpdates(options: Options) {
@@ -91,7 +86,7 @@ export function useMessageUpdates(options: Options) {
         let failed = false;
         if (conversations.status === "fulfilled") {
           latest.current.onConversations(conversations.value.data);
-        } else if (unavailable(conversations.reason)) {
+        } else if (isMessageAccessUnavailable(conversations.reason)) {
           latest.current.onConversationsUnavailable();
         } else failed = true;
 
@@ -124,7 +119,7 @@ export function useMessageUpdates(options: Options) {
             updateState({ hasNewMessages: true });
           }
         } else if (messages.status === "rejected") {
-          if (unavailable(messages.reason)) {
+          if (isMessageAccessUnavailable(messages.reason)) {
             latest.current.onMessagesUnavailable();
           } else failed = true;
         }

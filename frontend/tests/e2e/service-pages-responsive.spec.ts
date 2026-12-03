@@ -3,6 +3,40 @@ import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
+for (const language of ["uk", "en"] as const) {
+  test(`Contacts and FAQ link to each other in ${language}`, async ({ page }) => {
+    const uk = language === "uk";
+    await page.setViewportSize({ width: uk ? 320 : 1440, height: 900 });
+    await page.goto(`/${language}/contact`);
+    const article = page.getByRole("main").getByRole("article");
+    await article.getByRole("link", { name: uk ? "сторінку поширених запитань" : "Frequent Questions page", exact: true }).press("Enter");
+    await expect(page).toHaveURL(`/${language}/faq`);
+    await article.getByRole("link", { name: uk ? "сторінку контактів" : "Contact page", exact: true }).press("Enter");
+    await expect(page).toHaveURL(`/${language}/contact`);
+    await expect(article.locator('a[href^="mailto:"]')).toHaveCount(1);
+    await article.getByRole("link", { name: uk ? "Дані фільмів" : "Film data", exact: true }).click();
+    await expect(page).toHaveURL(`/${language}/film-data`);
+  });
+
+  test(`mobile service navigation focuses the destination heading in ${language}`, async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto(`/${language}/help`);
+    const main = page.getByRole("main");
+    const currentPage = main.getByRole("heading", { level: 1 });
+    const privacy = main.locator(`nav a[href="/${language}/privacy"]`);
+    await privacy.press("Enter");
+    await expect(page).toHaveURL(`/${language}/privacy`);
+    await expect(privacy).toHaveAttribute("aria-current", "page");
+    await expect(currentPage).toBeFocused();
+
+    const filmData = main.locator(`nav a[href="/${language}/film-data"]`);
+    await filmData.press("Enter");
+    await expect(page).toHaveURL(`/${language}/film-data`);
+    await expect(filmData).toHaveAttribute("aria-current", "page");
+    await expect(currentPage).toBeFocused();
+  });
+}
+
 test("service pages use the Figma editorial hero and retain route navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -254,6 +288,7 @@ test("READY Rules of Use desktop geometry matches its Figma editorial frame", as
   const sections = page.locator("main > article [class*='editorialSection']");
   await expect(title).toBeVisible();
   await expect(sections).toHaveCount(9);
+  await page.evaluate(() => document.fonts.ready);
   expect((await title.boundingBox())?.y).toBe(280);
   const headings = await Promise.all(Array.from({ length: 9 }, (_, index) => sections.nth(index).getByRole("heading", { level: 3 }).boundingBox()));
   const bodies = await Promise.all(Array.from({ length: 9 }, (_, index) => sections.nth(index).locator("p,ol").first().boundingBox()));

@@ -5,7 +5,7 @@ import { useLocale, type TranslationKey } from "../i18n";
 import styles from "./ServicePage.module.css";
 
 type ServiceKind = "help" | "faq" | "contact" | "rules" | "privacy" | "film-data" | "important-data" | "delete-account" | "terms" | "conditions" | "safety-notice" | "hq-accounts";
-type ServiceSection = { heading: string; body: string; items?: string[]; contactLink?: boolean };
+type ServiceSection = { heading: string; body: string; items?: string[]; contactLink?: boolean; inlineContactLabel?: string };
 type ServiceCopy = {
   title: TranslationKey;
   body: TranslationKey;
@@ -68,7 +68,7 @@ const content: Record<ServiceKind, ServiceCopy> = {
     sections: {
       uk: [
         { heading: "Призначення", body: "Ця пам’ятка пояснює чинні засоби захисту та дії, які допомагають безпечно користуватися спільнотою." },
-        { heading: "Захист даних", body: "Supabase Auth зберігає сесію в локальному сховищі браузера, а паролі — як bcrypt-хеші з випадковою сіллю. Email не показується у публічному профілі. Не надсилайте паролі чи особисті контактні дані." },
+        { heading: "Захист даних", body: "Supabase Auth зберігає сесії локально в браузері, а паролі — як bcrypt-хеші із сіллю. Публічний профіль не показує email. Не поширюйте паролі чи контакти." },
         { heading: "Контент і взаємодія", body: "Уникайте погроз, переслідування й поширення чужих приватних даних. Модератори можуть приховувати огляди й коментарі, що порушують правила." },
         { heading: "Безпека спільноти", body: "Керуйте своїми підписками й за потреби використовуйте блокування учасника. Про проблему можна повідомити команді; не додавайте пароль або токени сесії." },
         { heading: "Актуальна інформація", body: "Ця сторінка описує поточні можливості Rewind. Додаткові відомості про дані й видалення акаунта наведено в сусідніх розділах." },
@@ -146,7 +146,7 @@ const content: Record<ServiceKind, ServiceCopy> = {
         { heading: "Чому Rewind?", body: "Rewind створено як культурний простір для тих, хто живе кіно. Ми поєднуємо достовірну інформацію, вдумливий аналіз і спільноту глядачів." },
         { heading: "Як користуватися сайтом?", body: "Відкривайте фільми, огляди, списки та матеріали Journal через головну сторінку й навігацію. Пошук і теги допоможуть знайти фільми, статті та інші матеріали за вашими інтересами." },
         { heading: "Чи безкоштовний Rewind?", body: "Так. Основні можливості Rewind доступні без оплати: ви можете переглядати матеріали, ставити оцінки, писати огляди та створювати списки. Платної підписки в сервісі зараз немає." },
-        { heading: "Чи можу я долучитися?", body: "Так. Команда відкрита до пропозицій від критиків, журналістів і шанувальників кіно. Надішліть редакційну ідею, матеріал про фестиваль або пропозицію співпраці через сторінку контактів." },
+        { heading: "Чи можу я долучитися?", body: "Так. Команда відкрита до пропозицій від критиків, журналістів і шанувальників кіно. Надішліть редакційну ідею, матеріал про фестиваль або пропозицію співпраці через", inlineContactLabel: "сторінку контактів" },
         { heading: "Як Rewind дбає про спільноту?", body: "Ми заохочуємо поважний діалог, конструктивну критику й різні погляди. Правила та модерація допомагають підтримувати безпечне й доброзичливе середовище." },
         { heading: "Чим Rewind відрізняється?", body: "Rewind поєднує аналіз із розповідями про кіно. Ми говоримо не лише про прем’єри й нагороди, а й про те, як кіно впливає на суспільство, ідентичність та уяву." },
       ],
@@ -154,7 +154,7 @@ const content: Record<ServiceKind, ServiceCopy> = {
         { heading: "Why Rewind?", body: "Rewind is created as a cultural space for people who live and breathe cinema. We bring credible information, thoughtful analysis, and a community of film lovers together." },
         { heading: "How do I use the site?", body: "Browse films, reviews, lists, and Journal stories from the homepage and main navigation. Search and tags help you find films, articles, and other features that match your interests." },
         { heading: "Is Rewind free?", body: "Yes. Rewind’s core features are available at no charge: you can read stories, rate films, write reviews, and create lists. Rewind does not currently offer paid subscriptions." },
-        { heading: "Can I contribute?", body: "Yes. We welcome ideas from critics, journalists, and film enthusiasts. Send an editorial pitch, a festival report, or a collaboration proposal through the Contact page." },
+        { heading: "Can I contribute?", body: "Yes. We welcome ideas from critics, journalists, and film enthusiasts. Send an editorial pitch, a festival report, or a collaboration proposal through the", inlineContactLabel: "Contact page" },
         { heading: "How does Rewind handle community?", body: "We encourage respectful dialogue, constructive criticism, and diverse perspectives. Our rules and moderation help keep discussions safe and welcoming." },
         { heading: "What makes Rewind different?", body: "Rewind blends analysis with storytelling. We look beyond premieres and awards to explore how cinema shapes society, identity, and imagination." },
       ],
@@ -382,7 +382,13 @@ export default function ServicePage({ kind }: ServicePageProps) {
   return (
     <main className={`${styles.page} ${lang === "en" ? styles.enServicePage : ""} ${kind === "faq" ? styles.faqPage : ""} ${kind === "privacy" ? styles.privacyPage : ""} ${kind === "privacy" && lang === "en" ? styles.enPrivacy : ""} ${kind === "important-data" ? styles.importantDataPage : ""} ${kind === "hq-accounts" ? styles.hqAccountsPage : ""} ${kind === "hq-accounts" && lang === "en" ? styles.enHqAccounts : ""} ${kind === "contact" ? styles.contactPage : ""} ${kind === "terms" ? styles.termsPage : ""} ${kind === "safety-notice" ? styles.safetyNoticePage : ""} ${kind === "conditions" ? styles.conditionsPage : ""} ${kind === "rules" ? styles.rulesPage : ""}`} aria-labelledby="service-page-title">
       <div className={`${styles.hero} ${kind === "help" ? styles.helpHero : ""}`}>
-        {(kind === "faq" || mobileViewport) && <ServiceNavigation className={`${styles.serviceNav} ${kind === "faq" ? styles.faqNavigation : ""}`} includeTerms={mobileViewport} mobileDraft={mobileViewport} />}
+        {/* Give each page its own rail so route focus can move to the new heading. */}
+        {(kind === "faq" || mobileViewport) && <ServiceNavigation
+          key={kind}
+          className={`${styles.serviceNav} ${kind === "faq" ? styles.faqNavigation : ""}`}
+          includeTerms={mobileViewport}
+          mobileDraft={mobileViewport}
+        />}
         <div className={styles.heroCopy}>
           <p className={styles.eyebrow}>REWIND  /  {t(copy.title)}</p>
           <h1 className={`${styles.title} ${kind === "faq" ? styles.faqTitle : ""}`} id="service-page-title">{t(copy.title)}</h1>
@@ -430,10 +436,10 @@ export default function ServicePage({ kind }: ServicePageProps) {
               <Link to={path("/contact")}>{lang === "uk" ? "сторінці контактів" : "Contacts page"}</Link>.
             </p> : section.items ? kind === "privacy" ? <ul>{section.items.map(item => <li key={item}>{item}</li>)}</ul> : <ol>{section.items.map(item => <li key={item}>{item}</li>)}</ol> : kind === "privacy" && index === sections.length - 1 ? <p>
               {lang === "uk" ? "У профілі можна " : "You can "}
-              <Link to={path("/profile#profile-identity-form-title")}>{lang === "uk" ? "переглянути й оновити дані" : "view and update your profile details"}</Link>
+              <Link to={path("/profile?settings=profile#profile-identity-form-title")}>{lang === "uk" ? "переглянути й оновити дані" : "view and update your profile details"}</Link>
               {lang === "uk" ? ", а для видалення акаунта скористайтеся " : ", and to delete your account use the "}
               <Link to={path("/profile#profile-delete-form-title")}>{lang === "uk" ? "формою видалення акаунта" : "account deletion form"}</Link>.
-            </p> : <p>{section.body}{section.contactLink && !(kind === "terms" && mobileViewport) && <> {lang === "uk" ? "Зв’яжіться з командою через " : "Contact the team through "}<Link to={path("/contact")}>{lang === "uk" ? "Контакти" : "Contacts"}</Link>.</>}</p>}
+            </p> : <p>{section.body}{section.inlineContactLabel && <> <Link to={path("/contact")}>{section.inlineContactLabel}</Link>.</>}{section.contactLink && !(kind === "terms" && mobileViewport) && <> {lang === "uk" ? "Зв’яжіться з командою через " : "Contact the team through "}<Link to={path("/contact")}>{lang === "uk" ? "Контакти" : "Contacts"}</Link>.</>}</p>}
             {kind === "delete-account" && index === 2 && <Link className={styles.deletionLink} to={path("/profile#profile-delete-form-title")}>{lang === "uk" ? "Відкрити форму видалення акаунта" : "Open account deletion form"}<span aria-hidden="true"> →</span></Link>}
           </section>)}
         </div>}

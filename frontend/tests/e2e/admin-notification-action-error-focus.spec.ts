@@ -69,6 +69,46 @@ test("Admin review-like notification requires an actor and a real review referen
   expect(requests()).toBe(0);
 });
 
+test("Admin notification creation preserves a new draft entered while the previous request is pending", async ({ page }) => {
+  await installFixture(page, "create");
+  const submitted: number[] = [];
+  let releaseRequest!: () => void;
+  const pendingRequest = new Promise<void>(resolve => { releaseRequest = resolve; });
+  await page.route("**/api/admin/notifications**", async route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    submitted.push(route.request().postDataJSON().recipientId);
+    if (submitted.length === 1) await pendingRequest;
+    await route.fulfill({ status: 201, json: notification });
+  });
+  await page.goto("/uk/admin?view=notifications");
+  const section = page.getByRole("region", { name: "Сповіщення" });
+  const recipient = section.getByRole("spinbutton", { name: "ID отримувача", exact: true });
+  const actor = section.getByRole("spinbutton", { name: "ID ініціатора", exact: true });
+  const submit = section.getByRole("button", { name: "Створити сповіщення" });
+  await recipient.fill("92072");
+  await actor.fill("92073");
+
+  try {
+    await submit.click();
+    await expect.poll(() => submitted).toEqual([92072]);
+    await recipient.fill("92074");
+    await actor.fill("92075");
+    await actor.press("Enter");
+    expect(submitted).toEqual([92072]);
+  } finally {
+    releaseRequest();
+  }
+
+  await expect(submit).toBeEnabled();
+  await expect(recipient).toHaveValue("92074");
+  await expect(actor).toHaveValue("92075");
+  await expect(actor).toBeFocused();
+  await submit.click();
+  await expect.poll(() => submitted).toEqual([92072, 92074]);
+  await expect(recipient).toHaveValue("");
+  await expect(actor).toHaveValue("");
+});
+
 test("Admin notification read-state failure returns focus to the row action", async ({ page }) => {
   const requests = await installFixture(page, "toggle");
   await page.setViewportSize({ width: 393, height: 844 });

@@ -1,5 +1,71 @@
 import { expect, test } from "@playwright/test";
 
+for (const width of [393, 1440]) {
+  test(`Journal restores its category, archive month and page after reading an article at ${width}px`, async ({ page }) => {
+    const article = {
+      id: 21, slug: "archive-film-story", language: "en", category: "Interviews", title: "Archive film story",
+      excerpt: null, creditLine: null, content: "An interview from the archive.", coverUrl: null, audioUrl: null,
+      publishedAt: "2026-07-14T12:00:00Z",
+    };
+    const earlierStory = { ...article, id: 20, slug: "earlier-film-story", title: "Earlier film story" };
+    const requests: URL[] = [];
+    let articleUnavailable = false;
+    await page.route("**/api/journal/articles**", route => {
+      const url = new URL(route.request().url());
+      if (url.pathname.endsWith("/archive")) return route.fulfill({ json: [{ year: 2026, month: 7, articleCount: 22 }] });
+      if (url.pathname.endsWith(article.slug)) {
+        return articleUnavailable ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: article });
+      }
+      requests.push(url);
+      return route.fulfill({ json: { content: [earlierStory, article], totalPages: 2, totalElements: 22 } });
+    });
+
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/en/journal");
+    const main = page.getByRole("main");
+    const category = main.getByRole("combobox");
+    await category.selectOption("Interviews");
+    const archive = main.getByRole("button", { name: /July 2026/ });
+    await archive.click();
+    await expect(archive).toHaveAttribute("aria-pressed", "true");
+    const pagination = main.getByRole("navigation", { name: "Journal pages" });
+    await pagination.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(pagination.getByRole("status")).toHaveText("Page 2 of 2");
+    const filteredFeed = "/en/journal?category=Interviews&year=2026&month=7&page=1";
+    const story = main.getByRole("heading", { name: article.title }).getByRole("link");
+    await story.click();
+    await expect(main.getByRole("heading", { level: 1, name: article.title })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(filteredFeed);
+    await expect(pagination.getByRole("status")).toHaveText("Page 2 of 2");
+    await story.click();
+    await expect(main.getByRole("heading", { level: 1, name: article.title })).toBeVisible();
+    await main.getByRole("link", { name: "Journal", exact: true }).click();
+    await expect(page).toHaveURL(filteredFeed);
+    await expect(category).toHaveValue("Interviews");
+    await expect(archive).toHaveAttribute("aria-pressed", "true");
+    await expect(pagination.getByRole("status")).toHaveText("Page 2 of 2");
+    await expect(story).toBeFocused();
+    await expect(story).toBeInViewport();
+    expect(Object.fromEntries(requests.at(-1)!.searchParams)).toMatchObject({ category: "Interviews", year: "2026", month: "7", page: "1" });
+
+    articleUnavailable = true;
+    await story.press("Enter");
+    await expect(main.getByRole("alert")).toBeVisible();
+    await main.getByRole("link", { name: "Journal", exact: true }).click();
+    await expect(page).toHaveURL(filteredFeed);
+    await expect(story).toBeFocused();
+    await expect(story).toBeInViewport();
+
+    await main.getByRole("button", { name: "Show all months" }).click();
+    await expect(page).toHaveURL("/en/journal?category=Interviews");
+    await expect(category).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(filteredFeed);
+    await expect(pagination.getByRole("status")).toHaveText("Page 2 of 2");
+  });
+}
+
 test("Journal feed Retry stays focused after a repeated failure and focuses content after recovery", async ({ page }) => {
   let attempts = 0;
   await page.route("**/api/journal/articles**", async route => {

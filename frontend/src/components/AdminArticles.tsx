@@ -1,4 +1,5 @@
 import AdminLoading from "./AdminLoading";
+import ConfirmDialog from "./ConfirmDialog";
 import { useEffect, useRef, useState } from "react";
 import {
   createAdminArticle,
@@ -26,18 +27,20 @@ import styles from "./AdminArticles.module.css";
 
 const emptyArticle: JournalMedia & { slug: string; language: Language; category: string; title: string; excerpt: string; creditLine: string; content: string; coverUrl: string; audioUrl: string; published: boolean } = { slug: "", language: "uk", category: "", title: "", excerpt: "", creditLine: "", content: "", coverUrl: "", audioUrl: "", published: false };
 
-export default function AdminArticles() {
+export default function AdminArticles({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { lang, t } = useLocale();
   const [data, setData] = useState<Page<AdminArticle> | null>(null);
   const [page, setPage] = useState(0);
   const [revision, setRevision] = useState(0);
   const [article, setArticle] = useState(() => ({ ...emptyArticle, language: lang }));
+  const draftBaseline = useRef({ article, contributorIds: "" });
   const [contributors, setContributors] = useState<JournalContributor[]>([]);
   const [contributorsTouched, setContributorsTouched] = useState(false);
   const [contributorQuery, setContributorQuery] = useState("");
   const [contributorResults, setContributorResults] = useState<AdminUser[]>([]);
   const [contributorsLoading, setContributorsLoading] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [pendingEditorChange, setPendingEditorChange] = useState<{ item: AdminArticle | null; trigger: HTMLButtonElement } | null>(null);
   const [legacyCategory, setLegacyCategory] = useState<string | null>(null);
   const slugInput = useRef<HTMLInputElement>(null);
   const editingTrigger = useRef<HTMLButtonElement | null>(null);
@@ -48,6 +51,9 @@ export default function AdminArticles() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [saveReceipt, setSaveReceipt] = useState<"adminArticleCreated" | "adminArticleSaved" | null>(null);
+  const saveReceiptRef = useRef<HTMLParagraphElement>(null);
+  const saveOrigin = useRef<Element | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const retryFocusScope = JSON.stringify([lang, page]);
@@ -55,6 +61,30 @@ export default function AdminArticles() {
   const newsletterRetryFocus = useRef<{ articleId: number; scope: string; origin: HTMLElement | null } | null>(null);
   const currentNewsletterScope = useRef(retryFocusScope);
   currentNewsletterScope.current = retryFocusScope;
+  const baseline = draftBaseline.current;
+  const dirty = JSON.stringify(article) !== JSON.stringify(baseline.article)
+    || contributors.map(contributor => contributor.id).join(",") !== baseline.contributorIds;
+
+  useEffect(() => {
+    if (!dirty) return;
+    onDirtyChange(true);
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", warnBeforeUnload);
+      onDirtyChange(false);
+    };
+  }, [dirty, onDirtyChange]);
+
+  useEffect(() => {
+    if (!saveReceipt) return;
+    const active = document.activeElement;
+    if (active === document.body || active === saveOrigin.current) saveReceiptRef.current?.focus();
+    saveOrigin.current = null;
+  }, [saveReceipt]);
 
   useEffect(() => {
     const query = contributorQuery.trim();
@@ -140,7 +170,8 @@ export default function AdminArticles() {
 
   const editArticle = (item: AdminArticle, trigger: HTMLButtonElement) => {
     editingTrigger.current = trigger;
-    setArticle({
+    setSaveReceipt(null);
+    const nextArticle: typeof emptyArticle = {
       slug: item.slug,
       language: item.language === "en" ? "en" : "uk",
       category: item.category,
@@ -154,9 +185,14 @@ export default function AdminArticles() {
       coverImages: item.coverImages ?? null,
       posterImages: item.posterImages ?? null,
       contentBlocks: item.contentBlocks ?? null,
-    });
-    setContributors(item.contributors ?? []);
+    };
+    const nextContributors = item.contributors ?? [];
+    draftBaseline.current = { article: nextArticle, contributorIds: nextContributors.map(contributor => contributor.id).join(",") };
+    setArticle(nextArticle);
+    setContributors(nextContributors);
     setContributorsTouched(false);
+    setContributorQuery("");
+    setContributorResults([]);
     setEditingId(item.id);
     setLegacyCategory(isJournalCategory(item.category) ? null : item.category);
     setActionError("");
@@ -164,7 +200,9 @@ export default function AdminArticles() {
   };
 
   const resetEditor = () => {
-    setArticle(current => ({ ...emptyArticle, language: current.language, category: isJournalCategory(current.category) ? current.category : "" }));
+    const nextArticle = { ...emptyArticle, language: article.language, category: isJournalCategory(article.category) ? article.category : "" };
+    draftBaseline.current = { article: nextArticle, contributorIds: "" };
+    setArticle(nextArticle);
     setContributors([]);
     setContributorsTouched(false);
     setContributorQuery("");
@@ -181,11 +219,23 @@ export default function AdminArticles() {
     editingTrigger.current = null;
   };
 
+  const requestEditorChange = (item: AdminArticle | null, trigger: HTMLButtonElement) => {
+    if (item?.id === editingId) {
+      slugInput.current?.focus();
+      return;
+    }
+    if (dirty) setPendingEditorChange({ item, trigger });
+    else if (item) editArticle(item, trigger);
+    else cancelEditing();
+  };
+
   const saveArticle = async (event: React.FormEvent) => {
     event.preventDefault();
     if (creating || !article.slug.trim() || !article.category.trim() || !article.title.trim() || !article.content.trim()) return;
+    const origin = document.activeElement;
     setCreating(true);
     setActionError("");
+    setSaveReceipt(null);
     try {
       const { coverImages, posterImages, contentBlocks, ...fields } = article;
       const request = {
@@ -208,6 +258,8 @@ export default function AdminArticles() {
       if (editingId === null) await createAdminArticle(request);
       else await updateAdminArticle(editingId, request);
       resetEditor();
+      saveOrigin.current = origin;
+      setSaveReceipt(editingId === null ? "adminArticleCreated" : "adminArticleSaved");
       if (page === 0) setRevision(value => value + 1); else setPage(0);
     } catch {
       setActionError(t(editingId === null ? "adminArticleCreateError" : "adminArticleSaveError"));
@@ -256,19 +308,19 @@ export default function AdminArticles() {
     {actionError && <p className={styles.error} role="alert">{actionError}</p>}
     <form className={styles.form} onSubmit={saveArticle} aria-busy={creating}>
       {editingId !== null && <p className={styles.feedback}>{t("editArticle")} · {article.title}</p>}
-      <input ref={slugInput} className={styles.input} required maxLength={180} aria-label={t("articleSlug")} placeholder={t("articleSlug")} value={article.slug} onChange={event => setArticle({ ...article, slug: event.target.value })} />
-      <input className={styles.input} required maxLength={255} aria-label={t("articleTitle")} placeholder={t("articleTitle")} value={article.title} onChange={event => setArticle({ ...article, title: event.target.value })} />
-      <select className={styles.select} required aria-label={t("articleCategory")} value={article.category} onChange={event => setArticle({ ...article, category: event.target.value })}>
+      <input ref={slugInput} className={styles.input} required maxLength={180} disabled={creating} aria-label={t("articleSlug")} placeholder={t("articleSlug")} value={article.slug} onChange={event => setArticle({ ...article, slug: event.target.value })} />
+      <input className={styles.input} required maxLength={255} disabled={creating} aria-label={t("articleTitle")} placeholder={t("articleTitle")} value={article.title} onChange={event => setArticle({ ...article, title: event.target.value })} />
+      <select className={styles.select} required disabled={creating} aria-label={t("articleCategory")} value={article.category} onChange={event => setArticle({ ...article, category: event.target.value })}>
         <option value="" disabled>{t("articleCategory")}</option>
         {legacyCategory !== null && <option value={legacyCategory}>{t("articleCurrentCategory")}: {legacyCategory}</option>}
         {journalCategories.map(category => <option key={category} value={category}>{localizeJournalCategory(category, t)}</option>)}
       </select>
-      <select className={styles.select} aria-label={t("articleLanguage")} value={article.language} onChange={event => setArticle({ ...article, language: event.target.value as Language })}><option value="uk">{t("articleLanguageUk")}</option><option value="en">{t("articleLanguageEn")}</option></select>
-      <input className={styles.input} maxLength={500} aria-label={t("articleExcerpt")} placeholder={t("articleExcerpt")} value={article.excerpt} onChange={event => setArticle({ ...article, excerpt: event.target.value })} />
-      <input className={styles.input} maxLength={180} aria-label={t("articleCreditLine")} placeholder={t("articleCreditLine")} value={article.creditLine} onChange={event => setArticle({ ...article, creditLine: event.target.value })} />
+      <select className={styles.select} disabled={creating} aria-label={t("articleLanguage")} value={article.language} onChange={event => setArticle({ ...article, language: event.target.value as Language })}><option value="uk">{t("articleLanguageUk")}</option><option value="en">{t("articleLanguageEn")}</option></select>
+      <input className={styles.input} maxLength={500} disabled={creating} aria-label={t("articleExcerpt")} placeholder={t("articleExcerpt")} value={article.excerpt} onChange={event => setArticle({ ...article, excerpt: event.target.value })} />
+      <input className={styles.input} maxLength={180} disabled={creating} aria-label={t("articleCreditLine")} placeholder={t("articleCreditLine")} value={article.creditLine} onChange={event => setArticle({ ...article, creditLine: event.target.value })} />
       {usesHostedSupabaseAuth ? <JournalCoverFields values={article.coverImages ?? [article.coverUrl]} disabled={creating}
         onChange={coverImages => setArticle({ ...article, coverImages, coverUrl: coverImages[0] ?? "" })} /> :
-        <input className={styles.input} type="url" maxLength={500} aria-label={t("articleCoverUrl")} placeholder={t("articleCoverUrl")} value={article.coverUrl} onChange={event => setArticle({ ...article, coverUrl: event.target.value })} />}
+        <input className={styles.input} type="url" maxLength={500} disabled={creating} aria-label={t("articleCoverUrl")} placeholder={t("articleCoverUrl")} value={article.coverUrl} onChange={event => setArticle({ ...article, coverUrl: event.target.value })} />}
       {usesHostedSupabaseAuth && <JournalPosterFields values={article.posterImages ?? []} disabled={creating}
         onChange={posterImages => setArticle({ ...article, posterImages })} />}
       {usesHostedSupabaseAuth && <fieldset className={styles.contributorPicker} disabled={creating}>
@@ -291,20 +343,37 @@ export default function AdminArticles() {
         </ul>)}
         <small>{t("articleContributorLimit")}</small>
       </fieldset>}
-      <input className={styles.input} type="url" maxLength={500} aria-label={t("audioUrl")} placeholder={t("audioUrl")} value={article.audioUrl} onChange={event => setArticle({ ...article, audioUrl: event.target.value })} />
+      <input className={styles.input} type="url" maxLength={500} disabled={creating} aria-label={t("audioUrl")} placeholder={t("audioUrl")} value={article.audioUrl} onChange={event => setArticle({ ...article, audioUrl: event.target.value })} />
       {usesHostedSupabaseAuth ? <JournalContentEditor key={editingId ?? "new"} text={article.content} blocks={article.contentBlocks ?? null} disabled={creating}
         onChange={(content, contentBlocks) => setArticle({ ...article, content, contentBlocks })} /> :
-        <textarea className={styles.textarea} required aria-label={t("articleContent")} placeholder={t("articleContent")} value={article.content} onChange={event => setArticle({ ...article, content: event.target.value })} rows={8} />}
-      <label className={styles.publishToggle}><input type="checkbox" checked={article.published} onChange={event => setArticle({ ...article, published: event.target.checked })} /> {t("publishArticle")}</label>
+        <textarea className={styles.textarea} required disabled={creating} aria-label={t("articleContent")} placeholder={t("articleContent")} value={article.content} onChange={event => setArticle({ ...article, content: event.target.value })} rows={8} />}
+      <label className={styles.publishToggle}><input type="checkbox" disabled={creating} checked={article.published} onChange={event => setArticle({ ...article, published: event.target.checked })} /> {t("publishArticle")}</label>
       <button type="submit" aria-busy={creating} disabled={creating || !article.slug.trim() || !article.category.trim() || !article.title.trim() || !article.content.trim()}>{creating ? t("loading") : t(editingId === null ? "create" : "save")}</button>
-      {editingId !== null && <button type="button" disabled={creating} onClick={cancelEditing}>{t("cancel")}</button>}
+      {editingId !== null && <button type="button" disabled={creating} onClick={event => requestEditorChange(null, event.currentTarget)}>{t("cancel")}</button>}
+      <p className={styles.saveReceipt} ref={saveReceiptRef} role="status" tabIndex={-1}>{saveReceipt && t(saveReceipt)}</p>
     </form>
     {loading && <AdminLoading label={t("loading")} layout="logs" />}
     {error && <RetryNotice className={styles.error} message={t("adminLoadError")} retryLabel={t("retry")} disabled={loading} busy={loading} onRetry={retryLoad} />}
     {data && data.content.length === 0 && <p>{t("noAdminArticles")}</p>}
     {data && <>
-      <ul className={styles.articleList}>{data.content.map(item => { const status = newsletterStatuses[item.id]; const articleTitle = editorialText(item.title, t("untitledArticle")); return <li className={styles.articleRow} key={item.id}>{item.language === "uk" ? t("articleLanguageUk") : t("articleLanguageEn")} · {articleTitle} · {t(item.publishedAt ? "articlePublished" : "articleDraft")}{item.audioUrl && ` · ${t("podcastAudio")}`}<button type="button" disabled={creating} aria-label={`${t("editArticle")}: ${articleTitle}`} onClick={event => editArticle(item, event.currentTarget)}>{t("editArticle")}</button>{item.publishedAt && isNewsletterCategory(item.category) && <><button type="button" aria-busy={newsletterBusyId === item.id} disabled={newsletterBusyId !== null} onClick={event => void sendNewsletter(item, event.currentTarget)}>{newsletterBusyId === item.id ? t("loading") : t("sendNewsletter")}</button>{status && <span className={styles.newsletterStatus} role="status" tabIndex={-1} data-newsletter-status={item.id}>{t("newsletterQueueStatus")}: {status.pending}/{status.sent}/{status.failed}</span>}{newsletterStatusErrorId === item.id && <div data-newsletter-retry={item.id}><RetryNotice className={styles.error} message={t("adminNewsletterStatusError")} retryLabel={t("retry")} disabled={newsletterBusyId !== null} busy={newsletterBusyId === item.id} onRetry={() => void retryNewsletterStatus(item.id)} /></div>}</>}</li>; })}</ul>
+      <ul className={styles.articleList}>{data.content.map(item => { const status = newsletterStatuses[item.id]; const articleTitle = editorialText(item.title, t("untitledArticle")); return <li className={styles.articleRow} key={item.id}>{item.language === "uk" ? t("articleLanguageUk") : t("articleLanguageEn")} · {articleTitle} · {t(item.publishedAt ? "articlePublished" : "articleDraft")}{item.audioUrl && ` · ${t("podcastAudio")}`}<button type="button" disabled={creating} aria-label={`${t("editArticle")}: ${articleTitle}`} onClick={event => requestEditorChange(item, event.currentTarget)}>{t("editArticle")}</button>{item.publishedAt && isNewsletterCategory(item.category) && <><button type="button" aria-busy={newsletterBusyId === item.id} disabled={newsletterBusyId !== null} onClick={event => void sendNewsletter(item, event.currentTarget)}>{newsletterBusyId === item.id ? t("loading") : t("sendNewsletter")}</button>{status && <span className={styles.newsletterStatus} role="status" tabIndex={-1} data-newsletter-status={item.id}>{t("newsletterQueueStatus")}: {status.pending}/{status.sent}/{status.failed}</span>}{newsletterStatusErrorId === item.id && <div data-newsletter-retry={item.id}><RetryNotice className={styles.error} message={t("adminNewsletterStatusError")} retryLabel={t("retry")} disabled={newsletterBusyId !== null} busy={newsletterBusyId === item.id} onRetry={() => void retryNewsletterStatus(item.id)} /></div>}</>}</li>; })}</ul>
       <Pagination className={styles.pagination} page={page} totalPages={data.totalPages} label={t("adminArticlesPagination")} busy={loading} statusSuffix={data.totalElements} onPageChange={setPage} />
     </>}
+    <ConfirmDialog
+      open={pendingEditorChange !== null}
+      title={t("articleDiscardTitle")}
+      description={t("articleDiscardDescription")}
+      cancelLabel={t("articleKeepEditing")}
+      confirmLabel={t("articleDiscardChanges")}
+      trigger={pendingEditorChange?.trigger ?? null}
+      onCancel={() => setPendingEditorChange(null)}
+      onConfirm={() => {
+        if (!pendingEditorChange) return;
+        const { item, trigger } = pendingEditorChange;
+        setPendingEditorChange(null);
+        if (item) editArticle(item, trigger);
+        else cancelEditing();
+      }}
+    />
   </section>;
 }

@@ -13,6 +13,7 @@ test("disabled journal hides navigation and redirects direct localized article U
 
   await expect(page).toHaveURL(/\/en\/home$/);
   await expect(page.locator("header").getByRole("link", { name: "Journal" })).toHaveCount(0);
+  await expect(page.locator('footer a[href="/en/journal"]')).toHaveCount(0);
 });
 
 test("enabled journal keeps its localized route and navigation", async ({ page }) => {
@@ -28,6 +29,7 @@ test("enabled journal keeps its localized route and navigation", async ({ page }
 
   await expect(page).toHaveURL(/\/uk\/journal$/);
   await expect(page.locator("header").getByRole("link", { name: "Журнал" })).toHaveCount(1);
+  await expect(page.locator('footer a[href="/uk/journal"]')).toBeVisible();
 });
 
 test("disabled journal is omitted from home and global search", async ({ page }) => {

@@ -1,11 +1,14 @@
 import { expect, test, type Page, type Locator } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 type Locale = "uk" | "en";
 type MessageState = "loading" | "error" | "read-error" | "refresh-error" | "conversation" | "conversation-loading" | "conversation-error" | "no-conversations";
 
 async function openMessagesWithState(page: Page, locale: Locale, state: MessageState) {
+  await installHostedAuthFixture(page.context());
+  await seedHostedAuthSession(page.context());
   const user = { id: 95010, username: "message-owner", role: "USER", displayName: "Message Owner", avatarUrl: null };
   const otherUser = {
     id: 95001,

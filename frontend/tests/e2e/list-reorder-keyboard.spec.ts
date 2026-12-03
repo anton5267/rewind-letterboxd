@@ -85,7 +85,7 @@ test("owner reorders list films with keyboard, touch and mouse, preserving saved
   await first.dragTo(page.getByRole("button", { name: "Змінити порядок: Moonlight" }));
   await expect.poll(() => savedOrders).toEqual([[98102, 98101], [98102, 98101], [98101, 98102], [98102, 98101]]);
   await page.reload();
-  await page.getByRole("button", { name: /^Редагувати фільми/ }).click();
+  await expect(page).toHaveURL(/mode=edit#add-films$/);
   await expect(first).toBeVisible();
   await expect.poll(async () => page.locator('button[aria-label^="Змінити порядок:"]').evaluateAll(buttons => buttons.map(button => button.getAttribute("aria-label"))))
     .toEqual(["Змінити порядок: Moonlight", "Змінити порядок: Arrival"]);

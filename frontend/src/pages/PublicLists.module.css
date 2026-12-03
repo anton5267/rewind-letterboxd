@@ -582,6 +582,11 @@
       linear-gradient(180deg, #111719 0%, #1f1f1f 100%);
   }
   .taggedPage .taggedToolbar { display: none; }
+  .taggedPage .taggedSearchReturn {
+    display: block;
+    width: min(1200px, calc(100% - 48px));
+  }
+  .taggedSearchReturn > :not(.taggedBack) { display: none; }
   .taggedPage .shell > section[aria-labelledby="lists-grid-heading"] { padding-top: 0; }
   .taggedPage .sectionHeading {
     min-height: 46px;

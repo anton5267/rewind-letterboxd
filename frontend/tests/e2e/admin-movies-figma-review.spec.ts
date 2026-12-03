@@ -125,7 +125,7 @@ test("Admin films Figma catalog and editor render with API-backed fixture", asyn
       return rect(node);
     };
     return {
-      panel: rect(element), footer: rect(document.querySelector("footer")!), poster: rect(form.querySelector(":scope > div")!),
+      panel: rect(element), footer: rect(document.querySelector("footer")!), poster: field('[class*="editorPoster"]'),
       title: field('[class*="movieNameField"]'), titleValue: field('[class*="movieNameField"] input'),
       duration: field('[class*="durationField"]'), durationValue: field('[class*="durationField"] input'),
       status: field('[class*="statusField"]'), statusValue: field('[class*="statusField"] select'),

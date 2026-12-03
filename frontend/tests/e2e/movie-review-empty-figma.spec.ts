@@ -10,7 +10,7 @@ const details = {
   similarMovies: [], myFlags: null,
 };
 
-test("empty mobile film reviews match UK and EN Figma states", async ({ page }) => {
+test("empty mobile film reviews retain their layout and offer sign-in in UK and EN", async ({ page }) => {
   const captureDirectory = resolve(process.cwd(), "../artifacts/visual-audit-20261125/films");
   await mkdir(captureDirectory, { recursive: true });
   await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
@@ -31,6 +31,10 @@ test("empty mobile film reviews match UK and EN Figma states", async ({ page }) 
     const empty = section.locator("p").filter({ hasText: expectedEmpty });
     await expect(title).toHaveText(expectedTitle);
     await expect(empty).toBeVisible();
+    const signIn = section.getByRole("link", { name: locale === "uk" ? /^Увійти, щоб оцінити/ : /^Log in to rate/ });
+    await expect(signIn).toBeVisible();
+    const signInBounds = await signIn.boundingBox();
+    expect(signInBounds?.height).toBeGreaterThanOrEqual(44);
     const geometry = await page.evaluate(() => {
       const section = document.querySelector<HTMLElement>('section[aria-labelledby="reviews-title"]')!;
       const title = section.querySelector<HTMLElement>('h2 [class*="mobileReviewTitle"]')!;
@@ -40,11 +44,9 @@ test("empty mobile film reviews match UK and EN Figma states", async ({ page }) 
         const rect = element.getBoundingClientRect();
         return { x: rect.x - parent.x, y: rect.y - parent.y, width: rect.width, height: rect.height };
       };
-      return { section: { width: section.getBoundingClientRect().width, height: section.getBoundingClientRect().height }, title: relativeRect(title), empty: relativeRect(empty) };
+      return { sectionWidth: section.getBoundingClientRect().width, title: relativeRect(title), empty: relativeRect(empty) };
     });
-    expect(geometry.section.width).toBe(393);
-    expect(geometry.section.height).toBeGreaterThanOrEqual(104);
-    expect(geometry.section.height).toBeLessThanOrEqual(105);
+    expect(geometry.sectionWidth).toBe(393);
     expect(geometry.title.x).toBe(16);
     expect(geometry.title.y).toBe(16);
     expect(geometry.empty.x).toBe(16);

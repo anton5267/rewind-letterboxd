@@ -110,12 +110,16 @@ export default function UserLists() {
   const [selected, setSelected] = useState<number | null>(null);
   const [selectedListSnapshot, setSelectedListSnapshot] = useState<UserList | null>(null);
   const selectedRef = useRef<number | null>(null);
+  const requestedListRef = useRef(requestedListId);
+  requestedListRef.current = requestedListId;
+  const isSelectedList = (listId: number) => selectedRef.current === listId && requestedListRef.current === listId;
   const editorNameRef = useRef<HTMLInputElement>(null);
   const editAddFilmsRef = useRef<HTMLAnchorElement>(null);
   const selectedHeadingRef = useRef<HTMLHeadingElement>(null);
   const mobileEntriesRef = useRef<HTMLButtonElement>(null);
-  const [mobileEntriesOpen, setMobileEntriesOpen] = useState(false);
   const [phoneLayout, setPhoneLayout] = useState(() => window.matchMedia("(max-width: 767px)").matches);
+  const mobileEntriesOpen = phoneLayout && !detailMode && selected !== null && location.hash === "#add-films";
+  const previousEntries = useRef<{ ownerId: number | null; listId: number | null } | null>(null);
   const viewportEditorFocus = useRef<{ field: string; ownerId: number | null; listId: number | null; start: number | null; end: number | null } | null>(null);
   const focusEditor = useRef(false);
   const [items, setItems] = useState<UserListItem[]>([]);
@@ -177,15 +181,18 @@ export default function UserLists() {
   const [draftPreviewOpen, setDraftPreviewOpen] = useState(false);
   const filmQueryRef = useRef<HTMLInputElement>(null);
   const mobileFilmQueryRef = useRef<HTMLInputElement>(null);
+  const draftAddFilmsRef = useRef<HTMLButtonElement>(null);
   const [saveBusy, setSaveBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [pendingListDelete, setPendingListDelete] = useState<{ id: number; trigger: HTMLButtonElement } | null>(null);
+  const [pendingListDelete, setPendingListDelete] = useState<{ id: number; ownerId: number; url: string; trigger: HTMLButtonElement } | null>(null);
   const activeUserId = useRef<number | null>(null);
   const usageRequest = useRef(0);
   const listMutation = useRef(0);
   const itemMutation = useRef(0);
 
   activeUserId.current = user?.id ?? null;
+
+  useLayoutEffect(() => { setPendingListDelete(null); }, [location.key, selected, isAuth, user?.id]);
 
   useEffect(() => {
     let current = true;
@@ -233,15 +240,21 @@ export default function UserLists() {
     if (pending.start !== null && pending.end !== null) target.setSelectionRange(pending.start, pending.end);
   }, [phoneLayout]);
 
-  useEffect(() => { setMobileEntriesOpen(false); }, [selected, user?.id, lang, detailMode]);
-  useEffect(() => {
-    if (phoneLayout && !detailMode && selected !== null && location.hash === "#add-films") setMobileEntriesOpen(true);
-  }, [phoneLayout, detailMode, selected, location.hash]);
-  useEffect(() => {
-    if (!mobileEntriesOpen || !phoneLayout) return;
-    selectedHeadingRef.current?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }, [mobileEntriesOpen, phoneLayout]);
+  useLayoutEffect(() => {
+    const ownerId = user?.id ?? null;
+    if (mobileEntriesOpen) {
+      previousEntries.current = { ownerId, listId: selected };
+      selectedHeadingRef.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
+
+    const previous = previousEntries.current;
+    previousEntries.current = null;
+    if (previous?.ownerId === ownerId && previous.listId === selected && document.activeElement === document.body) {
+      mobileEntriesRef.current?.focus();
+    }
+  }, [mobileEntriesOpen, selected, user?.id]);
 
   useEffect(() => {
     listMutation.current += 1;
@@ -286,10 +299,6 @@ export default function UserLists() {
   useEffect(() => {
     if (filmSearchOpen) filmQueryRef.current?.focus();
   }, [filmSearchOpen]);
-
-  useEffect(() => {
-    itemMutation.current += 1;
-  }, [selected]);
 
   useEffect(() => {
     setLinkedList(null);
@@ -395,18 +404,18 @@ export default function UserLists() {
       const scope = pending.kind === "linked"
         ? document.querySelector<HTMLElement>('main[aria-labelledby="list-detail-title"]')
         : pending.kind === "films"
-          ? document.getElementById("draft-film-search")
+          ? document.getElementById(phoneLayout ? "draft-film-search-mobile" : "draft-film-search")
           : pending.kind === "items"
             ? document.querySelector<HTMLElement>("[data-selected-list]")
             : document.querySelector<HTMLElement>('[aria-labelledby="my-lists-heading"]');
       if (failed) scope?.querySelector<HTMLElement>("[data-retry-button]")?.focus();
       else if (pending.kind === "linked") listDetailHeadingRef.current?.focus();
-      else if (pending.kind === "films") filmQueryRef.current?.focus();
+      else if (pending.kind === "films") (phoneLayout ? mobileFilmQueryRef : filmQueryRef).current?.focus();
       else if (pending.kind === "items") (selectedHeadingRef.current ?? editorNameRef.current)?.focus();
       else listsHeadingRef.current?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [location.pathname, location.search, lang, user?.id, linkedLoading, linkedError, filmSearchLoading, filmSearchError, filmQuery, itemsLoading, itemsLoadError, selected, listsLoading, listsLoadError]);
+  }, [location.pathname, location.search, lang, user?.id, linkedLoading, linkedError, filmSearchLoading, filmSearchError, filmQuery, phoneLayout, itemsLoading, itemsLoadError, selected, listsLoading, listsLoadError]);
 
   const rememberRetry = (kind: NonNullable<typeof retryFocus.current>["kind"], origin: HTMLElement) => {
     retryFocus.current = {
@@ -432,6 +441,7 @@ export default function UserLists() {
 
   useEffect(() => {
     if (requestedListId === null || linkedLoading || linkedError) return;
+    if (mobileEntriesRef.current === document.activeElement) return;
     const target = detailMode ? selectedHeadingRef.current : location.hash === "#add-films" ? editAddFilmsRef.current : editorNameRef.current;
     target?.focus();
   }, [requestedListId, detailMode, linkedLoading, linkedError, selected, location.hash]);
@@ -480,13 +490,19 @@ export default function UserLists() {
     const listId = selected;
     const requestId = ++itemMutation.current;
     const requestUserId = activeUserId.current;
-    const isCurrentRequest = () => requestUserId !== null && activeUserId.current === requestUserId && selectedRef.current === listId && itemMutation.current === requestId;
+    const isCurrentMutation = () => requestUserId !== null && activeUserId.current === requestUserId && itemMutation.current === requestId;
+    const isCurrentRequest = () => isCurrentMutation() && isSelectedList(listId);
     setItemsBusy(true);
+    setError("");
+    setStatus("");
     try {
       await removeMovieFromList(listId, movieId);
-      if (isCurrentRequest()) setItems(current => current.filter(item => item.movie.id !== movieId));
+      if (isCurrentRequest()) {
+        setItems(current => current.filter(item => item.movie.id !== movieId));
+        setStatus(t("filmRemovedFromList"));
+      }
     } catch { if (isCurrentRequest()) setError(t("removeItemError")); }
-    finally { if (isCurrentRequest()) setItemsBusy(false); }
+    finally { if (isCurrentMutation()) setItemsBusy(false); }
   };
 
   const selectedList = lists.find(list => list.id === selected)
@@ -494,13 +510,17 @@ export default function UserLists() {
     ?? (selectedListSnapshot?.id === selected ? selectedListSnapshot : null);
   const listControlsBusy = listsLoading || itemsBusy || createBusy || saveBusy || deleting;
   const phoneCustomEditor = phoneLayout && !detailMode && selectedList?.listType === "CUSTOM";
-  const closeMobileEntries = () => {
-    const ownerId = activeUserId.current;
-    const listId = selected;
-    setMobileEntriesOpen(false);
-    window.requestAnimationFrame(() => {
-      if (activeUserId.current === ownerId && selectedRef.current === listId) mobileEntriesRef.current?.focus();
+  const openMobileEntries = () => {
+    navigate({ pathname: location.pathname, search: location.search, hash: "#add-films" }, {
+      state: { ...location.state, listEntriesFromSettings: true },
     });
+  };
+  const closeMobileEntries = () => {
+    if (location.state?.listEntriesFromSettings === true) {
+      navigate(-1);
+      return;
+    }
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: location.state });
   };
   const cancelMobileSettings = () => {
     if (!selectedList || listControlsBusy) return;
@@ -520,22 +540,23 @@ export default function UserLists() {
     const ownerId = activeUserId.current;
     const origin = document.activeElement;
     const requestId = ++itemMutation.current;
-    const current = () => ownerId !== null && activeUserId.current === ownerId && selectedRef.current === listId && itemMutation.current === requestId;
+    const isCurrentMutation = () => ownerId !== null && activeUserId.current === ownerId && itemMutation.current === requestId;
+    const isCurrentRequest = () => isCurrentMutation() && isSelectedList(listId);
     setItemsBusy(true);
     setError("");
     try {
       await addMovieToList(listId, movieId);
-      if (!current()) return false;
+      if (!isCurrentRequest()) return false;
       setStatus(t("filmAdded"));
       setItemsReload(value => value + 1);
       return true;
     } catch {
-      if (current()) {
+      if (isCurrentRequest()) {
         pendingAddErrorFocus.current = { ownerId, listId, requestId, origin };
         setError(t("addFilmError"));
       }
       return false;
-    } finally { if (current()) setItemsBusy(false); }
+    } finally { if (isCurrentMutation()) setItemsBusy(false); }
   };
   const focusFilmSearch = () => {
     if (window.matchMedia("(min-width: 1024px)").matches) {
@@ -548,6 +569,15 @@ export default function UserLists() {
       if (next && window.matchMedia("(max-width: 767px)").matches) window.requestAnimationFrame(() => mobileFilmQueryRef.current?.focus());
       return next;
     });
+  };
+  const closeDraftFilmSearch = () => {
+    if (retryFocus.current?.kind === "films") retryFocus.current = null;
+    setFilmSearchOpen(false);
+    window.requestAnimationFrame(() => draftAddFilmsRef.current?.focus());
+  };
+  const retryDraftFilmSearch = () => {
+    rememberRetry("films", document.activeElement as HTMLElement);
+    setFilmSearchRetry(value => value + 1);
   };
   const moveDraftFilm = (sourceId: number, targetId: number) => setDraftFilms(current => {
     const sourceIndex = current.findIndex(film => film.id === sourceId);
@@ -593,20 +623,24 @@ export default function UserLists() {
 
   const saveList = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selectedList || selectedList.listType !== "CUSTOM" || !editName.trim() || saveBusy || itemsBusy || deleting) return;
+    if (!selectedList || selectedList.listType !== "CUSTOM" || !editName.trim() || listControlsBusy) return;
     const requestId = ++listMutation.current;
     const requestUserId = activeUserId.current;
     const listId = selectedList.id;
-    const isCurrentRequest = () => requestUserId !== null && activeUserId.current === requestUserId && selectedRef.current === listId && listMutation.current === requestId;
+    const isCurrentMutation = () => requestUserId !== null && activeUserId.current === requestUserId && listMutation.current === requestId;
+    const isCurrentRequest = () => isCurrentMutation() && isSelectedList(listId);
     setSaveBusy(true);
     setError("");
+    setStatus("");
     try {
       const trimmedDescription = editDescription.trim();
       const descriptionUpdate = trimmedDescription === (selectedList.description ?? "") ? undefined : trimmedDescription;
       const { data } = await updateList(selectedList.id, editName.trim(), descriptionUpdate, editPublic, editTags.split(",").map(tag => tag.trim()).filter(Boolean), editRanked, usesHostedSupabaseAuth ? editReplyPreference : undefined);
-      if (!isCurrentRequest()) return;
+      if (!isCurrentMutation()) return;
       setLists(current => current.map(list => list.id === data.id ? data : list));
       setLinkedList(current => current?.id === data.id ? data : current);
+      setSelectedListSnapshot(current => current?.id === data.id ? data : current);
+      if (!isCurrentRequest()) return;
       setEditName(data.name);
       setEditDescription(data.description ?? "");
       setEditPublic(data.isPublic);
@@ -616,28 +650,34 @@ export default function UserLists() {
       setError("");
       setStatus(t("saved"));
     } catch (cause) { if (isCurrentRequest()) setError(t(getSitePolicyErrorKey(cause) ?? "updateListError")); }
-    finally { if (isCurrentRequest()) setSaveBusy(false); }
+    finally { if (isCurrentMutation()) setSaveBusy(false); }
   };
 
   const requestListDelete = (trigger: HTMLButtonElement) => {
-    if (!selectedList || selectedList.listType !== "CUSTOM" || deleting || saveBusy || itemsBusy) return;
-    setPendingListDelete({ id: selectedList.id, trigger });
+    const ownerId = activeUserId.current;
+    if (ownerId === null || !selectedList || selectedList.listType !== "CUSTOM" || deleting || saveBusy || itemsBusy) return;
+    setPendingListDelete({ id: selectedList.id, ownerId, url: window.location.href, trigger });
   };
-  const removeList = async (listId: number) => {
-    if (!selectedList || selectedList.id !== listId || selectedList.listType !== "CUSTOM" || deleting || saveBusy || itemsBusy) return;
+  const confirmListDelete = async () => {
+    const pending = pendingListDelete;
+    setPendingListDelete(null);
+    if (!pending || pending.ownerId !== activeUserId.current || pending.url !== window.location.href
+      || selectedList?.id !== pending.id || selectedList.listType !== "CUSTOM" || deleting || saveBusy || itemsBusy) return;
+    const { id: listId, ownerId, url } = pending;
     const requestId = ++listMutation.current;
-    const requestUserId = activeUserId.current;
-    const isCurrentMutation = () => requestUserId !== null && activeUserId.current === requestUserId && listMutation.current === requestId;
-    const isCurrentRequest = () => isCurrentMutation() && selectedRef.current === listId;
+    const isCurrentMutation = () => activeUserId.current === ownerId && listMutation.current === requestId;
+    const isCurrentRequest = () => isCurrentMutation() && selectedRef.current === listId && window.location.href === url;
     setDeleting(true);
     setError("");
     setStatus("");
     try {
       await deleteList(listId);
-      if (!isCurrentRequest()) return;
-      const deletingLastOnPage = lists.length === 1 && listPage > 0;
+      if (!isCurrentMutation()) return;
+      const stillEditing = isCurrentRequest();
+      const deletingLastOnPage = stillEditing && lists.length === 1 && lists[0].id === listId && listPage > 0;
       if (deletingLastOnPage) setListPage(page => page - 1);
       else setListsReload(value => value + 1);
+      if (!stillEditing) return;
       clearSelection();
       setItems([]);
       setStatus(t("listDeleted"));
@@ -655,7 +695,8 @@ export default function UserLists() {
     if (index < 0 || target < 0 || target >= items.length || target === index) return;
     const requestId = ++itemMutation.current;
     const requestUserId = activeUserId.current;
-    const isCurrentRequest = () => requestUserId !== null && activeUserId.current === requestUserId && selectedRef.current === listId && itemMutation.current === requestId;
+    const isCurrentMutation = () => requestUserId !== null && activeUserId.current === requestUserId && itemMutation.current === requestId;
+    const isCurrentRequest = () => isCurrentMutation() && isSelectedList(listId);
     const focusOrigin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setItemsBusy(true);
     const reordered = [...items];
@@ -673,7 +714,7 @@ export default function UserLists() {
         setError(t("reorderListError"));
       }
     }
-    finally { if (isCurrentRequest()) setItemsBusy(false); }
+    finally { if (isCurrentMutation()) setItemsBusy(false); }
   };
 
   const move = (itemId: number, direction: -1 | 1) => {
@@ -700,11 +741,11 @@ export default function UserLists() {
       <span>{t("createListTitle")}</span>
       <span aria-hidden="true" />
     </div>}
-    {!selectedList && filmSearchOpen && phoneLayout && <section className={styles.mobileFilmPicker} aria-label={t("addFilm")}>
-      <header><button type="button" aria-label={t("backToProfile")} onClick={() => setFilmSearchOpen(false)}><img src="/images/list-create-back.svg" alt="" width="18" height="18" /></button><h1>{t("newList")}</h1></header>
-      <label className={styles.mobileFilmSearch} htmlFor="draft-film-query-mobile"><span aria-hidden="true">⌕</span><input ref={mobileFilmQueryRef} id="draft-film-query-mobile" type="search" placeholder={t("addFilm")} value={filmQuery} disabled={createBusy} onChange={event => setFilmQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); if (event.key === "Escape") setFilmSearchOpen(false); }} /></label>
+    {!selectedList && filmSearchOpen && phoneLayout && <section id="draft-film-search-mobile" className={styles.mobileFilmPicker} aria-label={t("addFilm")}>
+      <header><button type="button" aria-label={t("backToListDraft")} onClick={closeDraftFilmSearch}><img src="/images/list-create-back.svg" alt="" width="18" height="18" /></button><h1>{t("newList")}</h1></header>
+      <label className={styles.mobileFilmSearch} htmlFor="draft-film-query-mobile"><span aria-hidden="true">⌕</span><input ref={mobileFilmQueryRef} id="draft-film-query-mobile" type="search" aria-label={t("searchFilms")} placeholder={t("addFilm")} value={filmQuery} disabled={createBusy} onChange={event => setFilmQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); if (event.key === "Escape") { event.preventDefault(); closeDraftFilmSearch(); } }} /></label>
       {filmSearchLoading && <p role="status">{t("loading")}</p>}
-      {filmSearchError && <p role="alert">{t("loadFilmsError")} <RetryButton label={t("retry")} onClick={() => setFilmSearchRetry(value => value + 1)} /></p>}
+      {filmSearchError && <p role="alert">{t("loadFilmsError")} <RetryButton label={t("retry")} onClick={retryDraftFilmSearch} /></p>}
       {!filmSearchLoading && !filmSearchError && filmQuery.trim() && filmResults.length === 0 && <p>{t("noFilms")}</p>}
       {!filmSearchLoading && filmResults.length > 0 && <ul className={styles.mobileFilmResults}>{filmResults.map(film => <li key={film.id}><button type="button" disabled={draftFilms.some(item => item.id === film.id)} onClick={() => setDraftFilms(current => current.some(item => item.id === film.id) ? current : [...current, film])}>{film.photoUrl && <ResilientImage className={styles.mobileResultPoster} src={film.photoUrl} alt="" fallback={<span className={styles.mobileResultPoster} aria-hidden="true" />} />}{editorialText(film.title, t("untitledFilm"))}<span>{formatMovieYear(film.releaseDate, t("unknownYear"))}</span></button></li>)}</ul>}
       <ul className={styles.mobileDraftFilms}>{draftFilms.map((film, index) => <li key={film.id} draggable onDragStart={event => event.dataTransfer.setData("text/plain", String(film.id))} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); moveDraftFilm(Number(event.dataTransfer.getData("text/plain")), film.id); }}>
@@ -712,7 +753,7 @@ export default function UserLists() {
         <span className={styles.mobileDraftInfo}><strong>{editorialText(film.title, t("untitledFilm"))}</strong><small>{formatMovieYear(film.releaseDate, t("unknownYear"))}</small><span className={styles.mobileDraftRating} aria-label={t("rating")}>★★★★★</span></span>
         <span className={styles.mobileDraftActions}><button type="button" aria-label={`${t("remove")} ${editorialText(film.title, t("untitledFilm"))}`} onClick={() => setDraftFilms(current => current.filter(item => item.id !== film.id))}>−</button><button type="button" aria-label={`${t("reorderItem")} ${editorialText(film.title, t("untitledFilm"))}`} onClick={() => moveDraftFilm(film.id, draftFilms[(index + 1) % draftFilms.length]?.id ?? film.id)}>✣</button></span>
       </li>)}</ul>
-      <button className={styles.mobileFilmDone} type="button" onClick={() => setFilmSearchOpen(false)}>{t("done")}</button>
+      <button className={styles.mobileFilmDone} type="button" onClick={closeDraftFilmSearch}>{t("done")}</button>
     </section>}
     <header className={styles.hero}>
       <p className={styles.eyebrow}>{t("listsEyebrow")}</p>
@@ -737,12 +778,12 @@ export default function UserLists() {
       </fieldset>
       <section className={styles.draftFilms} aria-labelledby="draft-films-title">
         <div className={styles.draftFilmsHeading}><h2 id="draft-films-title">{t("films")}</h2><span>{draftFilms.length} {t("listEntries")}</span></div>
-        <button className={styles.draftAddFilms} type="button" disabled={createBusy} aria-expanded={filmSearchOpen} aria-controls="draft-film-search" onClick={focusFilmSearch}><img src="/images/list-create-film-add.svg" alt="" width="18" height="18" />{t("addFilm")}</button>
+        <button ref={draftAddFilmsRef} className={styles.draftAddFilms} type="button" disabled={createBusy} aria-expanded={filmSearchOpen} aria-controls={phoneLayout ? filmSearchOpen ? "draft-film-search-mobile" : undefined : "draft-film-search"} onClick={focusFilmSearch}><img src="/images/list-create-film-add.svg" alt="" width="18" height="18" />{t("addFilm")}</button>
         <div id="draft-film-search" className={styles.draftFilmSearch} hidden={!filmSearchOpen}>
           <label htmlFor="draft-film-query">{t("searchFilms")}</label>
-            <input ref={filmQueryRef} id="draft-film-query" type="search" placeholder={t("searchFilmPlaceholder")} value={filmQuery} disabled={createBusy} onChange={event => setFilmQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); if (event.key === "Escape") { event.preventDefault(); setFilmSearchOpen(false); document.querySelector<HTMLButtonElement>(`[aria-controls="draft-film-search"]`)?.focus(); } }} />
+            <input ref={filmQueryRef} id="draft-film-query" type="search" placeholder={t("searchFilmPlaceholder")} value={filmQuery} disabled={createBusy} onChange={event => setFilmQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); if (event.key === "Escape") { event.preventDefault(); closeDraftFilmSearch(); } }} />
           {filmSearchLoading && <p role="status">{t("loading")}</p>}
-          {filmSearchError && <p role="alert">{t("loadFilmsError")} <RetryButton label={t("retry")} onClick={() => { rememberRetry("films", document.activeElement as HTMLElement); setFilmSearchRetry(value => value + 1); }} /></p>}
+          {filmSearchError && <p role="alert">{t("loadFilmsError")} <RetryButton label={t("retry")} onClick={retryDraftFilmSearch} /></p>}
           {!filmSearchLoading && !filmSearchError && filmQuery.trim() && filmResults.length === 0 && <p>{t("noFilms")}</p>}
             {!filmSearchLoading && !filmSearchError && filmResults.length > 0 && <ul className={styles.draftResults}>{filmResults.map(film => <li key={film.id}><button type="button" disabled={createBusy || draftFilms.some(item => item.id === film.id)} onClick={() => setDraftFilms(current => current.some(item => item.id === film.id) ? current : [...current, film])}>{editorialText(film.title, t("untitledFilm"))} · {formatMovieYear(film.releaseDate, t("unknownYear"))}</button></li>)}</ul>}
         </div>
@@ -777,12 +818,12 @@ export default function UserLists() {
         key={`${user?.id}:${selectedList.id}:${lang}`}
         name={editName} description={editDescription} tags={editTags} isPublic={editPublic} isRanked={editRanked}
         replyPreference={editReplyPreference} onReplyPreference={setEditReplyPreference}
-        items={items} itemsReady={!itemsLoading && !itemsLoadError} busy={listControlsBusy}
+        items={items} itemsReady={!itemsLoading && !itemsLoadError} busy={listControlsBusy} saving={saveBusy}
         nameRef={editorNameRef} entriesRef={mobileEntriesRef}
         initialTagsFocus={viewportEditorFocus.current?.field === "tags"}
         publicHref={selectedList.isPublic ? path(`/lists/public/${selectedList.id}`) : undefined}
         onName={setEditName} onDescription={setEditDescription} onTags={setEditTags} onPublic={setEditPublic} onRanked={setEditRanked}
-        onEntries={() => setMobileEntriesOpen(true)} onCancel={cancelMobileSettings} onSave={saveList} onDelete={requestListDelete}
+        onEntries={openMobileEntries} onCancel={cancelMobileSettings} onSave={saveList} onDelete={requestListDelete}
       />}
       {phoneCustomEditor && mobileEntriesOpen && <>
         <header className={styles.entriesToolbar}>
@@ -824,11 +865,11 @@ export default function UserLists() {
             <span className={styles.browseDesktop}>{t("addFilm")}</span>
             <span className={styles.browseMobile}>{t("addFilm")}</span>
           </Link>
-          <ListEntrySearch existingIds={items.map(item => item.movie.id)} busy={listControlsBusy || itemsLoading || itemsLoadError} onAdd={addEntry} embedded />
+          <ListEntrySearch key={`${user?.id}:${selectedList.id}:${lang}`} existingIds={items.map(item => item.movie.id)} busy={listControlsBusy || itemsLoading || itemsLoadError} onAdd={addEntry} embedded />
           <button type="button" className={styles.secondaryButton} disabled={itemsBusy || saveBusy || deleting} onClick={() => { clearSelection(); setError(""); }}>{t("cancelListChanges")}</button>
-            <button type="button" className={styles.dangerButton} aria-busy={deleting} disabled={itemsBusy || deleting || saveBusy} onClick={event => requestListDelete(event.currentTarget)}>{deleting ? t("deletingList") : t("deleteMovie")}</button>
+          <button type="button" className={styles.dangerButton} aria-busy={deleting} disabled={itemsBusy || deleting || saveBusy} onClick={event => requestListDelete(event.currentTarget)}>{deleting ? t("deletingList") : t("deleteList")}</button>
           {selectedList.isPublic && <Link className={styles.viewListButton} to={path(`/lists/public/${selectedList.id}`)} aria-disabled={listControlsBusy || undefined} onClick={event => { if (listControlsBusy) event.preventDefault(); }}>{t("viewList")}</Link>}
-          <button type="submit" aria-busy={saveBusy} disabled={itemsBusy || saveBusy || deleting || !editName.trim()}>{saveBusy ? t("saving") : t("save")}</button>
+          <button type="submit" aria-busy={saveBusy} aria-disabled={saveBusy} disabled={!editName.trim() || (listControlsBusy && !saveBusy)}>{saveBusy ? t("saving") : t("save")}</button>
         </div>
       </form>}
       {!phoneCustomEditor && itemsFeedback}
@@ -851,7 +892,7 @@ export default function UserLists() {
           </div>
           {!detailMode && <div className={styles.itemActions}>
             <button className={styles.itemRemoveButton} type="button" aria-busy={itemsBusy} disabled={itemsBusy || saveBusy || deleting || (selectedList.listType === "CUSTOM" && items.length === 1)} onClick={() => void remove(item.movie.id)}>
-              <img src="/images/list-entry-remove.png" width={25} height={25} alt="" /><span className="srOnly">{t("remove")}</span>
+              <img src="/images/list-entry-remove.png" width={25} height={25} alt="" /><span className="srOnly">{t("remove")} {movieTitle}</span>
             </button>
             {selectedList.listType === "CUSTOM" && <>
               <ListReorderHandle
@@ -882,6 +923,6 @@ export default function UserLists() {
       {!listsLoading && !listsLoadError && <Pagination className={styles.pagination} page={listPage} totalPages={listTotalPages} label={t("listsPagination")} busy={listControlsBusy} statusSuffix={listTotalElements} onPageChange={setListPage} />}
     </section>
     </div>
-    <ConfirmDialog open={pendingListDelete !== null} title={t("deleteList")} description={t("deleteListConfirm")} cancelLabel={t("cancel")} confirmLabel={t("deleteList")} trigger={pendingListDelete?.trigger ?? null} onCancel={() => setPendingListDelete(null)} onConfirm={() => { const id = pendingListDelete?.id; setPendingListDelete(null); if (id !== undefined) void removeList(id); }} />
+    <ConfirmDialog open={pendingListDelete !== null} title={t("deleteList")} description={t("deleteListConfirm")} cancelLabel={t("cancel")} confirmLabel={t("deleteList")} trigger={pendingListDelete?.trigger ?? null} onCancel={() => setPendingListDelete(null)} onConfirm={() => void confirmListDelete()} />
   </main>;
 }

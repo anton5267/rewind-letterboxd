@@ -3,7 +3,7 @@ import { usesHostedSupabaseAuth } from "../../api/supabaseClient";
 import { useAuth } from "../../context/AuthContext";
 import { useLocation } from "react-router-dom";
 import { useLocale } from "../../i18n";
-import { useState, useRef, useLayoutEffect, useEffect } from "react";
+import { useState, useRef, useLayoutEffect, useEffect, useCallback } from "react";
 import { getProfile, updateProfile, type ProfileResponse, type ProfileReplyPreference } from "../../api/profile.api";
 import { safeHttpUrl } from "../../utils/externalUrl";
 import { type ProfileRoute } from "./profileRoute";
@@ -79,6 +79,23 @@ export function useProfileIdentity({ route, feedback }: {
   const [nameBusy, setNameBusy] = useState(false);
   const nameBusyRef = useRef(false);
 
+  const applyProfileDraft = useCallback((data: ProfileResponse) => {
+    setDisplayName(data.displayName ?? "");
+    setGivenName(data.givenName ?? "");
+    setFamilyName(data.familyName ?? "");
+    setPinnedListId(data.pinnedListId ?? null);
+    setAvatarUrl(data.avatarUrl ?? "");
+    setBio(data.bio ?? "");
+    setWebsite(data.website ?? "");
+    setProfileLocation(data.location ?? "");
+    setPronoun(data.pronoun ?? "");
+    setReplyPreference(data.replyPreference ?? "ANYONE");
+  }, []);
+
+  const discardProfileDraft = () => {
+    if (profile && profile.id === activeUserId.current) applyProfileDraft(profile);
+  };
+
   const identityMutation = useRef(0);
 
   useEffect(() => {
@@ -102,20 +119,11 @@ export function useProfileIdentity({ route, feedback }: {
     getProfile().then(({ data }) => {
       if (!isCurrentRequest()) return;
       setProfile(data);
-      setDisplayName(data.displayName ?? "");
-      setGivenName(data.givenName ?? "");
-      setFamilyName(data.familyName ?? "");
-      setPinnedListId(data.pinnedListId ?? null);
-      setAvatarUrl(data.avatarUrl ?? "");
-      setBio(data.bio ?? "");
-      setWebsite(data.website ?? "");
-      setProfileLocation(data.location ?? "");
-      setPronoun(data.pronoun ?? "");
-      setReplyPreference(data.replyPreference ?? "ANYONE");
+      applyProfileDraft(data);
     }).catch(() => { if (isCurrentRequest()) setProfileLoadError(true); })
       .finally(() => { if (isCurrentRequest()) setProfileLoading(false); });
     return () => { current = false; };
-  }, [isAuth, profileAttempt, user?.id]);
+  }, [applyProfileDraft, isAuth, profileAttempt, user?.id]);
 
   useEffect(() => {
     const pending = pendingProfileLoadFocus.current;
@@ -191,7 +199,24 @@ export function useProfileIdentity({ route, feedback }: {
         ...(fields !== "avatar" && usesHostedSupabaseAuth ? { pinnedListId } : {}),
       }, requestUserId);
       if (!isCurrentRequest()) return;
-      setProfile(data);
+      // The response can predate independently confirmed profile actions.
+      setProfile(current => current?.id === requestUserId ? {
+        ...current,
+        ...(fields !== "name" ? { avatarUrl: data.avatarUrl } : {}),
+        ...(fields !== "avatar" ? {
+          displayName: data.displayName,
+          bio: data.bio,
+          website: data.website,
+          location: data.location,
+          pronoun: data.pronoun,
+          replyPreference: data.replyPreference,
+        } : {}),
+        ...(fields !== "avatar" && usesHostedSupabaseAuth ? {
+          givenName: data.givenName,
+          familyName: data.familyName,
+          pinnedListId: data.pinnedListId,
+        } : {}),
+      } : current);
       if (fields !== "avatar") setDisplayName(data.displayName ?? "");
       if (fields !== "name") setAvatarUrl(data.avatarUrl ?? "");
       if (fields !== "avatar") {
@@ -223,6 +248,7 @@ export function useProfileIdentity({ route, feedback }: {
     setProfileLoadError,
     setProfileAttempt,
     saveName,
+    discardProfileDraft,
     beginMediaChange,
     finishMediaChange,
     displayName,

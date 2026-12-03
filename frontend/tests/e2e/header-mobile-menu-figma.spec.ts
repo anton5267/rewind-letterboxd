@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
+import { installHostedAuthFixture, seedHostedAuthSession, signInHostedFixture } from "./fixtures/hosted-auth";
 
 for (const language of ["uk", "en"] as const) {
   for (const authenticated of [false, true]) {
@@ -51,3 +51,58 @@ for (const language of ["uk", "en"] as const) {
     });
   }
 }
+
+test("desktop Account closes and restores focus when a link selects the current page", async ({ context, page }) => {
+  await installHostedAuthFixture(context);
+  await context.route(url => url.pathname.startsWith("/api/"), route => route.fulfill({ status: 401, json: {} }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/login");
+  const account = page.getByRole("banner").getByRole("button", { name: "Account", exact: true });
+  await account.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.locator("#desktop-account-links");
+  await menu.locator('a[href="/en/login"]').focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/en/login");
+  await expect(menu).toHaveCount(0);
+  await expect(account).toBeFocused();
+});
+
+for (const width of [393, 1440]) test(`navigation locks sign-out while pending and allows retry after failure at ${width}px`, async ({ context, page }) => {
+  await installHostedAuthFixture(context);
+  await seedHostedAuthSession(context);
+  const member = { id: 7, username: "header-member", role: "USER" };
+  await context.route("**/api/users/me", route => route.fulfill({ json: member }));
+  await context.route("**/unread-count", route => route.fulfill({ json: { count: 0 } }));
+  let releaseLogout!: () => void;
+  const logoutGate = new Promise<void>(resolve => { releaseLogout = resolve; });
+  let attempts = 0;
+  await context.route("**/auth/v1/logout**", async route => {
+    attempts += 1;
+    if (attempts === 1) {
+      await logoutGate;
+      return route.fulfill({ status: 422, json: { message: "Sign-out request failed" } });
+    }
+    return route.fulfill({ status: 204 });
+  });
+  const mobile = width === 393;
+  await page.setViewportSize({ width, height: 852 });
+  await page.goto("/en/journal");
+  await page.getByRole("banner").getByRole("button", { name: mobile ? "Menu" : "Account", exact: true }).click();
+  const menu = page.locator(mobile ? "#mobile-more-menu" : "#desktop-account-links");
+  const logout = menu.getByRole("button", { name: "Log out", exact: true });
+  try {
+    await logout.click();
+    await expect.poll(() => attempts).toBe(1);
+    await expect(logout).toBeDisabled();
+    await expect(logout).toHaveAttribute("aria-busy", "true");
+    await expect(logout).toBeFocused();
+    await logout.press("Enter");
+    expect(attempts).toBe(1);
+  } finally { releaseLogout(); }
+  await expect(page.getByRole("alert").filter({ hasText: "Could not log out." })).toBeVisible();
+  await expect(logout).toBeEnabled();
+  await logout.click();
+  await expect(page).toHaveURL("/en/login");
+  expect(attempts).toBe(2);
+});

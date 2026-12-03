@@ -21,6 +21,8 @@ import { type ProfileAccountModel } from "./useProfileAccount";
 import { type ProfileConnectionsModel } from "./useProfileConnections";
 import { type ProfileFeedbackModel } from "./useProfileFeedback";
 import ProfileFavoriteSettings, { type ProfileFavoriteSettingsProps } from "./ProfileFavoriteSettings";
+import ProfileNewsletterSettings from "./ProfileNewsletterSettings";
+import type { ProfileNewsletterModel } from "./useProfileNewsletter";
 import ProfileWebsiteField from "./ProfileWebsiteField";
 
 interface Props {
@@ -40,6 +42,7 @@ interface Props {
     | "setProfileLoadError"
     | "setProfileAttempt"
     | "saveName"
+    | "discardProfileDraft"
     | "beginMediaChange"
     | "finishMediaChange"
     | "displayName"
@@ -77,17 +80,19 @@ interface Props {
     | "setSocialLinksError"
     | "setSocialLinksAttempt"
     | "saveSocialLinks"
+    | "discardSocialLinksDraft"
     | "socialLinkLabelKeys"
     | "socialLinkValues"
     | "setSocialLinkValues"
   >;
   feedback: Pick<ProfileFeedbackModel, "error" | "message" | "settingsFeedback">;
   favorites: ProfileFavoriteSettingsProps["favorites"];
+  newsletter: ProfileNewsletterModel;
   passwordForm: React.ReactNode;
   supabaseLinkForm: React.ReactNode;
 }
 
-export default function ProfileSettingsView({ settingsTab, identity, account, connections, feedback, favorites, passwordForm, supabaseLinkForm }: Props) {
+export default function ProfileSettingsView({ settingsTab, identity, account, connections, feedback, favorites, newsletter, passwordForm, supabaseLinkForm }: Props) {
   const {
     profileLoading,
     profile,
@@ -154,9 +159,14 @@ export default function ProfileSettingsView({ settingsTab, identity, account, co
     loading={profileLoading || (!profile && !profileLoadError)}
     loadError={profileLoadError}
     busy={passwordBusy || supabaseLinkBusy || nameBusy || socialLinksBusy}
+    saveDisabled={settingsTab === "connections" && (socialLinksLoading || socialLinksError)}
     error={error}
     message={message}
     feedback={settingsFeedback}
+    onCancel={() => {
+      identity.discardProfileDraft();
+      connections.discardSocialLinksDraft();
+    }}
     onRetry={() => { pendingProfileLoadFocus.current = { origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, attempt: profileAttempt + 1, scope: currentProfileLoadFocusScope.current, request: profileLoadRequest.current + 1 }; setProfileLoading(true); setProfileLoadError(false); setProfileAttempt(value => value + 1); }}
   >{profile && <>
     {settingsTab === "authentication" && <>{passwordForm}{supabaseLinkForm}</>}
@@ -167,7 +177,7 @@ export default function ProfileSettingsView({ settingsTab, identity, account, co
           <span className={identityStyles.phoneHeading}>{t("profile")}</span>
         </h2>
         <div className={identityStyles.username}><label htmlFor="settings-username">{t("username")}</label><output id="settings-username">{profile.username}</output></div>
-        <div className={identityStyles.displayName}><label htmlFor="profile-display-name"><span className={identityStyles.desktopUsernameLabel}>{t("username")}</span><span className={identityStyles.mobileDisplayNameLabel}>{t("displayName")}</span></label><input id="profile-display-name" value={displayName} disabled={nameBusy} minLength={displayName.trim() ? 2 : undefined} maxLength={60} autoComplete="nickname" onChange={event => setDisplayName(event.target.value)} /></div>
+        <div className={identityStyles.displayName}><label htmlFor="profile-display-name">{t("displayName")}</label><input id="profile-display-name" value={displayName} disabled={nameBusy} minLength={displayName.trim() ? 2 : undefined} maxLength={60} autoComplete="nickname" onChange={event => setDisplayName(event.target.value)} /></div>
         {usesHostedSupabaseAuth && <ProfileNameFields className={identityStyles.names} givenName={givenName} familyName={familyName} disabled={nameBusy} onGivenName={setGivenName} onFamilyName={setFamilyName} />}
         {usesHostedSupabaseAuth ? (
           <ProfileEmailField
@@ -195,14 +205,9 @@ export default function ProfileSettingsView({ settingsTab, identity, account, co
           onChange={setPronoun}
         />
         <ReplyPreferenceField className={identityStyles.replies} key={`replies-${user?.id}-${lang}`} value={replyPreference} disabled={nameBusy} onChange={setReplyPreference} />
-        {usesHostedSupabaseAuth && <div className={identityStyles.mobilePinnedList} data-profile-mobile-pinned-list><ProfilePinnedListField className={identityStyles.pinnedList} lists={profile.lists} value={pinnedListId} disabled={nameBusy} onChange={setPinnedListId} /></div>}
         <button className={identityStyles.save} type="submit" disabled={nameBusy}>{nameBusy ? t("saving") : t("saveChanges")}</button>
       </form>
       <ProfileFavoriteSettings favorites={favorites} />
-      {usesHostedSupabaseAuth && settingsTab === "profile" && <details className={identityStyles.desktopAdvanced} data-profile-settings-more>
-        <summary>{t("moreProfileSettings")}</summary>
-        <ProfilePinnedListField className={identityStyles.pinnedList} lists={profile.lists} value={pinnedListId} disabled={nameBusy} onChange={setPinnedListId} />
-      </details>}
     </>}
     {usesHostedSupabaseAuth && (settingsTab === "avatar" || settingsTab === "profile") && <ProfileMediaSettings
       key={`${user?.id}-${profile.id}-${lang}`} userId={profile.id} avatarUrl={profile.avatarUrl} bannerUrl={profile.bannerUrl ?? null}
@@ -248,5 +253,10 @@ export default function ProfileSettingsView({ settingsTab, identity, account, co
         {socialLinkFeedback && error && <p className={`${settingsStyles.socialLinkFeedback} ${settingsStyles.error}`} data-settings-feedback="social-links" tabIndex={-1} role="alert">{error}</p>}
       </form>}
     </>}
+    {settingsTab === "profile" && <details className={identityStyles.advanced} data-profile-settings-more>
+      <summary>{t("moreProfileSettings")}</summary>
+      {usesHostedSupabaseAuth && <ProfilePinnedListField lists={profile.lists} value={pinnedListId} disabled={nameBusy} onChange={setPinnedListId} />}
+      <ProfileNewsletterSettings newsletter={newsletter} className={identityStyles.newsletter} />
+    </details>}
   </>}</ProfileSettingsShell>;
 }

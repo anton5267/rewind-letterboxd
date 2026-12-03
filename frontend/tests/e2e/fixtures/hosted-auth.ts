@@ -21,6 +21,7 @@ export async function seedHostedAuthSession(context: BrowserContext, accessToken
       },
     }));
   }, { sessionAccessToken: accessToken, storageKey });
+  return storageKey;
 }
 
 export async function installHostedAuthFixture(context: BrowserContext) {

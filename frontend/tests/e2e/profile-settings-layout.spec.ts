@@ -1,5 +1,40 @@
 import { expect, test } from "@playwright/test";
-import { installHostedAuthFixture } from "./fixtures/hosted-auth";
+import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
+
+for (const language of ["uk", "en"] as const) {
+  test(`Privacy opens current profile details after sign-in in ${language}`, async ({ context, page }) => {
+    const uk = language === "uk";
+    const profile = {
+      id: 7, username: "privacy-reader", email: "fixture@example.invalid", role: "USER", displayName: "Privacy reader",
+      avatarUrl: null, givenName: "Reader", familyName: "Fixture", supabaseLinked: true, lists: [], recentRatings: [], recentReviews: [],
+      stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 },
+    };
+    await installHostedAuthFixture(context);
+    await context.route(url => url.pathname.startsWith("/api/"), route => {
+      const request = route.request();
+      const { pathname } = new URL(request.url());
+      if (pathname === "/api/users/me" || pathname === "/api/profile/me") return request.headers().authorization
+        ? route.fulfill({ json: profile })
+        : route.fulfill({ status: 401, json: {} });
+      if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
+      if (pathname.endsWith("/social-links") || pathname === "/api/lists/my") return route.fulfill({ json: [] });
+      return route.fulfill({ json: { content: [], totalElements: 0, totalPages: 0, number: 0 } });
+    });
+
+    await page.setViewportSize({ width: uk ? 393 : 1440, height: 900 });
+    await page.goto(`/${language}/privacy`);
+    await page.getByRole("link", { name: uk ? "переглянути й оновити дані" : "view and update your profile details", exact: true }).click();
+    await expect(page).toHaveURL(`/${language}/login`);
+    await page.getByLabel(uk ? "Електронна пошта" : "Email", { exact: true }).fill("fixture@example.invalid");
+    await page.getByLabel(uk ? "Пароль" : "Password", { exact: true }).fill("fixture-password-only");
+    await page.getByRole("button", { name: uk ? "Увійти" : "Log in", exact: true }).click();
+
+    await expect(page).toHaveURL(`/${language}/profile?settings=profile#profile-identity-form-title`);
+    const form = page.locator("#settings-form-profile");
+    await expect(form.locator("#settings-email")).toHaveText(profile.email);
+    await expect(form.locator("#profile-identity-form-title")).toBeFocused();
+  });
+}
 
 for (const language of ["uk", "en"] as const) {
   test(`profile settings use source desktop columns and preserve phone drafts in ${language}`, async ({ context, page }) => {
@@ -28,22 +63,11 @@ for (const language of ["uk", "en"] as const) {
       if (path.endsWith("/social-links") || path === "/api/lists/my") return route.fulfill({ json: [] });
       return route.fulfill({ json: { content: [], totalElements: 0, totalPages: 0, number: 0 } });
     });
-    await page.addInitScript(() => {
-      const session = {
-        access_token: "fixture-access-7", refresh_token: "fixture-refresh-7", token_type: "bearer",
-        expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
-        user: {
-          id: "b1f5872a-148b-4878-8581-06b809b29927", email: "fixture@example.invalid",
-          aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" },
-          user_metadata: {}, created_at: "2026-11-14T00:00:00Z",
-        },
-      };
-      localStorage.setItem("sb-cuirmicbzspomijgkkwo-auth-token", JSON.stringify(session));
-    });
+    await seedHostedAuthSession(context, "fixture-access-7");
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(`/${language}/profile?settings=profile`);
     const form = page.locator("#settings-form-profile");
-    await expect(form.locator("#profile-display-name")).toHaveValue(profile.displayName);
+    await expect(form.getByRole("textbox", { name: language === "uk" ? "Відображуване ім'я" : "Display name", exact: true })).toHaveValue(profile.displayName);
     const back = page.getByRole("link", { name: language === "uk" ? "До профілю" : "Back to profile", exact: true });
     await expect(back.locator("img")).toHaveAttribute("src", "/images/profile-pronoun-back.png");
     await expect(back.locator("img")).toHaveJSProperty("naturalWidth", 96);

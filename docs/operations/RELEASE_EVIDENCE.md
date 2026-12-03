@@ -2,6 +2,20 @@
 
 Reviewed 1 December 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
 
+## Supabase film review and rating journey — 2 December 2026
+
+- Used Chromium with a disposable confirmed account against local Supabase Auth, the Edge API and a fresh PostgreSQL instance with all 80 migrations. Opened an unrated film at 393px, wrote a review, chose 4/5 in the form and published. Both the owner's rating and the public review could be read from the API.
+- At 1440px, opened the saved review after reload, changed its text, selected 5/5 and restricted replies to the author. A second reload confirmed the owner preference and film rating. The public endpoint returned the edited review.
+- Dismissed the deletion dialog with Escape and verified focus returned to the delete button. Confirmed deletion, then observed an empty owner response and a public 404. The mobile actions panel kept the rating visible after review deletion and allowed its separate removal. A reload confirmed the rating was gone.
+- A regression test reproduces the previous mobile **Delete rating** action on a film with an existing review. The mobile sheet and desktop actions now use the same availability rule. This browser run covered the English interface and discarded the isolated local stack.
+
+## Supabase list owner and public discovery journey — 2 December 2026
+
+- Started a separate loopback Supabase project and checked that PostgreSQL recorded all 80 repository migrations. Vite proxied the app API and Auth on the browser's own origin so the normal Content Security Policy could stay in effect. The app ran against the real local Edge Function, Auth service, and PostgreSQL using an account created for this check.
+- Signed in from Chromium, opened the 393px create-list form, searched for **The Wrecking Crew** from the migration data, and added it to the draft. Verified focus on return from the film picker, a successful API create response, and a 404 from the public endpoint while the list was private.
+- At 1440px, renamed the list and made it public. Verified the persisted title and tag through the public API, navigation from a conflicting popularity-plus-tag URL to tagged recent results, and browser Back returning to the normalized filter after opening the list.
+- Liked the public list, confirmed the active like after a page reload, and removed the like. Deleted the list through the confirmation dialog and verified the public API returned 404. PostgreSQL had zero remaining audit lists before teardown. Removed the disposable stack and its volumes. This run covers the local Supabase stack and the English browser flow.
+
 ## Journal Christmas article exact source-art local regression — 1 December 2026
 
 - Reopened Figma READY article `844:1547` at 1440×3120 and exported its exact three-panel hero and the three visible Home Alone/Elf/Daddy's Home 2 aside stills into `frontend/tests/e2e/fixtures/journal-article-christmas-figma/`, with Figma node mapping in the fixture README.
@@ -2209,3 +2223,98 @@ The current frontend also passed `npm run verify:build` (TypeScript check and Vi
 - A Lighthouse mobile audit of `/uk/films/tmdb/693134` at 320px reported Accessibility 100, Best Practices 83 due to the footer REWIND logo being displayed at 184×26 instead of its 184×30 natural ratio, and SEO 83 because the client route had no meta description. Footer CSS now preserves the image's natural ratio at mobile and desktop sizes. The localized TMDB synopsis is exposed as route metadata and removed when leaving that route. The regression test failed before the fix on both assertions, then passed; the complete TMDB scenario (3 tests), route-title/navigation suite (6 tests), narrow registration suite (7 tests), and TypeScript/Vite build passed locally. The TMDB/accessibility fixes are local and not deployed.
 - The existing accessibility suite passed its responsive landmark/control checks, all public-route axe WCAG 2 A/AA scans, and WCAG 2.2 mobile target-size scan locally. Its response-header case predictably failed against Vite dev because that server does not read Cloudflare `_headers`; rerunning the same browser test against the production Pages host passed. The earlier Lighthouse audits also reported Accessibility 100 on production Home and TMDB details.
 - During the first local registration test, the Vite server inherited the workstation's hosted Auth settings and created one fixture account (`member@example.invalid`) on production. Removed that exact Auth user immediately; read-only verification returned zero matching users and identities. Reran the browser tests with Auth disabled, Supabase pointed at localhost, and the API proxy pointed at localhost; they passed without calls to production Supabase Auth or its API. Never start the test Vite server from the normal production `.env` configuration.
+
+## Public accessibility and PR #97 preview — 3 December 2026
+
+- Six local Playwright checks passed across 18 public routes. The checks covered named controls and horizontal overflow at 320, 768 and 1280 pixels, keyboard navigation, the skip link, landmarks, axe WCAG 2 A/AA rules and mobile target size.
+- Cloudflare reported a successful frontend deployment for `7c33fdb5`. Browser requests from both the immutable build URL and the branch alias failed CORS. Read-only preflights to the hosted Edge function returned 403 for both origins. The candidate's `runtime/allowed_origins.ts` includes the exact branch alias and excludes per-build hosts. Hosted preflight still rejects the alias, so frontend deployment success alone cannot establish that this PR works with hosted data. [Immutable preview](https://5fcbe1dc.rewind-site-preview.pages.dev/en/home/) · [Branch preview](https://codex-full-user-journey-audi.rewind-site-preview.pages.dev/en/home/)
+- In the same browser session, stable Pages Home returned 200 for its public API requests and reported no console errors. The served document included `nosniff`, `DENY`, `strict-origin-when-cross-origin` and CSP `frame-ancestors 'none'`. The hosted API, Auth configuration and production data were only read. [Stable Pages Home](https://rewind-site-preview.pages.dev/en/home/)
+
+## Account and Edge API regression — 3 December 2026
+
+- Tested candidate `154447e5` in local Chromium with intercepted responses. The Supabase Auth configuration passed all 17 recovery checks and all 8 profile password checks, including independent Show Password controls, expired-link handling, request retry, focus after errors, and sign-out after a password change. The local legacy API configuration passed all 16 password-validation checks. An initial run put both suites on the legacy frontend, producing six recovery failures. Those six passed with the Supabase Auth configuration used by CI. This browser pass used fixtures and did not send recovery email.
+- `scripts/verify-supabase-review-rls.ps1` completed successfully against a fresh PostgreSQL 17 container and local Auth/TMDB mocks. It verified owner and recipient isolation, publication and Watchlist persistence, TMDB import and rollback, profile updates, reviews and comments, private messaging, and admin communication. The separate GitHub migration replay and Lighthouse checks for `154447e5` also reported success. No production service or account was used for this regression pass.
+
+## Film catalogue return navigation — 3 December 2026
+
+- At 1440px, the film page hid the in-page return link when the origin was a filtered Films catalogue. The link now returns to the previous query, year, sort and results page after a successful film load or an error. The Playwright regression reproduced the missing link before the fix and passed afterward.
+- The search and TMDB browser suite passed all 22 scenarios with intercepted fixtures. The focused public-list return scenario and both mobile list editor scenarios also passed locally. `npm run verify:build` passed.
+- Read-only CORS preflights for the previous `725093cf` preview returned 403 from both the immutable and branch URLs. Stable Pages returned 204 with its matching `Access-Control-Allow-Origin` header. The new browser regression used local data. [Previous preview](https://cd58b696.rewind-site-preview.pages.dev/) · [Stable Pages](https://rewind-site-preview.pages.dev/)
+
+## Messages and notifications keyboard audit — 3 December 2026
+
+- Reproduced a focus error at 393px when a conversation's background refresh and mark-read requests both failed. Retrying mark-read with the keyboard moved focus to the refresh action. Retry focus now targets the specific notice, and a failed send focuses the retry action inside its own form. The regression test verifies the intended focus, intact draft, one successful delivery after retry, and restored composer focus.
+- All 54 local browser scenarios passed across messaging and notifications with intercepted Auth/API responses. These covered returning from a profile to a thread, draft isolation between conversations, delayed updates, unread totals, notification links, keyboard retries and mobile layouts in Ukrainian and English. `npm run verify:build` passed. No hosted account, message or notification was used in this pass.
+
+## Mobile profile settings cancellation — 3 December 2026
+
+- Confirmed that the mobile Cancel action retained unsaved profile fields and a rejected social-link edit when settings were opened again. Cancel now restores the signed-in user's last confirmed profile fields and social links. The bilingual regressions check that a cancelled website and location edit sends no update, and that reopening Connections after a failed save shows the last saved link.
+- All 26 local Chromium scenarios passed for profile settings, biography, website, social links, avatar/banner, email change and account deletion. `npm run verify:build` passed. The browser used intercepted Auth/API responses, including the email and account-deletion scenarios.
+
+## Review composer cancellation and keyboard focus — 3 December 2026
+
+- Confirmed that opening Edit with the keyboard left the review text field unfocused and that the new-review form had no Cancel action. Edit now focuses the text field. Cancel discards the draft and returns focus to Edit, Review, or the mobile My actions button. The browser checks that a cancelled draft produces no create request and that a failed publish still preserves the draft for retry.
+- All 64 local Playwright scenarios passed in the corresponding Supabase Auth and legacy fixture configurations. Coverage includes film-to-review return navigation, review creation and editing, ratings, likes, and review/list comments. `npm run verify:build` passed. No hosted account or content was used.
+
+## Service navigation, Journal and newsletter — 3 December 2026
+
+- Confirmed at 393px in both languages that keyboard navigation from Help to Privacy kept focus in the reused service rail. The rail now remounts when switching service pages so the existing route transition can focus the destination heading. The regression checks Help → Privacy → Film Data and the current-page marker at each destination.
+- All 68 local Playwright cases passed across responsive service pages, service and general keyboard navigation, Journal filters/history and enabled/disabled states, and newsletter opt-in, opt-out, reload and retry. The newsletter tests used intercepted responses and sent no email. `npm run verify:build` passed.
+
+## List editing and removal recovery — 3 December 2026
+
+- Confirmed that a successful second removal could leave the first failure visible. Starting a removal now clears the earlier feedback, and a confirmed response shows a localized success message. Remove controls identify their films. The Ukrainian and English mobile editor tests reproduced a failed request, verified the film stayed in the list, retried it successfully, and checked both the confirmation and the new entry count.
+- The empty-last-page deletion scenario previously mixed a real Spring account setup with stubbed list responses. The initial local run stopped at signup because the isolated frontend had no Spring service. The scenario now uses fixture Auth and list API responses and exercises the visible tablet list picker at 900px. It passed in both frontend Auth configurations. The separate historical live create/delete and tag-discovery scenarios still require their disposable backend.
+- A total of 53 distinct fixture-backed Playwright cases passed for list creation, editing, privacy controls, ordering, discovery, reactions and retries. `npm run verify:build` passed. No hosted account, film or list was changed.
+
+## Admin settings refresh and moderation — 3 December 2026
+
+- Returning to Admin Settings previously exposed the cached editable fields during a pending refresh. The panel now shows its loading state and withholds editing controls until the current settings response arrives. The regression reproduces the stale site-name field on a delayed second request and verifies that the field and Save are unavailable during loading, then use the newly returned data.
+- All 33 local Playwright scenarios passed for settings and retries, moderation queues and reports, review deletion, notification filtering and deletion, campaign confirmation and cancellation, and newsletter queueing. `npm run verify:build` passed. All admin responses were intercepted. No hosted settings, recipients or content were changed.
+
+## Release candidate and hosted preview verification — 3 December 2026
+
+- Confirmed `1ff26a9e` on PR #97 and Cloudflare's deployment for that revision. Chromium at 393px loaded the stable, branch and immutable Home documents with HTTP 200, no horizontal overflow, `DENY` and `nosniff`. Stable Home completed 10 public API requests with HTTP 200. Both PR origins each failed the same 10 browser API requests. [Stable](https://rewind-site-preview.pages.dev/en/home/) · [PR branch](https://codex-full-user-journey-audi.rewind-site-preview.pages.dev/en/home/) · [Immutable build](https://b30df123.rewind-site-preview.pages.dev/en/home/)
+- Hosted `rewind-api` was active at v80. Fingerprints for 95 of its 96 returned source files matched the repository candidate after normalizing line endings and trailing whitespace. The differing file was `runtime/allowed_origins.ts`. Its hosted version lacked the exact PR branch origin, which the candidate includes. The hosted branch preflight returned 403. The stable Cloudflare and GitHub Pages origins returned 204 with their matching allow-origin headers. Both isolated Deno allowlist cases passed and intentionally kept individual deployment URLs outside the allowlist. No hosted deployment, Auth configuration or data was changed.
+- Read-only Chromium smoke also loaded the Ukrainian Films catalogue and Ukrainian/English TMDB details on stable Cloudflare, plus the English Films catalogue on GitHub Pages. Each document and observed API response returned 200, with no horizontal overflow at the tested widths. At this checkpoint, the PR preview deployment and Supabase migration replay had passed, the `verify` and Lighthouse checks were still running, and Supabase Preview was skipped because this branch had no associated Supabase branch. [PR #97](https://github.com/anton5267/rewind-letterboxd/pull/97) · [GitHub Actions](https://github.com/anton5267/rewind-letterboxd/actions/runs/47024597409)
+
+## Community directory and relationship actions — 3 December 2026
+
+- Confirmed that an outdated Community search link kept a nonexistent page number in the URL after loading the available results. The directory now replaces that page number with the last available one and preserves the query. The regression checks that both valid result pages render, no out-of-range API page is requested, and the Popular Reviewers return link carries the corrected Community URL.
+- All 48 local Chromium cases passed for Community search and navigation, member details and responsive layouts, follow/unfollow, block/unblock, keyboard retries and account-switch isolation with intercepted API responses. `npm run verify:build` passed. No hosted account or relationship was changed.
+
+## Film credits and return navigation — 3 December 2026
+
+- Reproduced the writer page returning to a bare film URL and dropping the review page, expanded review view, and section anchor. Cast and crew links now carry the original film query and anchor. The writer regression verifies desktop and mobile return links, the unavailable writer screen, and a filmography detour before returning to the original film.
+- All 18 local Chromium cases passed across writer links, career credits, biographies, responsive filmographies, decade and genre filters, and related roles. `npm run verify:build` passed.
+
+## TMDB preview return to collections — 3 December 2026
+
+- Confirmed that opening a TMDB suggestion from an empty Featured Lists feed sent the visitor to Films on return. The preview now restores the originating Collections view in both successful and failed film loads. Independently opened preview URLs still lead back to the Films catalogue.
+- All 57 local Chromium cases passed across Collections, TMDB previews and imports, catalogue and global search, and the mobile journey through two similar films back to the filtered catalogue. `npm run verify:build` passed. Import requests were intercepted locally.
+
+## Release browser smoke and isolated migration ports — 3 December 2026
+
+- Confirmed the published frontend for `3859d24a` at 393px returns from both a successful TMDB preview and a simulated 503 to the Featured Lists feed. These two scenarios intercepted Edge requests. Guest smoke with live data on stable Pages completed all eight observed API requests across Featured Lists and the Ukrainian Films search. The corresponding routes on the PR branch had zero successful Edge requests, and its CORS preflight returned HTTP 403 while stable returned 204. [Cloudflare build](https://bea27359.rewind-site-preview.pages.dev/) · [PR preview](https://codex-full-user-journey-audi.rewind-site-preview.pages.dev/)
+- The GitHub migration replay failed before executing any migrations because Docker could not bind the default PostgreSQL port 54322. The job now selects temporary local ports and a project ID scoped to its workflow run and attempt. Supabase CLI 3.0.0 started a separate local stack while the existing stack retained 54322. The disposable database reset finished on its allocated port, and four initial SQL verification scripts passed. The full workflow rerun is tracked in PR #97. [Failed job](https://github.com/anton5267/rewind-letterboxd/actions/runs/47026508991/job/143980631736)
+
+## Podcast retry keyboard access — 3 December 2026
+
+- The Cloudflare candidate passed all seven public accessibility scenarios, including keyboard navigation, baseline response headers, axe WCAG checks, and mobile target size. A separate controlled podcast scenario reproduced the disappearing Retry button while the audio request was pending. Retry now stays focused and ignores duplicate activation while pending. A repeated failure keeps the same control and success moves focus to the audio player if the visitor stayed on Retry.
+- Nine local browser scenarios and `npm run verify:build` passed. The existing bilingual regression now exercises a delayed audio retry and runs in CI. The editor/admin case was verified using local fixtures. The isolated migration replay and its six SQL checks also passed on GitHub for the preceding candidate. [Migration replay](https://github.com/anton5267/rewind-letterboxd/actions/runs/47027362619/job/143983458672)
+
+## Browser CI time limit — 3 December 2026
+
+- For `61b14fa6`, Cloudflare preview, Lighthouse, and Supabase migration replay passed. The `verify` job passed its 184 focused browser cases, including the podcast regression, and all six public accessibility cases. GitHub then cancelled the job at its 15-minute limit during the hosted Auth suite, before the final password-boundary checks. The workflow now allows 20 minutes for the same `verify` steps. [Timed-out job](https://github.com/anton5267/rewind-letterboxd/actions/runs/47028656008/job/143987789281)
+
+## Direct PR preview and mobile writer layout — 3 December 2026
+
+- Commit `53dc7a5d` passed 355 browser checks, Supabase migration replay, Lighthouse, and the Cloudflare build. After owner approval, `rewind-api` v81 deployed with the exact PR branch origin added to its CORS allowlist. Read-back matched the complete 96-file bundle. The alias returned 204 on preflight and 200 for public genres. Anonymous `/users/me` returned 401, and the immutable build hostname returned 403 on preflight. Existing public hosts continued to pass. No database or Auth settings were changed. [CI run](https://github.com/anton5267/rewind-letterboxd/actions/runs/47030727186) · [Branch preview](https://codex-full-user-journey-audi.rewind-site-preview.pages.dev/)
+- Direct browser checks on the branch preview used live public API responses for TMDB search, Featured Lists, filmography filters, Community profiles, guest sign-in links, and the empty Journal to Films journey. The Ukrainian and English Journal navigation cases passed at 320px with no horizontal overflow or JavaScript errors.
+- The mobile writer route displayed the global footer even though the other filmography routes used the compact layout. The writer route now follows the same mobile layout. The bilingual regression checks 320, 393, 768, and 1440px. The separate film navigation test now places the selected film in view without competing scroll actions before checking exact Back restoration.
+
+## Localized return navigation — 3 December 2026
+
+- Confirmed that switching languages from a TMDB suggestion opened in Featured Lists discarded the return context. Both language controls now preserve the navigation state, including the collection feed. An accepted login return address follows the selected language and retains its query and fragment.
+- The login return validator now accepts the existing numeric TMDB details route. The regression verifies that opening password recovery from the localized sign-in screen preserves the TMDB details address. Direct validation also checked that off-site, wrong-language, malformed, and nested TMDB paths are rejected.
+- After a language switch, browser Back and Forward preserved the Featured Lists context. Reloading the slashless TMDB catalogue URL sent the browser through a Cloudflare 308 redirect that discarded history state. Featured Lists now opens suggestions directly at the slash-terminated catalogue URL. The regression simulates the hosting redirect and verifies that a reload still leaves the localized return link available.

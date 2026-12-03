@@ -1,6 +1,6 @@
 import CommentThread from "../components/comments/CommentThread";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { getPublicList, getPublicListLikeStatus, likePublicList, unlikePublicList, type MoviePreview, type PublicListDetails, type PublicListLikeStatus } from "../api/lists.api";
 import ResilientImage from "../components/ResilientImage";
 import RetryButton from "../components/RetryButton";
@@ -20,11 +20,29 @@ function MoviePoster({ movie, fallbackTitle }: { movie: MoviePreview; fallbackTi
 export default function PublicList() {
   const { id } = useParams();
   const { path, t, lang } = useLocale();
+  const { state, search, hash } = useLocation();
+  const globalSearch = typeof state?.globalSearch === "string" ? new URLSearchParams(state.globalSearch).toString() : "";
+  const fromDiscovery = typeof state?.publicListsSearch === "string";
+  const backTarget = globalSearch ? { pathname: path("/search"), search: globalSearch } : {
+    pathname: path("/lists/discover"),
+    search: fromDiscovery ? new URLSearchParams(state.publicListsSearch).toString() : "",
+    hash: typeof state?.publicListsHash === "string" ? state.publicListsHash : "",
+  };
+  const backState = !globalSearch && fromDiscovery && typeof state.publicListsSearchOrigin === "string" && state.publicListsSearchOrigin
+    ? { globalSearch: state.publicListsSearchOrigin }
+    : undefined;
+  const hasBackContext = Boolean(globalSearch) || fromDiscovery;
+  const backLabel = t(globalSearch ? "search" : "discoverLists");
   const { isAuth, user } = useAuth();
   const listId = Number(id);
+  const filmLinkState = { publicListSource: { id: listId, search, hash, state } };
   const validListId = Number.isSafeInteger(listId) && listId > 0;
+  const likeScope = isAuth && user && validListId ? `${listId}:${user.id}` : null;
+  const currentLikeScope = useRef(likeScope);
+  currentLikeScope.current = likeScope;
   const [list, setList] = useState<PublicListDetails | null>(null);
-  const [likeStatus, setLikeStatus] = useState<PublicListLikeStatus | null>(null);
+  const [likeResult, setLikeResult] = useState<{ scope: string; status: PublicListLikeStatus } | null>(null);
+  const likeStatus = likeResult?.scope === likeScope ? likeResult.status : null;
   const [likeStatusLoading, setLikeStatusLoading] = useState(false);
   const [likeStatusLoadError, setLikeStatusLoadError] = useState(false);
   const [likeStatusAttempt, setLikeStatusAttempt] = useState(0);
@@ -80,8 +98,6 @@ export default function PublicList() {
     }
   }, [infoOpen]);
   const mutationRequest = useRef(0);
-  const currentListId = useRef(listId);
-  currentListId.current = listId;
 
   useEffect(() => { setInfoOpen(false); }, [listId, lang]);
 
@@ -103,12 +119,13 @@ export default function PublicList() {
     return () => window.cancelAnimationFrame(frame);
   }, [loading, list, error, listId, lang]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     mutationRequest.current += 1;
     setLikeBusy(false);
     setLikeError(false);
+    setLikeResult(null);
     likeRetryFocus.current = null;
-  }, [listId, isAuth]);
+  }, [likeScope]);
 
   useEffect(() => {
     let current = true;
@@ -128,47 +145,46 @@ export default function PublicList() {
   }, [listId, validListId, lang, attempt]);
 
   useEffect(() => {
-    if (!isAuth || !validListId) {
-      setLikeStatus(null);
+    if (!likeScope) {
       setLikeStatusLoading(false);
       setLikeStatusLoadError(false);
-      setLikeError(false);
       return;
     }
     let current = true;
+    const isCurrentLoad = () => current && currentLikeScope.current === likeScope;
     setLikeStatusLoading(true);
-    setLikeStatus(null);
+    setLikeResult(null);
     setLikeStatusLoadError(false);
     setLikeError(false);
     getPublicListLikeStatus(listId)
-      .then(({ data }) => { if (current) setLikeStatus(data); })
+      .then(({ data }) => { if (isCurrentLoad()) setLikeResult({ scope: likeScope, status: data }); })
       .catch(() => {
-        if (!current) return;
-        setLikeStatus(null);
+        if (!isCurrentLoad()) return;
         setLikeStatusLoadError(true);
       })
-      .finally(() => { if (current) setLikeStatusLoading(false); });
+      .finally(() => { if (isCurrentLoad()) setLikeStatusLoading(false); });
     return () => { current = false; };
-  }, [listId, isAuth, validListId, lang, likeStatusAttempt]);
+  }, [likeScope, listId, likeStatusAttempt]);
 
   const toggleLike = async () => {
-    if (!list || !likeStatus || likeBusy) return;
+    if (!likeScope || list?.id !== listId || !likeStatus || likeBusy) return;
     const requestId = ++mutationRequest.current;
-    const listIdAtStart = list.id;
+    const isCurrentMutation = () => requestId === mutationRequest.current && currentLikeScope.current === likeScope;
     const likedAtStart = likeStatus.liked;
     setLikeBusy(true);
     setLikeError(false);
     try {
-      if (likedAtStart) await unlikePublicList(listIdAtStart);
-      else await likePublicList(listIdAtStart);
-      if (requestId !== mutationRequest.current || currentListId.current !== listIdAtStart) return;
+      if (likedAtStart) await unlikePublicList(listId);
+      else await likePublicList(listId);
+      if (!isCurrentMutation()) return;
       const liked = !likedAtStart;
-      setLikeStatus({ liked, likes: Math.max(0, likeStatus.likes + (liked ? 1 : -1)) });
-      setList(current => current ? { ...current, likeCount: Math.max(0, current.likeCount + (liked ? 1 : -1)) } : current);
+      const likes = Math.max(0, likeStatus.likes + (liked ? 1 : -1));
+      setLikeResult({ scope: likeScope, status: { liked, likes } });
+      setList(current => current?.id === listId ? { ...current, likeCount: likes } : current);
     } catch {
-      if (requestId === mutationRequest.current && currentListId.current === listIdAtStart) setLikeError(true);
+      if (isCurrentMutation()) setLikeError(true);
     } finally {
-      if (requestId === mutationRequest.current && currentListId.current === listIdAtStart) setLikeBusy(false);
+      if (isCurrentMutation()) setLikeBusy(false);
     }
   };
 
@@ -187,10 +203,18 @@ export default function PublicList() {
     void toggleLike();
   };
 
-  if (error) return <main className={styles.statePage} aria-labelledby="public-list-state-title" aria-busy={false}><h1 id="public-list-state-title" className="srOnly">{t("lists")}</h1><div ref={errorRef} tabIndex={-1} className={`${styles.stateError} ${lang === "en" ? styles.stateErrorEn : ""}`} role="alert"><p>{!validListId ? t("invalidListId") : t("loadPublicListError")}</p>{validListId && <RetryButton label={t("retry")} onClick={() => {
-    retryFocus.current = { listId, lang, origin: document.activeElement };
-    setAttempt(value => value + 1);
-  }} />}</div></main>;
+  if (error) return <main className={styles.statePage} aria-labelledby="public-list-state-title" aria-busy={false}>
+    <h1 id="public-list-state-title" className="srOnly">{t("lists")}</h1>
+    <div ref={errorRef} tabIndex={-1} className={`${styles.stateError} ${lang === "en" ? styles.stateErrorEn : ""}`} role="alert">
+      <p>{!validListId ? t("invalidListId") : t("loadPublicListError")}</p>
+      {validListId && <RetryButton label={t("retry")} onClick={() => {
+        errorRef.current?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus({ preventScroll: true });
+        retryFocus.current = { listId, lang, origin: document.activeElement };
+        setAttempt(value => value + 1);
+      }} />}
+    </div>
+    {hasBackContext && <Link className={styles.stateBack} to={backTarget} state={backState}>{backLabel}</Link>}
+  </main>;
   if (loading || !list) return <main className={styles.page} aria-labelledby="public-list-state-title" aria-busy={true}>
     <h1 id="public-list-state-title" className="srOnly">{t("lists")}</h1><p className="srOnly" role="status">{t("loading")}</p>
     <div aria-hidden="true"><div className={styles.hero}><div className={styles.heroInner}><div className={styles.skeletonTitle} data-public-list-skeleton-title /><div className={styles.skeletonLine} data-public-list-skeleton-metadata /></div></div>
@@ -202,6 +226,7 @@ export default function PublicList() {
   const canReport = isAuth && user?.id !== list.ownerId;
   const listName = editorialText(list.name, t("lists"));
   const ownerName = getUserName({ username: list.ownerUsername }, t("someone"));
+  const likeCount = likeStatus?.likes ?? list.likeCount ?? 0;
   const likeControls = <>
     {isAuth && likeStatusLoading && <span className={styles.inlineStatus} role="status">{t("loading")}</span>}
     {isAuth && likeStatusLoadError && <span className={styles.inlineError} data-list-like-status-error role="alert">{t("listLikeError")} <RetryButton label={t("retry")} onClick={() => retryLikeStatus(false)} /></span>}
@@ -215,8 +240,8 @@ export default function PublicList() {
       {list.movies.length === 0
         ? <img className={styles.heroBackdrop} src="/images/public-list-empty-backdrop.png" alt="" aria-hidden="true" />
         : <ResilientImage className={styles.heroBackdrop} src={heroImage} alt="" aria-hidden="true" loading="eager" fallback={null} />}
-      <div className={styles.mobileToolbar}>
-        <Link className={styles.mobileBack} to={path("/lists/discover")} aria-label={t("lists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
+      <div className={`${styles.mobileToolbar} ${hasBackContext ? styles.returnToolbar : ""}`}>
+        <Link className={styles.mobileBack} to={backTarget} state={backState} aria-label={backLabel}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
         <span>{t("publicLists")}</span>
         <button type="button" className={styles.mobileMore} aria-label={t("listInformation")} aria-haspopup="dialog" aria-expanded={infoOpen} aria-controls="public-list-information" onClick={event => { event.currentTarget.focus(); setInfoOpen(true); }}><img src="/images/movie-more.png" width={25} height={25} alt="" aria-hidden="true" /></button>
       </div>
@@ -236,7 +261,7 @@ export default function PublicList() {
         </div>}
         <div ref={heroActionsRef} data-public-list-actions className={styles.heroActions}>
           {!isAuth && <img className={styles.listLikeIcon} src="/images/movie-action-favorite.png" width={28} height={28} alt="" aria-hidden="true" />}
-          {isAuth ? <span className={styles.likeCount}>{list.likeCount ?? 0} {t("likes").toLocaleLowerCase(lang)}</span> : <span className={styles.listLikeCount}>{list.likeCount ?? 0}</span>}
+          {isAuth ? <span className={styles.likeCount}>{likeCount} {t("likes").toLocaleLowerCase(lang)}</span> : <span className={styles.listLikeCount}>{likeCount}</span>}
           {likeControls}
           {canReport && <div className={styles.heroReport}><ContentReportAction key={`${user?.id}:${list.id}`} type="list" id={list.id} /></div>}
         </div>
@@ -252,11 +277,11 @@ export default function PublicList() {
         {list.movies.map((movie, index) => {
           const movieTitle = editorialText(movie.title, t("untitledFilm"));
           return <article className={styles.movieCard} key={movie.id}>
-          <Link className={styles.movieMedia} to={path(`/films/${movie.id}`)} aria-label={`${movieTitle} ${t("poster")}`} aria-describedby={list.isRanked !== false ? `list-${list.id}-rank-${movie.id}` : undefined}>
+          <Link className={styles.movieMedia} to={path(`/films/${movie.id}`)} state={filmLinkState} aria-label={`${movieTitle} ${t("poster")}`} aria-describedby={list.isRanked !== false ? `list-${list.id}-rank-${movie.id}` : undefined}>
             {list.isRanked !== false && <span className={styles.movieRank} data-list-rank="true" id={`list-${list.id}-rank-${movie.id}`}>{index + 1}</span>}
             <MoviePoster movie={movie} fallbackTitle={movieTitle} />
           </Link>
-          <h3><Link to={path(`/films/${movie.id}`)}>{movieTitle}</Link></h3>
+          <h3><Link to={path(`/films/${movie.id}`)} state={filmLinkState}>{movieTitle}</Link></h3>
           <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.rating !== null && <> · ★ {movie.rating}</>}</p>
         </article>;
         })}
@@ -283,7 +308,7 @@ export default function PublicList() {
               disabled={likeBusy || likeStatusLoading || !likeStatus}
               onClick={event => startLikeMutation(true, event.currentTarget)}
             ><img src="/images/movie-action-favorite.png" width={51} height={51} alt="" aria-hidden="true" /></button> : <span className={styles.informationHeart} aria-hidden="true"><img src="/images/movie-action-favorite.png" width={51} height={51} alt="" /></span>}
-            <span>{likeStatus?.likes ?? list.likeCount ?? 0}<span className="srOnly"> {t("likes").toLocaleLowerCase(lang)}</span></span>
+            <span>{likeCount}<span className="srOnly"> {t("likes").toLocaleLowerCase(lang)}</span></span>
             {isAuth && likeStatusLoading && <span className={styles.inlineStatus} role="status">{t("loading")}</span>}
             {isAuth && likeStatusLoadError && <span className={styles.inlineError} data-list-like-status-error role="alert">{t("listLikeError")} <RetryButton label={t("retry")} onClick={() => retryLikeStatus(true)} /></span>}
             {likeError && <span className={styles.inlineError} data-list-like-mutation-error role="alert">{t("listLikeError")} <RetryButton label={t("retry")} disabled={likeBusy || likeStatusLoading} busy={likeBusy} onClick={() => retryLikeMutation(true)} /></span>}

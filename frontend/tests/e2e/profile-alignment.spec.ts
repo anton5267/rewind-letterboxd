@@ -78,6 +78,54 @@ test("legacy review posters remain available when the API field is absent", asyn
 });
 
 for (const lang of ["uk", "en"] as const) {
+  test(`profile actions support arrow keys and return focus in ${lang}`, async ({ page }) => {
+    const api = await fixture(page);
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto(`/${lang}/profile`);
+
+    const trigger = page.getByRole("button", { name: lang === "uk" ? "Дії профілю" : "Profile actions" });
+    const menu = page.getByRole("menu", { name: lang === "uk" ? "Дії профілю" : "Profile actions" });
+    const items = menu.getByRole("menuitem");
+    await trigger.press("Enter");
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(items.nth(1)).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(items.last()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(items.last()).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await trigger.press("Space");
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(menu).toBeHidden();
+    await expect(trigger).not.toBeFocused();
+
+    await trigger.click();
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(menu).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await trigger.click();
+    await expect(items.first()).toBeFocused();
+    await trigger.click();
+    await expect(menu).toBeHidden();
+
+    await trigger.press("Enter");
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`/${lang}/profile?settings=profile`);
+    expect(api.mutations).toEqual([]);
+  });
   test(`older review posters are independent of recent ratings in ${lang}`, async ({ page }) => {
     const api = await fixture(page, { olderReviews: true });
     const errors: string[] = [];
@@ -150,7 +198,8 @@ for (const lang of ["uk", "en"] as const) {
     }
     await page.goto(`/${lang}/profile?view=collection&collection=watched`);
     await expect(page.locator("#profile-collection-tab-watched")).toHaveAttribute("aria-selected", "true");
-    await expect(page.locator("#profile-collection-content").getByRole("link", { name: movies[0].title, exact: true })).toBeVisible();
+    const posterLabel = `${movies[0].title.trim()} ${lang === "uk" ? "Постер" : "Poster"}`;
+    await expect(page.locator("#profile-collection-content").getByRole("link", { name: posterLabel, exact: true })).toBeVisible();
     await page.locator('nav[class*="profileNav"]').getByRole("link", { name: lang === "uk" ? "До перегляду" : "Watchlist", exact: true }).click();
     await expect(page.locator("#profile-collection-tab-watchlist")).toHaveAttribute("aria-selected", "true");
     await page.goto(`/${lang}/profile?view=reviews`);

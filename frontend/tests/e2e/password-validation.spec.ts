@@ -122,6 +122,10 @@ for (const lang of ["uk", "en"] as const) {
     expect((await response).status()).toBe(400);
     expect(mutations).toHaveLength(1);
     expect(mutations[0]).toEqual({ path: "/api/auth/register", body: expect.objectContaining({ password: "eight888" }) });
+    await expect(page.locator("#register-error")).toBeVisible();
+    await expect(page.locator("#register-username")).toHaveAttribute("aria-invalid", "false");
+    await expect(page.locator("#register-email")).toHaveAttribute("aria-invalid", "false");
+    await expect(password).toHaveAttribute("aria-invalid", "false");
     mutations.length = 0;
     await checkWritingBoundary(page, page.locator("#register-password"), page.locator('main button[type="submit"]'), messages[lang], mutations, "/api/auth/register", "password");
   });
@@ -159,6 +163,37 @@ test("login keeps its six-character legacy password contract", async ({ page }) 
   expect(mutations).toEqual([{ path: "/api/auth/login", body: { email: "formreader@example.invalid", password: "legacy" } }]);
 });
 
+test("editing either credential clears feedback from the rejected login attempt", async ({ page }) => {
+  await isolateFormApi(page);
+  let requests = 0;
+  await page.route("**/api/auth/login", async route => {
+    requests += 1;
+    await route.fulfill({ status: 401, json: { message: "Invalid credentials" } });
+  });
+  await page.goto("/en/login");
+  await waitForPageContent(page);
+  const email = page.locator("#login-email");
+  const password = page.locator("#login-password");
+  const alert = page.locator("#login-error");
+  const submit = page.locator('main button[type="submit"]');
+  await email.fill("formreader@example.invalid");
+  await password.fill("legacy");
+
+  for (const [field, value] of [[password, "corrected-password"], [email, "corrected@example.invalid"]] as const) {
+    const previousRequests = requests;
+    await submit.click();
+    await expect(alert).toBeFocused();
+    await expect(email).toHaveAttribute("aria-invalid", "true");
+    await expect(password).toHaveAttribute("aria-invalid", "true");
+    await field.fill(value);
+    await expect(alert).toHaveCount(0);
+    await expect(email).toHaveAttribute("aria-invalid", "false");
+    await expect(password).toHaveAttribute("aria-invalid", "false");
+    await expect(field).toBeFocused();
+    expect(requests).toBe(previousRequests + 1);
+  }
+});
+
 test("login offers recovery guidance for a weak_password error", async ({ page }) => {
   await isolateFormApi(page);
   await page.route("**/api/auth/login", route => route.fulfill({
@@ -171,6 +206,8 @@ test("login offers recovery guidance for a weak_password error", async ({ page }
   await page.locator("#login-password").fill("legacy");
   await page.locator('main button[type="submit"]').click();
   await expect(page.getByRole("alert")).toHaveText("Цей пароль не відповідає оновленим вимогам безпеки. Скористайтеся відновленням пароля й задайте пароль щонайменше з 8 символів.");
+  await expect(page.locator("#login-email")).toHaveAttribute("aria-invalid", "false");
+  await expect(page.locator("#login-password")).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByRole("link", { name: "Забули пароль?" })).toBeVisible();
 });
 
@@ -188,4 +225,103 @@ test("registration success moves keyboard focus to its heading", async ({ page }
   await expect(heading).toBeFocused();
   await heading.press("Tab");
   await expect(page.getByRole("button", { name: "Перейти до входу" })).toBeFocused();
+});
+
+test("a failed recovery email request preserves a valid address for retry", async ({ page }) => {
+  await isolateFormApi(page);
+  let requests = 0;
+  await page.route("**/api/auth/forgot-password", route => route.fulfill({ status: ++requests === 1 ? 503 : 200, json: {} }));
+  await page.goto("/en/forgot-password");
+  await waitForPageContent(page);
+  const email = page.locator("#forgot-password-email");
+  const submit = page.locator('main button[type="submit"]');
+  const address = "recover@example.invalid";
+  await email.fill(address);
+  await submit.click();
+  const error = page.locator("#forgot-password-error");
+  await expect(error).toBeFocused();
+  await expect(email).toHaveValue(address);
+  await expect(email).toHaveAttribute("aria-invalid", "false");
+  await submit.click();
+  await expect(error).toHaveCount(0);
+  const sent = page.getByRole("status").filter({ hasText: /reset link/i });
+  await expect(sent).toBeFocused();
+  await email.fill("another@example.invalid");
+  await expect(sent).toHaveCount(0);
+  expect(requests).toBe(2);
+});
+
+test("an expired reset link lets the user request a new one without returning to login", async ({ page }) => {
+  await isolateFormApi(page);
+  await page.route("**/api/auth/reset-password", route => route.fulfill({ status: 400, json: {} }));
+  await page.goto("/en/reset-password?token=expired-fixture-token");
+  await waitForPageContent(page);
+  await page.locator("#reset-password").fill("new-password");
+  await page.locator("#reset-password-confirm").fill("new-password");
+  await page.locator('main button[type="submit"]').click();
+  await expect(page.locator("#reset-password-error")).toBeFocused();
+  await page.keyboard.press("Tab");
+  const request = page.getByRole("link", { name: "Request a new reset link" });
+  await expect(request).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/en\/forgot-password\/?$/);
+  await expect(page.locator("#forgot-password-email")).toBeVisible();
+});
+
+test("password reset points to a mismatched confirmation and preserves both values on retry", async ({ page }) => {
+  await isolateFormApi(page);
+  const submitted: string[] = [];
+  await page.route("**/api/auth/reset-password", async route => {
+    submitted.push(route.request().postDataJSON().newPassword);
+    await route.fulfill({ status: submitted.length === 1 ? 503 : 200, json: {} });
+  });
+  await page.goto("/en/reset-password?token=retry-fixture-token");
+  await waitForPageContent(page);
+  const password = page.locator("#reset-password");
+  const confirm = page.locator("#reset-password-confirm");
+  const submit = page.locator('main button[type="submit"]');
+  const error = page.locator("#reset-password-error");
+  await password.fill("new-password");
+  await confirm.fill("different-password");
+  await submit.click();
+  await expect(error).toHaveText("Passwords do not match.");
+  await expect(password).toHaveAttribute("aria-invalid", "false");
+  await expect(confirm).toHaveAttribute("aria-invalid", "true");
+  await confirm.fill("still-different");
+  await expect(error).toBeVisible();
+  await expect(submit).toBeDisabled();
+  expect(submitted).toHaveLength(0);
+
+  await confirm.fill("new-password");
+  await expect(error).toHaveCount(0);
+  await submit.click();
+  await expect(error).toContainText("Check your connection");
+  await expect(error).toBeFocused();
+  for (const field of [password, confirm]) {
+    await expect(field).toHaveValue("new-password");
+    await expect(field).toHaveAttribute("aria-invalid", "false");
+  }
+  await submit.click();
+  await expect(page.getByRole("status").filter({ hasText: "Password changed." })).toBeFocused();
+  expect(submitted).toEqual(["new-password", "new-password"]);
+});
+
+test("password reset clears a corrected byte-limit error from the affected field", async ({ page }) => {
+  await isolateFormApi(page);
+  await page.goto("/uk/reset-password?token=byte-limit-fixture-token");
+  await waitForPageContent(page);
+  const password = page.locator("#reset-password");
+  const confirm = page.locator("#reset-password-confirm");
+  const submit = page.locator('main button[type="submit"]');
+  const error = page.locator("#reset-password-error");
+  await password.fill("new-password");
+  await confirm.fill("ї".repeat(37));
+  await submit.click();
+  await expect(error).toHaveText(messages.uk);
+  await expect(password).toHaveAttribute("aria-invalid", "false");
+  await expect(confirm).toHaveAttribute("aria-invalid", "true");
+  await confirm.fill("new-password");
+  await expect(error).toHaveCount(0);
+  await expect(confirm).toHaveAttribute("aria-invalid", "false");
+  await expect(submit).toBeEnabled();
 });

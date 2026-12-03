@@ -72,24 +72,25 @@ for (const lang of ["uk", "en"] as const) {
     const state = await fixture(context, { failFirst: true });
     await page.setViewportSize({ width: lang === "uk" ? 393 : 1440, height: 900 });
     await login(page, lang);
-    const avatar = page.locator('input[type="file"]').nth(0);
+    const avatarPanel = page.locator('section[aria-labelledby="settings-avatar-title"]');
+    const bannerPanel = page.locator('section[aria-labelledby="settings-banner-title"]');
+    const selectAvatar = avatarPanel.getByRole("button").first();
     const banner = page.locator('input[type="file"]').nth(1);
-    await avatar.setInputFiles({ name: "script.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg/>") });
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), selectAvatar.click()]);
+    await chooser.setFiles({ name: "script.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg/>") });
     await expect(page.getByRole("alert")).toBeVisible();
     expect(state.writes).toHaveLength(0);
-    await avatar.setInputFiles(await picture(page));
+    await chooser.setFiles(await picture(page));
     await expect(page.getByRole("button", { name: lang === "uk" ? "Спробувати ще" : "Retry", exact: true })).toBeVisible();
     await page.getByRole("button", { name: lang === "uk" ? "Спробувати ще" : "Retry", exact: true }).click();
     const removeAvatar = page.getByRole("button", { name: lang === "uk" ? "Прибрати аватар" : "Remove avatar", exact: true });
     await expect(removeAvatar).toBeVisible();
+    await expect(selectAvatar).toBeFocused();
     await banner.setInputFiles(await picture(page, "image/jpeg"));
     const removeBanner = page.getByRole("button", { name: lang === "uk" ? "Прибрати банер" : "Remove banner", exact: true });
     await expect(removeBanner).toBeVisible();
     await expect.poll(() => page.locator('img[src="https://images.invalid/7/banner.png"]').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(32);
     await page.reload(); await expect(removeAvatar).toBeVisible(); await expect(removeBanner).toBeVisible();
-    const avatarPanel = page.locator('section[aria-labelledby="settings-avatar-title"]');
-    const bannerPanel = page.locator('section[aria-labelledby="settings-banner-title"]');
-    const selectAvatar = avatarPanel.getByRole("button").first();
     for (const width of [1440, 1024, 900, 393, 320]) {
       await page.setViewportSize({ width, height: 900 });
       const desktop = width >= 1024;
@@ -125,8 +126,17 @@ for (const lang of ["uk", "en"] as const) {
     await expect(removeAvatar).toBeFocused();
     await expect(removeAvatar).toHaveCSS("outline-style", "solid");
     await page.screenshot({ path: test.info().outputPath(`profile-media-${lang}.png`), fullPage: true });
-    await removeAvatar.click(); await expect(removeAvatar).toHaveCount(0);
-    await removeBanner.click(); await expect(removeBanner).toHaveCount(0);
+    await removeAvatar.press("Enter");
+    await expect(removeAvatar).toHaveCount(0);
+    await expect(selectAvatar).toBeFocused();
+    await page.keyboard.press("Tab");
+    const selectBanner = bannerPanel.getByRole("button").first();
+    await expect(selectBanner).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(removeBanner).toBeFocused();
+    await removeBanner.press("Enter");
+    await expect(removeBanner).toHaveCount(0);
+    await expect(selectBanner).toBeFocused();
     expect(state.writes.map(write => [write.expectedUserId, write.kind, write.method, write.type])).toEqual([
       ["7", "avatar", "POST", "image/png"], ["7", "avatar", "POST", "image/png"], ["7", "banner", "POST", "image/jpeg"],
       ["7", "avatar", "DELETE", undefined], ["7", "banner", "DELETE", undefined],
@@ -144,10 +154,13 @@ test("upload preserves the mobile metadata draft and locks simultaneous saves", 
     await page.locator('input[type="file"]').first().setInputFiles(await picture(page));
     await expect.poll(() => state.writes.length).toBe(1);
     await expect(page.locator('button[form="settings-form-profile"]')).toBeDisabled();
+    const cancel = page.getByRole("link", { name: "Cancel", exact: true });
+    await cancel.focus();
     state.release();
     await expect(page.getByRole("button", { name: "Remove avatar", exact: true })).toBeVisible();
     await expect(name).toHaveValue("Unsaved name");
     await expect(name).toBeEnabled();
+    await expect(cancel).toBeFocused();
   } finally { state.release(); }
 });
 test("saved banner renders in own and public profiles across tablet and phone layouts", async ({ context, page }) => {

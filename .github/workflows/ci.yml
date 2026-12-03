@@ -61,8 +61,16 @@ jobs:
             cat /tmp/rewind-lighthouse-preview.log
             exit 1
           fi
-          npx playwright test --config playwright.lighthouse.config.ts tests/lighthouse/public-routes.spec.ts --reporter=line
+          npx playwright test --config playwright.lighthouse.config.ts tests/lighthouse/public-routes.spec.ts --reporter=line --output=lighthouse-route-test-results
           npx --yes @lhci/cli@0.16.1 autorun
+      - name: Upload public-route browser diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: lighthouse-route-test-results-${{ github.run_attempt }}
+          path: frontend/lighthouse-route-test-results/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Upload Lighthouse reports
         if: ${{ always() }}
         uses: actions/upload-artifact@v6
@@ -80,6 +88,29 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: 3.0.0
+      - name: Allocate local Supabase ports
+        run: |
+          python3 - <<'PY'
+          import os
+          import socket
+          from contextlib import ExitStack
+          from pathlib import Path
+
+          with ExitStack() as listeners:
+              ports = []
+              for _ in range(3):
+                  listener = listeners.enter_context(socket.socket())
+                  listener.bind(("0.0.0.0", 0))
+                  ports.append(listener.getsockname()[1])
+
+              api_port, db_port, shadow_port = ports
+              project = f"rewind-ci-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
+              config = Path("supabase/config.toml")
+              content = config.read_text(encoding="utf-8")
+              content = content.replace("[api]\n", f"[api]\nport = {api_port}\n", 1)
+              content = content.replace("[db]\n", f"[db]\nport = {db_port}\nshadow_port = {shadow_port}\n", 1)
+              config.write_text(f'project_id = "{project}"\n\n' + content, encoding="utf-8")
+          PY
       - name: Start isolated Supabase stack
         run: supabase start --exclude studio,edge-runtime,logflare,vector,supavisor,mailpit
       - name: Replay all migrations from a clean baseline
@@ -103,7 +134,7 @@ jobs:
 
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       mysql:
         image: mysql:8.4
@@ -187,14 +218,33 @@ jobs:
         run: >-
           npx playwright test
           tests/e2e/home-hero-image-delivery.spec.ts
+          tests/e2e/admin-movie-credits-search.spec.ts
+          tests/e2e/community-follow.spec.ts
+          tests/e2e/public-profile-relationship-action-retry-focus.spec.ts
+          tests/e2e/network-action-sheet-block-status-retry-focus.spec.ts
+          tests/e2e/profile-alignment.spec.ts
+          tests/e2e/own-profile-reviews-list-figma.spec.ts
+          tests/e2e/profile-social-links-retry-focus.spec.ts
+          tests/e2e/newsletter-retry-focus.spec.ts
+          tests/e2e/movie-lists-retry-focus.spec.ts
+          tests/e2e/list-description-edit.spec.ts
+          tests/e2e/movie-retry-focus.spec.ts
           tests/e2e/register-mobile-figma-states.spec.ts
           tests/e2e/tmdb-movie-preview.spec.ts
           tests/e2e/route-transition.spec.ts
           tests/e2e/route-document-title.spec.ts
           tests/e2e/public-lists-mobile-layout-stability.spec.ts
           tests/e2e/public-lists-empty-feed-cleanup.spec.ts
+          tests/e2e/public-lists-featured-empty-state.spec.ts
           tests/e2e/public-lists-landing-ready.spec.ts
           tests/e2e/global-search-empty-tmdb-action.spec.ts
+          tests/e2e/search-controls.spec.ts
+          tests/e2e/journal-retry.spec.ts
+          tests/e2e/editorial-accessibility.spec.ts
+          tests/e2e/person-filmography-responsive.spec.ts
+          tests/e2e/person-decade-filter.spec.ts
+          tests/e2e/person-related-filmographies.spec.ts
+          tests/e2e/person-writer-filmography.spec.ts
           tests/e2e/public-list-mobile-states-figma.spec.ts
           tests/e2e/films-tmdb-continuous-pagination.spec.ts
           tests/e2e/tmdb-responsive-poster-delivery.spec.ts
@@ -209,7 +259,7 @@ jobs:
           VITE_API_PROXY_TARGET: http://127.0.0.1:8081
         run: >-
           npx playwright test tests/e2e/accessibility.spec.ts
-          --grep "public screens keep named controls and mobile layout|primary public routes have keyboard reachable controls|public routes expose complete landmarks and image alternatives|public routes pass the WCAG 2 A/AA axe audit|public mobile controls meet WCAG 2.2 minimum target size"
+          --grep "public screens keep named controls and mobile layout|primary public routes have keyboard reachable controls|the first keyboard shortcut skips navigation|public routes expose complete landmarks and image alternatives|public routes pass the WCAG 2 A/AA axe audit|public mobile controls meet WCAG 2.2 minimum target size"
           --reporter=line
       - name: Start local frontend for hosted Auth fixtures
         working-directory: frontend
@@ -228,7 +278,7 @@ jobs:
           done
           cat /tmp/rewind-vite-hosted-auth.log
           exit 1
-      - name: Run hosted password-recovery browser regressions
+      - name: Run hosted Auth browser regressions
         working-directory: frontend
         env:
           E2E_BASE_URL: http://127.0.0.1:5174
@@ -237,7 +287,33 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: ci-local-fixture-key
           VITE_API_BASE_URL: /api
           VITE_API_PROXY_TARGET: http://127.0.0.1:8081
-        run: npx playwright test tests/e2e/auth-recovery-figma.spec.ts --reporter=line
+        run: >-
+          npx playwright test
+          tests/e2e/auth-recovery-figma.spec.ts
+          tests/e2e/header-mobile-menu-figma.spec.ts
+          tests/e2e/global-search-auth-return.spec.ts
+          tests/e2e/film-review-auth-return.spec.ts
+          tests/e2e/movie-action-feedback.spec.ts
+          tests/e2e/public-list-like-retry-focus.spec.ts
+          tests/e2e/review-reply-preference.spec.ts
+          tests/e2e/messages-background-updates.spec.ts
+          tests/e2e/messages-send-focus.spec.ts
+          tests/e2e/notification-background-updates.spec.ts
+          tests/e2e/notification-mark-focus.spec.ts
+          tests/e2e/list-create-draft.spec.ts
+          tests/e2e/user-lists-retry-focus.spec.ts
+          tests/e2e/own-list-edit-desktop-ready-figma.spec.ts
+          tests/e2e/profile-settings-layout.spec.ts
+          tests/e2e/profile-favorite-remove-actor-switch.spec.ts
+          tests/e2e/profile-watchlist-actions.spec.ts
+          tests/e2e/own-profile-review-detail-figma.spec.ts
+          tests/e2e/profile-media.spec.ts
+          tests/e2e/profile-password-feedback.spec.ts
+          tests/e2e/supabase-account-deletion.spec.ts
+          tests/e2e/profile-social-links-x.spec.ts
+          tests/e2e/newsletter-subscription-flow.spec.ts
+          tests/e2e/admin-list-detail-figma.spec.ts
+          --reporter=line
       - name: Run local password-boundary browser regressions
         working-directory: frontend
         env:

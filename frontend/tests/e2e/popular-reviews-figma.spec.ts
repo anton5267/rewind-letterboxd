@@ -40,6 +40,59 @@ const reviews = Array.from({ length: 4 }, (_, index) => ({
   moviePhotoUrl: popularReviewPosterUrls[index] ?? null,
 }));
 
+test("the phone reviews toolbar sorts in place and the review returns to the same results", async ({ page }) => {
+  const review = reviews[0];
+  await mockPopularReviewArtwork(page);
+  await page.route(/^https?:\/\/[^/]+\/api\//, route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (url.pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
+    if (url.pathname === "/api/users/popular-reviewers") return route.fulfill({ json: [] });
+    if (url.pathname === `/api/reviews/${review.id}`) return route.fulfill({ json: {
+      ...review,
+      movie: { id: review.movieId, title: review.movieTitle, photoUrl: review.moviePhotoUrl },
+      author: { id: review.userId, username: review.username },
+      likes: 0,
+      likedBy: [],
+    } });
+    const number = Number(url.searchParams.get("page") ?? 0);
+    const isFeed = ["/api/reviews/popular", "/api/reviews/recent"].includes(url.pathname);
+    const content = isFeed ? [{ ...review, content: number === 1 ? review.content : "First page review" }] : [];
+    return route.fulfill({ json: { content, totalPages: isFeed ? 2 : 0, number, size: 4 } });
+  });
+
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto("/en/reviews");
+  const sort = page.getByRole("button", { name: "Sort reviews", exact: true });
+  await sort.click();
+  await expect(page).toHaveURL("/en/reviews");
+  const menu = page.getByRole("menu", { name: "Sort by" });
+  await expect(menu.getByRole("menuitemradio", { name: "Popularity" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(sort).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitemradio", { name: "Newest" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(sort).toBeFocused();
+  const pagination = page.getByRole("navigation", { name: "Review pages" });
+  await pagination.getByRole("button", { name: "Next" }).click();
+  const result = page.getByRole("link", { name: review.content });
+  await result.click();
+  await expect(page.getByRole("link", { name: "Back to reviews" })).toHaveAttribute("href", "/en/reviews?sort=recent&page=2");
+  await page.reload();
+  await page.getByRole("link", { name: "Back to reviews" }).click();
+  await expect(result).toBeVisible();
+  await expect(pagination.getByRole("status")).toHaveText("Page 2 of 2");
+  await expect(page.getByRole("button", { name: "Sort by Newest" })).toBeVisible();
+  await page.getByRole("link", { name: "More Popular reviewers" }).click();
+  const back = page.locator("main > header").getByRole("link", { name: "Back to reviews" });
+  await expect(back).toHaveAttribute("href", "/en/reviews?sort=recent&page=2");
+  await back.click();
+  await expect(result).toBeVisible();
+  await expect(pagination.getByRole("status")).toHaveText("Page 2 of 2");
+});
+
 test("popular reviews follows the measured desktop Figma rail and card geometry", async ({ page }) => {
   await mockPopularReviewArtwork(page);
   await page.route(/^https?:\/\/[^/]+\/api\//, route => {
@@ -134,8 +187,8 @@ test("popular reviews source avatars, phone content, focus and More navigation w
   await page.route("**/api/*/unread-count", route => route.fulfill({ json: { count: 0 } }));
 
   for (const scenario of [
-    { lang: "uk", width: 320, moreName: "Більше Популярні рецензенти", destination: "/uk/community/reviewers", destinationHeading: "Популярні рецензенти" },
-    { lang: "en", width: 393, moreName: "More Popular reviewers", destination: "/en/community/reviewers", destinationHeading: "Popular reviewers" },
+    { lang: "uk", width: 320, moreName: "Більше Популярні рецензенти", destination: "/uk/community/reviewers?from=reviews", destinationHeading: "Популярні рецензенти" },
+    { lang: "en", width: 393, moreName: "More Popular reviewers", destination: "/en/community/reviewers?from=reviews", destinationHeading: "Popular reviewers" },
   ]) {
     await page.setViewportSize({ width: scenario.width, height: 844 });
     await page.goto(`/${scenario.lang}/reviews`);

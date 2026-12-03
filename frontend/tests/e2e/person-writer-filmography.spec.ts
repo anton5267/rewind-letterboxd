@@ -50,15 +50,25 @@ test("writer filmography exposes writing credits in accessible film links withou
       await expect.poll(() => page.evaluate(() =>
         document.documentElement.scrollWidth - document.documentElement.clientWidth
       )).toBeLessThanOrEqual(1);
-      if (width < 768) await expect(page.locator("header").first()).toBeHidden();
-      else await expect(page.locator("header").first()).toBeVisible();
+      if (width < 768) {
+        await expect(page.locator("header").first()).toBeHidden();
+        await expect(page.locator("footer")).toBeHidden();
+      } else {
+        await expect(page.locator("header").first()).toBeVisible();
+        await expect(page.locator("footer")).toBeVisible();
+      }
     }
   }
 });
 
-test("movie details links writer credits to the localized writer filmography route", async ({ page }) => {
+test("the film and writer routes link back to each other on desktop and phone", async ({ page }) => {
+  const filmUrl = "/en/films/3601?reviewPage=2&reviewView=all#reviews-title";
+  let writerUnavailable = false;
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
-    const pathname = new URL(route.request().url()).pathname;
+    const { pathname, searchParams } = new URL(route.request().url());
+    if (pathname === "/api/movies/3601/reviews") {
+      return route.fulfill({ json: { content: [], totalPages: 2, totalElements: 11, number: Number(searchParams.get("page")) } });
+    }
     if (pathname === "/api/movies/3601/details") {
       return route.fulfill({ json: {
         id: 3601,
@@ -84,6 +94,7 @@ test("movie details links writer credits to the localized writer filmography rou
       } });
     }
     if (pathname === "/api/writers/1293082") {
+      if (writerUnavailable) return route.fulfill({ status: 503, json: {} });
       return route.fulfill({ json: {
         id: 1293082, name: "Kim Byung-woo", photoUrl: null, type: "WRITER", tmdbId: 1293082,
         careerJobs: ["Writer"],
@@ -95,11 +106,38 @@ test("movie details links writer credits to the localized writer filmography rou
     return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0 } });
   });
 
-  await page.goto("/en/films/3601");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(filmUrl);
   const writer = page.getByRole("link", { name: "Kim Byung-woo Writers", exact: true });
   await expect(writer).toBeVisible();
   await expect(writer).toHaveAttribute("href", "/en/people/writer/1293082");
   await writer.click();
   await expect(page).toHaveURL(/\/en\/people\/writer\/1293082\/?$/);
   await expect(page.getByRole("heading", { level: 1, name: "Kim Byung-woo" })).toBeVisible();
+  const desktopReturnLink = page.getByRole("main").getByRole("link", { name: "Back to film", exact: true });
+  await expect(desktopReturnLink).toHaveAttribute("href", filmUrl);
+
+  await page.getByRole("link", { name: /The Great Flood/ }).click();
+  await expect(page).toHaveURL("/en/films/3601");
+  await page.getByRole("main").getByRole("link", { name: "Back", exact: true }).click();
+  await expect(desktopReturnLink).toHaveAttribute("href", filmUrl);
+  await desktopReturnLink.click();
+  await expect(page).toHaveURL(filmUrl);
+  await expect(page.getByRole("heading", { name: "The Great Flood", level: 1 })).toBeVisible();
+
+  writerUnavailable = true;
+  await writer.click();
+  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+  await desktopReturnLink.click();
+  await expect(page).toHaveURL(filmUrl);
+
+  writerUnavailable = false;
+  await writer.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Kim Byung-woo" })).toBeVisible();
+  await page.setViewportSize({ width: 393, height: 852 });
+  const returnLink = page.getByRole("main").getByRole("link", { name: "Back", exact: true });
+  await expect(returnLink).toHaveAttribute("href", filmUrl);
+  await returnLink.click();
+  await expect(page).toHaveURL(filmUrl);
+  await expect(page.getByRole("heading", { name: "The Great Flood", level: 1 })).toBeVisible();
 });

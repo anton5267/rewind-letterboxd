@@ -395,9 +395,11 @@ test("admin audit log pages through all actions", async ({ page }) => {
   await pagination.getByRole("button", { name: "Далі" }).click();
   await expect(audit.getByRole("listitem")).toHaveCount(1);
   await expect(audit.getByText("Інша дія адміністратора", { exact: false })).toBeVisible();
-  await expect(audit.getByText("Інший об’єкт", { exact: false })).toBeVisible();
   await expect(pagination.getByRole("status")).toHaveText("Сторінка 2 з 2 · 51");
   expect(requests.some(search => search.includes("page=1") && search.includes("size=50"))).toBeTruthy();
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  await expect(audit.getByText("Інший об’єкт #94050", { exact: true })).toBeVisible();
 });
 
 test("message screen shows honest loading states and pages older messages on mobile", async ({ page }) => {
@@ -551,7 +553,7 @@ test("admin film table returns from an emptied last page", async ({ page }) => {
   await expect(films).toHaveAttribute("aria-busy", "false");
   await expect(results.getByRole("listitem")).toHaveCount(6);
   await expect(pagination.getByRole("status")).toHaveText("Сторінка 1 з 2 · 7");
-  await pagination.getByRole("button", { name: "Далі" }).click();
+  await pagination.getByRole("button", { name: "Сторінка 2", exact: true }).click();
   await expect(results.getByRole("listitem")).toHaveCount(1);
   await expect(results.getByRole("heading", { name: "fixture-film-7", exact: true })).toBeVisible();
 
@@ -629,7 +631,8 @@ test("admin can open the dashboard, manage a notification and manage a movie", a
   const email = process.env.E2E_ADMIN_EMAIL;
   const password = process.env.E2E_ADMIN_PASSWORD;
   const username = process.env.E2E_ADMIN_USERNAME;
-  test.skip(!email || !password || !username, "Run scripts/verify-admin-browser.ps1 for the disposable ADMIN fixture.");
+  const actorId = Number(process.env.E2E_ADMIN_NOTIFICATION_ACTOR_ID);
+  test.skip(!email || !password || !username || !Number.isSafeInteger(actorId) || actorId <= 0, "Run scripts/verify-admin-browser.ps1 for the disposable ADMIN and notification actor fixtures.");
 
   await page.goto("/uk/login");
   await page.getByLabel("Електронна пошта").fill(email);
@@ -649,12 +652,7 @@ test("admin can open the dashboard, manage a notification and manage a movie", a
     return response.json();
   }, username);
   const recipientId = adminUsers.content[0].id as number;
-  const actorId = await page.evaluate(async (excludeId) => {
-    const response = await fetch("/api/admin/users?size=50");
-    const data = await response.json();
-    return data.content.find((user: { id: number }) => user.id !== excludeId)?.id as number | undefined;
-  }, recipientId);
-  expect(actorId, "A real second account is needed for a distinct notification actor").toBeTruthy();
+  expect(actorId).not.toBe(recipientId);
   await page.goto("/uk/admin?view=notifications");
   const notificationSection = page.locator("section").filter({ has: page.getByRole("heading", { name: "Сповіщення" }) });
   await notificationSection.getByLabel("ID отримувача", { exact: true }).fill(String(recipientId));
@@ -681,6 +679,7 @@ test("admin can open the dashboard, manage a notification and manage a movie", a
   await movieSection.locator("summary").filter({ hasText: "Додати фільм" }).click();
   const title = `Admin browser ${Date.now()}`;
   await movieSection.getByLabel("Назва фільму").fill(title);
+  await movieSection.locator("summary").filter({ hasText: "Додаткові дані фільму" }).click();
   await movieSection.getByLabel("Рейтинг", { exact: true }).fill("7.5");
   await movieSection.getByRole("button", { name: "Створити" }).click();
   const createdMovie = movieSection.locator("li").filter({ hasText: title });

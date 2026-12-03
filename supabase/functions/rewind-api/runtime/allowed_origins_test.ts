@@ -24,8 +24,14 @@ Deno.test("configured origins retain existing hosts and add only the exact appro
   if (!origins.includes("https://codex-lighthouse-ci-user-rou.rewind-site-preview.pages.dev")) {
     throw new Error("The active Lighthouse branch preview must be allowed");
   }
+  if (!origins.includes("https://codex-full-user-journey-audi.rewind-site-preview.pages.dev")) {
+    throw new Error("The user journey audit branch preview must be allowed");
+  }
   if (origins.includes("https://another-branch.rewind-site-preview.pages.dev")) {
     throw new Error("Unapproved Cloudflare Pages branch previews must remain blocked");
+  }
+  if (origins.includes("https://81d8798a.rewind-site-preview.pages.dev")) {
+    throw new Error("Individual deployment URLs must remain outside the preview allowlist");
   }
   if (
     origins.some((origin) =>
@@ -49,6 +55,7 @@ Deno.test("default origin configuration keeps local development and GitHub Pages
       "https://rewind-site-preview.pages.dev",
       "https://codex-motion-system.rewind-site-preview.pages.dev",
       "https://codex-lighthouse-ci-user-rou.rewind-site-preview.pages.dev",
+      "https://codex-full-user-journey-audi.rewind-site-preview.pages.dev",
     ]
   ) {
     if (!origins.includes(expected)) {

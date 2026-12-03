@@ -81,11 +81,11 @@ for (const { width, label } of [
     const section = page.locator("#newsletter-settings").locator("..");
     const checkbox = section.locator("input[type=checkbox]");
     await expect(checkbox).toBeVisible();
-    await checkbox.click();
+    await checkbox.focus();
+    await checkbox.press("Space");
     await expect.poll(attempts.saveAttempts).toBe(1);
     const retry = section.getByRole("button", { name: /retry|try again|спробувати/i });
-    await expect(retry).toBeVisible();
-    await retry.focus();
+    await expect(retry).toBeFocused();
     await retry.press("Enter");
     await expect.poll(attempts.saveAttempts).toBe(2);
     await expect(section.getByRole("button", { name: /retry|try again|спробувати/i })).toBeFocused();

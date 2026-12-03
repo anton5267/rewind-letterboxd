@@ -153,7 +153,7 @@ export default function AdminNotifications() {
         relatedUserId: draft.type === "FOLLOW" ? actorId : null,
         reviewId: draft.type === "REVIEW_LIKED" ? Number(draft.reviewId) : null,
       });
-      setDraft(emptyDraft);
+      setDraft(current => current === draft ? emptyDraft : current);
       if (page === 0) setRevision(value => value + 1); else setPage(0);
     } catch {
       setActionError(t("adminNotificationActionError"));

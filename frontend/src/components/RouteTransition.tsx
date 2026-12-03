@@ -24,6 +24,7 @@ export default function RouteTransition() {
     // screen even if the first screen's data request has not finished yet.
     const focusNewScreen = pathnameChanged && navigationType !== "POP" && !location.hash
       && (hasReadyScreen.current || navigationType === "PUSH");
+    const navigationFocus = document.activeElement;
     let frame = 0;
     let cancelled = false;
 
@@ -47,11 +48,11 @@ export default function RouteTransition() {
       hasReadyScreen.current = true;
       observer.disconnect();
       if (!focusNewScreen) return;
-      // The route is ready, but the user may already have started working in
-      // it while the two-frame focus/scroll reset was waiting. In that case,
-      // preserve the newly focused destination control and its scroll.
+      // Respect focus the visitor moved while the destination was loading,
+      // including a control in the shared header outside the new main.
       const activeElement = document.activeElement;
-      if (activeElement instanceof HTMLElement && activeElement !== document.body && main.contains(activeElement)) return;
+      if (activeElement instanceof HTMLElement && activeElement !== document.body
+        && (main.contains(activeElement) || activeElement !== navigationFocus)) return;
       // Error/empty routes may intentionally use a visually hidden h1 to name main.
       const target = visible(heading) ? heading : main;
       if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-const users = (count: number, prefix: string) => Array.from({ length: count }, (_, index) => ({
-  id: 73000 + index,
+const users = (count: number, prefix: string, offset = 0) => Array.from({ length: count }, (_, index) => ({
+  id: 73000 + offset + index,
   username: `${prefix}-${index + 1}`,
   displayName: `${prefix} ${index + 1}`,
   avatarUrl: `https://images.example.invalid/${prefix}-${index + 1}.png`,
@@ -23,8 +23,8 @@ const users = (count: number, prefix: string) => Array.from({ length: count }, (
 const hq = users(5, "featured");
 const reviewers = users(5, "popular");
 const directoryUsers = users(16, "member");
-const extraDirectoryUsers = users(4, "member-extra");
-const extraMobileDirectoryUsers = users(6, "mobile-extra");
+const extraDirectoryUsers = users(4, "member-extra", 16);
+const extraMobileDirectoryUsers = users(6, "mobile-extra", 14);
 
 test("READY desktop members directory matches the Figma frame composition", async ({ context, page }) => {
   await context.route("https://images.example.invalid/**", route => route.fulfill({

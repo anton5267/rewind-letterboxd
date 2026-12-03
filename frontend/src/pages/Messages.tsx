@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
-import { getConversations, getMessages, markConversationRead, sendMessage, startConversation, type Conversation, type Message } from "../api/messages.api";
+import { getConversations, getMessages, isMessageAccessUnavailable, markConversationRead, startConversation, type Conversation, type Message } from "../api/messages.api";
 import Pagination from "../components/Pagination";
 import RetryNotice from "../components/RetryNotice";
 import { useAuth } from "../context/AuthContext";
+import { useMessageDrafts } from "../context/MessageDraftContext";
 import { editorialText, formatDateTime, useLocale } from "../i18n";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { getUserIdentity } from "../utils/userIdentity";
@@ -12,15 +13,25 @@ import type { Page } from "../api/types";
 import { useMessageUpdates } from "../hooks/useMessageUpdates";
 import styles from "./Messages.module.css";
 
+// A view without data records a server response that denied access to the thread.
+type MessageView = { ownerId: number; conversationId: number; page: number; data: Page<Message> | null };
+
 export default function Messages() {
   const { isAuth, ready, user } = useAuth();
+  const viewerId = isAuth ? user?.id ?? null : null;
   const { lang, path, t } = useLocale();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const targetUserId = Number(searchParams.get("user"));
   const validTargetUserId = Number.isSafeInteger(targetUserId) && targetUserId > 0;
+  const historySelection = location.state?.messageSelection;
+  const restoreId = historySelection?.ownerId === user?.id && Number.isSafeInteger(historySelection?.id) && historySelection.id > 0
+    ? Number(historySelection.id) : null;
   const [conversations, setConversations] = useState<Page<Conversation> | null>(null);
-  const [conversationPage, setConversationPage] = useState(0);
+  const [conversationPage, setConversationPage] = useState(() => {
+    const page = historySelection?.page;
+    return Number.isSafeInteger(page) && page > 0 ? Number(page) : 0;
+  });
   const [conversationRevision, setConversationRevision] = useState(0);
   const [conversationsLoading, setConversationsLoading] = useState(true);
   const [conversationsError, setConversationsError] = useState(false);
@@ -28,35 +39,64 @@ export default function Messages() {
   const [targetConversationError, setTargetConversationError] = useState(false);
   const [targetConversationAttempt, setTargetConversationAttempt] = useState(0);
   const [selected, setSelected] = useState<Conversation | null>(null);
-  const [messages, setMessages] = useState<Page<Message> | null>(null);
+  const [messageView, setMessageView] = useState<MessageView | null>(null);
   const [messagePage, setMessagePage] = useState(0);
   const [messageRevision, setMessageRevision] = useState(0);
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [messagesError, setMessagesError] = useState(false);
   const [readError, setReadError] = useState(false);
   const [readRetrying, setReadRetrying] = useState(false);
-  const [body, setBody] = useState("");
-  const [sending, setSending] = useState(false);
-  const [sendError, setSendError] = useState(false);
+  const { drafts, deliveries, confirmedMessages, reconcileMessages, setDraft, sendDraft } = useMessageDrafts();
+  const threadView = messageView && messageView.ownerId === viewerId && messageView.conversationId === selected?.id ? messageView : null;
+  const messages = threadView?.page === messagePage ? threadView.data : null;
+  const threadUnavailable = threadView?.data === null;
+  const pendingMessages = selected && messagePage === 0 && !threadUnavailable
+    ? confirmedMessages.get(selected.id)
+    : undefined;
+  const unseenMessages = pendingMessages?.filter(message => !messages?.content.some(item => item.id === message.id));
+  const messageItems = unseenMessages?.length
+    ? [...(messages?.content ?? []), ...unseenMessages].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id)
+    : messages?.content ?? [];
+  const draft = selected ? drafts.get(selected.id) : undefined;
+  const body = draft?.text ?? "";
+  const sending = draft?.status === "sending";
+  const sendError = draft?.status === "failed";
+  const seenDeliveries = useRef(deliveries);
+  const justDelivered = selected !== null && deliveries.has(selected.id) &&
+    deliveries.get(selected.id) !== seenDeliveries.current.get(selected.id);
   const targetConversationRequest = useRef(0);
   const activeUserId = useRef<number | null>(null);
   const activeConversationId = useRef<number | null>(null);
-  const sendRequest = useRef(0);
   const readRequest = useRef(0);
   const sendFocus = useRef<{ conversationId: number; origin: HTMLElement | null; composerOrigin: boolean } | null>(null);
   const retryFocus = useRef<{ target: "conversations" | "target-conversation" | "messages" | "read" | "refresh"; origin: HTMLElement | null } | null>(null);
   const conversationsPanel = useRef<HTMLElement | null>(null);
   const messagePanel = useRef<HTMLElement | null>(null);
   const scrollToLatest = useRef(false);
+  const storeMessagePage = useCallback((ownerId: number, conversationId: number, page: number, data: Page<Message> | null) => {
+    setMessageView({ ownerId, conversationId, page, data });
+    reconcileMessages(conversationId, data?.content ?? null);
+  }, [reconcileMessages]);
+  const rememberConversation = useCallback((id: number, page: number) => {
+    if (!user?.id) return;
+    setSearchParams(params => {
+      const next = new URLSearchParams(params);
+      next.delete("user");
+      return next;
+    }, { replace: true, state: { messageSelection: { ownerId: user.id, id, page } } });
+  }, [setSearchParams, user?.id]);
 
   useLayoutEffect(() => {
-    if (!scrollToLatest.current) return;
-    scrollToLatest.current = false;
+    if (justDelivered) scrollToLatest.current = true;
+    if (!scrollToLatest.current || messagePage !== 0) return;
     const log = messagePanel.current?.querySelector<HTMLElement>("[role=log]");
-    if (log) log.scrollTop = log.scrollHeight;
-  }, [messages]);
+    if (log) {
+      log.scrollTop = log.scrollHeight;
+      scrollToLatest.current = false;
+    }
+  }, [justDelivered, messagePage, messages, pendingMessages]);
 
-  activeUserId.current = user?.id ?? null;
+  activeUserId.current = viewerId;
   activeConversationId.current = selected?.id ?? null;
 
   const focusRetryCompletion = (target: "conversations" | "target-conversation" | "messages" | "read" | "refresh", loading: boolean, failed: boolean, panel: HTMLElement | null) => {
@@ -65,7 +105,7 @@ export default function Messages() {
     retryFocus.current = null;
     const active = document.activeElement;
     if (active !== pending.origin && active !== document.body) return;
-    if (failed) panel?.querySelector<HTMLButtonElement>("[data-retry-button]:not(:disabled)")?.focus();
+    if (failed) document.getElementById(`message-retry-${target}`)?.querySelector<HTMLButtonElement>("[data-retry-button]:not(:disabled)")?.focus();
     else panel?.querySelector<HTMLElement>("h2")?.focus();
   };
 
@@ -86,6 +126,18 @@ export default function Messages() {
   }, [readRetrying, readError]);
 
   useEffect(() => {
+    const previous = seenDeliveries.current;
+    seenDeliveries.current = deliveries;
+    if (previous === deliveries || deliveries.size === 0) return;
+    if (selected && deliveries.get(selected.id) !== previous.get(selected.id) && deliveries.has(selected.id)) {
+      setMessagePage(0);
+      setMessageRevision(value => value + 1);
+      setConversationPage(0);
+    }
+    setConversationRevision(value => value + 1);
+  }, [deliveries, selected]);
+
+  useEffect(() => {
     if (sending) return;
     const pending = sendFocus.current;
     if (!pending) return;
@@ -97,7 +149,7 @@ export default function Messages() {
       if (pending.composerOrigin) {
         messagePanel.current?.querySelector<HTMLInputElement>("form input")?.focus();
       } else {
-        messagePanel.current?.querySelector<HTMLButtonElement>("[data-retry-button]:not(:disabled)")?.focus();
+        messagePanel.current?.querySelector<HTMLButtonElement>("form [data-retry-button]:not(:disabled)")?.focus();
       }
       return;
     }
@@ -105,15 +157,11 @@ export default function Messages() {
   }, [sending, sendError, selected?.id]);
 
   useEffect(() => {
-    sendRequest.current += 1;
     readRequest.current += 1;
-    setSending(false);
     setReadRetrying(false);
     setSelected(null);
     setConversations(null);
-    setMessages(null);
-    setBody("");
-    setSendError(false);
+    setMessageView(null);
     setReadError(false);
     sendFocus.current = null;
   }, [isAuth, user?.id]);
@@ -139,16 +187,15 @@ export default function Messages() {
 
   useEffect(() => {
     if (!isAuth || !validTargetUserId || targetUserId === user?.id) {
-      sendRequest.current += 1;
       readRequest.current += 1;
       setTargetConversationLoading(false);
       setTargetConversationError(false);
       return;
     }
     const requestId = ++targetConversationRequest.current;
-    sendRequest.current += 1;
     readRequest.current += 1;
     let current = true;
+    sendFocus.current = null;
     setSelected(null);
     setTargetConversationLoading(true);
     setTargetConversationError(false);
@@ -159,7 +206,7 @@ export default function Messages() {
         setMessagePage(0);
         setConversationPage(0);
         setConversationRevision(value => value + 1);
-        setSearchParams({}, { replace: true });
+        rememberConversation(data.id, 0);
       })
       .catch(() => { if (current && targetConversationRequest.current === requestId) setTargetConversationError(true); })
       .finally(() => { if (current && targetConversationRequest.current === requestId) setTargetConversationLoading(false); });
@@ -167,7 +214,43 @@ export default function Messages() {
       current = false;
       if (targetConversationRequest.current === requestId) targetConversationRequest.current += 1;
     };
-  }, [isAuth, setSearchParams, targetConversationAttempt, targetUserId, user?.id, validTargetUserId]);
+  }, [isAuth, rememberConversation, targetConversationAttempt, targetUserId, user?.id, validTargetUserId]);
+
+  useEffect(() => {
+    if (!isAuth || validTargetUserId || restoreId === null || selected || conversationsLoading || conversationsError || !conversations) return;
+    const match = conversations.content.find(item => item.id === restoreId);
+    if (match) {
+      setSelected(match);
+      return;
+    }
+
+    let current = true;
+    setTargetConversationLoading(true);
+    setTargetConversationError(false);
+    const findConversation = async () => {
+      try {
+        for (let otherPage = 0; current && otherPage < conversations.totalPages; otherPage += 1) {
+          if (otherPage === conversationPage) continue;
+          const { data } = await getConversations(otherPage);
+          if (!current) return;
+          const match = data.content.find(item => item.id === restoreId);
+          if (match) {
+            setConversationPage(otherPage);
+            setSelected(match);
+            rememberConversation(match.id, otherPage);
+            return;
+          }
+        }
+        if (current) setTargetConversationError(true);
+      } catch {
+        if (current) setTargetConversationError(true);
+      } finally {
+        if (current) setTargetConversationLoading(false);
+      }
+    };
+    void findConversation();
+    return () => { current = false; };
+  }, [conversationPage, conversations, conversationsError, conversationsLoading, isAuth, rememberConversation, restoreId, selected, targetConversationAttempt, validTargetUserId]);
 
   useEffect(() => {
     const readGeneration = ++readRequest.current;
@@ -178,14 +261,13 @@ export default function Messages() {
       && activeUserId.current === requestUserId
       && activeConversationId.current === conversationId
       && readRequest.current === readGeneration;
-    if (!selected) {
-      setMessages(null);
+    if (!selected || requestUserId === null) {
+      setMessageView(null);
       setMessagesLoading(false);
       setMessagesError(false);
       return;
     }
     let current = true;
-    setMessages(null);
     setMessagesLoading(true);
     setMessagesError(false);
     setReadError(false);
@@ -198,17 +280,21 @@ export default function Messages() {
           return;
         }
         scrollToLatest.current = messagePage === 0;
-        setMessages(data);
+        storeMessagePage(requestUserId, selected.id, messagePage, data);
         if (isCurrentRead()) {
           void markConversationRead(selected.id)
             .then(() => { if (isCurrentRead()) notifyUnreadCountsChanged("messages"); })
             .catch(() => { if (isCurrentRead()) setReadError(true); });
         }
       })
-      .catch(() => { if (current) setMessagesError(true); })
+      .catch(error => {
+        if (!current) return;
+        if (isMessageAccessUnavailable(error)) storeMessagePage(requestUserId, selected.id, messagePage, null);
+        setMessagesError(true);
+      })
       .finally(() => { if (current) setMessagesLoading(false); });
     return () => { current = false; };
-  }, [messagePage, messageRevision, selected, user?.id]);
+  }, [messagePage, messageRevision, selected, storeMessagePage, viewerId]);
 
   const updates = useMessageUpdates({
     userId: ready && isAuth ? user?.id ?? null : null,
@@ -223,12 +309,16 @@ export default function Messages() {
       else setConversations(data);
     },
     onMessages: data => {
+      if (viewerId === null || !selected) return;
       const log = messagePanel.current?.querySelector<HTMLElement>("[role=log]");
       scrollToLatest.current = !log || log.scrollHeight - log.scrollTop - log.clientHeight < 32;
-      setMessages(data);
+      storeMessagePage(viewerId, selected.id, messagePage, data);
     },
     onConversationsUnavailable: () => { setConversations(null); setConversationsError(true); },
-    onMessagesUnavailable: () => { setMessages(null); setMessagesError(true); },
+    onMessagesUnavailable: () => {
+      if (viewerId !== null && selected) storeMessagePage(viewerId, selected.id, messagePage, null);
+      setMessagesError(true);
+    },
     onReadError: setReadError,
   });
   useEffect(() => {
@@ -240,51 +330,27 @@ export default function Messages() {
 
   const chooseConversation = (conversation: Conversation) => {
     targetConversationRequest.current += 1;
-    sendRequest.current += 1;
     readRequest.current += 1;
-    setSending(false);
     setReadRetrying(false);
-    setSendError(false);
     sendFocus.current = null;
     setReadError(false);
     setTargetConversationLoading(false);
     setTargetConversationError(false);
-    if (searchParams.has("user")) setSearchParams({}, { replace: true });
+    rememberConversation(conversation.id, conversationPage);
     setSelected(conversation);
     setMessagePage(0);
   };
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    await sendCurrentMessage();
+    sendCurrentMessage();
   };
 
-  const sendCurrentMessage = async () => {
-    if (!selected || !body.trim() || sending) return;
+  const sendCurrentMessage = () => {
+    if (!selected || !body.trim() || sending || threadUnavailable) return;
     const origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     sendFocus.current = { conversationId: selected.id, origin, composerOrigin: origin instanceof HTMLInputElement };
-    const requestId = ++sendRequest.current;
-    const requestUserId = activeUserId.current;
-    const conversationId = selected.id;
-    const isCurrentSend = () => requestUserId !== null
-      && activeUserId.current === requestUserId
-      && activeConversationId.current === conversationId
-      && sendRequest.current === requestId;
-    setSending(true);
-    setSendError(false);
-    try {
-      await sendMessage(conversationId, body.trim());
-      if (!isCurrentSend()) return;
-      setBody("");
-      setMessagePage(0);
-      setMessageRevision(value => value + 1);
-      setConversationPage(0);
-      setConversationRevision(value => value + 1);
-    } catch {
-      if (isCurrentSend()) setSendError(true);
-    } finally {
-      if (isCurrentSend()) setSending(false);
-    }
+    void sendDraft(selected.id);
   };
 
   const retryMarkRead = async () => {
@@ -321,7 +387,7 @@ export default function Messages() {
         <aside ref={conversationsPanel} className={styles.panel} aria-label={t("conversations")} aria-busy={conversationsLoading}>
           {!conversationsError && <h2 tabIndex={-1}>{t("conversations")}</h2>}
           {conversationsLoading && <p className={styles.notice} role="status">{t("loading")}</p>}
-          {conversationsError && <RetryNotice className={`${styles.error} ${styles.conversationError} ${lang === "en" ? styles.compactConversationError : ""}`} messageClassName={lang === "en" ? styles.compactConversationErrorText : styles.conversationErrorText} message={t("loadConversationsError")} retryLabel={t("retry")} onRetry={() => { retryFocus.current = { target: "conversations", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; setConversationsLoading(true); setConversationsError(false); setConversationRevision(value => value + 1); }} />}
+          {conversationsError && <RetryNotice id="message-retry-conversations" className={`${styles.error} ${styles.conversationError} ${lang === "en" ? styles.compactConversationError : ""}`} messageClassName={lang === "en" ? styles.compactConversationErrorText : styles.conversationErrorText} message={t("loadConversationsError")} retryLabel={t("retry")} onRetry={() => { retryFocus.current = { target: "conversations", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; setConversationsLoading(true); setConversationsError(false); setConversationRevision(value => value + 1); }} />}
           {!conversationsLoading && !conversationsError && conversations?.content.length === 0 && <p className={styles.empty}>{t("noConversations")}</p>}
           {!conversationsLoading && !conversationsError && conversations && conversations.content.length > 0 && <ul className={styles.conversationList}>
             {conversations.content.map(item => {
@@ -332,22 +398,22 @@ export default function Messages() {
           {conversations && <Pagination className={styles.pagination} page={conversationPage} totalPages={conversations.totalPages} label={t("conversationsPagination")} busy={conversationsLoading || sending} onPageChange={setConversationPage} />}
         </aside>
         <section ref={messagePanel} className={styles.panel} aria-labelledby={selected ? "conversation-title" : undefined} aria-label={selected ? undefined : t("messages")} aria-busy={messagesLoading || targetConversationLoading || sending}>
-          {updates.error && <RetryNotice className={`${styles.error} ${styles.mutedError} ${lang === "en" ? styles.compactError : ""}`} messageClassName={lang === "en" ? styles.compactErrorText : undefined} message={t("refreshMessagesError")} retryLabel={t("retry")}
+          {updates.error && <RetryNotice id="message-retry-refresh" className={`${styles.error} ${styles.mutedError} ${lang === "en" ? styles.compactError : ""}`} messageClassName={lang === "en" ? styles.compactErrorText : undefined} message={t("refreshMessagesError")} retryLabel={t("retry")}
             disabled={updates.refreshing} busy={updates.refreshing} onRetry={() => {
               retryFocus.current = { target: "refresh", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null };
               updates.refresh();
             }} />}
           {!selected && targetConversationLoading && <div className={styles.panelState}><p className={styles.notice} role="status">{t("loading")}</p></div>}
-          {!selected && targetConversationError && <div className={styles.panelState}><RetryNotice className={styles.error} message={t("startConversationError")} retryLabel={t("retry")} onRetry={() => { retryFocus.current = { target: "target-conversation", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; setTargetConversationLoading(true); setTargetConversationError(false); setTargetConversationAttempt(value => value + 1); }} /></div>}
+          {!selected && targetConversationError && <div className={styles.panelState}><RetryNotice id="message-retry-target-conversation" className={styles.error} message={t("startConversationError")} retryLabel={t("retry")} onRetry={() => { retryFocus.current = { target: "target-conversation", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; setTargetConversationLoading(true); setTargetConversationError(false); setTargetConversationAttempt(value => value + 1); }} /></div>}
           {!selected && !targetConversationLoading && !targetConversationError && <div className={styles.panelState}><p className={styles.empty}>{t("chooseConversation")}</p></div>}
           {selected && <>
             <h2 className={styles.conversationTitle} id="conversation-title" tabIndex={-1}><Link to={path(`/users/${selected.otherUser.id}`)}>{getUserIdentity(selected.otherUser, t("someone"))}</Link></h2>
-            {messagesLoading && <p className={styles.notice} role="status">{t("loading")}</p>}
-            {messagesError && <RetryNotice className={styles.error} message={t("loadMessagesError")} retryLabel={t("retry")} onRetry={() => { retryFocus.current = { target: "messages", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; setMessagesLoading(true); setMessagesError(false); setMessageRevision(value => value + 1); }} />}
-            {readError && <RetryNotice className={`${styles.error} ${styles.mutedError} ${lang === "en" ? styles.compactError : ""}`} messageClassName={lang === "en" ? styles.compactErrorText : undefined} message={t("markMessagesReadError")} retryLabel={readRetrying ? t("loading") : t("retry")} disabled={readRetrying} busy={readRetrying} onRetry={() => { retryFocus.current = { target: "read", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; void retryMarkRead(); }} />}
-            {!messagesLoading && !messagesError && messages?.content.length === 0 && <p className={`${styles.empty} ${styles.emptyMessages}`}><span>{t("noMessages")}</span></p>}
-            {!messagesLoading && !messagesError && messages && messages.content.length > 0 && <ul className={styles.messageList} role="log" aria-label={t("messages")} aria-live="polite" aria-relevant="additions">
-              {[...messages.content].reverse().map(item => <li className={`${styles.messageBubble} ${item.senderId === user?.id ? styles.messageBubbleOwn : ""}`} key={item.id}><div>{editorialText(item.body, t("emptyMessageBody"))}</div><small>{formatDateTime(item.createdAt, lang)}</small></li>)}
+            {messagesLoading && messageItems.length === 0 && <p className={styles.notice} role="status">{t("loading")}</p>}
+            {messagesError && <RetryNotice id="message-retry-messages" className={styles.error} message={t(threadUnavailable ? "messageThreadUnavailable" : "loadMessagesError")} retryLabel={t("retry")} onRetry={() => { retryFocus.current = { target: "messages", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; setMessagesLoading(true); setMessagesError(false); setMessageRevision(value => value + 1); }} />}
+            {readError && <RetryNotice id="message-retry-read" className={`${styles.error} ${styles.mutedError} ${lang === "en" ? styles.compactError : ""}`} messageClassName={lang === "en" ? styles.compactErrorText : undefined} message={t("markMessagesReadError")} retryLabel={readRetrying ? t("loading") : t("retry")} disabled={readRetrying} busy={readRetrying} onRetry={() => { retryFocus.current = { target: "read", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; void retryMarkRead(); }} />}
+            {!messagesLoading && !messagesError && messages && messageItems.length === 0 && <p className={`${styles.empty} ${styles.emptyMessages}`}><span>{t("noMessages")}</span></p>}
+            {messageItems.length > 0 && <ul className={styles.messageList} role="log" aria-label={t("messages")} aria-live="polite" aria-relevant="additions">
+              {[...messageItems].reverse().map(item => <li className={`${styles.messageBubble} ${item.senderId === user?.id ? styles.messageBubbleOwn : ""}`} key={item.id}><div>{editorialText(item.body, t("emptyMessageBody"))}</div><small>{formatDateTime(item.createdAt, lang)}</small></li>)}
             </ul>}
             {updates.hasNewMessages && <button className={styles.newMessages} type="button" onClick={() => {
               retryFocus.current = { target: "messages", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null };
@@ -356,9 +422,9 @@ export default function Messages() {
             }}>{t("newMessagesAvailable")}</button>}
             {messages && <Pagination className={styles.pagination} page={messagePage} totalPages={messages.totalPages} label={t("messagesPagination")} busy={messagesLoading || sending} previousLabel={t("newerMessages")} nextLabel={t("olderMessages")} onPageChange={setMessagePage} />}
             <form className={styles.composer} onSubmit={submit} aria-busy={sending}>
-              {sendError && <RetryNotice className={`${styles.error} ${styles.sendError} ${lang === "en" ? styles.compactSendError : ""}`} messageClassName={lang === "en" ? styles.compactSendErrorText : undefined} message={t("sendMessageError")} retryLabel={t("retry")} disabled={sending || !body.trim()} busy={sending} onRetry={() => void sendCurrentMessage()} />}
-              <input aria-label={t("messageText")} value={body} maxLength={2000} readOnly={sending} onChange={event => { setBody(event.target.value); setSendError(false); }} placeholder={t("messageText")} />
-              <button type="submit" aria-busy={sending} disabled={!body.trim() || sending}>{sending ? t("loading") : t("sendMessage")}</button>
+              {sendError && !threadUnavailable && <RetryNotice className={`${styles.error} ${styles.sendError} ${lang === "en" ? styles.compactSendError : ""}`} messageClassName={lang === "en" ? styles.compactSendErrorText : undefined} message={t("sendMessageError")} retryLabel={t("retry")} disabled={sending || !body.trim()} busy={sending} onRetry={sendCurrentMessage} />}
+              <input aria-label={t("messageText")} aria-describedby={threadUnavailable && messagesError ? "message-retry-messages" : undefined} value={body} maxLength={2000} readOnly={sending || threadUnavailable} onChange={event => setDraft(selected.id, event.target.value)} placeholder={t("messageText")} />
+              <button type="submit" aria-busy={sending} disabled={!body.trim() || sending || threadUnavailable}>{sending ? t("loading") : t("sendMessage")}</button>
             </form>
           </>}
         </section>

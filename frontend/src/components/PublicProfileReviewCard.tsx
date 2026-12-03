@@ -21,7 +21,7 @@ export default function PublicProfileReviewCard({ review, profile }: Props) {
       <Link ref={posterLinkRef} className={styles.posterLink} to={path(`/films/${review.movieId}`)} aria-label={title}>
         <ResilientImage className={styles.poster} src={poster.photoUrl} alt="" loading="lazy" fallback={<span className={styles.fallback} aria-hidden="true">{title.slice(0, 1).toUpperCase()}</span>} />
       </Link>
-      {poster.error && <div className={styles.retry} role="group" aria-label={`${title}: ${t("loadReviewError")}`}><RetryButton label={t("retry")} onClick={poster.retry} /></div>}
+      {(poster.error || poster.retrying) && <div className={styles.retry} role="group" aria-label={`${title}: ${t("loadReviewError")}`}><RetryButton label={t("retry")} onClick={poster.retry} busy={poster.retrying} keepFocusWhileBusy /></div>}
     </div>
     <div className={styles.copy}>
       <h3><Link className={styles.titleLink} to={path(`/films/${review.movieId}`)}>{title}</Link></h3>

@@ -49,7 +49,20 @@ export default function ProfilePronounField({ value, disabled, onChange, classNa
         <span lang="en">{t("profilePronounExample").replace("{pronoun}", possessive)}</span>
       </> : t("profilePronounExampleEmpty")}
     </p>}
-    <button className={styles.mobileTrigger} type="button" disabled={disabled} aria-labelledby={`${id}-label`} aria-describedby={`${id}-value`} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? `${id}-dialog` : undefined} onClick={() => setOpen(true)}>
+    <button
+      className={styles.mobileTrigger}
+      type="button"
+      disabled={disabled}
+      aria-labelledby={`${id}-label`}
+      aria-describedby={`${id}-value`}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-controls={open ? `${id}-dialog` : undefined}
+      onClick={event => {
+        event.currentTarget.focus({ preventScroll: true });
+        setOpen(true);
+      }}
+    >
       <span id={`${id}-value`}>{value || t("profilePronounNone")}</span>
       <img src="/images/profile-pronoun-back.png" width={22} height={22} alt="" />
     </button>

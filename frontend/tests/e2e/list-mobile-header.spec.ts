@@ -245,7 +245,7 @@ for (const locale of ["uk", "en"] as const) for (const width of [320, 393, 600, 
     const menu = header.getByRole("button", { name: locale === "uk" ? "Меню" : "Menu", exact: true });
     const homeName = locale === "uk" ? "Головна" : "Home";
     const recentName = locale === "uk" ? "Нові" : "Recent";
-    const back = main.locator(`a[aria-label="${locale === "uk" ? "Мої списки" : "My lists"}"]`);
+    const back = main.getByRole("link", { name: locale === "uk" ? "Добірки" : "Collections", exact: true });
 
     if (width <= 767) {
       await expect(logo).toBeHidden();

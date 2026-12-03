@@ -73,7 +73,6 @@ for (const tab of ["connections", "avatar", "authentication", "profile"] as cons
       linkState: document.querySelector("[aria-labelledby='supabase-link-title']")?.getBoundingClientRect().toJSON(),
       profileDisplayName: document.querySelector("#profile-display-name")?.getBoundingClientRect().toJSON(),
       profileUsername: document.querySelector("#settings-username")?.getBoundingClientRect().toJSON(),
-      profileDisplayNameLabel: document.querySelector("label[for='profile-display-name']")?.innerText.trim(),
       favoriteHeading: document.querySelector("#settings-favorites-title")?.getBoundingClientRect().toJSON(),
       mediaPanels: Array.from(document.querySelectorAll<HTMLElement>("[data-profile-media-panel]")).map(panel => ({
         kind: panel.dataset.profileMediaPanel,
@@ -128,7 +127,7 @@ for (const tab of ["connections", "avatar", "authentication", "profile"] as cons
     }
     if (tab === "profile") {
       const closeTo = (actual: number, expected: number) => expect(Math.abs(actual - expected)).toBeLessThanOrEqual(3);
-      expect(geometry.profileDisplayNameLabel).toBe("Username");
+      await expect(browserPage.getByRole("textbox", { name: "Display name", exact: true })).toHaveValue(profile.displayName);
       expect(geometry.profileDisplayName).toMatchObject({ x: 120, width: 588, height: 79 });
       closeTo(geometry.profileDisplayName!.y, 1071);
       expect(geometry.profileUsername?.width).toBe(0);

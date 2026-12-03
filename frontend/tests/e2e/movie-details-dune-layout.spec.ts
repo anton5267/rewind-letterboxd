@@ -50,6 +50,9 @@ test("Dune phone composition grows with plot and storyline content", async ({ pa
     return route.fulfill({ contentType: "image/png", body });
   });
   await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
+  await page.route("**/api/site/config", route => route.fulfill({ json: {
+    siteFont: (page.viewportSize()?.width ?? 0) <= 767 ? "inter" : "sf-pro-display",
+  } }));
   await page.route("**/api/auth/csrf", route => route.fulfill({ json: { token: "dune-layout-fixture" } }));
   await page.route("**/api/auth/refresh", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
   await page.route("**/api/movies/35/details", route => route.fulfill({ json: details }));
@@ -71,9 +74,18 @@ test("Dune phone composition grows with plot and storyline content", async ({ pa
         return element ? getComputedStyle(element).fontFamily.split(",")[0].replace(/[\"']/g, "").trim() : "missing";
       }))).toEqual(width <= 767 ? ["Inter", "Inter", "Inter"] : ["SF Pro Display", "SF Pro Display", "SF Pro Display"]);
       await expect.poll(() => page.locator('img[src="https://dune-movie-fixture.invalid/poster.png"]').evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      const reviewSection = page.locator('section[aria-labelledby="reviews-title"]');
+      const signIn = reviewSection.getByRole("link", { name: locale === "uk" ? /^Увійти, щоб оцінити/ : /^Log in to rate/ });
+      await expect(signIn).toBeVisible();
+      const signInBounds = (await signIn.boundingBox())!;
+      const headingBounds = (await reviewSection.locator("h2").boundingBox())!;
+      const cardBounds = (await reviewSection.getByRole("article").first().boundingBox())!;
+      expect(signInBounds.height).toBeGreaterThanOrEqual(44);
+      expect(signInBounds.y + signInBounds.height).toBeLessThanOrEqual(cardBounds.y);
+      expect(signInBounds.x).toBeGreaterThan(headingBounds.x);
       if (locale === "uk" && width === 393) {
         await expect(page.locator('section[aria-labelledby="reviews-title"] article[class*="review"] > section').first()).toBeHidden();
-        await expect(page.getByRole("link", { name: "Matt Singer" })).toHaveAttribute("href", "/uk/reviews/610");
+        await expect(page.getByRole("link", { name: "Matt Singer" })).toHaveAttribute("href", "/uk/reviews/610?from=film");
         const crewCards = page.locator('section[aria-labelledby="mobile-crew-title"] a');
         await expect(crewCards).toHaveCount(7);
         await expect(crewCards.nth(0)).toContainText("Denis Villeneuve");

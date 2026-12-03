@@ -91,7 +91,10 @@ Deno.test("TMDB detail fetch uses the requested app locale and keeps English as 
   const languages: (string | null)[] = [];
   const fetcher = (input: RequestInfo | URL) => {
     languages.push(new URL(String(input)).searchParams.get("language"));
-    return jsonResponse({ id: 55, title: languages.at(-1) === "uk-UA" ? "Українська назва" : "English title", overview: "Localized plot" });
+    return jsonResponse({
+      id: 55, title: languages.at(-1) === "uk-UA" ? "Українська назва" : "English title", overview: "Localized plot",
+      videos: { results: [{ site: "YouTube", type: "Trailer", key: "localized-trailer" }] },
+    });
   };
   const ukrainian = await fetchTmdbMovie(55, "fixture", fetcher, undefined, "uk");
   const english = await fetchTmdbMovie(55, "fixture", fetcher);
@@ -99,6 +102,34 @@ Deno.test("TMDB detail fetch uses the requested app locale and keeps English as 
   assertEquals(ukrainian.title, "Українська назва");
   assertEquals(ukrainian.overview, "Localized plot");
   assertEquals(english.title, "English title");
+});
+
+Deno.test("TMDB Ukrainian details fall back to an English trailer only when needed", async () => {
+  const trailer = { site: "YouTube", type: "Trailer", official: true };
+  for (const [localizedKey, fallbackStatus, expectedKey] of [
+    ["local", 200, "local"],
+    [null, 200, "english"],
+    [null, 429, null],
+  ] as const) {
+    const calls: string[] = [];
+    const movie = await fetchTmdbMovie(550, "fixture", (input) => {
+      const url = new URL(String(input));
+      calls.push(`${url.pathname}:${url.searchParams.get("language")}`);
+      if (url.pathname.endsWith("/videos")) {
+        return fallbackStatus === 200
+          ? jsonResponse({ results: [{ ...trailer, key: "english" }] })
+          : Promise.resolve(new Response("", { status: fallbackStatus }));
+      }
+      return jsonResponse({
+        id: 550,
+        title: "Бійцівський клуб",
+        videos: { results: [{ ...trailer, key: localizedKey }] },
+      });
+    }, undefined, "uk");
+    assertEquals(movie.title, "Бійцівський клуб");
+    assertEquals(movie.trailerUrl, expectedKey ? `https://www.youtube.com/watch?v=${expectedKey}` : null);
+    assertEquals(calls, localizedKey ? ["/3/movie/550:uk-UA"] : ["/3/movie/550:uk-UA", "/3/movie/550/videos:en-US"]);
+  }
 });
 
 Deno.test("TMDB discovery preserves supported filters and caps unique IDs", async () => {

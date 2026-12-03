@@ -5,7 +5,8 @@ import { useSiteConfig } from "../context/SiteConfigContext";
 
 export default function Footer() {
   const { path, t } = useLocale();
-  const { config } = useSiteConfig();
+  const { config, loaded } = useSiteConfig();
+  const journalEnabled = !loaded || config?.journalEnabled !== false;
   const location = useLocation();
   const mobileAuthFooter = /^\/(uk|en)\/(auth|login|register|forgot-password|reset-password|email-action|link-account)\/?$/.test(location.pathname);
   const loginDesktopFigmaFooter = /^\/(uk|en)\/login\/?$/.test(location.pathname);
@@ -13,7 +14,7 @@ export default function Footer() {
   const mobilePopularReviewsFooter = /^\/(uk|en)\/reviews\/?$/.test(location.pathname);
   const mobileSearchFooter = /^\/(uk|en)\/search\/?$/.test(location.pathname);
   const mobileHomeFooter = /^\/(uk|en)\/home\/?$/.test(location.pathname);
-  const mobilePersonFooter = /^\/(uk|en)\/people\/(actor|director|producer)\/[^/]+\/?$/.test(location.pathname);
+  const mobilePersonFooter = /^\/(uk|en)\/people\/(actor|director|producer|writer)\/[^/]+\/?$/.test(location.pathname);
   const hqAccountsFooter = /^\/(uk|en)\/hq-accounts\/?$/.test(location.pathname);
   const mobileAboutFooter = /^\/(uk|en)\/about\/?$/.test(location.pathname);
   const settingsTab = new URLSearchParams(location.search).get("settings");
@@ -36,7 +37,7 @@ export default function Footer() {
         {/* NAV */}
         <nav className={styles.nav} aria-label={t("moreNavigation")}>
           <Link to={path("/about")}>{t("about")}</Link>
-          <Link to={path("/journal")}>{t("journalNews")}</Link>
+          {journalEnabled && <Link to={path("/journal")}>{t("journalNews")}</Link>}
           <Link to={path("/help")}>{t("help")}</Link>
           <Link to={path("/terms")}>{t("footerTerms")}</Link>
           <Link to={path("/contact")}>{t("footerContacts")}</Link>

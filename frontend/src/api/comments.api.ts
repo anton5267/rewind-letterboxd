@@ -17,13 +17,15 @@ export interface Comment {
 
 export type CommentPage = NumberedPage<Comment>;
 
-export const getComments = (reviewId: number, page = 0, size = 20) =>
+export const commentPageSize = 20;
+
+export const getComments = (reviewId: number, page = 0, size = commentPageSize) =>
   api.get<CommentPage>(`/reviews/${reviewId}/comments`, { params: { page, size } });
 
 export const addComment = (reviewId: number, text: string) =>
   api.post<Comment>(`/reviews/${reviewId}/comments`, { text });
 
-export const getListComments = (listId: number, page = 0, size = 20) =>
+export const getListComments = (listId: number, page = 0, size = commentPageSize) =>
   api.get<CommentPage>(`/lists/public/${listId}/comments`, { params: { page, size } });
 
 export const addListComment = (listId: number, text: string) =>

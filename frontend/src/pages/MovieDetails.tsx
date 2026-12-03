@@ -1,9 +1,10 @@
+import { isAxiosError } from "axios";
 import ReplyPreferenceField from "../components/ReplyPreferenceField";
 import { getMyContentUsage, type MyContentUsage, type ProfileReplyPreference } from "../api/profile.api";
 import { usesHostedSupabaseAuth } from "../api/supabaseClient";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { clearMovieFlag, getMovieDetails, setMovieFlag, type MovieDetails as MovieDetailsResponse } from "../api/movies.api";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { clearMovieFlag, getMovieDetails, setMovieFlag, type MovieDetails as MovieDetailsResponse, type MovieFlag } from "../api/movies.api";
 import { getSitePolicyErrorKey } from "../api/site-policy-errors";
 import ResilientImage from "../components/ResilientImage";
 import RetryButton from "../components/RetryButton";
@@ -22,6 +23,15 @@ import { getUserName } from "../utils/userIdentity";
 import { quotaText } from "../utils/quotaText";
 import Comments from "../components/comments/CommentThread";
 import styles from "./MovieDetails.module.css";
+
+type PendingReviewDeletion = {
+  reviewId: number;
+  movieId: number;
+  actorId: number;
+  trigger: HTMLButtonElement;
+};
+
+const emptyMovieFlags = { watched: false, watchlist: false, favorites: false };
 
 function formatExternalRating(source: string, rating: number): string {
   if (/^(imdb|tmdb)$/i.test(source)) return rating.toFixed(1);
@@ -94,15 +104,66 @@ function ReviewLikeButton({ reviewId }: { reviewId: number }) {
 
 export default function MovieDetails() {
   const { id } = useParams();
+  const location = useLocation();
+  const { pathname, search, hash, state } = location;
+  const navigate = useNavigate();
+  const currentLocation = useRef(location);
+  currentLocation.current = location;
+  const searchParams = new URLSearchParams(search);
+  const requestedReviewPage = Number(searchParams.get("reviewPage"));
+  const reviewsPage = Number.isSafeInteger(requestedReviewPage) && requestedReviewPage > 0 && requestedReviewPage <= 2_147_483_648
+    ? requestedReviewPage - 1
+    : 0;
+  const showAllReviews = searchParams.get("reviewView") === "all";
+  const changeReviewPage = useCallback((page: number, expanded: boolean, replace = false) => {
+    const current = currentLocation.current;
+    const params = new URLSearchParams(current.search);
+    if (page > 0) params.set("reviewPage", String(page + 1));
+    else params.delete("reviewPage");
+    if (expanded) params.set("reviewView", "all");
+    else params.delete("reviewView");
+    navigate({ search: params.toString(), hash: current.hash }, { replace, state: current.state });
+  }, [navigate]);
+  const catalogSearch = typeof state?.catalogSearch === "string" ? new URLSearchParams(state.catalogSearch).toString() : "";
+  const globalSearch = typeof state?.globalSearch === "string" ? new URLSearchParams(state.globalSearch).toString() : "";
+  const filmography = state?.filmography;
+  const fromFilmography = typeof filmography?.type === "string" && /^(actor|director|producer|writer)$/.test(filmography.type)
+    && Number.isSafeInteger(filmography.id) && filmography.id > 0;
+  const filmographySearch = fromFilmography && typeof filmography.search === "string"
+    ? new URLSearchParams(filmography.search).toString() : "";
   const movieId = Number(id);
+  const similarFilmSource = state?.similarFilmSource;
+  const similarFilmId = similarFilmSource?.id;
+  const fromSimilarFilm = Number.isSafeInteger(similarFilmId) && similarFilmId > 0 && similarFilmId !== movieId;
+  const publicListSource = state?.publicListSource;
+  const publicListId = publicListSource?.id;
+  const fromPublicList = Number.isSafeInteger(publicListId) && publicListId > 0;
+  const filmSource = { catalogSearch, globalSearch, filmography, similarFilmSource, publicListSource };
+  const personSource = { personFromFilmId: movieId, personFromFilmSearch: search, personFromFilmHash: hash, ...filmSource };
   const validMovieId = Number.isSafeInteger(movieId) && movieId > 0;
   const { isAuth, user } = useAuth();
   const { lang, path, t } = useLocale();
+  const reviewOrigin = new URLSearchParams({ from: "film" });
+  if (reviewsPage > 0) reviewOrigin.set("reviewPage", String(reviewsPage + 1));
+  if (showAllReviews) reviewOrigin.set("reviewView", "all");
+  const reviewLink = (reviewId: number) => `${path(`/reviews/${reviewId}`)}?${reviewOrigin}`;
+  const reviewLinkState = { filmReturn: { movieId, ...filmSource } };
+  const similarFilmLinkState = { similarFilmSource: { id: movieId, search, state: filmSource } };
+  const backPath = fromSimilarFilm
+    ? { pathname: path(`/films/${similarFilmId}`), search: typeof similarFilmSource.search === "string" ? similarFilmSource.search : "", hash: "#similar-title" }
+    : fromFilmography ? `${path(`/people/${filmography.type}/${filmography.id}`)}${filmographySearch ? `?${filmographySearch}` : ""}`
+    : fromPublicList ? {
+      pathname: path(`/lists/public/${publicListId}`),
+      search: typeof publicListSource.search === "string" ? publicListSource.search : "",
+      hash: typeof publicListSource.hash === "string" ? publicListSource.hash : "",
+    }
+    : globalSearch ? `${path("/search")}?${globalSearch}` : `${path("/films")}${catalogSearch ? `?${catalogSearch}` : ""}`;
+  const backState = fromSimilarFilm ? similarFilmSource.state : fromFilmography ? filmography.source : fromPublicList ? publicListSource.state : undefined;
+  const backLabel = fromSimilarFilm ? "backToMovie" : fromFilmography ? "back" : fromPublicList ? "backToPublicList" : globalSearch ? "search" : "films";
+  const hasContextualBack = backLabel !== "films" || Boolean(catalogSearch);
   const [movie, setMovie] = useState<MovieDetailsResponse | null>(null);
   const [reviews, setReviews] = useState<MovieReview[]>([]);
-  const [reviewsPage, setReviewsPage] = useState(0);
   const [reviewsTotalPages, setReviewsTotalPages] = useState(0);
-  const [showAllReviews, setShowAllReviews] = useState(false);
   const [myReview, setMyReview] = useState<MovieReview | null>(null);
   const [myReviewReady, setMyReviewReady] = useState(false);
   const [myReviewError, setMyReviewError] = useState(false);
@@ -111,32 +172,40 @@ export default function MovieDetails() {
   const [usageAttempt, setUsageAttempt] = useState(0);
   const [editingReview, setEditingReview] = useState(false);
   const [reviewComposerOpen, setReviewComposerOpen] = useState(false);
+  const editReviewButtonRef = useRef<HTMLButtonElement>(null);
+  const openReviewButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileActionsButtonRef = useRef<HTMLButtonElement>(null);
   const [reviewRating, setReviewRating] = useState(0);
   const [lists, setLists] = useState<UserList[]>([]);
   const [listsLoading, setListsLoading] = useState(false);
   const [listsLoadError, setListsLoadError] = useState(false);
   const [listsAttempt, setListsAttempt] = useState(0);
   const [selectedList, setSelectedList] = useState("");
+  const [listFeedback, setListFeedback] = useState<"added" | "failed" | null>(null);
   const [rating, setRating] = useState(0);
   const [ratingLoading, setRatingLoading] = useState(false);
   const [ratingLoadError, setRatingLoadError] = useState(false);
   const [ratingAttempt, setRatingAttempt] = useState(0);
   const [reviewText, setReviewText] = useState("");
   const [reviewReplyPreference, setReviewReplyPreference] = useState<ProfileReplyPreference | null>(null);
+  const [reviewError, setReviewError] = useState("");
   const [error, setError] = useState("");
-  const [loadError, setLoadError] = useState("");
+  const [loadError, setLoadError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [reviewsLoading, setReviewsLoading] = useState(true);
   const [reviewsLoadError, setReviewsLoadError] = useState(false);
   const [reviewsAttempt, setReviewsAttempt] = useState(0);
   const [mutationBusy, setMutationBusy] = useState<string | null>(null);
-  const [reviewDeleteTrigger, setReviewDeleteTrigger] = useState<HTMLButtonElement | null>(null);
+  const [pendingReviewDeletion, setPendingReviewDeletion] = useState<PendingReviewDeletion | null>(null);
   const [message, setMessage] = useState("");
   const [mobileActionOpen, setMobileActionOpen] = useState(false);
   const [desktopListPickerOpen, setDesktopListPickerOpen] = useState(false);
   const loadRequest = useRef(0);
+  const loadedMovieActor = useRef<number | null>(null);
+  const flagChangesDuringLoad = useRef<Partial<typeof emptyMovieFlags>>({});
   const reviewsRequest = useRef(0);
+  const loadedReviewsPage = useRef<{ movieId: number; page: number } | null>(null);
   const myReviewRequest = useRef(0);
   const usageRequest = useRef(0);
   const listsRequest = useRef(0);
@@ -150,11 +219,18 @@ export default function MovieDetails() {
   const movieStateRef = useRef<HTMLElement>(null);
   const movieTitleRef = useRef<HTMLHeadingElement>(null);
   const reviewsSectionRef = useRef<HTMLElement>(null);
-  const movieRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement } | null>(null);
+  const movieRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement; userTabbed: boolean } | null>(null);
   const reviewsRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement } | null>(null);
-  const myReviewRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; request: number; isAuth: boolean; userTabbed: boolean } | null>(null);
+  const myReviewRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; request: number; actorId: number | null; fromRating: boolean; userTabbed: boolean } | null>(null);
   const listsRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; userId: number | null } | null>(null);
   const ratingRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; userId: number | null } | null>(null);
+
+  useEffect(() => {
+    if ((hash !== "#reviews-title" && hash !== "#similar-title") || loading || movie?.id !== movieId) return;
+    const heading = document.getElementById(hash.slice(1));
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "center" });
+  }, [hash, loading, movie?.id, movieId]);
 
   useEffect(() => {
     movieRetryFocus.current = null;
@@ -194,7 +270,7 @@ export default function MovieDetails() {
       const active = document.activeElement;
       if (active !== document.body && active !== pending.origin) return;
       if (listsLoadError) {
-        [...document.querySelectorAll<HTMLButtonElement>("[data-retry-button]")]
+        [...document.querySelectorAll<HTMLButtonElement>("#desktop-movie-list-picker [data-retry-button], #mobile-movie-list-picker [data-retry-button]")]
           .find(button => button.getClientRects().length > 0)?.focus();
         return;
       }
@@ -207,17 +283,25 @@ export default function MovieDetails() {
 
   useEffect(() => {
     const pending = movieRetryFocus.current;
-    if (!pending || loading) return;
+    if (!pending) return;
+    const markManualNavigation = (event: KeyboardEvent) => {
+      if (event.key === "Tab") pending.userTabbed = true;
+    };
+    document.addEventListener("keydown", markManualNavigation, true);
+    if (loading) return () => document.removeEventListener("keydown", markManualNavigation, true);
     const frame = window.requestAnimationFrame(() => {
       if (movieRetryFocus.current !== pending) return;
       movieRetryFocus.current = null;
-      if (pending.movieId !== currentMovieId.current || pending.lang !== lang) return;
+      if (pending.movieId !== currentMovieId.current || pending.lang !== lang || pending.userTabbed) return;
       const active = document.activeElement;
       if (active !== document.body && active !== pending.origin) return;
       if (loadError) movieStateRef.current?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus();
       else if (movie) movieTitleRef.current?.focus();
     });
-    return () => window.cancelAnimationFrame(frame);
+    return () => {
+      document.removeEventListener("keydown", markManualNavigation, true);
+      window.cancelAnimationFrame(frame);
+    };
   }, [lang, loading, loadError, movie, movieId]);
 
   useEffect(() => {
@@ -236,9 +320,9 @@ export default function MovieDetails() {
   }, [lang, movieId, reviews, reviewsLoadError, reviewsLoading]);
 
   const retryMovieLoad = () => {
-    if (document.activeElement instanceof HTMLElement) movieRetryFocus.current = { movieId, lang, origin: document.activeElement };
+    if (document.activeElement instanceof HTMLElement) movieRetryFocus.current = { movieId, lang, origin: document.activeElement, userTabbed: false };
     setLoading(true);
-    setLoadError("");
+    setLoadError(false);
     setLoadAttempt(value => value + 1);
   };
 
@@ -273,11 +357,26 @@ export default function MovieDetails() {
     setRatingAttempt(value => value + 1);
   };
 
+  const retryMyReview = (fromRating: boolean) => {
+    myReviewRetryFocus.current = {
+      movieId,
+      lang,
+      origin: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+      request: myReviewRequest.current + 1,
+      actorId: currentActorId.current,
+      fromRating,
+      userTabbed: false,
+    };
+    setMyReviewReady(false);
+    setMyReviewError(false);
+    setMyReviewAttempt(value => value + 1);
+  };
+
   useEffect(() => {
     mutationRequest.current += 1;
     setMovie(null);
+    loadedReviewsPage.current = null;
     setReviews([]);
-    setReviewsPage(0);
     setReviewsTotalPages(0);
     setMyReview(null);
     setMyReviewReady(false);
@@ -286,24 +385,34 @@ export default function MovieDetails() {
     setReviewComposerOpen(false);
     setReviewText("");
     setReviewReplyPreference(null);
+    setReviewError("");
     setReviewRating(0);
     setRating(0);
     setRatingLoadError(false);
     setSelectedList("");
+    setListFeedback(null);
     setError("");
     setMessage("");
     setMutationBusy(null);
+    setPendingReviewDeletion(null);
     setMobileActionOpen(false);
   }, [movieId]);
 
   useEffect(() => {
     mutationRequest.current += 1;
     setMutationBusy(null);
+    setSelectedList("");
+    setListFeedback(null);
+    setPendingReviewDeletion(null);
+    setError("");
+    setMessage("");
     setMobileActionOpen(false);
     setEditingReview(false);
     setReviewComposerOpen(false);
     setReviewText("");
     setReviewReplyPreference(null);
+    setReviewError("");
+    setReviewRating(0);
     setMyReview(null);
     setMyReviewReady(false);
     setMyReviewError(false);
@@ -312,14 +421,28 @@ export default function MovieDetails() {
   const loadMovie = useCallback(async () => {
     if (!validMovieId || currentMovieId.current !== movieId) return;
     const requestId = ++loadRequest.current;
+    const actorId = currentActorId.current;
+    const isCurrentLoad = () => requestId === loadRequest.current
+      && currentMovieId.current === movieId && currentActorId.current === actorId;
+    const confirmedFlags: Partial<typeof emptyMovieFlags> = {};
+    flagChangesDuringLoad.current = confirmedFlags;
     setLoading(true);
-    setLoadError("");
+    setLoadError(false);
     try {
       const details = await getMovieDetails(movieId);
-      if (requestId !== loadRequest.current || currentMovieId.current !== movieId) return;
-      setMovie(details.data);
-    } catch { if (requestId === loadRequest.current && currentMovieId.current === movieId) { setMovie(null); setLoadError(t("loadMovieError")); } }
-    finally { if (requestId === loadRequest.current && currentMovieId.current === movieId) setLoading(false); }
+      if (!isCurrentLoad()) return;
+      loadedMovieActor.current = actorId;
+      // The response can predate a flag change confirmed during this request.
+      setMovie(Object.keys(confirmedFlags).length > 0
+        ? { ...details.data, myFlags: { ...emptyMovieFlags, ...details.data.myFlags, ...confirmedFlags } }
+        : details.data);
+    } catch {
+      if (!isCurrentLoad()) return;
+      if (loadedMovieActor.current !== actorId) setMovie(null);
+      setLoadError(true);
+    } finally {
+      if (isCurrentLoad()) setLoading(false);
+    }
   }, [lang, loadAttempt, movieId, validMovieId]);
 
   const loadReviews = useCallback(async () => {
@@ -332,18 +455,22 @@ export default function MovieDetails() {
       if (requestId !== reviewsRequest.current || currentMovieId.current !== movieId) return;
       if (isPageOutOfRange(reviewsPage, reviewPage.data.totalPages)) {
         setReviewsTotalPages(reviewPage.data.totalPages);
-        setReviewsPage(getLastPageIndex(reviewPage.data.totalPages));
+        changeReviewPage(getLastPageIndex(reviewPage.data.totalPages), false, true);
         return;
       }
+      loadedReviewsPage.current = { movieId, page: reviewsPage };
       setReviews(reviewPage.data.content);
       setReviewsTotalPages(reviewPage.data.totalPages);
     } catch {
       if (requestId !== reviewsRequest.current || currentMovieId.current !== movieId) return;
-      setReviews([]);
-      setReviewsTotalPages(0);
+      if (loadedReviewsPage.current?.movieId !== movieId || loadedReviewsPage.current.page !== reviewsPage) {
+        loadedReviewsPage.current = null;
+        setReviews([]);
+        setReviewsTotalPages(0);
+      }
       setReviewsLoadError(true);
     } finally { if (requestId === reviewsRequest.current && currentMovieId.current === movieId) setReviewsLoading(false); }
-  }, [movieId, reviewsAttempt, reviewsPage, validMovieId]);
+  }, [changeReviewPage, movieId, reviewsAttempt, reviewsPage, validMovieId]);
 
   const load = useCallback(async () => {
     await Promise.all([loadMovie(), loadReviews()]);
@@ -452,40 +579,42 @@ export default function MovieDetails() {
       if (event.key === "Tab") pending.userTabbed = true;
     };
     document.addEventListener("keydown", markManualNavigation, true);
-    if (!myReviewReady || pending.movieId !== movieId || pending.lang !== lang || pending.isAuth !== isAuth || pending.request !== myReviewRequest.current) {
+    if (!myReviewReady || pending.movieId !== movieId || pending.lang !== lang || !isAuth || pending.actorId !== currentActorId.current || pending.request !== myReviewRequest.current) {
       return () => document.removeEventListener("keydown", markManualNavigation, true);
     }
     const frame = window.requestAnimationFrame(() => {
       if (myReviewRetryFocus.current !== pending) return;
       myReviewRetryFocus.current = null;
-      if (pending.movieId !== currentMovieId.current || pending.lang !== lang || pending.isAuth !== isAuth || pending.request !== myReviewRequest.current) return;
+      if (pending.movieId !== currentMovieId.current || pending.lang !== lang || pending.actorId !== currentActorId.current || pending.request !== myReviewRequest.current) return;
       if (pending.userTabbed) return;
       const active = document.activeElement;
       if (active !== document.body && active !== pending.origin) return;
-      if (myReviewError) {
+      if (pending.fromRating) {
+        const target = myReviewError ? "[data-rating-review-error] [data-retry-button]" : "[data-movie-rating-focus]";
+        [...document.querySelectorAll<HTMLElement>(target)].find(element => !element.closest("[inert]") && element.getClientRects().length > 0)?.focus();
+      } else if (myReviewError) {
         const message = t("loadMyReviewError");
-        [...document.querySelectorAll<HTMLElement>("[role=alert]")].find(alert => alert.textContent?.includes(message))?.querySelector<HTMLButtonElement>("[data-retry-button]:not(:disabled)")?.focus();
+        [...(reviewsSectionRef.current?.querySelectorAll<HTMLElement>("[role=alert]") ?? [])].find(alert => alert.textContent?.includes(message))?.querySelector<HTMLButtonElement>("[data-retry-button]:not(:disabled)")?.focus();
       } else reviewsSectionRef.current?.focus();
     });
     return () => {
       document.removeEventListener("keydown", markManualNavigation, true);
       window.cancelAnimationFrame(frame);
     };
-  }, [isAuth, lang, movieId, myReviewAttempt, myReviewError, myReviewReady, myReview]);
-
-  useEffect(() => {
-    setShowAllReviews(false);
-    setReviewsPage(0);
-  }, [movieId]);
+  }, [isAuth, lang, movieId, myReviewAttempt, myReviewError, myReviewReady, myReview, user?.id]);
 
   useEffect(() => {
     if (validMovieId) void loadReviews();
+    return () => { reviewsRequest.current += 1; };
   }, [loadReviews, validMovieId]);
 
   const startMutation = (kind: string) => {
     if (mutationBusy || currentMovieId.current !== movieId) return null;
     const requestId = ++mutationRequest.current;
     mutationActorId.current = currentActorId.current;
+    setError("");
+    setMessage("");
+    setListFeedback(null);
     setMutationBusy(kind);
     return requestId;
   };
@@ -494,14 +623,24 @@ export default function MovieDetails() {
     requestId === mutationRequest.current && currentMovieId.current === movieId
       && mutationActorId.current === currentActorId.current;
 
-  const toggle = async (kind: "watched" | "watchlist" | "favorite", enabled: boolean) => {
+  const setConfirmedReview = (review: MovieReview | null) => {
+    myReviewRequest.current += 1;
+    setMyReview(review);
+    setMyReviewReady(true);
+    setMyReviewError(false);
+  };
+
+  const toggle = async (kind: MovieFlag, enabled: boolean) => {
     const requestId = startMutation(kind);
     if (requestId === null) return;
     try {
       await (enabled ? clearMovieFlag(movieId, kind) : setMovieFlag(movieId, kind));
       if (!isCurrentMutation(requestId)) return;
-      await load();
-      if (!isCurrentMutation(requestId)) return;
+      const flag = kind === "favorite" ? "favorites" : kind;
+      flagChangesDuringLoad.current[flag] = !enabled;
+      setMovie(current => current?.id === movieId
+        ? { ...current, myFlags: { ...emptyMovieFlags, ...current.myFlags, [flag]: !enabled } }
+        : current);
       setMessage(t("saved"));
     } catch {
       if (isCurrentMutation(requestId)) setError(t("changeListError"));
@@ -511,20 +650,22 @@ export default function MovieDetails() {
   };
 
   const saveRating = async (value: number) => {
+    if (!myReviewReady || myReviewError) return;
     const requestId = startMutation("rating");
     if (requestId === null) return;
     try {
       if (myReview) {
-        await updateReview(myReview.id, { rating: value });
+        const { data } = await updateReview(myReview.id, { rating: value });
         if (!isCurrentMutation(requestId)) return;
-        await loadMyReview();
+        setConfirmedReview(data?.id ? data : { ...myReview, rating: value });
       } else {
         await setMovieRating(movieId, value);
       }
       if (!isCurrentMutation(requestId)) return;
       setRating(value);
+      setRatingLoadError(false);
       if (editingReview) setReviewRating(value);
-      await load();
+      await loadMovie();
       if (!isCurrentMutation(requestId)) return;
       setError("");
     } catch {
@@ -534,26 +675,31 @@ export default function MovieDetails() {
     }
   };
 
+  const chosenReviewRating = reviewRating || (ratingLoading || ratingLoadError ? 0 : rating);
+
   const createReview = async (event: React.FormEvent) => {
     event.preventDefault();
     if (mutationBusy || currentMovieId.current !== movieId) return;
     const content = reviewText.trim();
     if (!content) return;
-    const chosenRating = editingReview ? reviewRating : rating;
-    if (!chosenRating) { setError(t("rateFirst")); return; }
+    if (!chosenReviewRating) return;
     const wasEditing = editingReview;
     const requestId = startMutation("review");
     if (requestId === null) return;
+    setReviewError("");
     try {
-      if (wasEditing && myReview) {
-        await updateReview(myReview.id, { content, rating: chosenRating,
+      const { data } = wasEditing && myReview
+        ? await updateReview(myReview.id, { content, rating: chosenReviewRating,
           ...(usesHostedSupabaseAuth ? { replyPreference: reviewReplyPreference } : {}),
-        });
-      } else {
-        await createMovieReview(movieId, content, chosenRating, usesHostedSupabaseAuth ? reviewReplyPreference : undefined);
-      }
+        })
+        : await createMovieReview(movieId, content, chosenReviewRating, usesHostedSupabaseAuth ? reviewReplyPreference : undefined);
       if (!isCurrentMutation(requestId)) return;
-      setRating(chosenRating);
+      if (data?.id) setConfirmedReview(data);
+      ratingRequest.current += 1;
+      setRating(chosenReviewRating);
+      setRatingLoading(false);
+      setRatingLoadError(false);
+      setReviewRating(0);
       setReviewText("");
       setReviewReplyPreference(null);
       setEditingReview(false);
@@ -561,29 +707,41 @@ export default function MovieDetails() {
       setMessage(t(wasEditing ? "reviewUpdated" : "reviewPublished"));
       setError("");
       if (!wasEditing) setUsageAttempt(value => value + 1);
-      await Promise.all([load(), loadMyReview()]);
+      await Promise.all([load(), data?.id ? null : loadMyReview()]);
       if (!isCurrentMutation(requestId)) return;
     } catch (cause) {
-      if (isCurrentMutation(requestId)) setError(t(getSitePolicyErrorKey(cause) ?? (wasEditing ? "updateReviewError" : "createReviewError")));
+      if (isCurrentMutation(requestId)) {
+        const duplicate = !wasEditing && isAxiosError(cause) && cause.response?.status === 409;
+        const errorKey = wasEditing ? "updateReviewError" : duplicate ? "reviewAlreadyExists" : "createReviewError";
+        setReviewError(t(getSitePolicyErrorKey(cause) ?? errorKey));
+      }
     } finally {
       if (isCurrentMutation(requestId)) setMutationBusy(null);
     }
   };
 
-  const deleteReview = async () => {
-    if (!myReview || currentMovieId.current !== movieId) return;
+  const activeReviewDeletion = isAuth && pendingReviewDeletion
+    && pendingReviewDeletion.actorId === user?.id
+    && pendingReviewDeletion.movieId === movieId
+    && pendingReviewDeletion.reviewId === myReview?.id ? pendingReviewDeletion : null;
+
+  const deleteReview = async (target: PendingReviewDeletion) => {
+    if (target.actorId !== currentActorId.current || target.movieId !== currentMovieId.current || myReview?.id !== target.reviewId) return;
     const requestId = startMutation("delete-review");
     if (requestId === null) return;
     try {
-      await deleteReviewRequest(myReview.id);
+      await deleteReviewRequest(target.reviewId);
       if (!isCurrentMutation(requestId)) return;
+      setConfirmedReview(null);
+      setReviews(current => current.filter(review => review.id !== target.reviewId));
       setEditingReview(false);
       setReviewComposerOpen(false);
       setReviewText("");
       setReviewReplyPreference(null);
+      setReviewRating(0);
       setMessage(t("reviewDeleted"));
       setError("");
-      await Promise.all([load(), loadMyReview()]);
+      await load();
       if (!isCurrentMutation(requestId)) return;
     } catch {
       if (isCurrentMutation(requestId)) setError(t("deleteReviewError"));
@@ -592,16 +750,19 @@ export default function MovieDetails() {
     }
   };
 
+  const canDeleteRating = myReviewReady && !myReviewError && !myReview;
   const deleteRating = async () => {
+    if (!canDeleteRating) return;
     const requestId = startMutation("delete-rating");
     if (requestId === null) return;
     try {
       await deleteMovieRating(movieId);
       if (!isCurrentMutation(requestId)) return;
       setRating(0);
+      setRatingLoadError(false);
       setMessage(t("ratingDeleted"));
       setError("");
-      await load();
+      await loadMovie();
       if (!isCurrentMutation(requestId)) return;
     } catch {
       if (isCurrentMutation(requestId)) setError(t("deleteRatingError"));
@@ -610,16 +771,22 @@ export default function MovieDetails() {
     }
   };
 
+  const changeSelectedList = (value: string) => {
+    setSelectedList(value);
+    setListFeedback(null);
+  };
+
   const addToList = async () => {
-    if (!selectedList || currentMovieId.current !== movieId) return;
+    const list = lists.find(item => String(item.id) === selectedList);
+    if (!list || listsLoading || listsLoadError) return;
     const requestId = startMutation("list");
     if (requestId === null) return;
     try {
-      await addMovieToList(Number(selectedList), movieId);
+      await addMovieToList(list.id, movieId);
       if (!isCurrentMutation(requestId)) return;
-      setMessage(t("filmAdded"));
+      setListFeedback("added");
     } catch {
-      if (isCurrentMutation(requestId)) setError(t("addFilmError"));
+      if (isCurrentMutation(requestId)) setListFeedback("failed");
     } finally {
       if (isCurrentMutation(requestId)) setMutationBusy(null);
     }
@@ -637,6 +804,24 @@ export default function MovieDetails() {
         ? composer : document.getElementById("reviews-title");
       destination?.focus({ preventScroll: true });
       destination?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  };
+
+  const cancelReview = () => {
+    setEditingReview(false);
+    setReviewComposerOpen(false);
+    setReviewText("");
+    setReviewReplyPreference(null);
+    setReviewRating(0);
+    setReviewError("");
+    const actorId = currentActorId.current;
+    const origin = document.activeElement;
+    window.requestAnimationFrame(() => {
+      if (currentMovieId.current !== movieId || currentActorId.current !== actorId) return;
+      if (document.activeElement !== document.body && document.activeElement !== origin) return;
+      const trigger = editingReview ? editReviewButtonRef.current
+        : [openReviewButtonRef.current, mobileActionsButtonRef.current].find(button => button?.getClientRects().length);
+      (trigger ?? document.getElementById("reviews-title"))?.focus();
     });
   };
 
@@ -664,6 +849,12 @@ export default function MovieDetails() {
   }, [movie, t]);
 
   const otherReviews = reviews.filter(item => item.id !== myReview?.id);
+  const signInInReviewHeading = !isAuth && !reviewsLoading && !reviewsLoadError && otherReviews.length > 0;
+  const reviewSignInLink = !isAuth && !reviewsLoading && (
+    <Link className={styles.reviewSignInLink} to={path("/login")} state={{ returnTo: `${pathname}${search}#reviews-title` }}>
+      {t("signInToReview")}
+    </Link>
+  );
   const renderReviewCard = (item: MovieReview) => {
     const reviewerName = getUserName({ username: item.username }, t("someone"));
     const createdDate = new Date(item.createdAt);
@@ -671,10 +862,10 @@ export default function MovieDetails() {
       ? item.createdAt
       : new Intl.DateTimeFormat(lang === "uk" ? "uk-UA" : "en-US", { dateStyle: "medium" }).format(createdDate);
     return <article className={styles.review} key={item.id}>
-      <h3 className={styles.desktopReviewTitle}><Link to={path(`/reviews/${item.id}`)}>{reviewerName} · {item.rating ?? "—"}/5</Link></h3>
+      <h3 className={styles.desktopReviewTitle}><Link to={reviewLink(item.id)} state={reviewLinkState}>{reviewerName} · {item.rating ?? "—"}/5</Link></h3>
       <div className={styles.mobileReviewHeading}>
         <ResilientImage className={styles.mobileReviewAvatar} src={item.userAvatarUrl} alt="" aria-hidden="true" fallback={<span className={styles.mobileReviewAvatar} aria-hidden="true">{reviewerName.slice(0, 1).toLocaleUpperCase(lang === "uk" ? "uk-UA" : "en-US")}</span>} />
-        <span className={styles.mobileReviewByline}><Link to={path(`/reviews/${item.id}`)}>{reviewerName}</Link><time dateTime={item.createdAt}>{reviewDate}</time></span>
+        <span className={styles.mobileReviewByline}><Link to={reviewLink(item.id)} state={reviewLinkState}>{reviewerName}</Link><time dateTime={item.createdAt}>{reviewDate}</time></span>
         <strong className={styles.mobileReviewRating}>{item.rating == null ? "—" : <><img src="/images/movie-star.png" width={8} height={8} alt="" aria-hidden="true" />{item.rating}</>}</strong>
       </div>
       <p>{item.content}</p><ReviewLikeButton reviewId={item.id} /><Comments reviewId={item.id} />
@@ -696,9 +887,12 @@ export default function MovieDetails() {
   return <main ref={movieStateRef} className={styles.page} data-movie-id={movie?.id} aria-labelledby={movie ? "movie-title" : "movie-state-title"} aria-busy={pageBusy}>
     <div className={styles.shell}>
       {!movie && <h1 id="movie-state-title" className="srOnly">{t("films")}</h1>}
-      {loadError && <RetryNotice className={styles.alert} message={loadError} retryLabel={t("retry")} onRetry={retryMovieLoad} />}
-      {error && <div className={styles.alert} role="alert">{error}</div>}
-      {message && <div className={styles.status} role="status">{message}</div>}
+      {(loadError || (!mobileActionOpen && (error || message))) && <div className={styles.pageFeedback}>
+        {loadError && <RetryNotice className={styles.alert} message={t(movie ? "refreshMovieError" : "loadMovieError")} retryLabel={t("retry")} onRetry={retryMovieLoad} />}
+        {loadError && !movie && hasContextualBack && <Link className={styles.stateBack} to={backPath} state={backState}><span aria-hidden="true">←</span> {t(backLabel)}</Link>}
+        {!mobileActionOpen && error && <div className={styles.alert} role="alert">{error}</div>}
+        {!mobileActionOpen && message && <div className={styles.status} role="status">{message}</div>}
+      </div>}
       {loading && !movie && <><p className="srOnly" role="status">{t("loading")}</p>
         <div className={styles.hero} aria-hidden="true"><div className={styles.heroGrid}>
           <div className={styles.posterFrame}><div className={`${styles.poster} ${styles.skeleton}`} /></div>
@@ -708,10 +902,10 @@ export default function MovieDetails() {
       {movie && <>
         <section className={styles.hero} aria-labelledby="movie-title">
           <ResilientImage className={styles.heroBackdrop} src={heroImage} alt="" aria-hidden="true" loading="eager" fallback={null} />
-          <div className={styles.heroToolbar}>
-            <Link className={styles.heroToolbarButton} to={path("/films")} aria-label={t("films")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
+          <div className={`${styles.heroToolbar} ${hasContextualBack ? styles.contextReturnToolbar : ""}`}>
+            <Link className={styles.heroToolbarButton} to={backPath} state={backState} aria-label={t(backLabel)}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
             <span aria-hidden="true">{movieTitle}</span>
-            {isAuth ? <button className={styles.heroToolbarButton} type="button" aria-haspopup="dialog" aria-controls={mobileActionOpen ? "movie-action-sheet" : undefined} aria-expanded={mobileActionOpen} onClick={event => { event.currentTarget.focus(); setMobileActionOpen(true); }} aria-label={t("myActions")}><img src="/images/movie-more.png" width={25} height={25} alt="" aria-hidden="true" /></button> : <Link className={styles.heroToolbarButton} to={path("/search")} aria-label={t("globalSearch")}>⌕</Link>}
+            {isAuth ? <button ref={mobileActionsButtonRef} className={styles.heroToolbarButton} type="button" aria-haspopup="dialog" aria-controls={mobileActionOpen ? "movie-action-sheet" : undefined} aria-expanded={mobileActionOpen} onClick={event => { event.currentTarget.focus(); setMobileActionOpen(true); }} aria-label={t("myActions")}><img src="/images/movie-more.png" width={25} height={25} alt="" aria-hidden="true" /></button> : <Link className={styles.heroToolbarButton} to={path("/search")} aria-label={t("globalSearch")}>⌕</Link>}
           </div>
           <div className={styles.heroGrid}>
             <div className={styles.posterFrame}>
@@ -733,10 +927,10 @@ export default function MovieDetails() {
               {movie.genres.length > 0 && <div className={styles.genres}>{movie.genres.map(item => <span key={item.id}>{localizeGenreName(item.name, lang)}</span>)}</div>}
               {movie.shortPlot && <p className={styles.plot}>{movie.shortPlot}</p>}
               <div className={styles.credits}>
-                <p><strong>{t("directors")}:</strong> {movie.directors.length ? movie.directors.map(item => <Link key={item.id} to={path(`/people/director/${item.id}`)}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
-                <p><strong>{t("producers")}:</strong> {movie.producers.length ? movie.producers.map(item => <Link key={item.id} to={path(`/people/producer/${item.id}`)}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
-                {movie.writers?.length ? <p><strong>{t("writers")}:</strong> {movie.writers.map(item => <Link key={item.tmdbId} to={path(`/people/writer/${item.tmdbId}`)}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], [])}</p> : null}
-                <p><strong>{t("actors")}:</strong> {movie.actors.length ? movie.actors.slice(0, 5).map(item => <Link key={item.id} to={path(`/people/actor/${item.id}`)}>{editorialText(item.name, t("unknownPerson"))}{item.characterName?.trim() ? ` (${item.characterName.trim()})` : ""}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
+                <p><strong>{t("directors")}:</strong> {movie.directors.length ? movie.directors.map(item => <Link key={item.id} to={path(`/people/director/${item.id}`)} state={personSource}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
+                <p><strong>{t("producers")}:</strong> {movie.producers.length ? movie.producers.map(item => <Link key={item.id} to={path(`/people/producer/${item.id}`)} state={personSource}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
+                {movie.writers?.length ? <p><strong>{t("writers")}:</strong> {movie.writers.map(item => <Link key={item.tmdbId} to={path(`/people/writer/${item.tmdbId}`)} state={personSource}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], [])}</p> : null}
+                <p><strong>{t("actors")}:</strong> {movie.actors.length ? movie.actors.slice(0, 5).map(item => <Link key={item.id} to={path(`/people/actor/${item.id}`)} state={personSource}>{editorialText(item.name, t("unknownPerson"))}{item.characterName?.trim() ? ` (${item.characterName.trim()})` : ""}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
               </div>
               <div className={styles.heroLinks}>
                 <div>
@@ -756,25 +950,28 @@ export default function MovieDetails() {
                 <button className={`${styles.actionButton} ${movie.myFlags?.watchlist ? styles.actionButtonActive : ""}`} type="button" disabled={mutationBusy !== null} aria-busy={mutationBusy === "watchlist"} onClick={() => void toggle("watchlist", movie.myFlags?.watchlist ?? false)} aria-pressed={movie.myFlags?.watchlist ?? false}><i className="fa-solid fa-bookmark" aria-hidden="true" />{mutationBusy === "watchlist" ? t("loading") : t("watchlist")}</button>
               </div>
               <div className={styles.ratingRow}>
-                {ratingLoading ? <span className={styles.inlineStatus} role="status">{t("loading")}</span> : <span className={styles.ratingLabel}>{t("rate")}</span>}
+                {ratingLoading || !myReviewReady ? <span className={styles.inlineStatus} role="status">{t("loading")}</span> : <span className={styles.ratingLabel}>{t("rate")}</span>}
                 {ratingLoadError && <span className={styles.inlineError} role="alert" data-rating-error="true">{t("loadRatingsError")} <RetryButton label={t("retry")} onClick={retryMovieRating} /></span>}
+                {myReviewError && <span className={styles.inlineError} role="alert" data-rating-review-error="true">{t("loadMyReviewError")} <RetryButton label={t("retry")} onClick={() => retryMyReview(true)} /></span>}
                 <div className={styles.ratingButtons} role="group" aria-label={t("myRating")} data-movie-rating-focus="true" tabIndex={-1}>
-                  {[1, 2, 3, 4, 5].map(value => <button className={rating === value ? styles.ratingActive : ""} key={value} type="button" disabled={mutationBusy !== null || ratingLoading} onClick={() => void saveRating(value)} aria-label={`${t("rateAs")} ${value}`} aria-pressed={rating === value}>★</button>)}
+                  {[1, 2, 3, 4, 5].map(value => <button className={rating === value ? styles.ratingActive : ""} key={value} type="button" disabled={mutationBusy !== null || ratingLoading || !myReviewReady || myReviewError} onClick={() => void saveRating(value)} aria-label={`${t("rateAs")} ${value}`} aria-pressed={rating === value}>★</button>)}
                 </div>
-                {rating > 0 && !myReview && <button className={styles.textButton} type="button" disabled={mutationBusy !== null || ratingLoading} onClick={() => void deleteRating()}>{mutationBusy === "delete-rating" ? t("deleting") : t("deleteRating")}</button>}
+                {rating > 0 && canDeleteRating && <button className={styles.textButton} type="button" disabled={mutationBusy !== null || ratingLoading} onClick={() => void deleteRating()}>{mutationBusy === "delete-rating" ? t("deleting") : t("deleteRating")}</button>}
               </div>
-              <button className={styles.heroActionListToggle} type="button" aria-expanded={desktopListPickerOpen} aria-controls="desktop-movie-list-picker" onClick={() => setDesktopListPickerOpen(value => !value)}>{t(desktopListPickerOpen ? "cancel" : "addToLists")}</button>
+              <button className={styles.heroActionListToggle} type="button" aria-expanded={desktopListPickerOpen} aria-controls="desktop-movie-list-picker" disabled={mutationBusy === "list"} onClick={() => setDesktopListPickerOpen(value => !value)}>{t(desktopListPickerOpen ? "cancel" : "addToLists")}</button>
               <div id="desktop-movie-list-picker" className={styles.listPicker} hidden={!desktopListPickerOpen} data-movie-list-focus="true" tabIndex={-1} aria-label={t("addToList")}>
                 {listsLoading && <><p className="srOnly" role="status">{t("loading")}</p><div className={styles.skeletonControl} aria-hidden="true" /></>}
                 {listsLoadError && <RetryNotice className={styles.alert} message={t("loadListsError")} retryLabel={t("retry")} onRetry={retryMovieLists} />}
                 {!listsLoading && !listsLoadError && lists.length === 0 && <p className={styles.empty}>{t("noLists")}</p>}
                 {!listsLoading && !listsLoadError && lists.length > 0 && <>
                   <label htmlFor="movie-list">{t("addToList")}</label>
-                  <select id="movie-list" value={selectedList} onChange={event => setSelectedList(event.target.value)}><option value="">{t("chooseList")}</option>{lists.map(list => <option key={list.id} value={list.id}>{editorialText(list.name, t("lists"))}</option>)}</select>
-                  <button className={styles.primaryButton} type="button" disabled={!selectedList || mutationBusy !== null} aria-busy={mutationBusy === "list"} onClick={() => void addToList()}>{mutationBusy === "list" ? t("saving") : t("add")}</button>
+                  <select id="movie-list" value={selectedList} disabled={mutationBusy !== null} onChange={event => changeSelectedList(event.target.value)}><option value="">{t("chooseList")}</option>{lists.map(list => <option key={list.id} value={list.id}>{editorialText(list.name, t("lists"))}</option>)}</select>
+                  <button className={styles.primaryButton} type="button" disabled={!selectedList} aria-disabled={mutationBusy !== null} aria-busy={mutationBusy === "list"} onClick={() => void addToList()}>{mutationBusy === "list" ? t("saving") : t("add")}</button>
                 </>}
+                {listFeedback === "added" && <p className={`${styles.status} ${styles.listFeedback}`} role="status">{t("filmAdded")}</p>}
+                {listFeedback === "failed" && <p className={`${styles.alert} ${styles.listFeedback}`} role="alert">{t("addFilmError")}</p>}
               </div>
-              <button className={styles.heroActionReview} type="button" onClick={focusReview}>{t("review")}</button>
+              <button ref={openReviewButtonRef} className={styles.heroActionReview} type="button" onClick={focusReview}>{t("review")}</button>
             </section>}
           </div>
         </section>
@@ -788,7 +985,7 @@ export default function MovieDetails() {
         <section className={styles.mobileDetailSection} aria-labelledby="mobile-crew-title">
           <div className={styles.mobileSectionHeading}><h2 id="mobile-crew-title">{t("castAndCrew")}</h2></div>
           {mobileCrew.length > 0 ? <div className={styles.crewRail}>
-            {mobileCrew.map(item => <Link className={styles.crewCard} key={item.id} to={path(`/people/${item.type}/${item.personId}`)}>
+            {mobileCrew.map(item => <Link className={styles.crewCard} key={item.id} to={path(`/people/${item.type}/${item.personId}`)} state={personSource}>
               <span className={styles.crewAvatar} aria-hidden="true"><ResilientImage src={item.photoUrl} alt="" fallback={<span>{item.name.slice(0, 1).toUpperCase()}</span>} /></span>
               <strong>{item.name}</strong>
               <small>{item.role}</small>
@@ -799,53 +996,64 @@ export default function MovieDetails() {
           open={mobileActionOpen}
           movie={movie}
           rating={rating}
-          ratingLoading={ratingLoading}
+          ratingLoading={ratingLoading || !myReviewReady}
           ratingLoadError={ratingLoadError}
           mutationBusy={mutationBusy}
+          error={error}
+          message={message}
           lists={lists}
           listsLoading={listsLoading}
           listsLoadError={listsLoadError}
           selectedList={selectedList}
+          listFeedback={listFeedback}
           onToggle={(kind, enabled) => void toggle(kind, enabled)}
           onSaveRating={value => void saveRating(value)}
           onRetryRating={retryMovieRating}
-          onDeleteRating={() => void deleteRating()}
-          onSelectedListChange={setSelectedList}
+          onRetryReview={myReviewError ? () => retryMyReview(true) : undefined}
+          onDeleteRating={canDeleteRating ? () => void deleteRating() : undefined}
+          onSelectedListChange={changeSelectedList}
           onAddToList={() => void addToList()}
           onRetryLists={retryMovieLists}
           onReview={focusReview}
           onShare={() => void shareMovie()}
-          onWatchedDateSaved={() => { void loadMovie(); }}
+          onWatchedDateSaved={() => { setError(""); setMessage(t("watchedDateSaved")); void loadMovie(); }}
           onClose={closeMobileActions}
         />}
         <section ref={reviewsSectionRef} className={`${styles.section} ${styles.reviewsSection}`} data-reviews-expanded={showAllReviews} data-empty-reviews={!isAuth && !reviewsLoading && !reviewsLoadError && otherReviews.length === 0 ? "true" : undefined} aria-labelledby="reviews-title" aria-busy={reviewsLoading || (isAuth && !myReviewReady)} tabIndex={-1}>
-          <div className={styles.sectionHeading}><p className={styles.eyebrow}>{t("reviews")}</p><h2 id="reviews-title" tabIndex={-1}><span className={styles.desktopReviewTitle}>{t("reviews")}</span><span className={styles.mobileReviewTitle}>{t("recentReviews")}</span></h2></div>
+          <div className={`${styles.sectionHeading}${signInInReviewHeading ? ` ${styles.reviewHeadingWithSignIn}` : ""}`}>
+            <div><p className={styles.eyebrow}>{t("reviews")}</p><h2 id="reviews-title" tabIndex={-1}><span className={styles.desktopReviewTitle}>{t("reviews")}</span><span className={styles.mobileReviewTitle}>{t("recentReviews")}</span></h2></div>
+            {signInInReviewHeading && reviewSignInLink}
+          </div>
           {reviewsLoading && <><p className="srOnly" role="status">{t("loading")}</p>{[0, 1].map(item => <div className={`${styles.review} ${styles.skeletonReview}`} aria-hidden="true" key={item}><div className={styles.skeletonLine} /><div className={styles.skeletonLine} /><div className={styles.skeletonLine} /></div>)}</>}
           {reviewsLoadError && <RetryNotice className={styles.alert} message={t("loadReviewsError")} retryLabel={t("retry")} onRetry={retryMovieReviews} />}
           {isAuth && myReview && <article className={`${styles.review} ${styles.myReview}`}>
             <h3>{t("yourReview")} · {myReview.rating ?? "—"}/5</h3>
             {myReview.publicationPending && <p role="status">{t("publicationPendingStatus")}</p>}
-            {!editingReview && <><p><Link to={path(`/reviews/${myReview.id}`)}>{myReview.content}</Link></p>
-              <div className={styles.reviewActions}><button type="button" disabled={mutationBusy !== null} onClick={() => {
+            {!editingReview && <><p><Link to={reviewLink(myReview.id)} state={reviewLinkState}>{myReview.content}</Link></p>
+              <div className={styles.reviewActions}><button ref={editReviewButtonRef} type="button" disabled={mutationBusy !== null} onClick={() => {
                 setReviewText(myReview.content);
                 setReviewRating(myReview.rating ?? rating);
                 setReviewReplyPreference(myReview.replyPreference ?? null);
                 setEditingReview(true);
+                focusReview();
               }}>{t("editReview")}</button>
-                <button type="button" disabled={mutationBusy !== null} onClick={event => setReviewDeleteTrigger(event.currentTarget)}>{mutationBusy === "delete-review" ? t("deleting") : t("deleteReview")}</button></div>
+                <button type="button" disabled={mutationBusy !== null} onClick={event => {
+                  if (user?.id == null) return;
+                  setPendingReviewDeletion({ reviewId: myReview.id, movieId, actorId: user.id, trigger: event.currentTarget });
+                }}>{mutationBusy === "delete-review" ? t("deleting") : t("deleteReview")}</button></div>
               <ReviewLikeButton reviewId={myReview.id} />
               <Comments reviewId={myReview.id} />
             </>}
           </article>}
           {!reviewsLoading && !reviewsLoadError && otherReviews.length === 0 && !myReview && <p className={styles.empty}>{t("noReviews")}</p>}
-          {!reviewsLoading && !reviewsLoadError && otherReviews.slice(0, 2).map(renderReviewCard)}
-          {!reviewsLoading && !reviewsLoadError && (otherReviews.length > 2 || reviewsTotalPages > 1) && <>
-            <button className={styles.allReviewsButton} type="button" aria-expanded={showAllReviews} aria-controls="additional-movie-reviews" onClick={() => setShowAllReviews(value => !value)}>{t(showAllReviews ? "showFewerReviews" : "allReviews")}<span aria-hidden="true">{showAllReviews ? "‹" : "›"}</span></button>
+          {!reviewsLoading && otherReviews.slice(0, 2).map(renderReviewCard)}
+          {!reviewsLoading && (otherReviews.length > 2 || reviewsTotalPages > 1) && <>
+            <button className={styles.allReviewsButton} type="button" aria-expanded={showAllReviews} aria-controls="additional-movie-reviews" onClick={() => changeReviewPage(reviewsPage, !showAllReviews, true)}>{t(showAllReviews ? "showFewerReviews" : "allReviews")}<span aria-hidden="true">{showAllReviews ? "‹" : "›"}</span></button>
             <div id="additional-movie-reviews" className={styles.additionalReviews}>{otherReviews.slice(2).map(renderReviewCard)}</div>
           </>}
-          {!reviewsLoadError && <Pagination className={styles.pagination} page={reviewsPage} totalPages={reviewsTotalPages} label={t("reviewsPagination")} busy={reviewsLoading} onPageChange={page => { setShowAllReviews(false); setReviewsPage(page); }} />}
+          <Pagination className={styles.pagination} page={reviewsPage} totalPages={reviewsTotalPages} label={t("reviewsPagination")} busy={reviewsLoading} onPageChange={page => changeReviewPage(page, false)} />
           {isAuth && !myReviewReady && <p className={styles.loading} role="status">{t("loading")}</p>}
-          {isAuth && myReviewError && <RetryNotice className={styles.alert} message={t("loadMyReviewError")} retryLabel={t("retry")} onRetry={() => { myReviewRetryFocus.current = { movieId, lang, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, request: myReviewRequest.current + 1, isAuth, userTabbed: false }; setMyReviewReady(false); setMyReviewError(false); setMyReviewAttempt(value => value + 1); }} />}
+          {isAuth && myReviewError && <RetryNotice className={styles.alert} message={t("loadMyReviewError")} retryLabel={t("retry")} onRetry={() => retryMyReview(false)} />}
           {isAuth && myReviewReady && !myReviewError && (!myReview || editingReview) && (reviewComposerOpen || editingReview) && <form className={styles.reviewForm} onSubmit={createReview}>
             <label htmlFor="review-content">{t("yourReview")}</label>
             {!editingReview && contentUsage && <p className={styles.reviewQuota} role="status">{quotaText(t("monthlyReviewsUsage"), { used: contentUsage.reviewsUsed, limit: contentUsage.monthlyReviewLimit, remaining: contentUsage.reviewsRemaining })}</p>}
@@ -859,18 +1067,22 @@ export default function MovieDetails() {
               onReset={() => setReviewReplyPreference(null)}
               hint={t("reviewRepliesHint")}
             />}
-            {editingReview && <label htmlFor="review-rating">{t("myRating")}</label>}
-            {editingReview && <select id="review-rating" disabled={mutationBusy !== null} value={reviewRating} onChange={event => setReviewRating(Number(event.target.value))}>{[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value}/5</option>)}</select>}
-             <div className={styles.reviewFormActions}><button className={styles.primaryButton} type="submit" disabled={mutationBusy !== null || !reviewText.trim()} aria-busy={mutationBusy === "review"}>{mutationBusy === "review" ? t("saving") : t(editingReview ? "saveReview" : "publishReview")}</button>
-              {editingReview && <button type="button" disabled={mutationBusy !== null} onClick={() => { setEditingReview(false); setReviewComposerOpen(false); setReviewText(""); setReviewReplyPreference(null); }}>{t("cancel")}</button>}</div>
+            <label htmlFor="review-rating">{t("myRating")}</label>
+            <select id="review-rating" required disabled={mutationBusy !== null} value={chosenReviewRating || ""} onChange={event => setReviewRating(Number(event.target.value))}>
+              <option value="" disabled>{t("reviewChooseRating")}</option>
+              {[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value}/5</option>)}
+            </select>
+            {reviewError && <p className={styles.inlineError} role="alert">{reviewError}</p>}
+            <div className={styles.reviewFormActions}><button className={styles.primaryButton} type="submit" disabled={mutationBusy !== null || !reviewText.trim() || !chosenReviewRating} aria-busy={mutationBusy === "review"}>{mutationBusy === "review" ? t("saving") : t(editingReview ? "saveReview" : "publishReview")}</button>
+              <button type="button" disabled={mutationBusy !== null} onClick={cancelReview}>{t("cancel")}</button></div>
           </form>}
-          {!isAuth && <p className={styles.signIn}><Link to={path("/login")}>{t("login")}</Link> {t("signInToReview")}</p>}
+          {reviewSignInLink && !signInInReviewHeading && <p className={styles.signIn}>{reviewSignInLink}</p>}
         </section>
         <section className={`${styles.section} ${styles.similarSection}`} aria-labelledby="similar-title">
-          <div className={styles.sectionHeading}><p className={styles.eyebrow}>{t("similarFilms")}</p><h2 id="similar-title">{t("similarFilms")}</h2></div>
+          <div className={styles.sectionHeading}><p className={styles.eyebrow}>{t("similarFilms")}</p><h2 id="similar-title" tabIndex={-1}>{t("similarFilms")}</h2></div>
           {movie.similarMovies.length === 0 ? <p className={styles.empty}>{t("noSimilarFilms")}</p> : <div className={styles.similarGrid}>{movie.similarMovies.map(item => {
             const similarTitle = editorialText(item.title, t("untitledFilm"));
-            return <Link className={styles.similarCard} key={item.id} to={path(`/films/${item.id}`)} aria-label={similarTitle}>
+            return <Link className={styles.similarCard} key={item.id} to={path(`/films/${item.id}`)} state={similarFilmLinkState} aria-label={similarTitle}>
               <span className={styles.similarPoster}><ResilientImage src={item.photoUrl} alt="" fallback={<span className={styles.similarFallback} aria-hidden="true">{similarTitle.slice(0, 1)}</span>} /></span>
               <span className={styles.similarTitle}>{similarTitle}</span>
               <span className={styles.similarMeta}>{formatMovieYear(item.releaseDate, t("unknownYear"))}{item.rating !== null ? ` · ★ ${item.rating}` : ""}</span>
@@ -882,7 +1094,10 @@ export default function MovieDetails() {
           <div className={styles.storylineCard}><div className={styles.storylineTitleRow}><h3>{movieTitle}</h3>{movie.id === 35 && <><h4 className={styles.storylineDesktopCategory}>{t("overview")}</h4><h4 className={styles.storylineMobileCategory}>{t("actionEpic")}</h4></>}</div><p className={movie.shortPlot ? undefined : styles.empty}>{movie.shortPlot || t("movieStorylineUnavailable")}</p></div>
         </section>
       </>}
-      <ConfirmDialog open={reviewDeleteTrigger !== null} title={t("deleteReview")} description={t("deleteReviewConfirm")} cancelLabel={t("cancel")} confirmLabel={t("deleteReview")} trigger={reviewDeleteTrigger} onCancel={() => setReviewDeleteTrigger(null)} onConfirm={() => { setReviewDeleteTrigger(null); void deleteReview(); }} />
+      <ConfirmDialog open={activeReviewDeletion !== null} title={t("deleteReview")} description={t("deleteReviewConfirm")} cancelLabel={t("cancel")} confirmLabel={t("deleteReview")} trigger={activeReviewDeletion?.trigger ?? null} onCancel={() => setPendingReviewDeletion(null)} onConfirm={() => {
+        setPendingReviewDeletion(null);
+        if (activeReviewDeletion) void deleteReview(activeReviewDeletion);
+      }} />
     </div>
   </main>;
 }

@@ -39,6 +39,7 @@ const landingFeedRequests: { key: LandingFeed; feed: Feed }[] = [
   { key: "crew", feed: "team" },
 ];
 const PUBLIC_LISTS_REQUEST_TIMEOUT_MS = 8_000;
+const MAX_LIST_PAGE_NUMBER = 2_147_483_648; // The API accepts a zero-based 32-bit page index.
 
 const createLandingLists = (): Record<LandingFeed, PublicList[]> => ({
   featured: [],
@@ -71,12 +72,14 @@ const createLandingRequestIds = (): Record<LandingFeed, number> => ({
 export default function PublicLists() {
   const { path, t, lang } = useLocale();
   const location = useLocation();
+  const globalSearch = typeof location.state?.globalSearch === "string" ? new URLSearchParams(location.state.globalSearch).toString() : "";
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const rawTag = searchParams.get("tag") ?? "";
   const tag = rawTag ? toTagSlug(rawTag) : "";
   const filterLabel = rawTag.trim() || tag;
   const feedParam = searchParams.get("feed");
+  const normalizeTaggedFeed = Boolean(tag && feedParam && feedParam !== "recent");
   const feed: Feed = !tag && (feedParam === "popular" || feedParam === "recently-liked" || feedParam === "team" || feedParam === "featured") ? feedParam : "recent";
   const isLanding = !feedParam && !tag;
   const isTagged = Boolean(tag);
@@ -99,7 +102,22 @@ export default function PublicLists() {
   const [tagsLoading, setTagsLoading] = useState(true);
   const [tagsError, setTagsError] = useState(false);
   const [tagsAttempt, setTagsAttempt] = useState(0);
-  const [page, setPage] = useState(0);
+  const requestedPage = Number(searchParams.get("page"));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= MAX_LIST_PAGE_NUMBER
+    ? requestedPage - 1
+    : 0;
+  const discoveryReturn = {
+    publicListsSearch: location.search,
+    publicListsHash: location.hash,
+    publicListsSearchOrigin: globalSearch,
+  };
+  const goToPage = useCallback((nextPage: number, replace = false) => {
+    if (nextPage === page) return;
+    const next = new URLSearchParams(searchParams);
+    if (nextPage === 0) next.delete("page");
+    else next.set("page", String(nextPage + 1));
+    navigate({ search: next.toString(), hash: location.hash }, { replace, state: location.state });
+  }, [page, searchParams, navigate, location.hash, location.state]);
   const [totalPages, setTotalPages] = useState(0);
   const [loadedFeedRequestKey, setLoadedFeedRequestKey] = useState<string | null>(null);
   const currentFeedRequestKey = JSON.stringify([feed, tag, page, pageSize, lang, location.key]);
@@ -112,6 +130,7 @@ export default function PublicLists() {
   const [landingLoading, setLandingLoading] = useState<Record<LandingFeed, boolean>>(() => createLandingLoading(isLanding));
   const landingActive = useRef(false);
   const landingRequestIds = useRef<Record<LandingFeed, number>>(createLandingRequestIds());
+  const featuredResultsRef = useRef<HTMLDivElement>(null);
   const retryFocus = useRef<{ origin: Element | null; target: string; key: LandingFeed | "tags" | "feed"; route: string } | null>(null);
 
   const rememberRetryFocus = (target: string, key: LandingFeed | "tags" | "feed") => {
@@ -129,7 +148,8 @@ export default function PublicLists() {
       if (pending.route !== location.pathname + location.search) return;
       if (document.activeElement === document.body || document.activeElement === pending.origin) {
         const failed = pending.key === "tags" ? tagsError : pending.key === "feed" ? error : landingErrors[pending.key];
-        const target = document.getElementById(pending.target);
+        const target = document.getElementById(pending.target)
+          ?? (pending.key === "feed" ? featuredResultsRef.current?.querySelector("h2") : null);
         if (failed) target?.closest("section")?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus();
         else if (target?.isConnected) target.focus();
         else document.getElementById("public-lists-title")?.focus();
@@ -139,11 +159,11 @@ export default function PublicLists() {
   }, [loading, error, tagsLoading, tagsError, landingLoading, landingErrors, location.pathname, location.search]);
 
   useEffect(() => {
-    if (!tag || !feedParam || feedParam === "recent") return;
+    if (!normalizeTaggedFeed) return;
     const normalized = new URLSearchParams(searchParams);
     normalized.set("feed", "recent");
     navigate({ search: `?${normalized.toString()}`, hash: location.hash }, { replace: true, state: location.state });
-  }, [tag, feedParam, searchParams, navigate, location.hash, location.state]);
+  }, [normalizeTaggedFeed, searchParams, navigate, location.hash, location.state]);
 
   const loadLandingFeed = useCallback((key: LandingFeed) => {
     const request = landingFeedRequests.find(item => item.key === key);
@@ -206,10 +226,6 @@ export default function PublicLists() {
   }, []);
 
   useEffect(() => {
-    setPage(0);
-  }, [tag, feed]);
-
-  useEffect(() => {
     if (isLanding) {
       setLoading(false);
       setError(false);
@@ -218,6 +234,7 @@ export default function PublicLists() {
       setLoadedFeedRequestKey(null);
       return;
     }
+    if (normalizeTaggedFeed) return;
     let current = true;
     setLoading(true);
     setError(false);
@@ -228,7 +245,7 @@ export default function PublicLists() {
       .then(({ data }) => {
         if (!current) return;
         if (isPageOutOfRange(page, data.totalPages)) {
-          setPage(getLastPageIndex(data.totalPages));
+          goToPage(getLastPageIndex(data.totalPages), true);
           return;
         }
         setLists(data.content);
@@ -242,7 +259,7 @@ export default function PublicLists() {
       })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [isLanding, tag, feed, lang, page, pageSize, attempt, location.key, currentFeedRequestKey]);
+  }, [isLanding, normalizeTaggedFeed, tag, feed, lang, page, pageSize, attempt, currentFeedRequestKey, goToPage]);
 
   useEffect(() => {
     if (!isLanding) {
@@ -324,11 +341,11 @@ export default function PublicLists() {
     const cardClass = `${tagged ? styles.taggedCard : landing ? `${styles.card} ${styles.railCard}${variant === "liked" ? ` ${styles.likedCard}` : ""}` : compact ? `${styles.featuredCard}${popularFeedCard ? ` ${styles.popularFeedCard}` : ""}` : `${styles.card}${popularFeedCard ? ` ${styles.popularFeedCard}` : ""}`} rewindMotionSurface`;
     const posterClass = tagged ? styles.taggedPosterLink : landing ? `${styles.posterLink} ${styles.railPosterLink}` : compact ? styles.featuredPosterLink : styles.posterLink;
     return <article className={cardClass} key={list.id}>
-      <Link className={posterClass} to={path(`/lists/public/${list.id}`)} aria-label={listName}>
+      <Link className={posterClass} to={path(`/lists/public/${list.id}`)} state={discoveryReturn} aria-label={listName}>
         <ListPosterStack movies={list.previewMovies ?? []} label={listName} fallbackTitle={t("untitledFilm")} size={compact ? "featured" : "compact"} layout={landing || compact || tagged || featured ? "catalog" : "fan"} />
       </Link>
       <div className={styles.cardBody}>
-        <h2><Link to={path(`/lists/public/${list.id}`)}>{listName}</Link>{tagged && list.itemCount != null && <span className={styles.taggedCount}>{formatMovieCount(list.itemCount, lang)}</span>}{popularFeedCard && list.itemCount != null && <span className={styles.feedCount}>{formatMovieCount(list.itemCount, lang)}</span>}{variant === "liked" && list.itemCount != null && <span className={styles.landingCount}>{formatMovieCount(list.itemCount, lang)}</span>}</h2>
+        <h2><Link to={path(`/lists/public/${list.id}`)} state={discoveryReturn}>{listName}</Link>{tagged && list.itemCount != null && <span className={styles.taggedCount}>{formatMovieCount(list.itemCount, lang)}</span>}{popularFeedCard && list.itemCount != null && <span className={styles.feedCount}>{formatMovieCount(list.itemCount, lang)}</span>}{variant === "liked" && list.itemCount != null && <span className={styles.landingCount}>{formatMovieCount(list.itemCount, lang)}</span>}</h2>
         {feed === "featured" && <p className={styles.featuredCreator}>
           <span className={styles.featuredAvatar} aria-hidden="true">
             <ResilientImage src={list.ownerAvatarUrl} alt="" fallback={<span>{getUserInitial({ username: list.ownerUsername })}</span>} />
@@ -372,8 +389,8 @@ export default function PublicLists() {
       <section className={`${styles.hero} ${isLanding ? styles.landingHero : ""} ${isTagged ? styles.taggedHero : ""} ${isFeedView ? styles.feedHero : ""}`}>
         {isTagged ? <>
           <h1 id="public-lists-title" className={styles.visuallyHidden}>{t("discoverLists")}</h1>
-          <div className={styles.taggedToolbar}>
-            <Link className={styles.taggedBack} to={path("/lists/discover")} aria-label={t("discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
+          <div className={`${styles.taggedToolbar} ${globalSearch ? styles.taggedSearchReturn : ""}`}>
+            <Link className={styles.taggedBack} to={globalSearch ? { pathname: path("/search"), search: globalSearch } : path("/lists/discover")} aria-label={t(globalSearch ? "search" : "discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
             <Link className={styles.taggedSearch} to={path("/search")} aria-label={t("globalSearch")}><span>{t("globalSearchPlaceholder")}</span><span aria-hidden="true">⌕</span></Link>
             <Link className={styles.taggedFilter} to={path("/lists/discover?feed=recent")} aria-label={t("clearFilter")}><i className="fa-solid fa-xmark" aria-hidden="true" /></Link>
           </div>
@@ -436,11 +453,11 @@ export default function PublicLists() {
         })}
         {showLandingEmpty && <div className={styles.landingEmpty}><p>{t("noPublicLists")}</p></div>}
       </section> : <>
-        {feed === "featured" ? <div className={styles.featuredCategorySections} aria-busy={loading}>
-          {showTmdbFeaturedFallback && <TmdbFeaturedFallback />}
+        {feed === "featured" ? <div ref={featuredResultsRef} className={styles.featuredCategorySections} aria-busy={loading}>
+          {showTmdbFeaturedFallback && <TmdbFeaturedFallback discoveryReturn={discoveryReturn} />}
           {renderedFeaturedGroups.map((group, index) => {
             return <section className={styles.featuredCategorySection} key={group.value} aria-labelledby={`featured-${group.value}-heading`}>
-              <div className={styles.sectionHeading}><h2 id={`featured-${group.value}-heading`}>{t(group.labelKey)}</h2></div>
+              <div className={styles.sectionHeading}><h2 id={`featured-${group.value}-heading`} tabIndex={-1}>{t(group.labelKey)}</h2></div>
               {index === 0 && loading && <div className={styles.grid} aria-label={t("loading")} role="status">{Array.from({ length: 3 }, (_, card) => <div className={styles.skeleton} key={card} />)}</div>}
               {index === 0 && error && <RetryNotice className={styles.alert} message={t("loadPublicListError")} retryLabel={t("retry")} busy={loading} onRetry={() => {
                 rememberRetryFocus(`featured-${group.value}-heading`, "feed");
@@ -476,13 +493,13 @@ export default function PublicLists() {
         </section>}
 
         {feed === "popular" && totalPages > 1 ? <nav className={`${styles.pagination} ${styles.popularPagination}`} aria-label={t("publicListsPagination")} aria-busy={loading}>
-          <button className={styles.popularPageStep} type="button" disabled={loading || page === 0} onClick={() => setPage(page - 1)}><span aria-hidden="true">‹</span>{t("previous")}</button>
+          <button className={styles.popularPageStep} type="button" disabled={loading || page === 0} onClick={() => goToPage(page - 1)}><span aria-hidden="true">‹</span>{t("previous")}</button>
           {getPopularPageItems(page, totalPages).map((item, index) => item === "ellipsis"
             ? <span className={styles.popularPageNumber} key={`ellipsis-${index}`} aria-hidden="true">…</span>
-            : <button className={styles.popularPageNumber} key={item} type="button" aria-label={`${t("page")} ${item + 1}`} aria-current={item === page ? "page" : undefined} disabled={loading} onClick={() => setPage(item)}>{item + 1}</button>)}
-          <button className={styles.popularPageStep} type="button" disabled={loading || page + 1 >= totalPages} onClick={() => setPage(page + 1)}>{t("next")}<span aria-hidden="true">›</span></button>
+            : <button className={styles.popularPageNumber} key={item} type="button" aria-label={`${t("page")} ${item + 1}`} aria-current={item === page ? "page" : undefined} disabled={loading} onClick={() => goToPage(item)}>{item + 1}</button>)}
+          <button className={styles.popularPageStep} type="button" disabled={loading || page + 1 >= totalPages} onClick={() => goToPage(page + 1)}>{t("next")}<span aria-hidden="true">›</span></button>
           <span className={styles.visuallyHidden} role="status">{t("page")} {page + 1} {t("of")} {totalPages}</span>
-        </nav> : <Pagination className={styles.pagination} page={page} totalPages={totalPages} label={t("publicListsPagination")} busy={loading} onPageChange={setPage} />}
+        </nav> : <Pagination className={styles.pagination} page={page} totalPages={totalPages} label={t("publicListsPagination")} busy={loading} onPageChange={goToPage} />}
         {isFeedView && feed !== "featured" && tagsSection}
       </>}
 

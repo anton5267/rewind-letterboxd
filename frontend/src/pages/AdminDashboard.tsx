@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { getAdminDashboard, getAdminSettings, updateAdminSetting, type AdminDashboard as Dashboard, type AdminSetting } from "../api/admin.api";
 import AdminAuditLogs from "../components/AdminAuditLogs";
@@ -22,6 +22,7 @@ import AdminNotifications from "../components/AdminNotifications";
 import AdminReviews from "../components/AdminReviews";
 import AdminReviewDetail from "../components/AdminReviewDetail";
 import AdminUsers from "../components/AdminUsers";
+import ConfirmDialog from "../components/ConfirmDialog";
 import RetryButton from "../components/RetryButton";
 import RetryNotice from "../components/RetryNotice";
 import ResilientImage from "../components/ResilientImage";
@@ -50,6 +51,18 @@ export default function AdminDashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedView = searchParams.get("view") ?? "dashboard";
   const activeView = adminViews.find(view => view === requestedView) ?? "dashboard";
+  const [articlesDirty, setArticlesDirty] = useState(false);
+  const [pendingArticleNavigation, setPendingArticleNavigation] = useState<{ view: typeof adminViews[number]; trigger: HTMLAnchorElement } | null>(null);
+  useEffect(() => {
+    if (!articlesDirty || activeView !== "articles") setPendingArticleNavigation(null);
+  }, [activeView, articlesDirty]);
+
+  const guardArticleNavigation = (event: MouseEvent<HTMLAnchorElement>, view: typeof adminViews[number]) => {
+    if (activeView !== "articles" || view === activeView || !articlesDirty) return;
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    setPendingArticleNavigation({ view, trigger: event.currentTarget });
+  };
   const moreUsersContext = activeView === "more-users" || (activeView === "user-profile" && searchParams.get("from") === "more-users");
   const rawProfileUserId = searchParams.get("user");
   const parsedProfileUserId = rawProfileUserId && /^\d+$/.test(rawProfileUserId) ? Number(rawProfileUserId) : NaN;
@@ -176,6 +189,7 @@ export default function AdminDashboard() {
     setSaveBusyKey(null);
     setSaveError(false);
     setFailedSettingKey(null);
+    if (activeView === "settings") setSettingsLoading(true);
   }, [activeView, lang, ready, isAuth, user?.id, user?.role]);
 
   useEffect(() => {
@@ -241,7 +255,7 @@ export default function AdminDashboard() {
   if (!isAuth || user?.role !== "ADMIN") return <Navigate to={path("/home")} replace />;
   if (activeView === "user-profile" && profileUserId === undefined) return <Navigate to={path("/admin?view=users")} replace />;
   const saveSetting = async (setting: AdminSetting, origin: HTMLElement | null) => {
-    if (settingSaveToken.current !== null) return;
+    if (settingsLoading || settingSaveToken.current !== null) return;
     const token = {};
     settingSaveToken.current = token;
     const scope = settingsScope.current;
@@ -364,7 +378,7 @@ export default function AdminDashboard() {
     <section className={styles.settings} aria-labelledby="admin-settings-title" aria-busy={settingsLoading || saveBusyKey !== null}>
       <h2 className={styles.settingsTitle} id="admin-settings-title" ref={settingsTitle} tabIndex={-1}>{t("adminGeneralSettings")}</h2>
       <div className={styles.settingsWorkspace}>
-      {settingsLoading && settings.length === 0 ? <AdminLoading label={t("loading")} layout="settings" />
+      {settingsLoading ? <AdminLoading label={t("loading")} layout="settings" />
         : settingsError ? <RetryNotice className={`${styles.error} ${styles.settingsLoadError}`} message={t("adminLoadError")} retryLabel={t("retry")} disabled={settingsLoading} busy={settingsLoading} onRetry={() => {
           settingsFocus.current = { scope: settingsScope.current, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, target: "retry" };
           setSettingsLoading(true);
@@ -386,7 +400,7 @@ export default function AdminDashboard() {
                 </Fragment>)}</ul>
               </details>}
             </>}
-      {themeSetting && <details className={styles.themeColors} open={themeColorsOpen} onToggle={event => setThemeColorsOpen(event.currentTarget.open)}>
+      {!settingsLoading && !settingsError && themeSetting && <details className={styles.themeColors} open={themeColorsOpen} onToggle={event => setThemeColorsOpen(event.currentTarget.open)}>
         <summary>{t("adminThemeColors")}</summary>
         <div className={styles.themeColorGrid}>
           {([
@@ -431,7 +445,7 @@ export default function AdminDashboard() {
         const link = (event.target as HTMLElement).closest("a");
         if (link) revealNavigationLink(event.currentTarget, link);
       }}>
-        {navigation.map(item => <Link key={item.id} to={`${path("/admin")}${item.id === "dashboard" ? "" : `?view=${activeView === "moderator-logs" && item.id === "moderation" ? "moderator-logs" : item.id}`}`} aria-label={item.label} aria-current={activeView === item.id || (activeView === "list-detail" && item.id === "lists") || (activeView === "reported-comment" && item.id === "comments") || (activeView === "reported-comments" && item.id === "comments") || ((activeView === "reported-review" || activeView === "reported-reviews" || activeView === "review-detail") && item.id === "reviews") || (activeView === "more-users" && item.id === "logs") || (activeView === "user-profile" && item.id === (moreUsersContext ? "logs" : "users")) || (activeView === "queue" && item.id === "moderation") || (activeView === "moderator-logs" && item.id === "moderation") ? "page" : undefined} title={item.label}>
+        {navigation.map(item => <Link key={item.id} to={`${path("/admin")}${item.id === "dashboard" ? "" : `?view=${activeView === "moderator-logs" && item.id === "moderation" ? "moderator-logs" : item.id}`}`} aria-label={item.label} aria-current={activeView === item.id || (activeView === "list-detail" && item.id === "lists") || (activeView === "reported-comment" && item.id === "comments") || (activeView === "reported-comments" && item.id === "comments") || ((activeView === "reported-review" || activeView === "reported-reviews" || activeView === "review-detail") && item.id === "reviews") || (activeView === "more-users" && item.id === "logs") || (activeView === "user-profile" && item.id === (moreUsersContext ? "logs" : "users")) || (activeView === "queue" && item.id === "moderation") || (activeView === "moderator-logs" && item.id === "moderation") ? "page" : undefined} title={item.label} onClick={event => guardArticleNavigation(event, item.id)}>
           {activeView === "moderator-logs" && item.id === "moderation" ? <i className="fa-solid fa-clock-rotate-left" aria-hidden="true" /> : navAssets[item.id] ? <img src={navAssets[item.id]} alt="" /> : <i className={item.icon} aria-hidden="true" />}
           <span className={styles.navLabel} aria-hidden="true">{item.label}</span>
           {activeView === "moderator-logs" && item.id === "moderation" && <span className={styles.mobileNavLabel} aria-hidden="true">{t("adminAuditLogNav")}</span>}
@@ -482,12 +496,27 @@ export default function AdminDashboard() {
     {activeView === "queue" && <AdminModerationQueue />}
     {activeView === "conversations" && <AdminConversations />}
     {activeView === "notifications" && <AdminNotifications />}
-    {activeView === "articles" && <AdminArticles />}
+    {activeView === "articles" && <AdminArticles key={user.id} onDirtyChange={setArticlesDirty} />}
     {activeView === "moderator-logs" && <AdminAuditLogs className={styles.logFrameSection} rowClassName={styles.logFrameCard} onOpenUserProfile={(id, logId) => setSearchParams({ view: "user-profile", user: String(id), from: "moderator-logs", focusLog: String(logId) })} />}
     {activeView === "reported-comment" && <AdminReportedCommentDetail />}
     {activeView === "reported-review" && <AdminReportedReviewDetail />}
     {activeView === "reported-reviews" && <AdminReportedReviews />}
     {activeView === "reported-comments" && <AdminReportedComments />}
     {activeView === "settings" && settingsPanel}
+    <ConfirmDialog
+      open={pendingArticleNavigation !== null}
+      title={t("articleDiscardTitle")}
+      description={t("articleDiscardDescription")}
+      cancelLabel={t("articleKeepEditing")}
+      confirmLabel={t("articleDiscardChanges")}
+      trigger={pendingArticleNavigation?.trigger ?? null}
+      onCancel={() => setPendingArticleNavigation(null)}
+      onConfirm={() => {
+        if (!pendingArticleNavigation) return;
+        const { view } = pendingArticleNavigation;
+        setPendingArticleNavigation(null);
+        setSearchParams(view === "dashboard" ? {} : { view });
+      }}
+    />
   </main>;
 }

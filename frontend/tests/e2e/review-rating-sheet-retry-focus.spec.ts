@@ -57,6 +57,95 @@ async function installFixture(page: Page, endpoint: "rating" | "like-status" | "
   return () => attempts;
 }
 
+for (const firstResponse of ["status", "details"] as const) {
+  test(`review reaction stays accurate when ${firstResponse} arrives first`, async ({ page }) => {
+    await installFixture(page, "rating");
+    let releaseSecond = () => {};
+    const secondResponse = new Promise<void>(resolve => { releaseSecond = resolve; });
+    const detailsPath = `/api/reviews/${review.id}`;
+    const statusPath = `${detailsPath}/like-status`;
+    const writes: string[] = [];
+    await page.route(url => url.pathname === detailsPath, async route => {
+      if (firstResponse === "status") await secondResponse;
+      return route.fulfill({ json: { ...review, likedBy: [{ ...review.author, id: 95275, username: "other-liker", displayName: "Other liker" }] } });
+    });
+    await page.route(url => url.pathname === statusPath, async route => {
+      if (firstResponse === "details") await secondResponse;
+      return route.fulfill({ json: { liked: true, likes: 8 } });
+    });
+    await page.route(url => url.pathname === `${detailsPath}/likes`, route => {
+      writes.push(route.request().method());
+      return route.fulfill({ status: 204 });
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const expectedFirst = firstResponse === "status" ? statusPath : detailsPath;
+    try {
+      const [response] = await Promise.all([
+        page.waitForResponse(item => new URL(item.url()).pathname === expectedFirst),
+        page.goto(`/en/reviews/${review.id}`),
+      ]);
+      await response.finished();
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    } finally {
+      releaseSecond();
+    }
+
+    const main = page.getByRole("main");
+    const unlike = main.getByRole("button", { name: "Unlike (8)", exact: true });
+    const viewer = main.getByRole("link", { name: user.displayName, exact: true });
+    const otherLiker = main.getByRole("link", { name: "Other liker", exact: true });
+    await expect(unlike).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer).toBeVisible();
+    await expect(otherLiker).toBeVisible();
+    await unlike.click();
+    const like = main.getByRole("button", { name: "Like (7)", exact: true });
+    await expect(like).toHaveAttribute("aria-pressed", "false");
+    await expect(viewer).toHaveCount(0);
+    await expect(otherLiker).toBeVisible();
+    const sheetWidth = firstResponse === "status" ? 393 : 1440;
+    await page.setViewportSize({ width: sheetWidth, height: 900 });
+    const dialog = await openRatingSheet(page, "en", sheetWidth);
+    const sheetLike = dialog.getByRole("button", { name: "Like Retry Film", exact: true });
+    await expect(sheetLike).toContainText("7");
+    await sheetLike.click();
+    await expect(dialog.getByRole("button", { name: "Unlike Retry Film", exact: true })).toContainText("8");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(unlike).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer).toHaveCount(1);
+    expect(writes).toEqual(["DELETE", "POST"]);
+  });
+}
+
+test("retrying unavailable review details refreshes the viewer reaction too", async ({ page }) => {
+  await installFixture(page, "rating");
+  let detailReads = 0;
+  let statusReads = 0;
+  const detailsPath = `/api/reviews/${review.id}`;
+  const statusPath = `${detailsPath}/like-status`;
+  await page.route(url => url.pathname === detailsPath, route => {
+    detailReads++;
+    return detailReads === 1 ? route.fulfill({ status: 503 }) : route.fulfill({ json: review });
+  });
+  await page.route(url => url.pathname === statusPath, route => {
+    statusReads++;
+    return route.fulfill({ json: statusReads === 1 ? { liked: false, likes: 7 } : { liked: true, likes: 8 } });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const [firstStatus] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === statusPath),
+    page.goto(`/en/reviews/${review.id}`),
+  ]);
+  await firstStatus.finished();
+  await page.getByRole("alert").getByRole("button", { name: "Retry" }).click();
+  const main = page.getByRole("main");
+  await expect(main.getByRole("button", { name: "Unlike (8)", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(detailReads).toBe(2);
+  expect(statusReads).toBe(2);
+});
+
 for (const lang of ["uk", "en"] as const) {
   test(`Rating Sheet like action Retry stays available after repeated mutation failure (${lang})`, async ({ page }) => {
     const attempts = await installFixture(page, "like-mutation");

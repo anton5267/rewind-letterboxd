@@ -35,6 +35,17 @@
 }
 
 .stateError p { color: #ffd2d2; }
+.stateBack {
+  display: flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  margin: 8px auto 0;
+  padding-inline: 12px;
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.stateBack:focus-visible { outline: 2px solid #54cbd2; outline-offset: 3px; }
 
 .state h1 { margin: 0 0 10px; font-size: clamp(32px, 6vw, 64px); }
 .state p { color: #bbb; }
@@ -192,13 +203,14 @@
 .likeButtonActive > img { border-radius: 50%; background: rgba(212, 168, 95, .2); }
 .stars > img { display: block; }
 .likeButton:disabled { cursor: wait; opacity: .65; }
+.mobileLikeSignIn { display: none; }
 .likeStatus { margin: 12px 0 0; color: #d7c1ee; font-size: 13px; }
 .likeError { margin: 12px 0 0; color: #ff9eaa; font-size: 13px; }
 .likeError button:not([class]) { border: 0; padding: 0; background: transparent; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 
 @media (min-width: 1263px) {
   .page { min-height: 0; padding: 0; }
-  .back { visibility: hidden; }
+  .back:not(.sourceBack) { visibility: hidden; }
   .hero { min-height: 1215px; background: #000; }
   .heroBackdrop { height: 818px; }
   .heroShade { background: linear-gradient(180deg, rgba(0, 0, 0, .05) 0%, rgba(0, 0, 0, .08) 32%, rgba(0, 0, 0, .8) 52%, #000 67.3%); }
@@ -339,6 +351,7 @@
   .trailer { height: 30px; min-height: 30px; box-sizing: border-box; gap: 4px; margin-top: 9px; padding: 5px; font-size: 10px; font-weight: 500; }
   .trailer span { display: none; }
   .likeActions { display: none; }
+  .mobileLikeSignIn { display: inline-flex; min-height: 44px; align-items: center; color: #d0a8ff; font-weight: 700; }
   .likeActions > .likeButton { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; white-space: normal; }
   .likeActions > p { margin: 0; }
   .likersSection { grid-column: 1 / -1; min-width: 0; margin: 13px -16px 0; padding: 34px 16px 28px; border: 0; border-radius: 0; background: var(--rewind-surface); }

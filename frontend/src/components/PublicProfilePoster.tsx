@@ -43,7 +43,6 @@ export function usePublicProfilePoster(movieId: number, reviewId?: number, focus
   const successRef = focusTargets?.successRef;
   useEffect(() => {
     let current = true;
-    setState({ key, attempt, photoUrl: null, loading: true, error: false, unavailable: false });
     requestPoster(movieId, reviewId)
       .then(data => { if (current) setState({ key, attempt, photoUrl: data.photoUrl, loading: false, error: false, unavailable: false }); })
       .catch((error: unknown) => {
@@ -68,9 +67,17 @@ export function usePublicProfilePoster(movieId: number, reviewId?: number, focus
     });
     return () => window.cancelAnimationFrame(frame);
   }, [key, attempt, state, retryContainerRef, successRef]);
+
+  const currentState = state.key === key && state.attempt === attempt
+    ? state
+    : { key, attempt, photoUrl: null, loading: true, error: false, unavailable: false };
+  const pending = retryFocus.current;
+  const retrying = currentState.loading && pending?.key === key && pending.attempt === attempt;
   return {
-    ...(state.key === key ? state : { key, attempt, photoUrl: null, loading: true, error: false, unavailable: false }),
+    ...currentState,
+    retrying,
     retry: () => {
+      if (!currentState.error || (retryFocus.current?.key === key && retryFocus.current.attempt > attempt)) return;
       const nextAttempt = attempt + 1;
       retryFocus.current = { key, attempt: nextAttempt, origin: document.activeElement };
       setAttempt(nextAttempt);
@@ -89,6 +96,6 @@ export default function PublicProfilePoster({ movieId, title }: Props) {
     <Link ref={linkRef} className={styles.link} to={path(`/films/${movieId}`)} aria-label={title} title={title}>
       <ResilientImage className={styles.image} src={poster.photoUrl} alt="" loading="lazy" fallback={<span className={styles.fallback} aria-hidden="true">{title.slice(0, 1).toUpperCase()}</span>} />
     </Link>
-    {poster.error && <div className={styles.retry} role="group" aria-label={`${title}: ${t("loadMovieError")}`}><RetryButton label={t("retry")} onClick={poster.retry} /></div>}
+    {(poster.error || poster.retrying) && <div className={styles.retry} role="group" aria-label={`${title}: ${t("loadMovieError")}`}><RetryButton label={t("retry")} onClick={poster.retry} busy={poster.retrying} keepFocusWhileBusy /></div>}
   </div>;
 }

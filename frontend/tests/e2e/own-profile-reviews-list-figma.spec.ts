@@ -23,6 +23,7 @@ const reviewDetails = {
 };
 
 async function mockOwnReviewsApi(page: import("@playwright/test").Page) {
+  const deletions: number[] = [];
   const fixtureFiles = ["avatar-fire-ash.png", "the-hunt.png", "city-of-god.png"];
   const fixtureImages = new Map(await Promise.all([
     ...fixtureFiles.map(async name => [name, await readFile(join(testDir, "fixtures", "own-profile-reviews-figma", name))] as const),
@@ -35,21 +36,31 @@ async function mockOwnReviewsApi(page: import("@playwright/test").Page) {
     return body ? route.fulfill({ contentType: "image/png", body }) : route.abort();
   });
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
-    const pathname = new URL(route.request().url()).pathname;
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
     if (pathname === "/api/users/me") return route.fulfill({ json: owner });
     if (pathname === "/api/auth/refresh") return route.fulfill({ status: 204 });
     if (pathname === "/api/profile/me") return route.fulfill({ json: profile });
     if (pathname === "/api/profile/me/social-links") return route.fulfill({ json: [] });
     if (pathname === `/api/users/${owner.id}/following`) return route.fulfill({ json: { content: [], totalPages: 2, totalElements: 32, number: 0, size: 16 } });
     if (pathname === `/api/users/${owner.id}/followers`) return route.fulfill({ json: { content: [], totalPages: 18, totalElements: 287, number: 0, size: 16 } });
-    if (pathname === "/api/profile/me/reviews") return route.fulfill({ json: { content: reviews, totalPages: 1, totalElements: 17, number: 0, size: 12 } });
-    if (pathname === `/api/reviews/${reviews[0].reviewId}`) return route.fulfill({ json: reviewDetails });
+    if (pathname === "/api/profile/me/reviews") return route.fulfill({ json: { content: reviews.filter(item => !deletions.includes(item.reviewId)), totalPages: 1, totalElements: 17 - deletions.length, number: 0, size: 12 } });
+    if (request.method() === "DELETE" && pathname.startsWith("/api/reviews/")) {
+      deletions.push(Number(pathname.split("/").at(-1)));
+      return route.fulfill({ status: 204 });
+    }
+    const detail = reviews.find(item => pathname === `/api/reviews/${item.reviewId}`);
+    if (detail) return route.fulfill({ json: {
+      ...reviewDetails, id: detail.reviewId, content: detail.content, rating: detail.rating, createdAt: detail.updatedAt,
+      movie: { ...reviewDetails.movie, id: detail.movieId, title: detail.movieTitle },
+    } });
     if (["/api/profile/me/favorites", "/api/profile/me/watchlist", "/api/profile/me/watched"].includes(pathname)) return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0, size: 24 } });
     const ratingMatch = pathname.match(/^\/api\/movies\/(\d+)\/rating\/me$/);
     if (ratingMatch) return route.fulfill({ json: { rating: reviews.find(item => item.movieId === Number(ratingMatch[1]))?.rating ?? 4 } });
     if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
     return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0, size: 12 } });
   });
+  return deletions;
 }
 
 test("READY own Reviews list mobile and desktop frames render review cards", async ({ page }) => {
@@ -124,4 +135,29 @@ test("READY own review edit frame opens the editable review with save and delete
   expect(geometry.width).toBe(1440);
   console.log("OWN_REVIEW_EDIT_FIGMA_GEOMETRY", JSON.stringify(geometry));
   await page.screenshot({ path: "../artifacts/visual-audit-20261124/profile/rewind-own-review-edit-en-desktop-1440.png", fullPage: true });
+});
+
+test("returning to the review list cancels the previous deletion confirmation", async ({ page }) => {
+  const deletions = await mockOwnReviewsApi(page);
+  const [first, second] = reviews;
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/en/profile?view=reviews");
+  await page.locator(`#profile-reviews a[href="/en/profile?view=reviews&review=${first.reviewId}"]`).click();
+  await expect(page).toHaveURL(new RegExp(`review=${first.reviewId}$`));
+  await page.getByRole("button", { name: `Delete review: ${first.movieTitle}`, exact: true }).click();
+  const confirmation = page.getByRole("alertdialog", { name: "Delete review", exact: true });
+  await expect(confirmation).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL("/en/profile?view=reviews");
+  await expect(confirmation).toBeHidden();
+  expect(deletions).toEqual([]);
+
+  await page.locator(`#profile-reviews a[href="/en/profile?view=reviews&review=${second.reviewId}"]`).click();
+  await page.getByRole("button", { name: `Delete review: ${second.movieTitle}`, exact: true }).click();
+  await confirmation.getByRole("button", { name: "Delete review", exact: true }).click();
+  await expect(page).toHaveURL("/en/profile?view=reviews");
+  await expect(page.locator(`#profile-reviews a[href="/en/profile?view=reviews&review=${second.reviewId}"]`)).toHaveCount(0);
+  await expect(page.locator(`#profile-reviews a[href="/en/profile?view=reviews&review=${first.reviewId}"]`)).toBeVisible();
+  expect(deletions).toEqual([second.reviewId]);
 });

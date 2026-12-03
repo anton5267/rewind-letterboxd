@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { getJournal, getJournalArchive, type JournalArticle, type JournalArchiveEntry } from "../api/journal.api";
 import Pagination from "../components/Pagination";
 import ResilientImage from "../components/ResilientImage";
@@ -8,18 +8,27 @@ import RetryNotice from "../components/RetryNotice";
 import { editorialText, formatArchiveMonth, formatJournalFeedDate, localizeJournalCategory, useLocale } from "../i18n";
 import { safeHttpUrl } from "../utils/externalUrl";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
-import { journalCategories } from "../utils/journalCategories";
+import { isJournalCategory, journalCategories } from "../utils/journalCategories";
 import styles from "./Journal.module.css";
+
+const MAX_JOURNAL_PAGE = 1000;
 
 export default function Journal() {
   const { lang, path, t } = useLocale();
+  const { key: locationKey, state } = useLocation();
+  const returnSlug = typeof state?.journalArticleSlug === "string" ? state.journalArticleSlug : null;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedCategory = searchParams.get("category") ?? "";
+  const category = isJournalCategory(requestedCategory) ? requestedCategory : "";
+  const year = Number(searchParams.get("year"));
+  const month = Number(searchParams.get("month"));
+  const archiveMonth = useMemo(() => Number.isInteger(year) && year >= 1900 && year <= 9999
+    && Number.isInteger(month) && month >= 1 && month <= 12 ? { year, month } : undefined, [year, month]);
+  const requestedPage = Number(searchParams.get("page"));
+  const page = Number.isSafeInteger(requestedPage) ? Math.min(MAX_JOURNAL_PAGE, Math.max(0, requestedPage)) : 0;
+  const journalReturn = { journalSearch: searchParams.toString() };
   const [articles, setArticles] = useState<JournalArticle[]>([]);
   const [archive, setArchive] = useState<JournalArchiveEntry[]>([]);
-  const [category, setCategory] = useState("");
-  const [archiveMonth, setArchiveMonth] = useState<Pick<JournalArchiveEntry, "year" | "month"> | undefined>();
-  const [pagination, setPagination] = useState({ lang, page: 0 });
-  const page = pagination.lang === lang ? pagination.page : 0;
-  const setPage = (nextPage: number) => setPagination({ lang, page: nextPage });
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [hasLoadedFeed, setHasLoadedFeed] = useState(false);
@@ -33,6 +42,8 @@ export default function Journal() {
   const pageTitleRef = useRef<HTMLHeadingElement>(null);
   const archiveTitleRef = useRef<HTMLHeadingElement>(null);
   const categoryRef = useRef<HTMLSelectElement>(null);
+  const returnArticleRef = useRef<HTMLAnchorElement>(null);
+  const restoredLocation = useRef<string | null>(null);
   const focusFeedAfterRetry = useRef(false);
   const focusArchiveAfterRetry = useRef(false);
   const retryOrigin = useRef<{ feed: Element | null; archive: Element | null }>({ feed: null, archive: null });
@@ -45,11 +56,36 @@ export default function Journal() {
   const currentFeatureCoverKey = useRef(featureCoverKey);
   currentFeatureCoverKey.current = featureCoverKey;
 
+  const changeFeed = (changes: Partial<Record<"category" | "year" | "month" | "page", string | null>>, replace = false) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    setSearchParams(next, { replace });
+  };
 
   useEffect(() => {
     focusFeedAfterRetry.current = false;
+  }, [lang, category, archiveMonth, page]);
+
+  useEffect(() => {
     focusArchiveAfterRetry.current = false;
   }, [lang]);
+
+  useEffect(() => {
+    if (!returnSlug || loading || archiveLoading || restoredLocation.current === locationKey) return;
+    const frame = window.requestAnimationFrame(() => {
+      restoredLocation.current = locationKey;
+      const link = returnArticleRef.current;
+      const active = document.activeElement;
+      // RouteTransition can focus the page heading before the feed settles.
+      if (!link || (active !== document.body && active !== pageTitleRef.current)) return;
+      link.focus({ preventScroll: true });
+      link.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [returnSlug, loading, archiveLoading, locationKey]);
 
   useEffect(() => {
     if (!focusFeedAfterRetry.current || loading || !feedResultReady.current) return;
@@ -81,10 +117,6 @@ export default function Journal() {
   }, [archiveLoading, archiveError, archive, lang]);
 
   useEffect(() => {
-    setPagination({ lang, page: 0 });
-  }, [lang]);
-
-  useEffect(() => {
     let current = true;
     setArchiveLoading(true);
     setArchiveError(false);
@@ -106,11 +138,12 @@ export default function Journal() {
       .then(({ data }) => {
         if (!current) return;
         if (isPageOutOfRange(page, data.totalPages)) {
-          setPage(getLastPageIndex(data.totalPages));
+          const lastPage = getLastPageIndex(data.totalPages);
+          changeFeed({ page: lastPage > 0 ? String(lastPage) : null }, true);
           return;
         }
         setArticles(data.content);
-        setTotalPages(data.totalPages);
+        setTotalPages(Math.min(data.totalPages, MAX_JOURNAL_PAGE + 1));
         feedResultReady.current = true;
       })
       .catch(() => {
@@ -141,12 +174,12 @@ export default function Journal() {
           {!entirelyEmpty && <div className={styles.toolbar}>
             <label className={styles.field}>
               {t("journalCategory")}
-              <select ref={categoryRef} value={category} onChange={event => { focusFeedAfterRetry.current = false; setCategory(event.target.value); setPage(0); }}>
+              <select ref={categoryRef} value={category} onChange={event => changeFeed({ category: event.target.value, page: null })}>
                 <option value="">{t("allJournalCategories")}</option>
                 {journalCategories.map(value => <option key={value} value={value}>{localizeJournalCategory(value, t)}</option>)}
               </select>
             </label>
-            {archiveMonth && <button className={styles.clearButton} type="button" onClick={() => { focusFeedAfterRetry.current = false; setArchiveMonth(undefined); setPage(0); categoryRef.current?.focus(); }}>{t("clearArchive")}</button>}
+            {archiveMonth && <button className={styles.clearButton} type="button" onClick={() => { changeFeed({ year: null, month: null, page: null }); categoryRef.current?.focus(); }}>{t("clearArchive")}</button>}
           </div>}
 
           <h2 id="journal-content-title" className="srOnly">{t("journal")}</h2>
@@ -176,7 +209,7 @@ export default function Journal() {
               const articleContributors = article.contributors ?? [];
               const posterImages = (article.posterImages ?? []).slice(0, 3);
               return <article className={`${styles.card} ${posterImages.length ? styles.hasPosterStack : ""} ${index === 0 ? styles.feature : ""} ${index === 0 && article.category !== "INTERVIEW" && featureCover?.key === featureCoverKey && featureCover.wide ? styles.wideFeature : ""} ${index === 0 && article.category === "PLATFORM" ? styles.platformFeature : ""} ${index === 0 && article.category === "CINEMASCOPE" ? styles.cinemascopeFeature : ""}`} key={article.id}>
-                <Link className={styles.cover} to={articlePath} aria-label={title} lang={titleLang}>
+                <Link className={styles.cover} to={articlePath} state={journalReturn} aria-label={title} lang={titleLang}>
                   <JournalCover coverUrl={article.coverUrl} images={article.coverImages} label={title} loading={index === 0 ? "eager" : "lazy"} fallback={<span aria-hidden="true">REWIND</span>}
                     onLoad={index === 0 ? event => {
                       if (currentFeatureCoverKey.current !== featureCoverKey) return;
@@ -200,22 +233,23 @@ export default function Journal() {
                     <span>{localizeJournalCategory(article.category, t)}</span>
                     {article.publishedAt && <time dateTime={article.publishedAt}>{formatJournalFeedDate(article.publishedAt, lang)}</time>}
                   </div>
-                  <h3 lang={titleLang}><Link to={articlePath}>{title}</Link></h3>
+                  <h3 lang={titleLang}><Link ref={article.slug === returnSlug ? returnArticleRef : undefined} to={articlePath} state={journalReturn}>{title}</Link></h3>
                   {article.excerpt?.trim() && <p lang={articleLang}>{article.excerpt.trim()}</p>}
                   <div className={styles.cardFooter}>
-                    <Link className={styles.readLink} to={articlePath}><span className={styles.desktopReadText}>{t("journalRead")}</span><span className={styles.mobileReadText}>{t("journalReadStory")}</span></Link>
+                    <Link className={styles.readLink} to={articlePath} state={journalReturn}><span className={styles.desktopReadText}>{t("journalRead")}</span><span className={styles.mobileReadText}>{t("journalReadStory")}</span></Link>
                     <span className={styles.byline}>{articleContributors.length === 1
                       ? articleContributors[0].displayName?.trim() || articleContributors[0].username
                       : articleContributors.length > 1 ? articleContributors.map(person => person.displayName?.trim() || person.username).join(", ")
                         : article.authorName?.trim() || (audioUrl ? t("podcastAudio") : t("journalEyebrow"))}</span>
                   </div>
                 </div>
-                <Link className={styles.thumb} to={articlePath} aria-hidden="true" tabIndex={-1}>
+                <Link className={styles.thumb} to={articlePath} state={journalReturn} aria-hidden="true" tabIndex={-1}>
                   <ResilientImage src={article.coverUrl} alt="" loading="lazy" fallback={<span>?</span>} />
                 </Link>
                 {posterImages.length > 0 && <Link
                   className={styles.posterStack}
                   to={articlePath}
+                  state={journalReturn}
                   aria-hidden="true"
                   tabIndex={-1}
                   data-journal-poster-stack
@@ -228,7 +262,7 @@ export default function Journal() {
             })}
           </div>}
 
-          {!loading && !error && <Pagination className={styles.pagination} page={page} totalPages={totalPages} label={t("journalPagination")} busy={loading} onPageChange={nextPage => { focusFeedAfterRetry.current = false; setPage(nextPage); }} />}
+          {!loading && !error && <Pagination className={styles.pagination} page={page} totalPages={totalPages} label={t("journalPagination")} busy={loading} onPageChange={nextPage => changeFeed({ page: nextPage > 0 ? String(nextPage) : null })} />}
         </section>
 
         {!entirelyEmpty && (archiveLoading || archiveError || archive.length > 0) && <aside ref={archiveRef} className={styles.archive} aria-labelledby="journal-archive-title" aria-busy={archiveLoading}>
@@ -239,7 +273,7 @@ export default function Journal() {
             <ul className={styles.archiveList}>
               {archive.map(item => (
                 <li key={`${item.year}-${item.month}`}>
-                  <button type="button" aria-pressed={archiveMonth?.year === item.year && archiveMonth.month === item.month} onClick={() => { focusFeedAfterRetry.current = false; setArchiveMonth({ year: item.year, month: item.month }); setPage(0); }}>
+                  <button type="button" aria-pressed={archiveMonth?.year === item.year && archiveMonth.month === item.month} onClick={() => changeFeed({ year: String(item.year), month: String(item.month), page: null })}>
                     {formatArchiveMonth(item.year, item.month, lang)} · {item.articleCount}
                   </button>
                 </li>

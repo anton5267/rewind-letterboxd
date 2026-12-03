@@ -74,6 +74,7 @@ test("READY phone Lists landing aligns its poster rails, liked cards and fixed n
   await page.goto("/en/lists/discover");
   const main = page.getByRole("main");
   await expect(main).toHaveAttribute("aria-busy", "false");
+  await page.evaluate(() => document.fonts.ready);
 
   const section = (key: string) => main.locator(`section[aria-labelledby="landing-${key}-heading"]`);
   expect((await section("featured").locator('[class*="sectionHeading"]').boundingBox())?.y).toBeCloseTo(284, 0);

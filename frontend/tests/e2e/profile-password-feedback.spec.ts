@@ -12,10 +12,11 @@ const currentPassword = "Fixture-current-password-123!";
 const newPassword = "Fixture-new-password-456!";
 const emptyPage = { content: [], number: 0, size: 12, totalPages: 0, totalElements: 0 };
 
-async function installFixture(page: Page, onPassword: (route: Route) => Promise<void>) {
+async function installFixture(page: Page, onPassword: (route: Route) => Promise<void>, beforeLogout?: () => Promise<void>) {
   let logoutCalls = 0;
-  await page.context().route("**/auth/v1/logout**", route => {
+  await page.context().route("**/auth/v1/logout**", async route => {
     logoutCalls += 1;
+    await beforeLogout?.();
     return route.fulfill({ json: {} });
   });
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
@@ -44,6 +45,35 @@ for (const lang of ["uk", "en"] as const) {
   const copy = lang === "uk"
     ? { change: "Змінити пароль", error: "Перевірте поточний і новий пароль.", changed: "Пароль змінено. Увійдіть знову." }
     : { change: "Change password", error: "Check your current and new passwords.", changed: "Password changed. Please log in again." };
+
+  test(`correcting an overlong password clears the warning before another submit in ${lang}`, async ({ page }) => {
+    await installHostedAuthFixture(page.context());
+    let changes = 0;
+    await installFixture(page, route => {
+      changes++;
+      return route.fulfill({ status: 503, json: {} });
+    });
+    await page.setViewportSize({ width: lang === "uk" ? 393 : 1440, height: 900 });
+    await signInHostedFixture(page, lang);
+    await page.goto(`/${lang}/profile?settings=authentication`);
+    const form = page.locator("#settings-form-authentication");
+    const password = form.locator("#profile-new-password");
+    const confirmation = form.locator("#profile-confirm-new-password");
+    await form.locator("#profile-current-password").fill(currentPassword);
+    await password.fill("ї".repeat(37));
+    await confirmation.fill("ї".repeat(37));
+    await form.getByRole("button", { name: copy.change, exact: true }).click();
+    const error = page.locator("#profile-action-error");
+    await expect(error).toBeVisible();
+    await expect(password).toBeFocused();
+    await expect(password).toHaveAttribute("aria-invalid", "true");
+    await password.fill(newPassword);
+    await expect(error).toHaveCount(0);
+    await expect(password).toHaveAttribute("aria-invalid", "false");
+    await expect(password).toHaveAttribute("aria-describedby", "profile-password-hint");
+    await expect(password).toBeFocused();
+    expect(changes).toBe(0);
+  });
 
   test(`password visibility controls work independently without submitting in ${lang}`, async ({ page }) => {
     await installHostedAuthFixture(page.context());
@@ -99,12 +129,14 @@ for (const lang of ["uk", "en"] as const) {
   test(`password settings retry focuses action error and signs out after success in ${lang}`, async ({ page }) => {
     await installHostedAuthFixture(page.context());
     const passwordBodies: Record<string, unknown>[] = [];
+    let releaseLogout!: () => void;
+    const logoutGate = new Promise<void>(resolve => { releaseLogout = resolve; });
     const logoutCalls = await installFixture(page, async route => {
       passwordBodies.push(route.request().postDataJSON());
       return passwordBodies.length === 1
         ? route.fulfill({ status: 503, json: { message: "Fixture password update failure" } })
         : route.fulfill({ status: 200, body: "Password updated" });
-    });
+    }, () => logoutGate);
     await page.setViewportSize({ width: 1440, height: 1000 });
     await signInHostedFixture(page, lang);
     await page.goto(`/${lang}/profile?settings=authentication`);
@@ -123,7 +155,16 @@ for (const lang of ["uk", "en"] as const) {
     await expect(form.locator("#profile-confirm-new-password")).toHaveValue(newPassword);
     expect(logoutCalls()).toBe(0);
 
-    await submit.click();
+    try {
+      await submit.click();
+      await expect.poll(logoutCalls).toBe(1);
+      await expect(form).toHaveAttribute("aria-busy", "true");
+      await expect(form.getByRole("button", { name: lang === "uk" ? "Збереження…" : "Saving…" })).toBeDisabled();
+      await expect(form.locator("#profile-current-password")).toBeDisabled();
+      await expect(form.locator("#profile-current-password")).toHaveValue("");
+    } finally {
+      releaseLogout();
+    }
     await expect(page).toHaveURL(`/${lang}/login?passwordChanged=1`);
     await expect(page.getByText(copy.changed, { exact: true })).toBeVisible();
     expect(logoutCalls()).toBe(1);
@@ -164,5 +205,10 @@ for (const lang of ["uk", "en"] as const) {
     await expect(displayName).toBeFocused();
     await expect(displayName).toHaveValue("Unaffected profile draft");
     expect(logoutCalls()).toBe(0);
+
+    await page.locator(`a[href="/${lang}/profile?settings=authentication"]:visible`).first().click();
+    for (const id of ["profile-current-password", "profile-new-password", "profile-confirm-new-password"]) {
+      await expect(form.locator(`#${id}`)).toHaveValue("");
+    }
   });
 }

@@ -4,14 +4,14 @@ const widths = [320, 393, 600, 720, 768, 1024, 1440];
 const locales = {
   uk: {
     email: "Електронна пошта", password: "Пароль", signIn: "Увійти", database: "База фільмів",
-    results: "Фільми каталогу", edit: "Редагувати", editor: "Редагування фільму",
-    title: "Назва фільму", duration: "Тривалість (хв)", releaseDate: "Дата виходу", plot: "Опис",
+    results: "Фільми каталогу", edit: "Редагувати фільм", editor: "Редагування фільму",
+    title: "Назва фільму", duration: "Тривалість", releaseDate: "Дата виходу", plot: "Опис",
     save: "Зберегти", cancel: "Скасувати",
   },
   en: {
     email: "Email", password: "Password", signIn: "Log in", database: "Film database",
-    results: "Catalog films", edit: "Edit", editor: "Edit film",
-    title: "Film title", duration: "Duration (minutes)", releaseDate: "Release date", plot: "Description",
+    results: "Catalog films", edit: "Edit Film", editor: "Edit film",
+    title: "Film title", duration: "Duration", releaseDate: "Release date", plot: "Description",
     save: "Save", cancel: "Cancel",
   },
 } as const;
@@ -61,7 +61,7 @@ for (const [locale, text] of Object.entries(locales) as [keyof typeof locales, (
           document: document.documentElement.scrollWidth,
           section: rect(section),
           panel: rect(panel),
-          poster: rect(panel.querySelector<HTMLElement>("form > div")!),
+          poster: rect(panel.querySelector<HTMLElement>('form [class*="editorPoster"]')!),
           title: rect(panel.querySelector<HTMLInputElement>("form input[required]")!),
           duration: rect(panel.querySelector<HTMLInputElement>("form input[type=number]")!),
           releaseDate: rect(panel.querySelector<HTMLInputElement>("form input[type=date]")!),
@@ -149,6 +149,7 @@ test("Admin Movies can create, save edits to, and delete one disposable film", a
     await expect(form.getByLabel(locales.uk.releaseDate)).toHaveValue(createdReleaseDate);
     await titleInput.fill(updatedTitle);
     await form.getByLabel(locales.uk.releaseDate).fill(updatedReleaseDate);
+    await form.locator("summary").filter({ hasText: "Додаткові дані фільму" }).click();
     await form.getByLabel("Рейтинг", { exact: true }).fill("7.3");
     const updateResponse = page.waitForResponse(response =>
       response.url().endsWith(`/api/admin/movies/${movieId}`) && response.request().method() === "PUT"

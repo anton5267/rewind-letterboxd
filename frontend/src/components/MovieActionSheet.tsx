@@ -16,14 +16,18 @@ interface MovieActionSheetProps {
   ratingLoading: boolean;
   ratingLoadError: boolean;
   mutationBusy: string | null;
+  error: string;
+  message: string;
   lists: UserList[];
   listsLoading: boolean;
   listsLoadError: boolean;
   selectedList: string;
+  listFeedback: "added" | "failed" | null;
   onToggle: (kind: MovieFlag, enabled: boolean) => void;
   onSaveRating: (value: number) => void;
   onRetryRating: () => void;
-  onDeleteRating: () => void;
+  onRetryReview?: () => void;
+  onDeleteRating?: () => void;
   onSelectedListChange: (value: string) => void;
   onAddToList: () => void;
   onRetryLists: () => void;
@@ -40,13 +44,17 @@ export default function MovieActionSheet({
   ratingLoading,
   ratingLoadError,
   mutationBusy,
+  error,
+  message,
   lists,
   listsLoading,
   listsLoadError,
   selectedList,
+  listFeedback,
   onToggle,
   onSaveRating,
   onRetryRating,
+  onRetryReview,
   onDeleteRating,
   onSelectedListChange,
   onAddToList,
@@ -63,7 +71,8 @@ export default function MovieActionSheet({
   const [watchedOn, setWatchedOn] = useState<string | null>(null);
   const [watchedOnDraft, setWatchedOnDraft] = useState("");
   const [watchedDateLoading, setWatchedDateLoading] = useState(false);
-  const [watchedDateError, setWatchedDateError] = useState(false);
+  const [watchedDateLoadError, setWatchedDateLoadError] = useState(false);
+  const [watchedDateSaveError, setWatchedDateSaveError] = useState(false);
   const [watchedDateSaving, setWatchedDateSaving] = useState(false);
   const [dateEditorOpen, setDateEditorOpen] = useState(false);
   const [watchedDateAttempt, setWatchedDateAttempt] = useState(0);
@@ -72,6 +81,7 @@ export default function MovieActionSheet({
     if (!open) {
       setListPickerOpen(false);
       setDateEditorOpen(false);
+      setWatchedDateSaveError(false);
     }
   }, [open]);
 
@@ -79,16 +89,16 @@ export default function MovieActionSheet({
     if (!open || !movie.myFlags?.watched) {
       setWatchedOn(null);
       setWatchedOnDraft("");
-      setWatchedDateError(false);
+      setWatchedDateLoadError(false);
       setWatchedDateLoading(false);
       return;
     }
     let current = true;
-    setWatchedDateLoading(true); setWatchedDateError(false);
+    setWatchedDateLoading(true); setWatchedDateLoadError(false);
     getWatchedDate(movie.id).then(({ data }) => {
       if (!current) return;
       setWatchedOn(data.watchedOn); setWatchedOnDraft(data.watchedOn ?? "");
-    }).catch(() => { if (current) setWatchedDateError(true); })
+    }).catch(() => { if (current) setWatchedDateLoadError(true); })
       .finally(() => { if (current) setWatchedDateLoading(false); });
     return () => { current = false; };
   }, [open, movie.id, movie.myFlags?.watched, watchedDateAttempt]);
@@ -104,12 +114,12 @@ export default function MovieActionSheet({
     return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(lang === "uk" ? "uk-UA" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(date);
   };
   const saveWatchedDate = async () => {
-    if (!watchedOnDraft || watchedDateSaving || busy) return;
-    setWatchedDateSaving(true); setWatchedDateError(false);
+    if (!watchedOnDraft || watchedDateLoading || watchedDateSaving || busy) return;
+    setWatchedDateSaving(true);
     try {
       await setWatchedDate(movie.id, watchedOnDraft);
       setWatchedOn(watchedOnDraft); onWatchedDateSaved(); onClose();
-    } catch { setWatchedDateError(true); }
+    } catch { setWatchedDateSaveError(true); }
     finally { setWatchedDateSaving(false); }
   };
   const flagActions: { kind: MovieFlag; label: string; icon: string; enabled: boolean }[] = [
@@ -117,6 +127,16 @@ export default function MovieActionSheet({
     { kind: "favorite", label: t("favorite"), icon: "/images/movie-action-favorite.png", enabled: movie.myFlags?.favorites ?? false },
     { kind: "watchlist", label: t("watchlist"), icon: "/images/movie-action-watchlist.png", enabled: movie.myFlags?.watchlist ?? false },
   ];
+  const feedback = (error || message) && <div className={styles.feedback}>
+    {error && <p className={styles.inlineError} role="alert">{error}</p>}
+    {message && <p className={styles.inlineStatus} role="status">{message}</p>}
+  </div>;
+  const ratingBlocked = busy || ratingLoading || Boolean(onRetryReview);
+  const ratingFeedback = <>
+    {ratingLoading && <span className={styles.inlineStatus} role="status">{t("loading")}</span>}
+    {ratingLoadError && <span className={styles.inlineError} role="alert" data-rating-error="true">{t("loadRatingsError")} <RetryButton label={t("retry")} onClick={onRetryRating} /></span>}
+    {onRetryReview && <span className={styles.inlineError} role="alert" data-rating-review-error="true">{t("loadMyReviewError")} <RetryButton label={t("retry")} onClick={onRetryReview} /></span>}
+  </>;
 
   return <div className={styles.backdrop} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section id="movie-action-sheet" ref={sheetRef} className={`${styles.sheet} ${dateEditorOpen ? styles.dateEditor : ""}`} role="dialog" aria-modal="true" aria-labelledby="movie-action-title">
@@ -124,13 +144,16 @@ export default function MovieActionSheet({
       <div className={styles.dateEditorHeading}><h2 id="movie-action-title">{movieTitle}</h2><p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}</p></div>
       <div className={styles.dateEditorContent}>
         <label className={styles.dateRow}><span>{t("watchedDateLabel")}</span><span className={styles.dateRowValue}>{displayWatchedDate(watchedOnDraft || null)}</span><input type="date" aria-label={t("watchedDateLabel")} value={watchedOnDraft} max={localToday} disabled={watchedDateLoading || watchedDateSaving} onChange={event => setWatchedOnDraft(event.target.value)} /></label>
+        {feedback}
         <div className={styles.dateRatingRow}>
-          <div className={styles.dateRating}><span>{t("rated")}</span><div role="group" aria-label={t("myRating")}>{[1,2,3,4,5].map(value => <button className={value <= rating ? styles.dateRatingActive : ""} key={value} type="button" aria-label={`${t("rateAs")} ${value}`} aria-pressed={rating === value} disabled={ratingLoading || busy} onClick={() => onSaveRating(value)}>★</button>)}</div></div>
+          <div className={styles.dateRating}><span>{t("rated")}</span><div role="group" aria-label={t("myRating")} data-movie-rating-focus="true" tabIndex={-1}>{[1,2,3,4,5].map(value => <button className={value <= rating ? styles.dateRatingActive : ""} key={value} type="button" aria-label={`${t("rateAs")} ${value}`} aria-pressed={rating === value} disabled={ratingBlocked} onClick={() => onSaveRating(value)}>★</button>)}</div></div>
           <div className={styles.dateLike}><span>{t("like")}</span><button type="button" aria-label={`${movie.myFlags?.favorites ? t("unlike") : t("like")} ${movieTitle}`} aria-pressed={movie.myFlags?.favorites ?? false} disabled={busy} onClick={() => onToggle("favorite", movie.myFlags?.favorites ?? false)}>{movie.myFlags?.favorites ? "♥" : "♡"}</button></div>
         </div>
+        {ratingFeedback}
         <p className={styles.dateSynopsis}>{movie.shortPlot ?? ""}</p>
         {watchedDateLoading && <p className={styles.inlineStatus} role="status">{t("loading")}</p>}
-        {watchedDateError && <p className={styles.inlineError} role="alert">{t(watchedOn ? "watchedDateSaveError" : "watchedDateLoadError")} <RetryButton label={t("watchedDateRetry")} onClick={() => setWatchedDateAttempt(value => value + 1)} /></p>}
+        {watchedDateSaveError ? <p className={styles.inlineError} role="alert">{t("watchedDateSaveError")} <RetryButton label={t("retry")} busy={watchedDateSaving} disabled={!watchedOnDraft || watchedDateLoading || watchedDateSaving || busy} onClick={() => void saveWatchedDate()} /></p>
+          : watchedDateLoadError && <p className={styles.inlineError} role="alert">{t("watchedDateLoadError")} <RetryButton label={t("watchedDateRetry")} disabled={watchedDateSaving} onClick={() => setWatchedDateAttempt(value => value + 1)} /></p>}
       </div>
       <div className={styles.dateEditorActions}><button type="button" onClick={onClose}>{t("cancel")}</button><button type="button" disabled={!watchedOnDraft || watchedDateLoading || watchedDateSaving || busy} aria-busy={watchedDateSaving} onClick={() => void saveWatchedDate()}>{watchedDateSaving ? t("saving") : t("saveSetting")}</button></div>
       </> : <>
@@ -146,7 +169,7 @@ export default function MovieActionSheet({
         <button className={styles.watchedDateRow} type="button" aria-label={`${t("watchedDateEdit")}: ${displayWatchedDate(watchedOn)}`} onClick={() => { setWatchedOnDraft(watchedOn ?? ""); setDateEditorOpen(true); }}>
           <span>{t("watchedDateLabel")}</span><span>{watchedDateLoading ? t("loading") : displayWatchedDate(watchedOn)}</span>
         </button>
-        {watchedDateError && <p className={styles.inlineError} role="alert">{t("watchedDateLoadError")} <RetryButton label={t("watchedDateRetry")} onClick={() => setWatchedDateAttempt(value => value + 1)} /></p>}
+        {watchedDateLoadError && <p className={styles.inlineError} role="alert">{t("watchedDateLoadError")} <RetryButton label={t("watchedDateRetry")} onClick={() => setWatchedDateAttempt(value => value + 1)} /></p>}
         </>}
         <div className={styles.flagGrid}>
           {flagActions.map(action => <button
@@ -163,6 +186,7 @@ export default function MovieActionSheet({
           </button>)}
         </div>
 
+        {feedback}
         <div className={styles.ratingBlock}>
           <span className={styles.blockLabel}>{t("rate")}</span>
           <div className={styles.stars} role="group" aria-label={t("myRating")} data-movie-rating-focus="true" tabIndex={-1}>
@@ -170,15 +194,14 @@ export default function MovieActionSheet({
               className={`${styles.star} ${rating === value ? styles.starActive : ""}`}
               key={value}
               type="button"
-              disabled={busy || ratingLoading}
+              disabled={ratingBlocked}
               aria-pressed={rating === value}
               aria-label={`${t("rateAs")} ${value}`}
               onClick={() => onSaveRating(value)}
             >★</button>)}
           </div>
-          {ratingLoading && <span className={styles.inlineStatus} role="status">{t("loading")}</span>}
-          {ratingLoadError && <span className={styles.inlineError} role="alert" data-rating-error="true">{t("loadRatingsError")} <RetryButton label={t("retry")} onClick={onRetryRating} /></span>}
-          {rating > 0 && !ratingLoading && !busy && <button className={styles.removeRating} type="button" onClick={onDeleteRating}>{t("deleteRating")}</button>}
+          {ratingFeedback}
+          {onDeleteRating && rating > 0 && !ratingLoading && !busy && <button className={styles.removeRating} type="button" onClick={onDeleteRating}>{t("deleteRating")}</button>}
         </div>
 
         <div className={styles.sheetRow}>
@@ -201,8 +224,10 @@ export default function MovieActionSheet({
                 <option value="">{t("chooseList")}</option>
                 {lists.map(list => <option key={list.id} value={list.id}>{editorialText(list.name, t("lists"))}</option>)}
               </select>
-              <button type="button" disabled={!selectedList || busy} aria-busy={mutationBusy === "list"} onClick={onAddToList}>{t("add")}</button>
+              <button type="button" disabled={!selectedList} aria-disabled={busy} aria-busy={mutationBusy === "list"} onClick={onAddToList}>{mutationBusy === "list" ? t("saving") : t("add")}</button>
             </div>}
+            {listFeedback === "added" && <p className={styles.inlineStatus} role="status">{t("filmAdded")}</p>}
+            {listFeedback === "failed" && <p className={styles.inlineError} role="alert">{t("addFilmError")}</p>}
           </div>
         </div>
 

@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, Navigate, useLocation } from "react-router-dom";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { getNotificationPreferences, getNotifications, getUnreadNotificationCount, markAllNotificationsRead, markNotificationRead, updateNotificationPreferences, type NotificationItem, type NotificationPage, type NotificationPreferences } from "../api/notifications.api";
 import Pagination from "../components/Pagination";
 import RetryButton from "../components/RetryButton";
@@ -23,7 +23,20 @@ export default function Notifications() {
   const { isAuth, ready, user } = useAuth();
   const { lang, path, t } = useLocale();
   const location = useLocation();
-  const [page, setPage] = useState(0);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const profileSource = { notificationSearch: searchParams.toString() };
+  const requestedPage = Number(searchParams.get("page") ?? 1);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage - 1 : 0;
+  const reviewParams = new URLSearchParams({ from: "notifications" });
+  if (page > 0) reviewParams.set("page", String(page + 1));
+  const changePage = useCallback((nextPage: number, replace = false) => {
+    setSearchParams(params => {
+      const next = new URLSearchParams(params);
+      if (nextPage > 0) next.set("page", String(nextPage + 1));
+      else next.delete("page");
+      return next;
+    }, { replace });
+  }, [setSearchParams]);
   const [notificationsRevision, setNotificationsRevision] = useState(0);
   const [unreadRevision, setUnreadRevision] = useState(0);
   const [data, setData] = useState<NotificationPage | null>(null);
@@ -53,11 +66,17 @@ export default function Notifications() {
   const pendingMarkFocus = useRef<{ type: "single"; id: number; origin: HTMLElement | null } | { type: "all"; origin: HTMLElement | null } | null>(null);
   const markMutation = useRef(0);
   const markAllMutation = useRef(0);
+  const unreadRequest = useRef(0);
   const preferencesMutation = useRef(0);
   const notificationReadRetryFocus = useRef<{ target: "unread" | "preferences" | "feed" | "refresh"; scope: string; origin: HTMLElement | null } | null>(null);
   const notificationReadRetryScope = JSON.stringify([lang, isAuth, user?.id ?? null, page]);
 
   activeUserId.current = user?.id ?? null;
+
+  const refreshUnreadCount = () => {
+    unreadRequest.current += 1;
+    setUnreadRevision(value => value + 1);
+  };
 
   const updates = useNotificationUpdates({
     userId: ready && isAuth ? user?.id ?? null : null,
@@ -65,13 +84,13 @@ export default function Notifications() {
     unread,
     paused: loading || error || unreadLoading || unreadError || busyId !== null || markAllBusy,
     onNotifications: notifications => {
-      if (isPageOutOfRange(page, notifications.totalPages)) setPage(getLastPageIndex(notifications.totalPages));
+      if (isPageOutOfRange(page, notifications.totalPages)) changePage(getLastPageIndex(notifications.totalPages), true);
       else setData(notifications);
     },
     onUnread: setUnread,
     onLocalNotification: () => {
       setNotificationsRevision(value => value + 1);
-      setUnreadRevision(value => value + 1);
+      refreshUnreadCount();
     },
   });
 
@@ -105,7 +124,7 @@ export default function Notifications() {
     if (target === "refresh") {
       updates.refresh();
     } else if (target === "unread") {
-      setUnreadLoading(true); setUnreadError(false); setUnreadRevision(value => value + 1);
+      setUnreadLoading(true); setUnreadError(false); refreshUnreadCount();
     } else if (target === "preferences") {
       setPreferencesLoading(true); setPreferencesError(false); setPreferencesRevision(value => value + 1);
     } else {
@@ -113,17 +132,32 @@ export default function Notifications() {
     }
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     markMutation.current += 1;
     markAllMutation.current += 1;
+    unreadRequest.current += 1;
     preferencesMutation.current += 1;
+    notificationReadRetryFocus.current = null;
     pendingPreferenceFocus.current = null;
     lastPreferenceInput.current = null;
     pendingPreferenceRetryFocus.current = null;
     pendingMarkFocus.current = null;
+    setActionError(null);
     setBusyId(null);
     setMarkAllBusy(false);
+    setData(null);
+    setLoading(true);
+    setError(false);
+    setUnread(0);
+    setUnreadLoading(true);
+    setUnreadError(false);
+    setPreferences(null);
+    setPreferencesLoading(true);
+    setPreferencesError(false);
     setPreferencesBusy(false);
+    setPreferencesMessage("");
+    setPreferencesSaveError(false);
+    setPreferencesRetry(null);
   }, [isAuth, user?.id]);
 
   useEffect(() => {
@@ -136,7 +170,7 @@ export default function Notifications() {
       .then(({ data: notifications }) => {
         if (!current) return;
         if (isPageOutOfRange(page, notifications.totalPages)) {
-          setPage(getLastPageIndex(notifications.totalPages));
+          changePage(getLastPageIndex(notifications.totalPages), true);
           return;
         }
         setData(notifications);
@@ -144,17 +178,19 @@ export default function Notifications() {
       .catch(() => { if (current) setError(true); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [isAuth, page, notificationsRevision, user?.id]);
+  }, [changePage, isAuth, page, notificationsRevision, user?.id]);
 
   useEffect(() => {
     if (!isAuth) return;
     let current = true;
+    const requestId = ++unreadRequest.current;
+    const isCurrentRequest = () => current && requestId === unreadRequest.current;
     setUnreadLoading(true);
     setUnreadError(false);
     getUnreadNotificationCount()
-      .then(({ data: count }) => { if (current) setUnread(count.count); })
-      .catch(() => { if (current) setUnreadError(true); })
-      .finally(() => { if (current) setUnreadLoading(false); });
+      .then(({ data: count }) => { if (isCurrentRequest()) setUnread(count.count); })
+      .catch(() => { if (isCurrentRequest()) setUnreadError(true); })
+      .finally(() => { if (isCurrentRequest()) setUnreadLoading(false); });
     return () => { current = false; };
   }, [isAuth, unreadRevision, user?.id]);
 
@@ -230,22 +266,28 @@ export default function Notifications() {
   if (!ready) return <main className={styles.page} aria-labelledby="notifications-title" aria-busy={!ready}><div className={styles.shell}><h1 id="notifications-title" className="srOnly">{t("notifications")}</h1><p className={styles.notice} role="status">{t("loading")}</p></div></main>;
   if (!isAuth) return <Navigate to={path("/login")} state={{ returnTo: `${location.pathname}${location.search}${location.hash}` }} replace />;
 
-  const markRead = async (item: NotificationItem) => {
-    if (item.readAt || busyId !== null || markAllBusy) return;
+  const markRead = async (id: number) => {
+    if (busyId !== null || markAllBusy) return;
+    const item = data?.content.find(entry => entry.id === id);
+    if (item?.readAt) {
+      if (actionError?.type === "single" && actionError.id === id) setActionError(null);
+      return;
+    }
     const requestId = ++markMutation.current;
-    pendingMarkFocus.current = { type: "single", id: item.id, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null };
+    pendingMarkFocus.current = { type: "single", id, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null };
     const requestUserId = activeUserId.current;
     const isCurrentRequest = () => requestUserId !== null && activeUserId.current === requestUserId && markMutation.current === requestId;
-    setBusyId(item.id);
+    setBusyId(id);
     setActionError(null);
     try {
-      await markNotificationRead(item.id);
+      await markNotificationRead(id);
       if (!isCurrentRequest()) return;
-      setData(current => current ? { ...current, content: current.content.map(entry => entry.id === item.id ? { ...entry, readAt: new Date().toISOString() } : entry) } : current);
-      setUnread(current => Math.max(0, current - 1));
+      setData(current => current ? { ...current, content: current.content.map(entry => entry.id === id ? { ...entry, readAt: new Date().toISOString() } : entry) } : current);
+      if (item) setUnread(current => Math.max(0, current - 1));
+      refreshUnreadCount();
       notifyUnreadCountsChanged("notifications");
     } catch {
-      if (isCurrentRequest()) setActionError({ type: "single", id: item.id });
+      if (isCurrentRequest()) setActionError({ type: "single", id });
     } finally {
       if (isCurrentRequest()) setBusyId(null);
     }
@@ -264,6 +306,7 @@ export default function Notifications() {
       if (!isCurrentRequest()) return;
       setData(current => current ? { ...current, content: current.content.map(item => ({ ...item, readAt: item.readAt ?? new Date().toISOString() })) } : current);
       setUnread(0);
+      refreshUnreadCount();
       notifyUnreadCountsChanged("notifications");
     } catch {
       if (isCurrentRequest()) setActionError({ type: "all" });
@@ -273,7 +316,7 @@ export default function Notifications() {
   };
 
   const savePreferences = async (next: NotificationPreferences) => {
-    if (!preferences || preferencesBusy) return;
+    if (!preferences || preferencesLoading || preferencesError || preferencesBusy) return;
     const requestId = ++preferencesMutation.current;
     const requestUserId = activeUserId.current;
     const isCurrentRequest = () => requestUserId !== null && activeUserId.current === requestUserId && preferencesMutation.current === requestId;
@@ -326,8 +369,7 @@ export default function Notifications() {
           void markAllRead();
           return;
         }
-        const failedItem = data?.content.find(item => item.id === actionError.id);
-        if (failedItem) void markRead(failedItem);
+        void markRead(actionError.id);
       }} /></div>}
       <section className={`${styles.card} ${preferencesLoading ? styles.preferencesLoadingCard : ""} ${preferencesError ? `${styles.preferencesLoadErrorCard} ${lang === "en" ? styles.preferencesLoadErrorCardEn : ""}` : ""} ${preferencesMessage ? `${styles.preferencesSaveCard} ${preferencesSaveError ? styles.preferencesSaveErrorCard : ""}` : ""}`} aria-labelledby="notification-preferences" aria-busy={preferencesLoading || preferencesBusy} data-notification-retry="preferences">
         <h2 id="notification-preferences" tabIndex={-1}>{t("notificationPreferences")}</h2>
@@ -354,17 +396,17 @@ export default function Notifications() {
                 <span className={styles.itemAction} data-notification-action>{label(item, t, lang)}</span>
                 <p>{lang === "en" ? item.announcement.bodyEn : item.announcement.bodyUk}</p>
               </> : <>
-                {item.actor ? <Link className={styles.actorName} data-notification-actor to={path(`/users/${item.actor.id}`)} onClick={() => { void markRead(item); }}>{getUserIdentity(item.actor, t("someone"))}</Link> : <span className={styles.actorName} data-notification-actor>{t("someone")}</span>}
+                {item.actor ? <Link className={styles.actorName} data-notification-actor to={path(`/users/${item.actor.id}`)} state={profileSource} onClick={() => { void markRead(item.id); }}>{getUserIdentity(item.actor, t("someone"))}</Link> : <span className={styles.actorName} data-notification-actor>{t("someone")}</span>}
                 <span className={styles.itemAction} data-notification-action>{item.type === "REVIEW_LIKED" && item.reviewId
-                  ? <Link to={path(`/reviews/${item.reviewId}`)} onClick={() => { void markRead(item); }}>{label(item, t, lang)}</Link>
+                  ? <Link to={{ pathname: path(`/reviews/${item.reviewId}`), search: reviewParams.toString() }} onClick={() => { void markRead(item.id); }}>{label(item, t, lang)}</Link>
                   : label(item, t, lang)}</span>
               </>}
             </div>
             <small className={styles.meta}>{formatDateTime(item.createdAt, lang)}</small>
-            {!item.readAt && <button className={styles.markButton} type="button" data-notification-mark-unread={item.id} aria-busy={busyId === item.id} disabled={busyId !== null || markAllBusy} onClick={() => { void markRead(item); }}>{busyId === item.id ? t("loading") : t("markRead")}</button>}
+            {!item.readAt && <button className={styles.markButton} type="button" data-notification-mark-unread={item.id} aria-busy={busyId === item.id} disabled={busyId !== null || markAllBusy} onClick={() => { void markRead(item.id); }}>{busyId === item.id ? t("loading") : t("markRead")}</button>}
           </li>)}
         </ul>)}
-        {data && <Pagination className={styles.pagination} page={page} totalPages={data.totalPages} label={t("notificationsPagination")} busy={loading || busyId !== null || markAllBusy} onPageChange={setPage} />}
+        {data && <Pagination className={styles.pagination} page={page} totalPages={data.totalPages} label={t("notificationsPagination")} busy={loading || busyId !== null || markAllBusy} onPageChange={changePage} />}
       </section>
     </div>
   </main>;

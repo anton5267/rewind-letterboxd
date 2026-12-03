@@ -46,6 +46,10 @@
 /* Desktop Public Profile `238:596`: centered identity header and state rail.
    The photographic layer is added only when its original Figma asset is available. */
 @media (min-width: 768px) {
+  .hero:has(.contextReturnToolbar) { position: relative; }
+  .contextReturnToolbar { position: absolute; z-index: 2; inset-block-start: 112px; inset-inline-start: max(24px, calc((100% - 1200px) / 2)); display: block; }
+  .contextReturnToolbar > .mobileMore { display: none; }
+  .contextReturnToolbar > .mobileBack { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid rgba(255, 255, 255, .45); border-radius: 50%; background: rgba(12, 12, 12, .65); }
   .hero { width: 100vw; min-height: 458px; box-sizing: border-box; margin-left: calc(50% - 50vw); align-items: center; justify-content: flex-start; flex-direction: column; gap: 0; padding: 112px 24px 76px; border-radius: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .24), rgba(0, 0, 0, .88)), #111 var(--rewind-profile-banner, url("/images/public-profile-hero.jpg")) center / cover no-repeat; text-align: center; }
   .identity { flex-direction: column; gap: 12px; }
   .avatar, .avatarFallback { width: 120px; height: 120px; flex-basis: 120px; }

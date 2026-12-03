@@ -26,7 +26,7 @@ test("Admin Users keeps its search and API rows contained across languages and r
     const usersName = locale === "uk" ? "Користувачі" : "Users";
     const searchName = locale === "uk" ? "Пошук користувача" : "Search users";
     const listTitle = locale === "uk" ? "Список користувачів" : "User List";
-    const profileAction = locale === "uk" ? /^Редагувати:/ : /^Edit:/;
+    const profileAction = locale === "uk" ? /^Переглянути профіль:/ : /^View profile:/;
     for (const width of [320, 393, 600, 720, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/${locale}/admin?view=users`);

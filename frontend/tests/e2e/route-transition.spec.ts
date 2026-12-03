@@ -131,9 +131,8 @@ for (const width of [320, 1440]) {
       await page.goto(initialRoute);
       await ready(page, "#films-page-title");
       await expect(page.locator("#films-page-title")).not.toBeFocused();
-      await page.keyboard.press("Control+End");
       const film = page.getByRole("region", { name: "Films" }).locator("article > a").last();
-      await film.scrollIntoViewIfNeeded();
+      await film.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
       await film.focus();
       const before = await page.evaluate(() => scrollY);
       expect(before).toBeGreaterThan(100);
@@ -196,6 +195,27 @@ for (const width of [320, 1440]) {
     expect(writes).toEqual([]);
   });
 }
+
+test("a slow route does not close an account menu the visitor just opened", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const gate = deferred();
+  await fixture(page, gate);
+  try {
+    await page.goto("/en/films");
+    await ready(page, "#films-page-title");
+    const film = page.getByRole("region", { name: "Films" }).locator("article > a").last();
+    await film.click();
+    await expect(page.locator('main[aria-busy="true"]')).toHaveCount(1);
+    const account = page.getByRole("banner").getByRole("button", { name: "Account", exact: true });
+    await account.click();
+    await expect(account).toHaveAttribute("aria-expanded", "true");
+    gate.resolve();
+    await ready(page, "#movie-title");
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(account).toBeFocused();
+    await expect(account).toHaveAttribute("aria-expanded", "true");
+  } finally { gate.resolve(); }
+});
 
 test("an unavailable film focuses its loaded error main instead of the hidden state heading", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });

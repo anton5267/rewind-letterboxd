@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useLocale, editorialText, formatMovieYear } from "../../i18n";
 import styles from "../Profile.module.css";
 import actionStyles from "./ProfileCollectionsActions.module.css";
@@ -10,7 +10,6 @@ import ResilientImage from "../../components/ResilientImage";
 import Pagination from "../../components/Pagination";
 import { type ProfileCollectionsModel } from "./useProfileCollections";
 import { type ProfileRoute } from "./profileRoute";
-import { clearMyWatchlist, setMyWatchlistVisibility } from "../../api/profile.api";
 
 interface Props {
   collections: Pick<
@@ -26,6 +25,9 @@ interface Props {
     | "retryCollection"
     | "collectionPage"
     | "changeCollectionPage"
+    | "watchlistBusy"
+    | "saveWatchlistVisibility"
+    | "clearWatchlist"
   >;
   route: Pick<ProfileRoute, "profileView" | "collectionKind">;
   filmsView: boolean;
@@ -46,43 +48,63 @@ export default function ProfileCollectionsSection({ collections, route, filmsVie
     retryCollection,
     collectionPage,
     changeCollectionPage,
+    watchlistBusy: busy,
+    saveWatchlistVisibility,
+    clearWatchlist,
   } = collections;
   const { profileView, collectionKind } = route;
   const { t, path, lang } = useLocale();
-  const [isPublic, setIsPublic] = useState(watchlistIsPublic);
-  const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const [clearError, setClearError] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const clearTriggerRef = useRef<HTMLButtonElement>(null);
+  const clearConfirmRef = useRef<HTMLButtonElement>(null);
+  const watchlistVisible = useRef(false);
+  const restoreClearFocus = useRef(false);
   const isOwnWatchlist = profileView === "collection" && collectionKind === "watchlist";
+
+  useLayoutEffect(() => {
+    watchlistVisible.current = isOwnWatchlist;
+    restoreClearFocus.current = false;
+    setStatus("");
+    setClearError(false);
+    return () => { watchlistVisible.current = false; };
+  }, [isOwnWatchlist]);
+
+  useLayoutEffect(() => {
+    if (busy) return;
+    if (clearError && dialogRef.current?.open) clearConfirmRef.current?.focus();
+    if (!restoreClearFocus.current) return;
+    restoreClearFocus.current = false;
+    const active = document.activeElement;
+    if (active === document.body || dialogRef.current?.contains(active)) clearTriggerRef.current?.focus();
+  }, [busy, clearError, status]);
 
   const toggleVisibility = async () => {
     if (busy) return;
-    setBusy(true);
     setStatus("");
     try {
-      const { data: result } = await setMyWatchlistVisibility(!isPublic);
-      setIsPublic(result.isPublic);
-      setStatus(t(result.isPublic ? "watchlistMadePublic" : "watchlistMadePrivate"));
+      const result = await saveWatchlistVisibility(!watchlistIsPublic);
+      if (result && watchlistVisible.current) setStatus(t(result.isPublic ? "watchlistMadePublic" : "watchlistMadePrivate"));
     } catch {
-      setStatus(t("watchlistActionError"));
-    } finally {
-      setBusy(false);
+      if (watchlistVisible.current) setStatus(t("watchlistActionError"));
     }
   };
 
   const confirmClear = async () => {
     if (busy) return;
-    setBusy(true);
     setStatus("");
+    setClearError(false);
     try {
-      const { data: result } = await clearMyWatchlist();
-      dialogRef.current?.close();
+      const result = await clearWatchlist();
+      if (!result || !watchlistVisible.current) return;
+      if (dialogRef.current?.open) {
+        restoreClearFocus.current = true;
+        dialogRef.current.close();
+      }
       setStatus(t("watchlistCleared").replace("{count}", String(result.removed)));
-      retryCollection();
     } catch {
-      setStatus(t("watchlistActionError"));
-    } finally {
-      setBusy(false);
+      if (watchlistVisible.current) setClearError(true);
     }
   };
 
@@ -141,16 +163,17 @@ export default function ProfileCollectionsSection({ collections, route, filmsVie
       <h2>{t("howToAdd")}</h2>
       <p>{t("watchlistHowToAdd")}</p>
       <div className={actionStyles.buttons}>
-        <button type="button" disabled={busy} onClick={toggleVisibility}>{t(isPublic ? "makeWatchlistPrivate" : "makeWatchlistPublic")}</button>
-        <button type="button" disabled={busy} onClick={() => dialogRef.current?.showModal()}>{t("clearWatchlist")}</button>
+        <button type="button" disabled={busy} onClick={toggleVisibility}>{t(watchlistIsPublic ? "makeWatchlistPrivate" : "makeWatchlistPublic")}</button>
+        <button ref={clearTriggerRef} type="button" disabled={busy} onClick={() => { setClearError(false); dialogRef.current?.showModal(); }}>{t("clearWatchlist")}</button>
       </div>
       <p className={actionStyles.status} role="status" aria-live="polite">{status}</p>
-      <dialog ref={dialogRef} className={actionStyles.dialog} role="alertdialog" aria-labelledby="clear-watchlist-title" aria-describedby="clear-watchlist-description">
+      <dialog ref={dialogRef} className={actionStyles.dialog} role="alertdialog" aria-labelledby="clear-watchlist-title" aria-describedby="clear-watchlist-description" onCancel={event => { if (busy) event.preventDefault(); }}>
         <h3 id="clear-watchlist-title">{t("clearWatchlistQuestion")}</h3>
         <p id="clear-watchlist-description">{t("clearWatchlistConfirmation")}</p>
+        {clearError && <p role="alert">{t("watchlistActionError")}</p>}
         <div className={actionStyles.dialogButtons}>
           <button type="button" disabled={busy} onClick={() => dialogRef.current?.close()}>{t("cancel")}</button>
-          <button type="button" disabled={busy} onClick={confirmClear}>{t("clearWatchlist")}</button>
+          <button ref={clearConfirmRef} type="button" disabled={busy} aria-busy={busy} onClick={confirmClear}>{t(busy ? "saving" : "clearWatchlist")}</button>
         </div>
       </dialog>
     </div>}

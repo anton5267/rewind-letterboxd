@@ -16,7 +16,8 @@ async function editor(page: Page) {
     } })
     : route.fallback());
   const row = state.movies.getByRole("listitem").filter({ hasText: state.movie.title });
-  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  await row.getByRole("button", { name: "Edit Film", exact: true }).click();
+  await state.movies.locator("summary").filter({ hasText: "Change Actors / Director" }).click();
   await expect(state.movies.getByRole("region", { name: "Cast & Crew" })).toBeVisible();
   return state;
 }
@@ -47,7 +48,7 @@ for (const outcome of ["success", "failure"] as const) {
         let release!: () => void;
         gates.set(role.type, { promise: new Promise<void>(resolve => { release = resolve; }), release: () => release() });
         const group = state.movies.getByRole("group", { name: role.label, exact: true });
-        const query = group.getByRole("textbox").first();
+        const query = group.getByLabel(`Find a person · ${role.label}`);
         await query.fill(`Old ${role.type}`);
         await group.getByRole("button", { name: "Search", exact: true }).click();
         await expect.poll(() => searches).toContain(`${role.type}:Old ${role.type}`);
@@ -70,8 +71,12 @@ for (const outcome of ["success", "failure"] as const) {
         await results.getByRole("button", { name: "Add", exact: true }).click();
         await expect(group.getByRole("button", { name: `Remove New ${role.type}`, exact: true })).toBeVisible();
       }
+      const saved = page.waitForResponse(response => response.request().method() === "PUT"
+        && new URL(response.url()).pathname === `/api/admin/movies/${state.movie.id}`);
       await state.movies.getByRole("button", { name: "Save", exact: true }).click();
-      expect(state.writes.find(write => write.path === `/api/admin/movies/${state.movie.id}`)?.data).toMatchObject({
+      const response = await saved;
+      expect(response.ok()).toBe(true);
+      expect(response.request().postDataJSON()).toMatchObject({
         actorCredits: [{ actorId: 31, characterName: null, castOrder: 0 }], directorIds: [32], producerIds: [33],
       });
     } finally {
@@ -93,7 +98,7 @@ test("editing a failed credit query clears its error and permits a new search", 
   });
   for (const role of roles) {
     const group = state.movies.getByRole("group", { name: role.label, exact: true });
-    const query = group.getByRole("textbox").first();
+    const query = group.getByLabel(`Find a person · ${role.label}`);
     await query.fill(`Broken ${role.type}`);
     await group.getByRole("button", { name: "Search", exact: true }).click();
     await expect(group.getByRole("alert")).toBeVisible();
@@ -147,11 +152,27 @@ for (const locale of ["uk", "en"] as const) {
   });
 }
 
+test("selected genres stay within the mobile film editor", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const selectedGenres = ["Science Fiction", "Adventure", "Action", "Animation", "Fantasy"]
+    .map((name, index) => ({ id: index + 10, name }));
+  const { movies } = await adminMovieFixture(page, { details: { genres: selectedGenres } });
+  await page.route("**/api/genres", route => route.fulfill({ json: selectedGenres }));
+  await movies.getByRole("button", { name: "Edit Film", exact: true }).click();
+  const genres = movies.getByRole("group", { name: "Genres", exact: true });
+  await expect(genres.getByText(selectedGenres.map(genre => genre.name).join(" · "), { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);
+  await genres.locator("summary").click();
+  await expect(genres.getByRole("checkbox", { name: "Adventure", exact: true })).toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);
+});
+
 test("actor character input accepts the shared 150 character limit", async ({ page }) => {
   const { movie, movies, writes } = await adminMovieFixture(page, { details: {
     actors: [{ id: 99100, name: "Existing Actor", characterName: "Existing role", castOrder: 0 }],
   } });
-  await movies.getByRole("listitem").filter({ hasText: movie.title }).getByRole("button", { name: "Edit", exact: true }).click();
+  await movies.getByRole("listitem").filter({ hasText: movie.title }).getByRole("button", { name: "Edit Film", exact: true }).click();
+  await movies.locator("summary").filter({ hasText: "Change Actors / Director" }).click();
   const cast = movies.getByRole("group", { name: "Cast", exact: true });
   const character = cast.getByRole("textbox", { name: /^Character/ });
   const characterName = "A".repeat(150);

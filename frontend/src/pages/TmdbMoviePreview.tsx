@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { getTmdbMoviePreview, importTmdbMovie, type TmdbMoviePreview as TmdbMoviePreviewData } from "../api/movies.api";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { getTmdbMoviePreview, type TmdbMoviePreview as TmdbMoviePreviewData } from "../api/movies.api";
 import ResilientImage from "../components/ResilientImage";
 import RetryButton from "../components/RetryButton";
 import { useAuth } from "../context/AuthContext";
+import { useTmdbWatchlistImport } from "../hooks/useTmdbWatchlistImport";
 import { formatMovieDuration, formatMovieYear, localizeGenreName, useLocale } from "../i18n";
 import { safeHttpUrl } from "../utils/externalUrl";
 import styles from "./TmdbMoviePreview.module.css";
@@ -15,15 +16,32 @@ export default function TmdbMoviePreview() {
   const tmdbId = Number(rawId);
   const validId = Number.isSafeInteger(tmdbId) && tmdbId > 0;
   const { lang, path, t } = useLocale();
+  const catalogParams = new URLSearchParams(searchParams);
+  catalogParams.delete("tmdb");
+  const catalogQuery = catalogParams.toString();
+  const catalogPath = `${path("/films")}${catalogQuery ? `?${catalogQuery}` : ""}`;
   const { isAuth, ready } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
+  const { state } = location;
+  const fromDiscovery = typeof state?.publicListsSearch === "string";
+  const backTarget = fromDiscovery ? {
+    pathname: path("/lists/discover"),
+    search: new URLSearchParams(state.publicListsSearch).toString(),
+    hash: typeof state.publicListsHash === "string" ? state.publicListsHash : "",
+  } : catalogPath;
+  const backState = fromDiscovery && typeof state.publicListsSearchOrigin === "string" && state.publicListsSearchOrigin
+    ? { globalSearch: state.publicListsSearchOrigin }
+    : undefined;
+  const backLabel = t(fromDiscovery ? "discoverLists" : "backToFilms");
   const [movie, setMovie] = useState<TmdbMoviePreviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [importing, setImporting] = useState(false);
-  const [importError, setImportError] = useState(false);
+  const retryFocus = useRef<{ origin: Element | null; locationKey: string } | null>(null);
+  const errorCard = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const { importingId, importError, addToWatchlist } = useTmdbWatchlistImport();
+  const importing = importingId !== null;
 
   useEffect(() => {
     let current = true;
@@ -42,23 +60,31 @@ export default function TmdbMoviePreview() {
     return () => { current = false; };
   }, [tmdbId, validId, lang, attempt]);
 
-  const addToWatchlist = async () => {
-    if (!movie || !isAuth || importing) return;
-    setImporting(true);
-    setImportError(false);
-    try {
-      const { data } = await importTmdbMovie(movie.tmdbId, { addToWatchlist: true });
-      navigate(path(`/films/${data.movieId}`), { replace: true });
-    } catch {
-      setImportError(true);
-      setImporting(false);
-    }
+  useEffect(() => {
+    const pending = retryFocus.current;
+    if (!pending || loading) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (retryFocus.current !== pending) return;
+      retryFocus.current = null;
+      if (pending.locationKey !== location.key) return;
+      const active = document.activeElement;
+      if (active !== document.body && active !== pending.origin) return;
+      const target = error || !movie ? errorCard.current?.querySelector<HTMLButtonElement>("[data-retry-button]") : titleRef.current;
+      target?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [loading, error, movie, location.key]);
+
+  const retryPreview = () => {
+    retryFocus.current = { origin: document.activeElement, locationKey: location.key };
+    setLoading(true);
+    setAttempt(value => value + 1);
   };
 
-  if (loading) return <main className={styles.state} aria-busy="true"><p role="status">{t("loading")}</p></main>;
-  if (error || !movie) return <main className={styles.state}><div className={styles.stateCard} role="alert">
-    <p>{t("tmdbPreviewError")}</p><RetryButton label={t("retry")} onClick={() => setAttempt(value => value + 1)} />
-    <Link to={path("/films")}>{t("backToFilms")}</Link>
+  if (loading) return <main className={styles.state} aria-label={t("tmdbPreviewLabel")} aria-busy="true"><p role="status">{t("loading")}</p></main>;
+  if (error || !movie) return <main className={styles.state} aria-label={t("tmdbPreviewLabel")}><div ref={errorCard} className={styles.stateCard} role="alert">
+    <p>{t("tmdbPreviewError")}</p>{validId && <RetryButton label={t("retry")} onClick={retryPreview} />}
+    <Link to={backTarget} state={backState}>{backLabel}</Link>
   </div></main>;
 
   const title = movie.title.trim() || t("untitledFilm");
@@ -67,9 +93,9 @@ export default function TmdbMoviePreview() {
   const trailer = safeHttpUrl(movie.trailerUrl);
   const returnTo = `${location.pathname}${location.search}${location.hash}`;
 
-  return <main className={styles.page} data-document-description={movie.overview?.trim() || `${title} · ${t("tmdbPreviewLabel")}`}>
+  return <main className={styles.page} aria-labelledby="tmdb-preview-title" data-document-description={movie.overview?.trim() || `${title} · ${t("tmdbPreviewLabel")}`}>
     <div className={styles.shell}>
-      <Link className={styles.back} to={path("/films")}>← {t("backToFilms")}</Link>
+      <Link className={styles.back} to={backTarget} state={backState}>← {backLabel}</Link>
       <article className={styles.hero}>
         {backdrop && <div className={styles.backdrop} style={{ backgroundImage: `linear-gradient(90deg, #171717 3%, rgb(23 23 23 / 88%) 48%, rgb(23 23 23 / 35%)), linear-gradient(0deg, #171717, transparent 45%), url("${backdrop}")` }} aria-hidden="true" />}
         <div className={styles.content}>
@@ -78,13 +104,13 @@ export default function TmdbMoviePreview() {
           </div>
           <div className={styles.details}>
             <p className={styles.eyebrow}>TMDB · {t("tmdbPreviewLabel")}</p>
-            <h1>{title}</h1>
+            <h1 id="tmdb-preview-title" ref={titleRef} tabIndex={-1}>{title}</h1>
             <p className={styles.meta}>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.runtime ? ` · ${formatMovieDuration(movie.runtime, lang)}` : ""}{movie.voteAverage && movie.voteAverage > 0 ? ` · ★ ${movie.voteAverage.toFixed(1)}` : ""}</p>
             {movie.genres.length > 0 && <ul className={styles.genres}>{movie.genres.map(genre => <li key={genre.tmdbId}>{localizeGenreName(genre.name, lang)}</li>)}</ul>}
             {movie.overview?.trim() && <p className={styles.overview}>{movie.overview}</p>}
             <div className={styles.actions}>
               {isAuth
-                ? <button className={styles.primary} type="button" disabled={!ready || importing} aria-busy={importing} onClick={() => void addToWatchlist()}>{importing ? t("loading") : t("tmdbAddToWatchlist")}</button>
+                ? <button className={styles.primary} type="button" disabled={!ready} aria-disabled={importing} aria-busy={importing} onClick={() => void addToWatchlist(movie.tmdbId, catalogQuery, true)}>{importing ? t("loading") : t("tmdbAddToWatchlist")}</button>
                 : <Link className={styles.primary} to={path("/login")} state={{ returnTo }}>{t("loginToAddFilm")}</Link>}
               {trailer && <a className={styles.secondary} href={trailer} target="_blank" rel="noreferrer">{t("watchTrailer")}</a>}
               <a className={styles.secondary} href={`https://www.themoviedb.org/movie/${movie.tmdbId}`} target="_blank" rel="noreferrer">TMDB ↗</a>

@@ -204,6 +204,26 @@ test("Create List mobile empty form matches the READY frame and keeps Save disab
   expect(mutations).toEqual([]);
 });
 
+test("closing the phone film picker returns focus to the list draft and keeps the selected film", async ({ page }) => {
+  const { mutations } = await mockListDraft(page);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/en/lists");
+  const addFilm = page.getByRole("button", { name: "Add a film", exact: true });
+  await addFilm.click();
+  const query = page.locator("#draft-film-query-mobile");
+  await expect(query).toBeFocused();
+  await query.fill("Arrival");
+  await page.getByRole("button", { name: /Arrival/ }).click();
+  await query.press("Escape");
+  await expect(addFilm).toBeFocused();
+  await expect(page.getByText("Arrival", { exact: true })).toBeVisible();
+  await addFilm.press("Enter");
+  await page.getByRole("button", { name: "Back to list draft", exact: true }).click();
+  await expect(addFilm).toBeFocused();
+  await expect(page).toHaveURL("/en/lists");
+  expect(mutations).toEqual([]);
+});
+
 test("Create List mobile film selection matches READY posters and row geometry", async ({ page }, testInfo) => {
   await mockListDraft(page, false, true);
   await page.setViewportSize({ width: 393, height: 852 });

@@ -9,10 +9,11 @@ interface Props {
   films: PersonFilmography["films"];
   expanded: boolean;
   filmPath(id: number): string;
+  filmState?: object;
 }
 
 export default function PersonFilmographyGrid(
-  { id, films, expanded, filmPath }: Props,
+  { id, films, expanded, filmPath, filmState }: Props,
 ) {
   const { t, lang } = useLocale();
   const visibleFilms = expanded ? films : films.slice(0, 12);
@@ -32,6 +33,7 @@ export default function PersonFilmographyGrid(
           <article className={styles.filmCard} key={film.id}>
             <Link
               to={filmPath(film.id)}
+              state={filmState}
               aria-label={accessibleDetails ? `${title} — ${accessibleDetails}` : title}
             >
               <ResilientImage

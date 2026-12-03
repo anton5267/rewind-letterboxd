@@ -13,7 +13,7 @@ function films(count: number) {
   }));
 }
 
-test("Person filmography adapts across locales and widths with nullable poster fallbacks", async ({ page }) => {
+test("Person filmography adapts across widths and can return to the original search", async ({ page }) => {
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname === "/api/actors/85") {
@@ -21,6 +21,12 @@ test("Person filmography adapts across locales and widths with nullable poster f
     }
     if (pathname === "/api/directors/19") {
       return route.fulfill({ json: { id: 19, name: "James Cameron", photoUrl: null, type: "DIRECTOR", films: films(2) } });
+    }
+    if (pathname === "/api/search/global") {
+      return route.fulfill({ json: {
+        films: pageOf, users: pageOf, lists: pageOf, reviews: pageOf, journal: pageOf, tags: [],
+        people: [{ id: 19, name: "James Cameron", photoUrl: null, type: "DIRECTOR" }],
+      } });
     }
     if (pathname === "/api/genres") {
       return route.fulfill({ json: [{ id: 16, name: "Science Fiction" }] });
@@ -58,12 +64,25 @@ test("Person filmography adapts across locales and widths with nullable poster f
       await expect(filters).toBeFocused();
     }
   }
+
+  await page.setViewportSize({ width: 1024, height: 900 });
+  const searchPath = "/uk/search?q=Cameron&tab=people";
+  await page.goto(searchPath);
+  const result = page.getByRole("main").getByRole("link", { name: /James Cameron/ });
+  await result.click();
+  await expect(page.getByRole("heading", { level: 1, name: "James Cameron" })).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "Назад до пошуку", exact: true }).click();
+  await expect(page).toHaveURL(searchPath);
+  await expect(result).toBeVisible();
 });
 
 test("Person filmography Retry stays available after repeated failure and focuses its heading after recovery", async ({ page }) => {
   let attempts = 0;
+  let releaseRetry!: () => void;
+  const pendingRetry = new Promise<void>(resolve => { releaseRetry = resolve; });
   await page.route("**/api/actors/85?**", async route => {
     attempts += 1;
+    if (attempts === 2) await pendingRetry;
     if (attempts < 3) return route.fulfill({ status: 503, json: {} });
     return route.fulfill({ json: { id: 85, name: "Brad Pitt", photoUrl: null, type: "ACTOR", films: [] } });
   });
@@ -73,12 +92,17 @@ test("Person filmography Retry stays available after repeated failure and focuse
   await page.goto("/uk/people/actor/85");
   await expect(page.getByRole("alert")).toBeVisible();
   const retry = page.getByRole("button", { name: "Спробувати ще" });
-  await retry.focus();
-  await page.keyboard.press("Enter");
-  await expect.poll(() => attempts).toBe(2);
+  try {
+    await retry.press("Enter");
+    await expect.poll(() => attempts).toBe(2);
+    await expect(retry).toHaveCount(0);
+  } finally {
+    releaseRetry();
+  }
   const repeated = page.getByRole("button", { name: "Спробувати ще" });
+  await expect(repeated).toBeEnabled();
   await expect(repeated).toBeFocused();
-  await page.keyboard.press("Enter");
+  await repeated.press("Enter");
   await expect.poll(() => attempts).toBe(3);
   await expect(page.getByText("Фільмів не знайдено.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Brad Pitt", level: 1 })).toBeFocused();
@@ -102,10 +126,38 @@ test("Person filmography genre Retry returns focus after repeat failure and reco
   await retry.press("Enter");
   await expect.poll(() => attempts).toBe(2);
   const repeated = section.getByRole("button", { name: "Спробувати ще" });
+  await expect(repeated).toBeEnabled();
   await expect(repeated).toBeFocused();
   await repeated.press("Enter");
   await expect.poll(() => attempts).toBe(3);
   await expect(section.getByRole("heading", { name: "Фільми за участі", exact: true })).toBeFocused();
+});
+
+test("Person genre Retry keeps focus on its own error when filmography also fails", async ({ page }) => {
+  let genreAttempts = 0;
+  await page.route("**/api/actors/85?**", route => {
+    const sort = new URL(route.request().url()).searchParams.get("sort");
+    if (sort === "oldest") return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ json: { id: 85, name: "Brad Pitt", photoUrl: null, type: "ACTOR", films: [] } });
+  });
+  await page.route("**/api/genres", route => ++genreAttempts < 3
+    ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: [] }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/people/actor/85");
+  const section = page.getByRole("region", { name: "Films starring" });
+  await section.getByRole("combobox", { name: "Sort by" }).selectOption("oldest");
+  const filmographyError = section.getByRole("alert").filter({ hasText: "Could not load this person page." });
+  const genresError = section.getByRole("alert").filter({ hasText: "Could not load genres." });
+  const retry = genresError.getByRole("button", { name: "Retry" });
+  await expect(filmographyError).toBeVisible();
+  await retry.press("Enter");
+  await expect.poll(() => genreAttempts).toBe(2);
+  await expect(retry).toBeEnabled();
+  await expect(retry).toBeFocused();
+  await retry.press("Enter");
+  await expect(genresError).toHaveCount(0);
+  await expect(filmographyError).toBeVisible();
+  await expect(section.getByRole("heading")).toBeFocused();
 });
 
 test("expanded Actor READY state keeps the matched desktop starring grid and keyboard controls", async ({ page }) => {

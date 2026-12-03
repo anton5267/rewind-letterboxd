@@ -8,19 +8,22 @@ const localEnv = loadEnv("development", process.cwd(), "VITE_");
 const configuredApiTarget = process.env.VITE_API_PROXY_TARGET
   ?? localEnv.VITE_API_PROXY_TARGET
   ?? "http://127.0.0.1:8081";
+const configuredApiBase = process.env.VITE_API_BASE_URL ?? localEnv.VITE_API_BASE_URL ?? "/api";
 const e2eHost = new URL(e2eBaseURL).hostname;
 const apiHost = new URL(configuredApiTarget).hostname;
+const apiBaseHost = new URL(configuredApiBase, e2eBaseURL).hostname;
 const supabaseUrl = process.env.VITE_SUPABASE_URL ?? localEnv.VITE_SUPABASE_URL ?? "https://cuirmicbzspomijgkkwo.supabase.co";
 const supabaseHost = new URL(supabaseUrl).hostname;
 const hostedAuthEnabled = (process.env.VITE_SUPABASE_AUTH_ENABLED ?? localEnv.VITE_SUPABASE_AUTH_ENABLED) === "true";
 const remoteServices = [
+  !isLocalHost(apiBaseHost) ? `browser API "${apiBaseHost}"` : null,
   !isLocalHost(apiHost) ? `API proxy "${apiHost}"` : null,
   hostedAuthEnabled && !isLocalHost(supabaseHost) ? `hosted Auth "${supabaseHost}"` : null,
 ].filter((service): service is string => service !== null);
 
 if (isLocalHost(e2eHost) && remoteServices.length > 0 && process.env.REWIND_ALLOW_REMOTE_E2E_SERVICES !== "true") {
   throw new Error(
-    `Refusing local Playwright run because ${remoteServices.join(" and ")} target remote services. `
+    `Refusing local Playwright run because it targets remote services through ${remoteServices.join(" and ")}. `
     + "Use disposable/local API and Supabase Auth URLs, or explicitly opt in with REWIND_ALLOW_REMOTE_E2E_SERVICES=true.",
   );
 }

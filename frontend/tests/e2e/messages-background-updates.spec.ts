@@ -27,6 +27,8 @@ async function fixture(context: BrowserContext) {
     reads: [] as number[],
     messageRequests: [] as number[],
     conversationRequests: 0,
+    startRequests: 0,
+    aliceMoved: false,
     fail: false,
     denied: false,
     hold: false,
@@ -119,13 +121,20 @@ async function fixture(context: BrowserContext) {
         });
       }
       if (apiPath === "/api/conversations") {
+        if (request.method() === "POST") {
+          state.startRequests++;
+          return route.fulfill({ status: 405 });
+        }
         state.conversationRequests++;
+        const number = Number(url.searchParams.get("page") ?? 0);
+        const ids = state.actor === 7 ? state.aliceMoved ? number === 0 ? [12] : [11] : [11, 12] : [12];
         return route.fulfill({
           json: {
             ...empty,
-            totalPages: 1,
+            number,
+            totalPages: state.aliceMoved ? 2 : 1,
             totalElements: state.actor === 7 ? 2 : 1,
-            content: (state.actor === 7 ? [11, 12] : [12]).map((id) => ({
+            content: ids.map((id) => ({
               id,
               otherUser: {
                 id: id === 11 ? 8 : 9,
@@ -139,6 +148,11 @@ async function fixture(context: BrowserContext) {
           },
         });
       }
+      if (apiPath === "/api/users/8/profile") return route.fulfill({ json: {
+        id: 8, username: "alice", displayName: "Alice", avatarUrl: null, hq: false,
+        socialLinks: [], lists: [], recentReviews: [], ratingDistribution: [],
+        stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 },
+      } });
       const match = apiPath.match(
         /^\/api\/conversations\/(\d+)\/(messages|read)$/,
       );
@@ -193,6 +207,189 @@ async function openMessages(page: Page, lang: "uk" | "en") {
 }
 const tick = (page: Page) =>
   page.evaluate(() => (window as PollingWindow).tickMessagePolling());
+
+test("message retries keep focus on their own action when several requests fail", async ({ context, page }) => {
+  const { state } = await fixture(context);
+  state.failRead = true;
+  let sends = 0;
+  await page.route("**/api/conversations/11/messages", route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    sends += 1;
+    if (sends === 1) return route.fulfill({ status: 503, json: {} });
+    const message = { id: 2, conversationId: 11, senderId: 7, body: "Draft for this conversation", createdAt: "2026-11-14T01:00:00Z", readAt: null };
+    state.messages.get(11)?.unshift(message);
+    return route.fulfill({ status: 201, json: message });
+  });
+  await page.setViewportSize({ width: 393, height: 852 });
+  await openMessages(page, "en");
+
+  const retryFor = (text: string) => page.getByRole("alert").filter({ hasText: text }).getByRole("button", { name: "Retry", exact: true });
+  const readRetry = retryFor("Could not mark this conversation as read.");
+  await expect(readRetry).toBeVisible();
+  state.fail = true;
+  await tick(page);
+  await expect(retryFor("Could not refresh messages.")).toBeVisible();
+
+  await readRetry.press("Enter");
+  await expect.poll(() => state.reads.length).toBe(2);
+  await expect(readRetry).toBeFocused();
+
+  const composer = page.getByRole("textbox", { name: "Message text" });
+  await composer.fill("Draft for this conversation");
+  await page.getByRole("button", { name: "Message", exact: true }).click();
+  const sendRetry = retryFor("Could not send the message.");
+  await expect(sendRetry).toBeFocused();
+  await expect(composer).toHaveValue("Draft for this conversation");
+
+  state.fail = false;
+  state.failRead = false;
+  await sendRetry.press("Enter");
+  await expect(page.getByRole("log")).toContainText("Draft for this conversation");
+  await expect(composer).toBeFocused();
+  await expect(composer).toHaveValue("");
+  expect(sends).toBe(2);
+});
+
+test("returning from a participant's profile restores the existing conversation without creating one", async ({ context, page }) => {
+  const { state } = await fixture(context);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await openMessages(page, "en");
+  const composer = page.getByRole("textbox", { name: "Message text" });
+  await composer.fill("Draft before opening the profile");
+  await page.getByRole("link", { name: "Alice", exact: true }).click();
+  await expect(page).toHaveURL("/en/users/8");
+  await expect(page.getByRole("heading", { level: 1, name: "Alice", exact: true })).toBeVisible();
+  state.aliceMoved = true;
+  await page.goBack();
+  await expect(page.getByRole("log")).toContainText("First message");
+  await expect(page.getByRole("button", { name: /Alice/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(composer).toHaveValue("Draft before opening the profile");
+  await page.reload();
+  await expect(page.getByRole("log")).toContainText("First message");
+  await expect(composer).toHaveValue("");
+  expect(state.startRequests).toBe(0);
+});
+
+test("switching conversations keeps each unsent draft with its recipient", async ({ context, page }) => {
+  await fixture(context);
+  await openMessages(page, "en");
+  const composer = page.getByRole("textbox", { name: "Message text" });
+  await composer.fill("Draft for Alice");
+
+  await page.getByRole("button", { name: /Bob/ }).click();
+  await expect(page.getByRole("heading", { name: "Bob", exact: true })).toBeVisible();
+  await expect(composer).toHaveValue("");
+  await composer.fill("Draft for Bob");
+
+  await page.getByRole("button", { name: /Alice/ }).click();
+  await expect(composer).toHaveValue("Draft for Alice");
+  await page.getByRole("button", { name: /Bob/ }).click();
+  await expect(composer).toHaveValue("Draft for Bob");
+});
+
+for (const outcome of ["is sent only once", "requires a retry"] as const) {
+  test(`a pending message ${outcome} after returning from a participant's profile`, async ({ context, page }) => {
+    const { state } = await fixture(context);
+    const posts: string[] = [];
+    let release = () => {};
+    const inFlight = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/api/conversations/11/messages", async route => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const body = route.request().postDataJSON().body as string;
+      posts.push(body);
+      await inFlight;
+      if (outcome === "requires a retry" && posts.length === 1) return route.fulfill({ status: 503, json: {} });
+      const message = { id: 2, conversationId: 11, senderId: 7, body, createdAt: "2026-11-14T00:01:00Z", readAt: null };
+      state.messages.get(11)?.unshift(message);
+      return route.fulfill({ status: 201, json: message });
+    });
+    await openMessages(page, "en");
+    const composer = page.getByRole("textbox", { name: "Message text" });
+    const submit = page.locator("form button[type=submit]");
+    try {
+      await composer.fill("Only send this once");
+      await submit.click();
+      await expect.poll(() => posts).toEqual(["Only send this once"]);
+      await page.getByRole("link", { name: "Alice", exact: true }).click();
+      await expect(page.getByRole("heading", { level: 1, name: "Alice", exact: true })).toBeVisible();
+      await page.goBack();
+      await expect(composer).toHaveValue("Only send this once");
+      await expect(composer).toHaveJSProperty("readOnly", true);
+      await expect(submit).toBeDisabled();
+      await composer.press("Enter");
+      expect(posts).toHaveLength(1);
+    } finally {
+      release();
+    }
+    if (outcome === "requires a retry") {
+      const retry = page.getByRole("button", { name: "Retry", exact: true });
+      await expect(retry).toBeVisible();
+      await expect(composer).toHaveValue("Only send this once");
+      await retry.click();
+    }
+    await expect(page.getByRole("log")).toContainText("Only send this once");
+    await expect(composer).toHaveValue("");
+    expect(posts).toEqual(outcome === "requires a retry" ? ["Only send this once", "Only send this once"] : ["Only send this once"]);
+  });
+}
+
+for (const status of [503, 403]) {
+  test(`confirmed messages handle a ${status} refresh without a duplicate send`, async ({ context, page }) => {
+    const { state } = await fixture(context);
+    const posts: string[] = [];
+    await page.route("**/api/conversations/11/messages", route => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const { body } = route.request().postDataJSON() as { body: string };
+      posts.push(body);
+      const message = {
+        id: posts.length + 1, conversationId: 11, senderId: 7, body,
+        createdAt: `2026-11-14T00:0${posts.length}:00Z`, readAt: null,
+      };
+      state.messages.get(11)?.unshift(message);
+      state.fail = status === 503;
+      state.denied = status === 403;
+      return route.fulfill({ status: 201, json: message });
+    });
+
+    await page.setViewportSize({ width: status === 503 ? 393 : 1440, height: 900 });
+    await openMessages(page, "en");
+    const log = page.getByRole("log");
+    const composer = page.getByRole("textbox", { name: "Message text" });
+    const submit = page.locator("form button[type=submit]");
+    await expect(log).toContainText("First message");
+    await composer.fill("Confirmed outgoing message");
+    await submit.click();
+    const alert = page.getByRole("alert").filter({
+      hasText: status === 403 ? "This conversation is unavailable." : "Could not load messages.",
+    });
+    await expect(alert).toBeVisible();
+    await expect(composer).toHaveValue("");
+    if (status === 503) {
+      await expect(log).toContainText("First message");
+      await expect(log).toContainText("Confirmed outgoing message");
+      await composer.fill("Another confirmed message");
+      await submit.click();
+      await expect(log).toContainText("Another confirmed message");
+      await expect(log.getByText("Confirmed outgoing message", { exact: true })).toHaveCount(1);
+      await expect(alert).toBeVisible();
+      await page.getByRole("link", { name: "Alice", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Alice", exact: true, level: 1 })).toBeVisible();
+      await page.goBack();
+      await expect(alert).toBeVisible();
+      await expect(log).toContainText("Another confirmed message");
+      await expect(log.getByText("Confirmed outgoing message", { exact: true })).toHaveCount(1);
+    } else {
+      await expect(log).toHaveCount(0);
+    }
+
+    state.fail = false;
+    state.denied = false;
+    await alert.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(alert).toHaveCount(0);
+    await expect(log.getByText("Confirmed outgoing message", { exact: true })).toHaveCount(1);
+    expect(posts).toEqual(status === 503 ? ["Confirmed outgoing message", "Another confirmed message"] : ["Confirmed outgoing message"]);
+  });
+}
 
 for (const lang of ["uk", "en"] as const) {
   test(`open messages receive incoming content, keep the draft and pause background reads in ${lang}`, async ({ context, page }) => {
@@ -330,8 +527,9 @@ test("message polling serializes requests and ignores a delayed previous convers
   expect(state.reads.filter((id) => id === 11)).toHaveLength(1);
 });
 
-test("a background access denial clears unavailable message content while preserving the draft", async ({ context, page }) => {
+test("a background access denial locks sending until Retry restores the thread and draft", async ({ context, page }) => {
   const { state } = await fixture(context);
+  await page.setViewportSize({ width: 393, height: 852 });
   await openMessages(page, "en");
   const composer = page.getByRole("textbox", {
     name: "Message text",
@@ -341,8 +539,24 @@ test("a background access denial clears unavailable message content while preser
   state.denied = true;
   await tick(page);
   await expect(page.getByRole("log")).toHaveCount(0);
-  await expect(page.getByRole("alert")).toBeVisible();
+  const alert = page.getByRole("alert");
+  await expect(alert).toBeVisible();
+  const send = page.locator("form button[type=submit]");
+  await expect(send).toBeDisabled();
+  await expect(composer).not.toBeEditable();
   await expect(composer).toHaveValue("Retained draft");
+
+  await alert.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(alert).toBeVisible();
+  await expect(send).toBeDisabled();
+
+  state.denied = false;
+  await alert.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.getByRole("log")).toContainText("First message");
+  await expect(alert).toHaveCount(0);
+  await expect(composer).toBeEditable();
+  await expect(composer).toHaveValue("Retained draft");
+  await expect(send).toBeEnabled();
 });
 
 test("an old account's delayed poll cannot populate the next account", async ({ context, page }) => {

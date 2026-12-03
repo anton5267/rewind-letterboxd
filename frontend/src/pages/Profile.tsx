@@ -9,6 +9,7 @@ import { useProfileIdentity } from "./profile/useProfileIdentity";
 import { useProfileAccount } from "./profile/useProfileAccount";
 import { useProfileConnections } from "./profile/useProfileConnections";
 import { useProfileNewsletter } from "./profile/useProfileNewsletter";
+import ProfileNewsletterSettings from "./profile/ProfileNewsletterSettings";
 import { useProfileCollections } from "./profile/useProfileCollections";
 import { useProfileFavorites } from "./profile/useProfileFavorites";
 import { useProfileLists } from "./profile/useProfileLists";
@@ -18,7 +19,7 @@ import { useProfileNetwork } from "./profile/useProfileNetwork";
 import { useProfileActivity } from "./profile/useProfileActivity";
 import { useActiveSection } from "../hooks/useActiveSection";
 import { profileSectionIds, legacySettingsAnchors, profileNavigation, overviewNavigation, socialLinkPlatforms } from "./profile/profileConstants";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, type KeyboardEvent } from "react";
 import { type ProfileCollection } from "../api/profile.api";
 import styles from "./Profile.module.css";
 import { FollowActionsProvider } from "../context/FollowActionsContext";
@@ -118,18 +119,11 @@ export default function Profile() {
       if (!(target instanceof Node)) return;
       if (!profileActionsMenuRef.current?.contains(target) && !profileActionsButtonRef.current?.contains(target)) setProfileActionsOpen(false);
     };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      setProfileActionsOpen(false);
-      window.requestAnimationFrame(() => profileActionsButtonRef.current?.focus());
-    };
     document.addEventListener("pointerdown", closeOnOutsideClick);
-    document.addEventListener("keydown", closeOnEscape);
-    window.requestAnimationFrame(() => profileActionsMenuRef.current?.querySelector<HTMLElement>("button")?.focus());
+    const frame = window.requestAnimationFrame(() => profileActionsMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus());
     return () => {
+      window.cancelAnimationFrame(frame);
       document.removeEventListener("pointerdown", closeOnOutsideClick);
-      document.removeEventListener("keydown", closeOnEscape);
     };
   }, [profileActionsOpen]);
 
@@ -166,24 +160,8 @@ export default function Profile() {
     savedSocialLinks,
   } = connections;
   const newsletter = useProfileNewsletter({ feedback });
-  const {
-    newsletterLoading,
-    newsletterBusy,
-    newsletterLoadError,
-    pendingNewsletterFocus,
-    currentNewsletterFocusScope,
-    newsletterLoadRequest,
-    newsletterAttempt,
-    setNewsletterLoading,
-    setNewsletterLoadError,
-    setNewsletterAttempt,
-    newsletterSaveError,
-    newsletterRetry,
-    retryNewsletter,
-    newsletterSubscribed,
-    toggleNewsletter,
-  } = newsletter;
-  const collections = useProfileCollections({ route });
+  const { newsletterLoading, newsletterBusy } = newsletter;
+  const collections = useProfileCollections({ route, profileOwnerId: profile?.id ?? null, setProfile: identity.setProfile });
   const {
     collectionLoading,
     collectionToolbarHeadingRef,
@@ -265,6 +243,28 @@ export default function Profile() {
     navigate(`${path("/profile")}?settings=profile`);
   };
 
+  const handleProfileActionsKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setProfileActionsOpen(false);
+      profileActionsButtonRef.current?.focus();
+      return;
+    }
+    if (event.key === "Tab") {
+      window.requestAnimationFrame(() => setProfileActionsOpen(false));
+      return;
+    }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    const index = items.findIndex(item => item === document.activeElement);
+    let next = 0;
+    if (event.key === "End") next = items.length - 1;
+    if (event.key === "ArrowDown") next = (index + 1) % items.length;
+    if (event.key === "ArrowUp") next = (index + items.length - 1) % items.length;
+    event.preventDefault();
+    items[next]?.focus();
+  };
+
   const closeProfileListFilter = () => {
     setProfileListFilterOpen(false);
     window.requestAnimationFrame(() => profileListFilterButtonRef.current?.focus());
@@ -285,11 +285,11 @@ export default function Profile() {
 
   if (!isAuth && !accountDeleted && !passwordChanged) return <Navigate to={path("/login")} state={{ returnTo: `${location.pathname}${location.search}${location.hash}` }} replace />;
 
-  const passwordForm = <ProfilePasswordForm account={account} feedback={feedback} />;
+  const passwordForm = <ProfilePasswordForm key={user?.id} account={account} feedback={feedback} />;
 
   const supabaseLinkForm = <ProfileHostedLinkForm identity={identity} account={account} />;
 
-  if (settingsTab) return <ProfileSettingsView settingsTab={settingsTab} identity={identity} account={account} connections={connections} feedback={feedback} favorites={favorites} passwordForm={passwordForm} supabaseLinkForm={supabaseLinkForm} />;
+  if (settingsTab) return <ProfileSettingsView settingsTab={settingsTab} identity={identity} account={account} connections={connections} feedback={feedback} favorites={favorites} newsletter={newsletter} passwordForm={passwordForm} supabaseLinkForm={supabaseLinkForm} />;
 
   const pageBusy = profileLoading || followingLoading || (!profileView && activityLoading) || newsletterLoading || socialLinksLoading || collectionLoading || favoritePreviewLoading || ratingsLoading || reviewsLoading || reviewDetailLoading || listMetadataLoading || nameBusy || passwordBusy || deleteBusy || newsletterBusy || socialLinksBusy;
 
@@ -332,13 +332,15 @@ export default function Profile() {
           {profileView === "lists" && <button ref={profileListFilterButtonRef} className={styles.collectionMobileFilter} type="button" aria-label={t("filters")} aria-expanded={profileListFilterOpen} aria-controls={profileListFilterOpen ? "profile-list-filters" : undefined} onClick={() => setProfileListFilterOpen(open => !open)}>
             <i className="fa-solid fa-sliders" aria-hidden="true" />
           </button>}
-          <button ref={profileActionsButtonRef} className={styles.heroAction} type="button" aria-label={t("profileActions")} aria-expanded={profileActionsOpen} aria-controls={profileActionsOpen ? "profile-actions-menu" : undefined} onClick={() => setProfileActionsOpen(open => !open)}>
+          <button ref={profileActionsButtonRef} className={styles.heroAction} type="button" aria-label={t("profileActions")} aria-haspopup="menu" aria-expanded={profileActionsOpen} aria-controls={profileActionsOpen ? "profile-actions-menu" : undefined} onClick={() => setProfileActionsOpen(open => !open)}>
             <i className="fa-solid fa-ellipsis" aria-hidden="true" />
           </button>
-          {profileActionsOpen && <div ref={profileActionsMenuRef} className={styles.heroActionsMenu} id="profile-actions-menu" role="menu" aria-label={t("profileActions")}>
-            <button type="button" role="menuitem" onClick={focusIdentityForm}>{t("profileIdentity")}</button>
-            <button type="button" role="menuitem" onClick={openProfileSettings}>{t("accountSettings")}</button>
-            <button type="button" role="menuitem" onClick={() => { void handleProfileLogout(); }}>{t("logout")}</button>
+          {profileActionsOpen && <div ref={profileActionsMenuRef} className={styles.heroActionsMenu} id="profile-actions-menu" role="menu" aria-label={t("profileActions")} onKeyDown={handleProfileActionsKeyDown} onBlur={event => {
+            if (event.relatedTarget !== profileActionsButtonRef.current && !event.currentTarget.contains(event.relatedTarget)) setProfileActionsOpen(false);
+          }}>
+            <button type="button" role="menuitem" tabIndex={-1} onClick={focusIdentityForm}>{t("profileIdentity")}</button>
+            <button type="button" role="menuitem" tabIndex={-1} onClick={openProfileSettings}>{t("accountSettings")}</button>
+            <button type="button" role="menuitem" tabIndex={-1} onClick={() => { void handleProfileLogout(); }}>{t("logout")}</button>
           </div>}
         </div>
         {(!profileView || profileView === "reviews" || networkView || filmsView) && <button className={styles.heroProfileEdit} type="button" aria-label={t("editProfile")} onClick={openProfileSettings}><i className={`fa-solid fa-gear ${styles.mobileProfileSettingsIcon}`} aria-hidden="true" /><span>{t("editProfile")}</span></button>}
@@ -406,7 +408,7 @@ export default function Profile() {
       <ProfileListsSection route={route} lists={lists} profile={profile} sectionTarget={sectionTarget} filterValue={profileListFilter} />
       {!profileView && <nav className={styles.overviewLinks} aria-label={t("profileCollections")}>{overviewNavigation.map(({ id, label, collectionKind: kind }) => <Link key={label} to={sectionTarget(id, kind)} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && kind) setCollectionPage(0); }}>{t(label)}<span aria-hidden="true">›</span></Link>)}</nav>}
       {(profileView === "collection" || (!profileView && location.hash.startsWith("#profile-collection"))) && <>
-      <ProfileCollectionsSection collections={collections} route={route} filmsView={filmsView} viewTitle={viewTitle} watchlistIsPublic={profile?.lists.find(list => list.listType === "WATCHLIST")?.isPublic ?? true} />
+      <ProfileCollectionsSection key={profile.id} collections={collections} route={route} filmsView={filmsView} viewTitle={viewTitle} watchlistIsPublic={collections.watchlistVisibility ?? profile.lists.find(list => list.listType === "WATCHLIST")?.isPublic ?? true} />
       </>}
       <section className={styles.section} id="profile-statistics" aria-labelledby="profile-stats">
         <h2 id="profile-stats">{t("profileStats")}</h2>
@@ -419,12 +421,7 @@ export default function Profile() {
         </div>
       </section>
       {legacySettingsAnchors.has(location.hash.slice(1)) && <>
-      <section className={`${styles.section} ${styles.settingsSection}`} aria-labelledby="newsletter-settings" aria-busy={newsletterLoading || newsletterBusy}><h2 id="newsletter-settings" tabIndex={-1} className={styles.retryFocusHeading}>{t("newsletter")}</h2>
-        {newsletterLoading && <p className={styles.feedback} role="status">{t("loading")}</p>}
-        {newsletterLoadError && <RetryNotice className={styles.feedback} message={t("loadNewsletterError")} retryLabel={t("retry")} onRetry={() => { pendingNewsletterFocus.current = { origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, scope: currentNewsletterFocusScope.current, target: "load", request: newsletterLoadRequest.current + 1, attempt: newsletterAttempt + 1 }; setNewsletterLoading(true); setNewsletterLoadError(false); setNewsletterAttempt(value => value + 1); }} />}
-        {newsletterSaveError && newsletterRetry !== null && <RetryNotice className={styles.feedback} message={t("newsletterError")} retryLabel={t("retry")} disabled={newsletterBusy} busy={newsletterBusy} onRetry={retryNewsletter} />}
-        {!newsletterLoading && !newsletterLoadError && <label><input type="checkbox" aria-busy={newsletterBusy} checked={newsletterSubscribed} disabled={newsletterBusy} onChange={event => { void toggleNewsletter(event.target.checked); }} /> {t("newsletterEnabled")}</label>}
-      </section>
+      <ProfileNewsletterSettings newsletter={newsletter} />
       <section className={`${styles.section} ${styles.settingsSection}`} aria-labelledby="social-links-settings" aria-busy={socialLinksLoading || socialLinksBusy}>
         <h2 id="social-links-settings" tabIndex={-1} className={styles.retryFocusHeading}>{t("socialLinks")}</h2>
         {socialLinksLoading && <p className={styles.feedback} role="status">{t("loading")}</p>}
@@ -450,13 +447,13 @@ export default function Profile() {
         <h2 id="profile-delete-form-title">{t("deleteAccount")}</h2>
         <p>{t("deleteAccountWarning")}</p>
         <label htmlFor="profile-delete-password">{t("currentPassword")}</label>
-        <input id="profile-delete-password" type="password" required disabled={deleteBusy} autoComplete="current-password" value={deletePassword} onChange={e => setDeletePassword(e.target.value)} />
-              <button ref={deleteAccountButton} className={styles.dangerButton} type="submit" disabled={deleteBusy}>{deleteBusy ? t("deleting") : t("deleteAccount")}</button>
+        <input id="profile-delete-password" type="password" required disabled={deleteBusy || accountDeleted} autoComplete="current-password" value={deletePassword} onChange={e => setDeletePassword(e.target.value)} />
+        <button ref={deleteAccountButton} className={styles.dangerButton} type="submit" disabled={deleteBusy || accountDeleted}>{deleteBusy ? t("deleting") : t("deleteAccount")}</button>
       </form>
       </>}
     </>}
     </div>
     <ConfirmDialog open={accountDeletePending} title={t("deleteAccount")} description={t("deleteAccountConfirm")} cancelLabel={t("cancel")} confirmLabel={t("deleteAccount")} trigger={deleteAccountButton.current} onCancel={() => setAccountDeletePending(false)} onConfirm={() => void confirmRemoveAccount()} busy={deleteBusy} />
-    <ConfirmDialog open={pendingReviewDelete !== null} title={t("deleteReview")} description={t("deleteReviewConfirm")} cancelLabel={t("cancel")} confirmLabel={t("deleteReview")} trigger={pendingReviewDelete?.trigger ?? null} onCancel={() => setPendingReviewDelete(null)} onConfirm={() => { const pending = pendingReviewDelete; setPendingReviewDelete(null); if (pending) void confirmProfileReviewDelete(pending.item, pending.trigger); }} busy={reviewActionBusy !== null} />
+    <ConfirmDialog open={pendingReviewDelete !== null} title={t("deleteReview")} description={t("deleteReviewConfirm")} cancelLabel={t("cancel")} confirmLabel={t("deleteReview")} trigger={pendingReviewDelete?.trigger ?? null} onCancel={() => setPendingReviewDelete(null)} onConfirm={() => void confirmProfileReviewDelete()} busy={reviewActionBusy !== null} />
   </main></FollowActionsProvider>;
 }

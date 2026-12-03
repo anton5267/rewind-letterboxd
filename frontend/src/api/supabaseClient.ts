@@ -6,6 +6,11 @@ const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const usesHostedSupabaseAuth = import.meta.env.VITE_SUPABASE_AUTH_ENABLED === "true";
 export const isSupabaseAuthConfigured = Boolean(publishableKey);
 
+// Match the SDK default so existing sessions keep using the same storage entry.
+export function getSupabaseAuthStorageKey() {
+  return `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`;
+}
+
 let client: SupabaseClient | null = null;
 
 export function getSupabaseClient(): SupabaseClient {
@@ -13,6 +18,7 @@ export function getSupabaseClient(): SupabaseClient {
   if (!client) {
     client = createClient(supabaseUrl, publishableKey, {
       auth: {
+        storageKey: getSupabaseAuthStorageKey(),
         flowType: "pkce",
         autoRefreshToken: true,
         detectSessionInUrl: true,

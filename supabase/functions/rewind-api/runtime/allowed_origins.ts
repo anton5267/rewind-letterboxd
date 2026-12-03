@@ -11,6 +11,7 @@ const cloudflarePagesBranchPreviewOrigins = [
   "https://codex-motion-system.rewind-site-preview.pages.dev",
   "https://codex-mobile-bio-editor-figm.rewind-site-preview.pages.dev",
   "https://codex-lighthouse-ci-user-rou.rewind-site-preview.pages.dev",
+  "https://codex-full-user-journey-audi.rewind-site-preview.pages.dev",
 ];
 
 export function resolveAllowedOrigins(

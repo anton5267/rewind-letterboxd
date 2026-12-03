@@ -12,6 +12,32 @@
   padding: 0 24px;
 }
 
+.pageFeedback {
+  box-sizing: border-box;
+  width: min(var(--rewind-content-width), 100%);
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+
+.stateBack {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #666;
+  border-radius: 24px;
+  background: #282828;
+  color: #fff;
+  text-decoration: none;
+}
+.stateBack:hover { background: #383838; }
+.stateBack:focus-visible { outline: 2px solid var(--rewind-gold); outline-offset: 3px; }
+
+@media (min-width: 768px) {
+  .pageFeedback { padding-block-start: 112px; }
+}
+
 .state {
   min-height: 75vh;
   padding: 128px 5% 48px;
@@ -466,6 +492,8 @@
   border-radius: 8px;
 }
 
+.listFeedback { grid-column: 1 / -1; margin: 0; }
+
 .ratingButtons[data-movie-rating-focus="true"]:focus {
   outline: 3px solid var(--rewind-cyan);
   outline-offset: 3px;
@@ -652,6 +680,7 @@
 .actionButton:disabled,
 .ratingButtons button:disabled,
 .primaryButton:disabled,
+.listPicker button[aria-disabled="true"],
 .reviewActions button:disabled,
 .reviewFormActions button:disabled {
   cursor: not-allowed;
@@ -711,9 +740,29 @@
   margin: 24px 0 0;
 }
 
-.signIn a {
+.reviewSignInLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: #d0a8ff;
   font-weight: 700;
+}
+
+.reviewHeadingWithSignIn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 12px;
+}
+
+.reviewHeadingWithSignIn .reviewSignInLink {
+  justify-self: end;
+  /* Use the existing space around the heading for the full touch target. */
+  margin-block: -15px;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: end;
+  overflow-wrap: anywhere;
 }
 
 .heroToolbarButton:focus-visible {
@@ -921,8 +970,7 @@
   }
   .reviewsSection[data-reviews-expanded="false"] .additionalReviews,
   .reviewsSection[data-reviews-expanded="false"] .pagination { display: none; }
-  .reviewsSection .review > p + p,
-  .reviewsSection .signIn { display: none; }
+  .reviewsSection .review > p + p { display: none; }
   .reviewsSection > .sectionHeading { margin-bottom: 18px; }
   .reviewsSection { padding-bottom: 7px; }
   .allReviewsButton { display: flex; }
@@ -996,6 +1044,16 @@
    The desktop composition is a dark, full-bleed film page with an 811 px
    backdrop, a 275 px poster, and a 1200 px content rail below it. */
 @media (min-width: 768px) {
+  .contextReturnToolbar {
+    position: absolute;
+    inset-block-start: 112px;
+    inset-inline-start: max(24px, calc((100% - var(--rewind-content-width)) / 2));
+    display: block;
+    padding: 0;
+  }
+  .contextReturnToolbar > :not(:first-child) { display: none; }
+  .contextReturnToolbar > .heroToolbarButton { background: rgba(12, 12, 12, .65); }
+
   .page {
     padding: 0 0 160px;
     background: #1f1f1f;
@@ -1312,7 +1370,6 @@
   .reviewsSection .mobileReviewByline time { color: var(--rewind-muted); font-size: 12px; }
   .reviewsSection .mobileReviewRating { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: #f1ece4; white-space: nowrap; }
   .reviewsSection .review > p + p { display: none; }
-  .reviewsSection .signIn { display: none; }
   .reviewsSection .review h3,
   .reviewsSection .review h3 a { color: #fff; }
   .reviewsSection .review p { color: #d8d5da; }

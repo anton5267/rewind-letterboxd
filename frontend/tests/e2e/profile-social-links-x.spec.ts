@@ -55,6 +55,7 @@ for (const locale of ["uk", "en"] as const) test(`${locale} profile settings sav
   await expect(form).toHaveAttribute("aria-busy", "true");
   await expect(savingButton).toBeDisabled();
   await expect(savingButton).toHaveText(locale === "uk" ? "Збереження…" : "Saving…");
+  await expect.poll(() => finishSave).toBeDefined();
   finishSave?.();
   expect((await save).status()).toBe(200);
   const success = page.getByRole("status").filter({ hasText: locale === "uk" ? "Соціальні посилання збережено." : "Social links saved." });
@@ -71,8 +72,20 @@ for (const locale of ["uk", "en"] as const) test(`${locale} profile settings sav
   await expect(failure).toBeVisible();
   await expect(failure).toHaveCSS("background-color", "rgb(74, 31, 36)");
   await expect(failure).toHaveCSS("color", "rgb(255, 210, 210)");
+
+  await expect(form.locator("#social-link-x")).toHaveValue("https://x.com/failed-save");
+  await page.getByRole("link", { name: locale === "uk" ? "Скасувати" : "Cancel", exact: true }).click();
+  await expect(page).toHaveURL(`/${locale}/profile`);
+  await expect(form).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(`/${locale}/profile?settings=connections`);
+  const editLink = form.getByRole("button", { name: locale === "uk" ? /Змінити посилання/ : /Edit link/ });
+  await expect(editLink).toHaveAttribute("aria-expanded", "false");
+  await editLink.click();
+  await expect(form.locator("#social-link-x")).toHaveValue("https://x.com/social-links-owner");
+
   await page.reload();
-  await form.getByRole("button", { name: locale === "uk" ? /Змінити посилання/ : /Edit link/ }).click();
+  await editLink.click();
   await expect(form.locator("#social-link-x")).toHaveValue("https://x.com/social-links-owner");
   await page.goto(`/${locale}/profile`);
   await expect(page.locator('main nav a[href="https://x.com/social-links-owner"]')).toHaveAttribute("aria-label", "X");

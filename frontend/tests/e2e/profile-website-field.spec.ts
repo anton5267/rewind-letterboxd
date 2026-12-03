@@ -53,6 +53,15 @@ for (const language of ["uk", "en"] as const) {
     await page.setViewportSize({ width: 393, height: 852 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 
+    await website.fill("https://unsaved.example/");
+    await location.fill("Unsaved location");
+    await page.getByRole("link", { name: language === "uk" ? "Скасувати" : "Cancel", exact: true }).click();
+    await expect(page).toHaveURL(`/${language}/profile`);
+    await page.getByRole("main").getByRole("button", { name: language === "uk" ? "Налаштування акаунта" : "Account Settings", exact: true }).click();
+    await expect(website).toHaveValue("https://rewind.example/");
+    await expect(location).toHaveValue("Berlin");
+    expect(writes).toHaveLength(1);
+
     await website.fill("");
     await page.locator('button[form="settings-form-profile"]').click();
     await expect.poll(() => writes.length).toBe(2);
