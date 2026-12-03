@@ -17,6 +17,24 @@ for (const language of ["uk", "en"] as const) {
     await article.getByRole("link", { name: uk ? "Дані фільмів" : "Film data", exact: true }).click();
     await expect(page).toHaveURL(`/${language}/film-data`);
   });
+
+  test(`mobile service navigation focuses the destination heading in ${language}`, async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto(`/${language}/help`);
+    const main = page.getByRole("main");
+    const currentPage = main.getByRole("heading", { level: 1 });
+    const privacy = main.locator(`nav a[href="/${language}/privacy"]`);
+    await privacy.press("Enter");
+    await expect(page).toHaveURL(`/${language}/privacy`);
+    await expect(privacy).toHaveAttribute("aria-current", "page");
+    await expect(currentPage).toBeFocused();
+
+    const filmData = main.locator(`nav a[href="/${language}/film-data"]`);
+    await filmData.press("Enter");
+    await expect(page).toHaveURL(`/${language}/film-data`);
+    await expect(filmData).toHaveAttribute("aria-current", "page");
+    await expect(currentPage).toBeFocused();
+  });
 }
 
 test("service pages use the Figma editorial hero and retain route navigation", async ({ page }) => {

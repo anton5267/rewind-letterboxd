@@ -2255,3 +2255,8 @@ The current frontend also passed `npm run verify:build` (TypeScript check and Vi
 
 - Confirmed that opening Edit with the keyboard left the review text field unfocused and that the new-review form had no Cancel action. Edit now focuses the text field. Cancel discards the draft and returns focus to Edit, Review, or the mobile My actions button. The browser checks that a cancelled draft produces no create request and that a failed publish still preserves the draft for retry.
 - All 64 local Playwright scenarios passed in the corresponding Supabase Auth and legacy fixture configurations. Coverage includes film-to-review return navigation, review creation and editing, ratings, likes, and review/list comments. `npm run verify:build` passed. No hosted account or content was used.
+
+## Service navigation, Journal and newsletter — 3 December 2026
+
+- Confirmed at 393px in both languages that keyboard navigation from Help to Privacy kept focus in the reused service rail. The rail now remounts when switching service pages so the existing route transition can focus the destination heading. The regression checks Help → Privacy → Film Data and the current-page marker at each destination.
+- All 68 local Playwright cases passed across responsive service pages, service and general keyboard navigation, Journal filters/history and enabled/disabled states, and newsletter opt-in, opt-out, reload and retry. The newsletter tests used intercepted responses and sent no email. `npm run verify:build` passed.

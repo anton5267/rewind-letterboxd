@@ -382,7 +382,13 @@ export default function ServicePage({ kind }: ServicePageProps) {
   return (
     <main className={`${styles.page} ${lang === "en" ? styles.enServicePage : ""} ${kind === "faq" ? styles.faqPage : ""} ${kind === "privacy" ? styles.privacyPage : ""} ${kind === "privacy" && lang === "en" ? styles.enPrivacy : ""} ${kind === "important-data" ? styles.importantDataPage : ""} ${kind === "hq-accounts" ? styles.hqAccountsPage : ""} ${kind === "hq-accounts" && lang === "en" ? styles.enHqAccounts : ""} ${kind === "contact" ? styles.contactPage : ""} ${kind === "terms" ? styles.termsPage : ""} ${kind === "safety-notice" ? styles.safetyNoticePage : ""} ${kind === "conditions" ? styles.conditionsPage : ""} ${kind === "rules" ? styles.rulesPage : ""}`} aria-labelledby="service-page-title">
       <div className={`${styles.hero} ${kind === "help" ? styles.helpHero : ""}`}>
-        {(kind === "faq" || mobileViewport) && <ServiceNavigation className={`${styles.serviceNav} ${kind === "faq" ? styles.faqNavigation : ""}`} includeTerms={mobileViewport} mobileDraft={mobileViewport} />}
+        {/* Give each page its own rail so route focus can move to the new heading. */}
+        {(kind === "faq" || mobileViewport) && <ServiceNavigation
+          key={kind}
+          className={`${styles.serviceNav} ${kind === "faq" ? styles.faqNavigation : ""}`}
+          includeTerms={mobileViewport}
+          mobileDraft={mobileViewport}
+        />}
         <div className={styles.heroCopy}>
           <p className={styles.eyebrow}>REWIND  /  {t(copy.title)}</p>
           <h1 className={`${styles.title} ${kind === "faq" ? styles.faqTitle : ""}`} id="service-page-title">{t(copy.title)}</h1>
