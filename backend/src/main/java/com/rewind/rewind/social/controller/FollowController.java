@@ -18,13 +18,13 @@ public class FollowController {
     }
 
     @GetMapping("/{id}/followers")
-    public Page<PublicUserResponse> followers(@PathVariable Long id, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return follows.followers(id, page, size);
+    public Page<PublicUserResponse> followers(@PathVariable Long id, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size, @RequestParam(defaultValue = "") String q) {
+        return follows.followers(id, page, size, q);
     }
 
     @GetMapping("/{id}/following")
-    public Page<PublicUserResponse> following(@PathVariable Long id, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return follows.following(id, page, size);
+    public Page<PublicUserResponse> following(@PathVariable Long id, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size, @RequestParam(defaultValue = "") String q) {
+        return follows.following(id, page, size, q);
     }
 
     @GetMapping("/{id}/follow-status")

@@ -17,13 +17,13 @@ interface Props {
     | "refreshNetwork"
     | "followersPage"
     | "setFollowersPage"
-    | "networkFilter"
+    | "networkQuery"
   >;
   route: Pick<ProfileRoute, "profileView">;
 }
 
 export default function ProfileFollowersSection({ network, route }: Props) {
-  const { followersLoading, followersError, retryNetwork, followers, refreshNetwork, followersPage, setFollowersPage, networkFilter } = network;
+  const { followersLoading, followersError, retryNetwork, followers, refreshNetwork, followersPage, setFollowersPage, networkQuery } = network;
   const { profileView } = route;
   const { t, path } = useLocale();
 
@@ -32,9 +32,8 @@ export default function ProfileFollowersSection({ network, route }: Props) {
         {followersLoading && <ProfileLoading label={t("loading")} layout="rows" />}
         {followersError && <RetryNotice className={styles.feedback} message={t("loadNetworkError")} retryLabel={t("retry")} onRetry={() => retryNetwork("profile-followers")} />}
         {!followersLoading && !followersError && followers && (() => {
-          const query = networkFilter.trim().toLocaleLowerCase();
-          const visible = followers.content.filter(networkUser => !query || `${networkUser.displayName ?? ""} ${networkUser.username}`.toLocaleLowerCase().includes(query));
-          return visible.length === 0 ? <p>{networkFilter ? t("noGlobalResults") : t("noFollowers")}</p> : <ul className={styles.networkList}>{(!profileView || profileView === "followers") && visible.map(networkUser => <UserFollowRow key={networkUser.id} user={networkUser} href={path(`/users/${networkUser.id}`)} presentation="profileNetwork" hideMobileNetworkStats avatarFallback="silhouette" reviewerMetrics={networkUser.watchedCount != null && networkUser.listCount != null && networkUser.likes != null ? { watched: networkUser.watchedCount, lists: networkUser.listCount, likes: networkUser.likes } : undefined} onFollowSettled={refreshNetwork} />)}</ul>;
+          const visible = followers.content;
+          return visible.length === 0 ? <p>{networkQuery ? t("noGlobalResults") : t("noFollowers")}</p> : <ul className={styles.networkList}>{(!profileView || profileView === "followers") && visible.map(networkUser => <UserFollowRow key={networkUser.id} user={networkUser} href={path(`/users/${networkUser.id}`)} presentation="profileNetwork" hideMobileNetworkStats avatarFallback="silhouette" reviewerMetrics={networkUser.watchedCount != null && networkUser.listCount != null && networkUser.likes != null ? { watched: networkUser.watchedCount, lists: networkUser.listCount, likes: networkUser.likes } : undefined} onFollowSettled={refreshNetwork} />)}</ul>;
         })()}
         {followers && <Pagination className={styles.pagination} page={followersPage} totalPages={followers.totalPages} label={t("networkPagination")} busy={followersLoading} onPageChange={setFollowersPage} />}
       </section>;

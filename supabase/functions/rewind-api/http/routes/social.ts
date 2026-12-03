@@ -108,10 +108,15 @@ export async function handleSocialRoutes(context: HttpRouteContext): Promise<Res
         const result = await repository.getPublicProfile(userId);
         return result ? json(result, 200, corsHeaders) : json({ message: "User not found" }, 404, corsHeaders);
       }
-    const { page, size } = parseSocialPage(query);
+      const { page, size } = parseSocialPage(query);
       let result: unknown = null;
-      if (route === "followers") result = await repository.getFollowers?.(userId, page, size);
-      else if (route === "following") result = await repository.getFollowing?.(userId, page, size);
+      if (route === "followers" || route === "following") {
+        const search = query.get("q")?.trim() || undefined;
+        if (search && search.length > 80) return json({ message: "User search is too long" }, 400, corsHeaders);
+        result = route === "followers"
+          ? await repository.getFollowers?.(userId, page, size, search)
+          : await repository.getFollowing?.(userId, page, size, search);
+      }
       else if (route === "activity") result = await repository.getUserActivity?.(userId, page, size);
       else if (route === "lists") result = await repository.getPublicProfileLists?.(userId, page, size);
       else if (route === "collections/liked-lists") result = await repository.getPublicProfileLikedLists?.(userId, page, size);

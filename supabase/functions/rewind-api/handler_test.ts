@@ -1440,6 +1440,23 @@ Deno.test("public social profile routes preserve Spring response shapes and page
   }
 });
 
+Deno.test("public network search forwards a trimmed term and rejects oversized searches", async () => {
+  const calls: unknown[] = [];
+  const pageResult = { content: [], totalPages: 0, totalElements: 0, number: 0 };
+  const handler = handlerWith({
+    async getFollowers(id, page, size, query) { calls.push(["followers", id, page, size, query]); return pageResult; },
+    async getFollowing(id, page, size, query) { calls.push(["following", id, page, size, query]); return pageResult; },
+  });
+  const base = "https://project.supabase.co/api/users/7";
+  const followers = await handler(new Request(`${base}/followers?q=%20Reel%25_%20&size=16`));
+  const following = await handler(new Request(`${base}/following?q=Emma&page=1&size=16`));
+  const rejected = await handler(new Request(`${base}/following?q=${"a".repeat(81)}`));
+  if (followers.status !== 200 || following.status !== 200 || rejected.status !== 400
+    || JSON.stringify(calls) !== JSON.stringify([["followers", 7, 0, 16, "Reel%_"], ["following", 7, 1, 16, "Emma"]])) {
+    throw new Error(`Network search contract changed: ${JSON.stringify(calls)}`);
+  }
+});
+
 Deno.test("follow and activity routes require confirmed identity and preserve idempotent statuses", async () => {
   const calls: unknown[] = [];
   const handler = authHandler({

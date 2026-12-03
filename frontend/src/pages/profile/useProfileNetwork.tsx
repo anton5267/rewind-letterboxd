@@ -36,7 +36,23 @@ export function useProfileNetwork({ route }: {
 
   const [networkFilterOpen, setNetworkFilterOpen] = useState(false);
 
-  const [networkFilter, setNetworkFilter] = useState("");
+  const [networkFilter, setNetworkFilterInput] = useState("");
+  const [networkQuery, setNetworkQuery] = useState("");
+  const followingQuery = profileView === "following" ? networkQuery : "";
+  const followersQuery = profileView === "followers" ? networkQuery : "";
+
+  useEffect(() => {
+    const query = networkFilterOpen ? networkFilter.trim() : "";
+    if (query === networkQuery) return;
+    const updateQuery = () => {
+      setNetworkQuery(query);
+      setFollowingPage(0);
+      setFollowersPage(0);
+    };
+    if (!query) { updateQuery(); return; }
+    const timer = window.setTimeout(updateQuery, 250);
+    return () => window.clearTimeout(timer);
+  }, [networkFilter, networkFilterOpen, networkQuery]);
 
   const networkMounted = useRef(false);
 
@@ -44,7 +60,7 @@ export function useProfileNetwork({ route }: {
 
   const networkRequests = useRef({ following: 0, followers: 0 });
 
-  const networkFocusScope = JSON.stringify([location.key, lang, isAuth, user?.id ?? null, user?.role ?? null, profileView, settingsTab, followingPage, followersPage]);
+  const networkFocusScope = JSON.stringify([location.key, lang, isAuth, user?.id ?? null, user?.role ?? null, profileView, settingsTab, followingPage, followersPage, networkQuery]);
 
   const currentNetworkFocusScope = useRef(networkFocusScope);
 
@@ -150,7 +166,7 @@ export function useProfileNetwork({ route }: {
     setFollowingLoading(true);
     setFollowingError(false);
     setFollowing(null);
-    getFollowing(user.id, followingPage, 16)
+    getFollowing(user.id, followingPage, 16, followingQuery)
       .then(({ data }) => {
         if (!isCurrent()) return;
         if (isPageOutOfRange(followingPage, data.totalPages)) {
@@ -162,7 +178,7 @@ export function useProfileNetwork({ route }: {
       .catch(() => { if (isCurrent()) setFollowingError(true); })
       .finally(() => { if (isCurrent()) setFollowingLoading(false); });
     return () => { current = false; };
-  }, [isAuth, user?.id, followingPage, followingAttempt]);
+  }, [isAuth, user?.id, followingPage, followingAttempt, followingQuery]);
 
   useEffect(() => {
     if (!isAuth || !user?.id) return;
@@ -170,19 +186,20 @@ export function useProfileNetwork({ route }: {
     const request = ++networkRequests.current.followers;
     const isCurrent = () => current && networkMounted.current && networkRequests.current.followers === request;
     setFollowers(null); setFollowersLoading(true); setFollowersError(false);
-    getFollowers(user.id, followersPage, 16).then(({ data }) => {
+    getFollowers(user.id, followersPage, 16, followersQuery).then(({ data }) => {
       if (!isCurrent()) return;
       if (isPageOutOfRange(followersPage, data.totalPages)) { setFollowersPage(getLastPageIndex(data.totalPages)); return; }
       setFollowers(data);
     }).catch(() => { if (isCurrent()) setFollowersError(true); })
       .finally(() => { if (isCurrent()) setFollowersLoading(false); });
     return () => { current = false; };
-  }, [isAuth, user?.id, followersPage, followersAttempt]);
+  }, [isAuth, user?.id, followersPage, followersAttempt, followersQuery]);
 
   useEffect(() => {
     setFollowingPage(0);
     setFollowersPage(0);
-    setNetworkFilter("");
+    setNetworkFilterInput("");
+    setNetworkQuery("");
     setNetworkFilterOpen(false);
   }, [user?.id]);
 
@@ -203,9 +220,13 @@ export function useProfileNetwork({ route }: {
     followersPage,
     setFollowersPage,
     networkFilterOpen,
-    setNetworkFilterOpen,
+    setNetworkFilterOpen: (open: boolean) => {
+      setNetworkFilterOpen(open);
+      if (!open) setNetworkFilterInput("");
+    },
+    networkQuery,
     networkFilter,
-    setNetworkFilter,
+    setNetworkFilter: setNetworkFilterInput,
   };
 }
 

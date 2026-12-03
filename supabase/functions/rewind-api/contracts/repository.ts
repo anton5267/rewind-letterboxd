@@ -87,8 +87,8 @@ export interface RewindApiRepository {
   getPublicProfileLikedLists?(userId: number, page: number, size: number): Promise<PublicListPageResponse | null>;
   getPublicProfileLikedReviews?(userId: number, page: number, size: number): Promise<{ content: PublicProfileResponse["recentReviews"]; totalPages: number; totalElements: number; number: number } | null>;
   getUserActivity?(userId: number, page: number, size: number): Promise<{ content: ActivityResponse[]; totalPages: number; totalElements: number; number: number } | null>;
-  getFollowers?(userId: number, page: number, size: number): Promise<{ content: PublicSocialUser[]; totalPages: number; totalElements: number; number: number } | null>;
-  getFollowing?(userId: number, page: number, size: number): Promise<{ content: PublicSocialUser[]; totalPages: number; totalElements: number; number: number } | null>;
+  getFollowers?(userId: number, page: number, size: number, query?: string): Promise<{ content: PublicSocialUser[]; totalPages: number; totalElements: number; number: number } | null>;
+  getFollowing?(userId: number, page: number, size: number, query?: string): Promise<{ content: PublicSocialUser[]; totalPages: number; totalElements: number; number: number } | null>;
   getFollowStatus?(authUser: HostedAuthUser, userId: number): Promise<FollowStatusResponse | null>;
   setFollow?(authUser: HostedAuthUser, userId: number, following: boolean): Promise<boolean>;
   getFollowingActivity?(authUser: HostedAuthUser, page: number, size: number): Promise<{ content: ActivityResponse[]; totalPages: number; totalElements: number; number: number }>;

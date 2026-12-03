@@ -579,6 +579,18 @@ FROM rewind.lists WHERE id=$publicListId;
     $followSideEffects = Invoke-Postgres "SELECT (SELECT COUNT(*) FROM rewind.follows WHERE follower_id=2 AND following_id=1)||'|'||(SELECT COUNT(*) FROM rewind.user_activities WHERE user_id=2 AND related_user_id=1 AND activity_type='FOLLOW')||'|'||(SELECT COUNT(*) FROM rewind.notifications WHERE recipient_id=1 AND actor_id=2 AND notification_type='FOLLOW');" 'follow side effects'
     if ($followSideEffects -ne '1|1|1') { throw "Idempotent follow side effects are wrong: $followSideEffects" }
 
+    $matchedFollowers = Invoke-Edge 'GET' '/api/users/1/followers?size=1&q=%20ACTOR%20' ''
+    $matchedFollowing = Invoke-Edge 'GET' '/api/users/2/following?size=1&q=OWNER' ''
+    $literalWildcard = Invoke-Edge 'GET' '/api/users/1/followers?size=1&q=review%25actor' ''
+    $filteredFollowers = $matchedFollowers.Content | ConvertFrom-Json
+    $filteredFollowing = $matchedFollowing.Content | ConvertFrom-Json
+    if ($matchedFollowers.StatusCode -ne 200 -or $filteredFollowers.totalElements -ne 1 -or $filteredFollowers.content[0].id -ne 2 -or
+        $matchedFollowing.StatusCode -ne 200 -or $filteredFollowing.totalElements -ne 1 -or $filteredFollowing.content[0].id -ne 1 -or
+        $literalWildcard.StatusCode -ne 200 -or ($literalWildcard.Content | ConvertFrom-Json).totalElements -ne 0) {
+        throw 'Network search failed to match active relationships or treated a literal wildcard as a pattern.'
+    }
+    Write-Output 'Followers and following search filtered members and counts before pagination.'
+
     $ownerNotifications = Invoke-Edge 'GET' '/api/notifications?page=0&size=10' 'owner-token'
     $ownerNotificationsPage = $ownerNotifications.Content | ConvertFrom-Json
     $ownerUnreadBefore = Invoke-Edge 'GET' '/api/notifications/unread-count' 'owner-token'

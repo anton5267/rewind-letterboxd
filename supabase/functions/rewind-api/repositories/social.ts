@@ -60,7 +60,7 @@ async function readUsersPage(where: string, args: unknown[], page: number, size:
   } finally { connection.release(); }
 }
 
-async function readFollowPage(userId: number, page: number, size: number, outgoing: boolean) {
+async function readFollowPage(userId: number, page: number, size: number, outgoing: boolean, query?: string) {
   const connection = await pool.connect();
   try {
     await connection.queryObject("SET ROLE rewind_edge_app");
@@ -68,14 +68,17 @@ async function readFollowPage(userId: number, page: number, size: number, outgoi
     if (!active.rows.length) return null;
     const ownerColumn = outgoing ? "f.follower_id" : "f.following_id";
     const targetColumn = outgoing ? "f.following_id" : "f.follower_id";
+    const filter = `FROM rewind.follows f JOIN rewind.users u ON u.id = ${targetColumn} AND u.is_active
+                    WHERE ${ownerColumn} = $1 AND ($2::text IS NULL OR
+                      strpos(lower(u.username), lower($2)) > 0 OR strpos(lower(u.display_name), lower($2)) > 0)`;
+    const args = [userId, query ?? null];
     const [count, rows] = await Promise.all([
       connection.queryObject<{ total: string }>({
-        text: `SELECT COUNT(*)::text AS total FROM rewind.follows f JOIN rewind.users u ON u.id = ${targetColumn} AND u.is_active WHERE ${ownerColumn} = $1`, args: [userId],
+        text: `SELECT COUNT(*)::text AS total ${filter}`, args,
       }),
       connection.queryObject<{ id: string; username: string; display_name: string | null; avatar_url: string | null }>({
-        text: `SELECT u.id::text AS id, u.username, u.display_name, u.avatar_url FROM rewind.follows f
-               JOIN rewind.users u ON u.id = ${targetColumn} AND u.is_active
-               WHERE ${ownerColumn} = $1 ORDER BY f.created_at DESC, f.id DESC LIMIT $2 OFFSET $3`, args: [userId, size, page * size],
+        text: `SELECT u.id::text AS id, u.username, u.display_name, u.avatar_url ${filter}
+               ORDER BY f.created_at DESC, f.id DESC LIMIT $3 OFFSET $4`, args: [...args, size, page * size],
       }),
     ]);
     const enriched = await enrichCommunityUsers(connection, rows.rows.map(toPublicUser), { includeFavoriteMovies: false });
@@ -156,9 +159,9 @@ export const socialRepository: Pick<RewindApiRepository,
   | "updateMySocialLinks"
 > = {
 
-  async getFollowers(userId, page, size) { return readFollowPage(userId, page, size, false); },
+  async getFollowers(userId, page, size, query) { return readFollowPage(userId, page, size, false, query); },
 
-  async getFollowing(userId, page, size) { return readFollowPage(userId, page, size, true); },
+  async getFollowing(userId, page, size, query) { return readFollowPage(userId, page, size, true, query); },
 
   async getUserActivity(userId, page, size) { return readActivityPage(userId, page, size); },
 

@@ -307,6 +307,7 @@ jobs:
           tests/e2e/profile-settings-layout.spec.ts
           tests/e2e/profile-favorite-remove-actor-switch.spec.ts
           tests/e2e/profile-watchlist-actions.spec.ts
+          tests/e2e/profile-network-search.spec.ts
           tests/e2e/own-profile-review-detail-figma.spec.ts
           tests/e2e/profile-media.spec.ts
           tests/e2e/profile-email-change.spec.ts

@@ -70,8 +70,8 @@ export interface RecentWatchedActivity {
   movie: { id: number; title: string } | null;
 }
 
-export const getFollowers = (userId: string | number, page = 0, size = 8) => api.get<NetworkPage>(`/users/${userId}/followers`, { params: { page, size } });
-export const getFollowing = (userId: string | number, page = 0, size = 8) => api.get<NetworkPage>(`/users/${userId}/following`, { params: { page, size } });
+export const getFollowers = (userId: string | number, page = 0, size = 8, query?: string) => api.get<NetworkPage>(`/users/${userId}/followers`, { params: { page, size, q: query || undefined } });
+export const getFollowing = (userId: string | number, page = 0, size = 8, query?: string) => api.get<NetworkPage>(`/users/${userId}/following`, { params: { page, size, q: query || undefined } });
 export const getFollowStatus = (userId: string | number) => api.get<FollowStatus>(`/users/${userId}/follow-status`);
 export const follow = (userId: string | number) => api.post<void>(`/users/${userId}/follow`);
 export const unfollow = (userId: string | number) => api.delete<void>(`/users/${userId}/follow`);

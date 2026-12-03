@@ -18,7 +18,13 @@ const members = names.map((displayName, index) => ({
   avatarUrl: index === 4 ? null : `https://follower-figma.invalid/avatar-${String(index < 4 ? index + 1 : index).padStart(2, "0")}.png`,
 }));
 
-test("READY own profile Followers mobile frame and page-local filter match source", async ({ page }) => {
+function networkResults(rows: typeof members, query: string | null) {
+  const term = query?.toLowerCase() ?? "";
+  const content = rows.filter(row => row.displayName.toLowerCase().includes(term) || row.username.includes(term));
+  return { content, totalPages: content.length ? 1 : 0, totalElements: content.length, number: 0, size: 16 };
+}
+
+test("READY own profile Followers mobile frame and search match source", async ({ page }) => {
   await installHostedAuthFixture(page.context());
   await page.route("https://follower-figma.invalid/**", async route => {
     const file = new URL(route.request().url()).pathname.split("/").at(-1)!;
@@ -26,12 +32,12 @@ test("READY own profile Followers mobile frame and page-local filter match sourc
     return route.fulfill({ contentType: "image/png", body });
   });
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
-    const { pathname } = new URL(route.request().url());
+    const { pathname, searchParams } = new URL(route.request().url());
     if (pathname === "/api/users/me") return route.fulfill({ json: owner });
     if (pathname === "/api/auth/refresh") return route.fulfill({ status: 204 });
     if (pathname === "/api/profile/me") return route.fulfill({ json: profile });
     if (pathname === "/api/profile/me/social-links") return route.fulfill({ json: [] });
-    if (pathname === `/api/users/${owner.id}/followers`) return route.fulfill({ json: { content: members, totalPages: 1, totalElements: members.length, number: 0, size: 16 } });
+    if (pathname === `/api/users/${owner.id}/followers`) return route.fulfill({ json: networkResults(members, searchParams.get("q")) });
     if (pathname === `/api/users/${owner.id}/following`) return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0, size: 16 } });
     if (/^\/api\/users\/\d+\/follow-status$/.test(pathname)) return route.fulfill({ json: { following: false, followers: 10, followingCount: 0 } });
     if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
@@ -87,7 +93,7 @@ test("READY own profile Followers mobile frame and page-local filter match sourc
   await expect(page.getByRole("search")).toHaveCount(0);
 });
 
-test("READY own profile Following mobile frame and page-local filter match source", async ({ page }) => {
+test("READY own profile Following mobile frame and search match source", async ({ page }) => {
   await installHostedAuthFixture(page.context());
   const followingNames = ["neonframe", "filmnoirrr", "rewindmax", "leonaskafilm", "Vhsdreams", "Cinephage", "slowburner", "Framebyframe", "arthousekid", "Midnighttape"];
   const following = followingNames.map((displayName, index) => ({
@@ -102,12 +108,12 @@ test("READY own profile Following mobile frame and page-local filter match sourc
     return route.fulfill({ contentType: "image/png", body });
   });
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
-    const { pathname } = new URL(route.request().url());
+    const { pathname, searchParams } = new URL(route.request().url());
     if (pathname === "/api/users/me") return route.fulfill({ json: owner });
     if (pathname === "/api/auth/refresh") return route.fulfill({ status: 204 });
     if (pathname === "/api/profile/me") return route.fulfill({ json: profile });
     if (pathname === "/api/profile/me/social-links") return route.fulfill({ json: [] });
-    if (pathname === `/api/users/${owner.id}/following`) return route.fulfill({ json: { content: following, totalPages: 1, totalElements: following.length, number: 0, size: 16 } });
+    if (pathname === `/api/users/${owner.id}/following`) return route.fulfill({ json: networkResults(following, searchParams.get("q")) });
     if (pathname === `/api/users/${owner.id}/followers`) return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0, size: 16 } });
     if (/^\/api\/users\/\d+\/follow-status$/.test(pathname)) return route.fulfill({ json: { following: false, followers: 10, followingCount: 0 } });
     if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
