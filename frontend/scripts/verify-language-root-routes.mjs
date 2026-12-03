@@ -8,6 +8,8 @@ const languageRoots = [
   { language: "uk", title: "Ваш кіножурнал | REWIND" },
   { language: "en", title: "Your film diary | REWIND" },
 ];
+const authCallbackRoutes = ["login", "reset-password", "email-action", "link-account"];
+const sitemap = await readFile(path.join(distDir, "sitemap.xml"), "utf8");
 
 for (const { language, title } of languageRoots) {
   const rootPath = path.join(distDir, language, "index.html");
@@ -28,6 +30,18 @@ for (const { language, title } of languageRoots) {
   if (!canonicalUrl?.endsWith(`/${language}/home/`)) {
     throw new Error(`/${language}/ must canonicalize to /${language}/home/.`);
   }
+
+  for (const route of authCallbackRoutes) {
+    const routePath = `/${language}/${route}/`;
+    const html = await readFile(path.join(distDir, language, route, "index.html"), "utf8");
+    const canonical = html.match(/<link rel="canonical" href="([^"]+)"\s*\/>/)?.[1];
+    if (!html.includes(`<html lang="${language}"`) || !canonical?.endsWith(routePath)) {
+      throw new Error(`${routePath} must serve a localized callback shell with its own canonical URL.`);
+    }
+    if (!html.includes('<meta name="robots" content="noindex,nofollow" />') || sitemap.includes(`${routePath}</loc>`)) {
+      throw new Error(`${routePath} must be excluded from indexing and the public sitemap.`);
+    }
+  }
 }
 
-console.log("Verified UK and EN localized root shells and canonical home URLs.");
+console.log("Verified UK and EN localized home and Auth callback shells.");
