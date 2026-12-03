@@ -291,6 +291,62 @@ for (const outcome of ["is sent only once", "requires a retry"] as const) {
   });
 }
 
+for (const status of [503, 403]) {
+  test(`confirmed messages handle a ${status} refresh without a duplicate send`, async ({ context, page }) => {
+    const { state } = await fixture(context);
+    const posts: string[] = [];
+    await page.route("**/api/conversations/11/messages", route => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const { body } = route.request().postDataJSON() as { body: string };
+      posts.push(body);
+      const message = {
+        id: posts.length + 1, conversationId: 11, senderId: 7, body,
+        createdAt: `2026-11-14T00:0${posts.length}:00Z`, readAt: null,
+      };
+      state.messages.get(11)?.unshift(message);
+      state.fail = status === 503;
+      state.denied = status === 403;
+      return route.fulfill({ status: 201, json: message });
+    });
+
+    await page.setViewportSize({ width: status === 503 ? 393 : 1440, height: 900 });
+    await openMessages(page, "en");
+    const log = page.getByRole("log");
+    const composer = page.getByRole("textbox", { name: "Message text" });
+    const submit = page.locator("form button[type=submit]");
+    await expect(log).toContainText("First message");
+    await composer.fill("Confirmed outgoing message");
+    await submit.click();
+    const alert = page.getByRole("alert").filter({ hasText: "Could not load messages." });
+    await expect(alert).toBeVisible();
+    await expect(composer).toHaveValue("");
+    if (status === 503) {
+      await expect(log).toContainText("First message");
+      await expect(log).toContainText("Confirmed outgoing message");
+      await composer.fill("Another confirmed message");
+      await submit.click();
+      await expect(log).toContainText("Another confirmed message");
+      await expect(log.getByText("Confirmed outgoing message", { exact: true })).toHaveCount(1);
+      await expect(alert).toBeVisible();
+      await page.getByRole("link", { name: "Alice", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Alice", exact: true, level: 1 })).toBeVisible();
+      await page.goBack();
+      await expect(alert).toBeVisible();
+      await expect(log).toContainText("Another confirmed message");
+      await expect(log.getByText("Confirmed outgoing message", { exact: true })).toHaveCount(1);
+    } else {
+      await expect(log).toHaveCount(0);
+    }
+
+    state.fail = false;
+    state.denied = false;
+    await alert.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(alert).toHaveCount(0);
+    await expect(log.getByText("Confirmed outgoing message", { exact: true })).toHaveCount(1);
+    expect(posts).toEqual(status === 503 ? ["Confirmed outgoing message", "Another confirmed message"] : ["Confirmed outgoing message"]);
+  });
+}
+
 for (const lang of ["uk", "en"] as const) {
   test(`open messages receive incoming content, keep the draft and pause background reads in ${lang}`, async ({ context, page }) => {
     const { state } = await fixture(context);
