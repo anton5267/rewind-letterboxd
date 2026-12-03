@@ -73,15 +73,15 @@ export default function PublicProfile() {
   const { path, t, lang } = useLocale();
 
   const source = location.state;
-  const reviewerSearch = typeof source?.reviewerSearch === "string" ? source.reviewerSearch : null;
   const globalSearch = typeof source?.globalSearch === "string" ? new URLSearchParams(source.globalSearch).toString() : "";
-  const communitySearch = typeof source?.communitySearch === "string" ? source.communitySearch : null;
-  const backTarget = reviewerSearch !== null
-    ? { pathname: path("/community/reviewers"), search: reviewerSearch, label: t("popularReviewers") }
-    : globalSearch
-      ? { pathname: path("/search"), search: globalSearch, label: t("search") }
-      : { pathname: path("/community"), search: communitySearch ?? "", label: t("community") };
-  const backNavigation = { ...backTarget, contextual: reviewerSearch !== null || Boolean(globalSearch) || communitySearch !== null };
+  const backSource = ([
+    { route: "/notifications", search: typeof source?.notificationSearch === "string" ? source.notificationSearch : null, label: "backToNotifications" },
+    { route: "/community/reviewers", search: typeof source?.reviewerSearch === "string" ? source.reviewerSearch : null, label: "popularReviewers" },
+    { route: "/search", search: globalSearch || null, label: "search" },
+    { route: "/community", search: typeof source?.communitySearch === "string" ? source.communitySearch : null, label: "community" },
+  ] as const).find(entry => entry.search !== null);
+  const backTarget = { pathname: path(backSource?.route ?? "/community"), search: backSource?.search ?? "", label: t(backSource?.label ?? "community") };
+  const backNavigation = { ...backTarget, contextual: backSource !== undefined };
   const stateBackLink = backNavigation.contextual && <Link className={styles.stateBackLink} to={backTarget}>
     <span aria-hidden="true">←</span> {backTarget.label}
   </Link>;

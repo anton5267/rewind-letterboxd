@@ -5,7 +5,7 @@ const reviewId = 99203;
 const notificationId = 99201;
 
 for (const locale of ["uk", "en"] as const) {
-  test(`review-like notification marks itself read and returns to the same page in ${locale}`, async ({ context, page }) => {
+  test(`notification links preserve read state and the source page in ${locale}`, async ({ context, page }) => {
     await installHostedAuthFixture(context);
     await seedHostedAuthSession(context, "fixture-access-7");
     const pageErrors: string[] = [];
@@ -18,6 +18,7 @@ for (const locale of ["uk", "en"] as const) {
     };
     let readRequests = 0;
     let reviewUnavailable = false;
+    let profileUnavailable = false;
 
     await page.route(url => appApiPath(url.pathname) !== "", route => {
       const request = route.request();
@@ -25,6 +26,15 @@ for (const locale of ["uk", "en"] as const) {
       const pathname = appApiPath(url.pathname);
       const { searchParams } = url;
       if (pathname === "/api/users/me") return route.fulfill({ json: user });
+      if (pathname === "/api/users/99202/profile") {
+        return profileUnavailable ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: {
+          ...item.actor, hq: false, ratingDistribution: [], socialLinks: [], lists: [], recentReviews: [],
+          stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 },
+        } });
+      }
+      if (pathname.startsWith("/api/users/99202/")) {
+        return route.fulfill({ json: { content: [], number: 0, totalPages: 0, totalElements: 0 } });
+      }
       if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "notification-review-link" } });
       if (pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
       if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: readRequests ? 0 : 1 } });
@@ -55,7 +65,9 @@ for (const locale of ["uk", "en"] as const) {
     await pagination.getByRole("button", { name: locale === "uk" ? "Далі" : "Next", exact: true }).click();
     const expectedLinkName = locale === "uk" ? "вподобав(-ла) ваш огляд" : "liked your review";
     const reviewLink = page.getByRole("link", { name: expectedLinkName, exact: true });
-    await expect(page.getByRole("link", { name: "Review Author", exact: true })).toHaveAttribute("href", `/${locale}/users/99202`);
+    const actorLink = page.getByRole("link", { name: "Review Author", exact: true });
+    const returnLink = page.getByRole("main").getByRole("link", { name: locale === "uk" ? "Назад до сповіщень" : "Back to notifications", exact: true });
+    await expect(actorLink).toHaveAttribute("href", `/${locale}/users/99202`);
 
     const readResponse = page.waitForResponse(response => response.url().endsWith(`/api/notifications/${notificationId}/read`));
     await reviewLink.click();
@@ -79,6 +91,18 @@ for (const locale of ["uk", "en"] as const) {
     await expect(page).toHaveURL(`/${locale}/notifications?page=2`);
     await expect(reviewLink).toBeVisible();
     await page.goto(`/${locale}/notifications?page=99`);
+    await expect(page).toHaveURL(`/${locale}/notifications?page=2`);
+    await expect(reviewLink).toBeVisible();
+    await actorLink.click();
+    await expect(page.getByRole("heading", { name: "Review Author", level: 1, exact: true })).toBeVisible();
+    await expect(returnLink).toHaveAttribute("href", `/${locale}/notifications?page=2`);
+    await returnLink.click();
+    await expect(page).toHaveURL(`/${locale}/notifications?page=2`);
+
+    profileUnavailable = true;
+    await actorLink.click();
+    await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+    await returnLink.click();
     await expect(page).toHaveURL(`/${locale}/notifications?page=2`);
     await expect(reviewLink).toBeVisible();
     expect(readRequests).toBe(1);

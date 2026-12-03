@@ -24,6 +24,7 @@ export default function Notifications() {
   const { lang, path, t } = useLocale();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const profileSource = { notificationSearch: searchParams.toString() };
   const requestedPage = Number(searchParams.get("page") ?? 1);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage - 1 : 0;
   const reviewParams = new URLSearchParams({ from: "notifications" });
@@ -395,7 +396,7 @@ export default function Notifications() {
                 <span className={styles.itemAction} data-notification-action>{label(item, t, lang)}</span>
                 <p>{lang === "en" ? item.announcement.bodyEn : item.announcement.bodyUk}</p>
               </> : <>
-                {item.actor ? <Link className={styles.actorName} data-notification-actor to={path(`/users/${item.actor.id}`)} onClick={() => { void markRead(item.id); }}>{getUserIdentity(item.actor, t("someone"))}</Link> : <span className={styles.actorName} data-notification-actor>{t("someone")}</span>}
+                {item.actor ? <Link className={styles.actorName} data-notification-actor to={path(`/users/${item.actor.id}`)} state={profileSource} onClick={() => { void markRead(item.id); }}>{getUserIdentity(item.actor, t("someone"))}</Link> : <span className={styles.actorName} data-notification-actor>{t("someone")}</span>}
                 <span className={styles.itemAction} data-notification-action>{item.type === "REVIEW_LIKED" && item.reviewId
                   ? <Link to={{ pathname: path(`/reviews/${item.reviewId}`), search: reviewParams.toString() }} onClick={() => { void markRead(item.id); }}>{label(item, t, lang)}</Link>
                   : label(item, t, lang)}</span>
