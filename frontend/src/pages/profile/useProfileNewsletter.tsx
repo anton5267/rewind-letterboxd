@@ -6,12 +6,12 @@ import { getNewsletterSubscription, updateNewsletterSubscription } from "../../a
 import { type ProfileFeedbackModel } from "./useProfileFeedback";
 
 export function useProfileNewsletter({ feedback }: {
-  feedback: Pick<ProfileFeedbackModel, "activeUserId" | "setError" | "setMessage">;
+  feedback: Pick<ProfileFeedbackModel, "activeUserId">;
 }) {
   const { isAuth, user } = useAuth();
   const location = useLocation();
-  const { t, lang } = useLocale();
-  const { activeUserId, setError, setMessage } = feedback;
+  const { lang } = useLocale();
+  const { activeUserId } = feedback;
 
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
 
@@ -26,6 +26,7 @@ export function useProfileNewsletter({ feedback }: {
   const [newsletterRetry, setNewsletterRetry] = useState<boolean | null>(null);
 
   const [newsletterSaveError, setNewsletterSaveError] = useState(false);
+  const [newsletterSaved, setNewsletterSaved] = useState(false);
 
   const newsletterLoadRequest = useRef(0);
 
@@ -52,6 +53,7 @@ export function useProfileNewsletter({ feedback }: {
     setNewsletterBusy(false);
     setNewsletterRetry(null);
     setNewsletterSaveError(false);
+    setNewsletterSaved(false);
   }, [isAuth, user?.id]);
 
   useEffect(() => {
@@ -102,14 +104,13 @@ export function useProfileNewsletter({ feedback }: {
     setNewsletterBusy(true);
     setNewsletterRetry(null);
     setNewsletterSaveError(false);
-    setError("");
-    setMessage("");
+    setNewsletterSaved(false);
     try {
       const { data } = await updateNewsletterSubscription(subscribed);
       if (!isCurrentRequest()) return;
       setNewsletterSubscribed(data.subscribed);
       setNewsletterRetry(null);
-      setMessage(t("newsletterSaved"));
+      setNewsletterSaved(true);
     } catch {
       if (isCurrentRequest()) {
         setNewsletterRetry(subscribed);
@@ -123,19 +124,26 @@ export function useProfileNewsletter({ feedback }: {
     if (newsletterRetry !== null) void toggleNewsletter(newsletterRetry);
   };
 
+  const retryNewsletterLoad = () => {
+    pendingNewsletterFocus.current = {
+      origin: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+      scope: currentNewsletterFocusScope.current,
+      target: "load",
+      request: newsletterLoadRequest.current + 1,
+      attempt: newsletterAttempt + 1,
+    };
+    setNewsletterLoading(true);
+    setNewsletterLoadError(false);
+    setNewsletterAttempt(value => value + 1);
+  };
+
   return {
     newsletterLoading,
     newsletterBusy,
     newsletterLoadError,
-    pendingNewsletterFocus,
-    currentNewsletterFocusScope,
-    newsletterLoadRequest,
-    newsletterAttempt,
-    setNewsletterLoading,
-    setNewsletterLoadError,
-    setNewsletterAttempt,
+    retryNewsletterLoad,
     newsletterSaveError,
-    newsletterRetry,
+    newsletterSaved,
     retryNewsletter,
     newsletterSubscribed,
     toggleNewsletter,

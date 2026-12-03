@@ -29,8 +29,12 @@ for (const locale of ["uk", "en"] as const) test(`${locale} newsletter preferenc
   });
 
   await signInHostedFixture(page, locale);
-  await page.goto(`/${locale}/profile#newsletter-settings`);
-  const section = page.locator("#newsletter-settings").locator("..");
+  await page.setViewportSize({ width: locale === "uk" ? 393 : 1440, height: 900 });
+  await page.goto(`/${locale}/profile`);
+  await page.getByRole("button", { name: locale === "uk" ? "Налаштування акаунта" : "Edit Profile", exact: true }).click();
+  const advanced = page.locator("details[data-profile-settings-more]");
+  await advanced.locator("summary").click();
+  const section = advanced.locator('[aria-labelledby="newsletter-settings"]');
   const checkboxName = locale === "uk" ? "Отримувати нові випуски на email" : "Receive new issues by email";
   const checkbox = section.getByRole("checkbox", { name: checkboxName });
   await expect(checkbox).toBeVisible();
@@ -42,10 +46,11 @@ for (const locale of ["uk", "en"] as const) test(`${locale} newsletter preferenc
   const enabled = await enableResponse;
   expect(enabled.status()).toBe(200);
   await expect(enabled.json()).resolves.toMatchObject({ subscribed: true });
-  await expect(page.getByRole("status").filter({ hasText: locale === "uk" ? "Налаштування бюлетеня збережено." : "Newsletter settings saved." })).toBeVisible();
+  await expect(section.getByRole("status").filter({ hasText: locale === "uk" ? "Налаштування бюлетеня збережено." : "Newsletter settings saved." })).toBeVisible();
   await expect(checkbox).toBeFocused();
 
   await page.reload();
+  await advanced.locator("summary").click();
   await expect(section.getByRole("checkbox", { name: checkboxName })).toBeChecked();
 
   const disableResponse = page.waitForResponse(response => response.url().endsWith("/api/newsletter/subscription") && response.request().method() === "PUT");

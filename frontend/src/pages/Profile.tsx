@@ -9,6 +9,7 @@ import { useProfileIdentity } from "./profile/useProfileIdentity";
 import { useProfileAccount } from "./profile/useProfileAccount";
 import { useProfileConnections } from "./profile/useProfileConnections";
 import { useProfileNewsletter } from "./profile/useProfileNewsletter";
+import ProfileNewsletterSettings from "./profile/ProfileNewsletterSettings";
 import { useProfileCollections } from "./profile/useProfileCollections";
 import { useProfileFavorites } from "./profile/useProfileFavorites";
 import { useProfileLists } from "./profile/useProfileLists";
@@ -159,23 +160,7 @@ export default function Profile() {
     savedSocialLinks,
   } = connections;
   const newsletter = useProfileNewsletter({ feedback });
-  const {
-    newsletterLoading,
-    newsletterBusy,
-    newsletterLoadError,
-    pendingNewsletterFocus,
-    currentNewsletterFocusScope,
-    newsletterLoadRequest,
-    newsletterAttempt,
-    setNewsletterLoading,
-    setNewsletterLoadError,
-    setNewsletterAttempt,
-    newsletterSaveError,
-    newsletterRetry,
-    retryNewsletter,
-    newsletterSubscribed,
-    toggleNewsletter,
-  } = newsletter;
+  const { newsletterLoading, newsletterBusy } = newsletter;
   const collections = useProfileCollections({ route, profileOwnerId: profile?.id ?? null, setProfile: identity.setProfile });
   const {
     collectionLoading,
@@ -304,7 +289,7 @@ export default function Profile() {
 
   const supabaseLinkForm = <ProfileHostedLinkForm identity={identity} account={account} />;
 
-  if (settingsTab) return <ProfileSettingsView settingsTab={settingsTab} identity={identity} account={account} connections={connections} feedback={feedback} favorites={favorites} passwordForm={passwordForm} supabaseLinkForm={supabaseLinkForm} />;
+  if (settingsTab) return <ProfileSettingsView settingsTab={settingsTab} identity={identity} account={account} connections={connections} feedback={feedback} favorites={favorites} newsletter={newsletter} passwordForm={passwordForm} supabaseLinkForm={supabaseLinkForm} />;
 
   const pageBusy = profileLoading || followingLoading || (!profileView && activityLoading) || newsletterLoading || socialLinksLoading || collectionLoading || favoritePreviewLoading || ratingsLoading || reviewsLoading || reviewDetailLoading || listMetadataLoading || nameBusy || passwordBusy || deleteBusy || newsletterBusy || socialLinksBusy;
 
@@ -436,12 +421,7 @@ export default function Profile() {
         </div>
       </section>
       {legacySettingsAnchors.has(location.hash.slice(1)) && <>
-      <section className={`${styles.section} ${styles.settingsSection}`} aria-labelledby="newsletter-settings" aria-busy={newsletterLoading || newsletterBusy}><h2 id="newsletter-settings" tabIndex={-1} className={styles.retryFocusHeading}>{t("newsletter")}</h2>
-        {newsletterLoading && <p className={styles.feedback} role="status">{t("loading")}</p>}
-        {newsletterLoadError && <RetryNotice className={styles.feedback} message={t("loadNewsletterError")} retryLabel={t("retry")} onRetry={() => { pendingNewsletterFocus.current = { origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, scope: currentNewsletterFocusScope.current, target: "load", request: newsletterLoadRequest.current + 1, attempt: newsletterAttempt + 1 }; setNewsletterLoading(true); setNewsletterLoadError(false); setNewsletterAttempt(value => value + 1); }} />}
-        {newsletterSaveError && newsletterRetry !== null && <RetryNotice className={styles.feedback} message={t("newsletterError")} retryLabel={t("retry")} disabled={newsletterBusy} busy={newsletterBusy} onRetry={retryNewsletter} />}
-        {!newsletterLoading && !newsletterLoadError && <label><input type="checkbox" aria-busy={newsletterBusy} checked={newsletterSubscribed} disabled={newsletterBusy} onChange={event => { void toggleNewsletter(event.currentTarget.checked, event.currentTarget); }} /> {t("newsletterEnabled")}</label>}
-      </section>
+      <ProfileNewsletterSettings newsletter={newsletter} />
       <section className={`${styles.section} ${styles.settingsSection}`} aria-labelledby="social-links-settings" aria-busy={socialLinksLoading || socialLinksBusy}>
         <h2 id="social-links-settings" tabIndex={-1} className={styles.retryFocusHeading}>{t("socialLinks")}</h2>
         {socialLinksLoading && <p className={styles.feedback} role="status">{t("loading")}</p>}
