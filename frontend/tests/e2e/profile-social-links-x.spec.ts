@@ -76,13 +76,16 @@ for (const locale of ["uk", "en"] as const) test(`${locale} profile settings sav
   await expect(form.locator("#social-link-x")).toHaveValue("https://x.com/failed-save");
   await page.getByRole("link", { name: locale === "uk" ? "Скасувати" : "Cancel", exact: true }).click();
   await expect(page).toHaveURL(`/${locale}/profile`);
+  await expect(form).toHaveCount(0);
   await page.goBack();
   await expect(page).toHaveURL(`/${locale}/profile?settings=connections`);
-  await form.getByRole("button", { name: locale === "uk" ? /Змінити посилання/ : /Edit link/ }).click();
+  const editLink = form.getByRole("button", { name: locale === "uk" ? /Змінити посилання/ : /Edit link/ });
+  await expect(editLink).toHaveAttribute("aria-expanded", "false");
+  await editLink.click();
   await expect(form.locator("#social-link-x")).toHaveValue("https://x.com/social-links-owner");
 
   await page.reload();
-  await form.getByRole("button", { name: locale === "uk" ? /Змінити посилання/ : /Edit link/ }).click();
+  await editLink.click();
   await expect(form.locator("#social-link-x")).toHaveValue("https://x.com/social-links-owner");
   await page.goto(`/${locale}/profile`);
   await expect(page.locator('main nav a[href="https://x.com/social-links-owner"]')).toHaveAttribute("aria-label", "X");
