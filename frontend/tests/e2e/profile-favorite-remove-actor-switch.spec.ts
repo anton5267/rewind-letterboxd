@@ -57,6 +57,44 @@ async function login(page: Page, language: "uk" | "en") {
   await expect(page.locator("#profile-display-name")).toHaveValue("Reader 7");
 }
 
+test("a delayed identity save preserves a favorite removed while it was pending", async ({ context, page }) => {
+  const state = await installFixture(context, false);
+  const profileRead = page.waitForResponse(response => new URL(response.url()).pathname === "/api/profile/me"
+    && response.request().method() === "GET");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page, "en");
+  const snapshot = await (await profileRead).json();
+  let release = () => {};
+  const saveGate = new Promise<void>(resolve => { release = resolve; });
+  await page.route(url => url.pathname === "/api/profile/me", async route => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const body = route.request().postDataJSON();
+    expect(body.displayName).toBe("Updated reader");
+    await saveGate;
+    return route.fulfill({ json: { ...snapshot, displayName: body.displayName } });
+  });
+
+  const saveRequest = page.waitForRequest(request => new URL(request.url()).pathname === "/api/profile/me"
+    && request.method() === "PATCH");
+  const counter = page.locator("#profile-statistics article").filter({ hasText: "Favorite" }).locator("strong");
+  try {
+    const form = page.locator("#settings-form-profile");
+    await form.getByLabel("Display name", { exact: true }).fill("Updated reader");
+    await form.getByRole("button", { name: "Save changes", exact: true }).click();
+    await saveRequest;
+    const favorites = page.locator('section[aria-labelledby="settings-favorites-title"]');
+    await favorites.locator("[data-favorite-remove]").click();
+    await expect(favorites.getByRole("link", { name: favorite.title, exact: true })).toHaveCount(0);
+    await page.getByRole("link", { name: "Back to profile", exact: true }).click();
+    await expect(counter).toHaveText("0");
+  } finally {
+    release();
+  }
+  await expect(page.getByRole("heading", { name: "Updated reader", exact: true })).toBeVisible();
+  await expect(counter).toHaveText("0");
+  expect(state.deletions).toEqual([7]);
+});
+
 for (const language of ["uk", "en"] as const) {
   for (const outcome of ["success", "failure"] as const) {
     test(`late favorite removal ${outcome} stays with its original account in ${language}`, async ({ context, page }) => {

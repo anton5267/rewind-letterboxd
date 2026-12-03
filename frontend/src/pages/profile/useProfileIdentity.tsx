@@ -191,7 +191,24 @@ export function useProfileIdentity({ route, feedback }: {
         ...(fields !== "avatar" && usesHostedSupabaseAuth ? { pinnedListId } : {}),
       }, requestUserId);
       if (!isCurrentRequest()) return;
-      setProfile(data);
+      // The response can predate independently confirmed profile actions.
+      setProfile(current => current?.id === requestUserId ? {
+        ...current,
+        ...(fields !== "name" ? { avatarUrl: data.avatarUrl } : {}),
+        ...(fields !== "avatar" ? {
+          displayName: data.displayName,
+          bio: data.bio,
+          website: data.website,
+          location: data.location,
+          pronoun: data.pronoun,
+          replyPreference: data.replyPreference,
+        } : {}),
+        ...(fields !== "avatar" && usesHostedSupabaseAuth ? {
+          givenName: data.givenName,
+          familyName: data.familyName,
+          pinnedListId: data.pinnedListId,
+        } : {}),
+      } : current);
       if (fields !== "avatar") setDisplayName(data.displayName ?? "");
       if (fields !== "name") setAvatarUrl(data.avatarUrl ?? "");
       if (fields !== "avatar") {
