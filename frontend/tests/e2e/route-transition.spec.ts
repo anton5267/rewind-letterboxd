@@ -196,6 +196,27 @@ for (const width of [320, 1440]) {
   });
 }
 
+test("a slow route does not close an account menu the visitor just opened", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const gate = deferred();
+  await fixture(page, gate);
+  try {
+    await page.goto("/en/films");
+    await ready(page, "#films-page-title");
+    const film = page.getByRole("region", { name: "Films" }).locator("article > a").last();
+    await film.click();
+    await expect(page.locator('main[aria-busy="true"]')).toHaveCount(1);
+    const account = page.getByRole("banner").getByRole("button", { name: "Account", exact: true });
+    await account.click();
+    await expect(account).toHaveAttribute("aria-expanded", "true");
+    gate.resolve();
+    await ready(page, "#movie-title");
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(account).toBeFocused();
+    await expect(account).toHaveAttribute("aria-expanded", "true");
+  } finally { gate.resolve(); }
+});
+
 test("an unavailable film focuses its loaded error main instead of the hidden state heading", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   const writes = await fixture(page, undefined, true);
