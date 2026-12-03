@@ -26,6 +26,7 @@ import { useAuth } from "../context/AuthContext";
 import Pagination from "./Pagination";
 import RetryNotice from "./RetryNotice";
 import ResilientImage from "./ResilientImage";
+import ConfirmDialog from "./ConfirmDialog";
 import AdminMovieGenresField from "./AdminMovieGenresField";
 import AdminMovieCreditsField, { type AdminMovieCreditsDraft } from "./AdminMovieCreditsField";
 import { editorialText, formatMovieDuration, useLocale } from "../i18n";
@@ -111,6 +112,10 @@ export default function AdminMovies({ onTotalChange }: Props) {
   const [tmdbSyncPairPreview, setTmdbSyncPairPreview] = useState<Array<{ movieId: number; tmdbId: number; movie?: AdminMovie }> | null>(null);
   const [tmdbSyncPairLoadBusy, setTmdbSyncPairLoadBusy] = useState(false);
   const [tmdbSyncBatchBusy, setTmdbSyncBatchBusy] = useState(false);
+  const [pendingTmdbSync, setPendingTmdbSync] = useState<{
+    pairs: NonNullable<ReturnType<typeof parseTmdbSyncPairs>>;
+    trigger: HTMLElement | null;
+  } | null>(null);
   const [tmdbSyncBatchMessage, setTmdbSyncBatchMessage] = useState<string | null>(null);
   const [tmdbSyncBatchError, setTmdbSyncBatchError] = useState(false);
   const [tmdbSyncBatchFailures, setTmdbSyncBatchFailures] = useState<TmdbSyncBatchItem[]>([]);
@@ -168,6 +173,8 @@ export default function AdminMovies({ onTotalChange }: Props) {
 
   useLayoutEffect(() => {
     actionScopeGeneration.current += 1;
+    setPendingTmdbSync(null);
+    setTmdbSyncBatchBusy(false);
     setSyncingMovieId(null);
     setTmdbCandidateMovieId(null);
     setTmdbCandidates([]);
@@ -654,10 +661,9 @@ export default function AdminMovies({ onTotalChange }: Props) {
     }
   };
 
-  const syncTmdbPairs = async (event: React.FormEvent) => {
+  const prepareTmdbSync = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const actionScope = actionScopeGeneration.current;
-    const isCurrent = () => mounted.current && actionScopeGeneration.current === actionScope;
+    if (tmdbSyncBatchBusy || pendingTmdbSync) return;
     const pairs = parseTmdbSyncPairs(tmdbSyncPairs);
     setTmdbSyncBatchError(false);
     setTmdbSyncBatchFailures([]);
@@ -667,7 +673,15 @@ export default function AdminMovies({ onTotalChange }: Props) {
       setTmdbSyncBatchMessage(t("tmdbBatchSyncInvalid"));
       return;
     }
-    if (!window.confirm(`${t("tmdbBatchSyncConfirm")} (${pairs.length})`)) return;
+    setPendingTmdbSync({ pairs, trigger: (event.nativeEvent as SubmitEvent).submitter });
+  };
+
+  const confirmTmdbSync = async () => {
+    if (!pendingTmdbSync || tmdbSyncBatchBusy) return;
+    const { pairs } = pendingTmdbSync;
+    const actionScope = actionScopeGeneration.current;
+    const isCurrent = () => mounted.current && actionScopeGeneration.current === actionScope;
+    setPendingTmdbSync(null);
     setTmdbSyncBatchBusy(true);
     setTmdbSyncBatchMessage(null);
     setActionError("");
@@ -819,7 +833,7 @@ export default function AdminMovies({ onTotalChange }: Props) {
               {qualityLoading && !tmdbQuality && <p className={styles.feedback} role="status">{t("loading")}</p>}
               {qualityError && <div ref={qualitySection} className={styles.qualityRetryFocus}><RetryNotice className={styles.error} message={t("tmdbQualityError")} retryLabel={t("retry")} disabled={qualityLoading} busy={qualityLoading} onRetry={retryQuality} /></div>}
               {tmdbQuality && <div className={styles.quality}><strong>{t("tmdbQualityTitle")}</strong><p>{t("tmdbQualitySummary")}: {tmdbQuality.tmdbLinkedMovies}/{tmdbQuality.totalMovies} · {t("tmdbCoverage")}: {tmdbQuality.linkedCoveragePercent.toFixed(1)}% · {t("tmdbCompleteness")}: {tmdbQuality.metadataCompletenessPercent.toFixed(1)}%</p><ul className={styles.qualityList}><li>{t("tmdbMissingPoster")}: {tmdbQuality.missingPoster}</li><li>{t("tmdbMissingBackdrop")}: {tmdbQuality.missingBackdrop}</li><li>{t("tmdbMissingPlot")}: {tmdbQuality.missingPlot}</li><li>{t("tmdbMissingRuntime")}: {tmdbQuality.missingRuntime}</li><li>{t("tmdbMissingTrailer")}: {tmdbQuality.missingTrailer}</li><li>{t("tmdbMissingRating")}: {tmdbQuality.missingTmdbRating}</li><li>{t("tmdbMissingOriginalLanguage")}: {tmdbQuality.missingOriginalLanguage}</li></ul></div>}
-              <form className={styles.batchSyncForm} aria-label={t("tmdbBatchSyncTitle")} onSubmit={syncTmdbPairs} aria-busy={tmdbSyncBatchBusy}>
+              <form className={styles.batchSyncForm} aria-label={t("tmdbBatchSyncTitle")} onSubmit={prepareTmdbSync} aria-busy={tmdbSyncBatchBusy}>
                 <h4>{t("tmdbBatchSyncTitle")}</h4>
                 <p>{t("tmdbBatchSyncHint")}</p>
                 <div className={styles.batchSyncActions}>
@@ -857,6 +871,16 @@ export default function AdminMovies({ onTotalChange }: Props) {
         {(searchDraft || searchQuery) && <button type="button" disabled={loading || mutationBusy} onClick={clearCatalogSearch}>{t("clearSearch")}</button>}
       </form>}
       {actionError && <p className={styles.error} role="alert" ref={movieActionAlert} tabIndex={-1}>{actionError}</p>}
+      <ConfirmDialog
+        open={pendingTmdbSync !== null}
+        title={t("tmdbBatchSyncTitle")}
+        description={`${t("tmdbBatchSyncConfirm")} (${pendingTmdbSync?.pairs.length ?? 0})`}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("tmdbBatchSyncButton")}
+        trigger={pendingTmdbSync?.trigger ?? null}
+        onCancel={() => setPendingTmdbSync(null)}
+        onConfirm={() => void confirmTmdbSync()}
+      />
       <dialog className={styles.deleteDialog} ref={deleteDialog} role="alertdialog" aria-labelledby="admin-movie-delete-title" aria-describedby="admin-movie-delete-description" onCancel={event => {
         event.preventDefault();
         cancelMovieDelete();
