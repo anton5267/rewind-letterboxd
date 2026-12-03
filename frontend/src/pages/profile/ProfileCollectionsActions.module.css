@@ -106,7 +106,9 @@
 
 @media (max-width: 900px) {
   .actions {
-    display: none;
+    width: calc(100% - 32px);
+    margin-top: 32px;
+    padding: 16px 0 0;
   }
 }
 
@@ -118,6 +120,7 @@
   }
 
   .buttons button {
+    width: 100%;
     width: 100%;
     min-height: 56px;
   }

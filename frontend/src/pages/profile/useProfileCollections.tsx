@@ -1,16 +1,18 @@
 import { useAuth } from "../../context/AuthContext";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useLocale } from "../../i18n";
-import { useState, useRef, useLayoutEffect, useEffect } from "react";
+import { useState, useRef, useLayoutEffect, useEffect, type Dispatch, type SetStateAction } from "react";
 import { type MoviePage } from "../../api/search.api";
-import { getProfileCollection, type ProfileCollection } from "../../api/profile.api";
+import { clearMyWatchlist, getProfileCollection, setMyWatchlistVisibility, type ProfileCollection, type ProfileResponse } from "../../api/profile.api";
 import { isPageOutOfRange, getLastPageIndex } from "../../utils/pagination";
 import { useRovingTabs } from "../../hooks/useRovingTabs";
 import { type ProfileRoute } from "./profileRoute";
 import { collectionKinds } from "./profileConstants";
 
-export function useProfileCollections({ route }: {
+export function useProfileCollections({ route, profileOwnerId, setProfile }: {
   route: Pick<ProfileRoute, "settingsTab" | "profileView" | "collectionKind">;
+  profileOwnerId: number | null;
+  setProfile: Dispatch<SetStateAction<ProfileResponse | null>>;
 }) {
   const { isAuth, user } = useAuth();
   const navigate = useNavigate();
@@ -47,6 +49,65 @@ export function useProfileCollections({ route }: {
   const collectionScopeKey = JSON.stringify([lang, isAuth, user?.id ?? null, user?.role ?? null, settingsTab, profileView, collectionKind]);
 
   const collectionToolbarHeadingRef = useRef<HTMLHeadingElement>(null);
+  const [watchlistBusy, setWatchlistBusy] = useState(false);
+  const [watchlistVisibility, setWatchlistVisibility] = useState<boolean | null>(null);
+  const watchlistActor = isAuth && user?.id === profileOwnerId ? profileOwnerId : null;
+  const currentWatchlistActor = useRef(watchlistActor);
+  const currentCollectionKind = useRef(collectionKind);
+  const watchlistRequest = useRef<{ actorId: number } | null>(null);
+  currentWatchlistActor.current = watchlistActor;
+  currentCollectionKind.current = collectionKind;
+
+  useLayoutEffect(() => {
+    watchlistRequest.current = null;
+    setWatchlistBusy(false);
+    setWatchlistVisibility(null);
+    return () => { watchlistRequest.current = null; };
+  }, [watchlistActor]);
+
+  const mutateWatchlist = async <T,>(write: () => Promise<T>, confirm: (result: T, actorId: number) => void) => {
+    if (watchlistActor === null || watchlistRequest.current) return null;
+    const request = { actorId: watchlistActor };
+    const isCurrent = () => watchlistRequest.current === request && currentWatchlistActor.current === request.actorId;
+    watchlistRequest.current = request;
+    setWatchlistBusy(true);
+    try {
+      const result = await write();
+      if (!isCurrent()) return null;
+      confirm(result, request.actorId);
+      return result;
+    } catch (error) {
+      if (!isCurrent()) return null;
+      throw error;
+    } finally {
+      if (isCurrent()) {
+        watchlistRequest.current = null;
+        setWatchlistBusy(false);
+      }
+    }
+  };
+
+  const saveWatchlistVisibility = (value: boolean) => mutateWatchlist(
+    async () => (await setMyWatchlistVisibility(value)).data,
+    (result, actorId) => {
+      setWatchlistVisibility(result.isPublic);
+      setProfile(current => current?.id === actorId ? {
+        ...current,
+        lists: current.lists.map(list => list.listType === "WATCHLIST" ? { ...list, isPublic: result.isPublic } : list),
+      } : current);
+    },
+  );
+  const clearWatchlist = () => mutateWatchlist(
+    async () => (await clearMyWatchlist()).data,
+    (_result, actorId) => {
+      setProfile(current => current?.id === actorId ? { ...current, stats: { ...current.stats, watchlist: 0 } } : current);
+      if (currentCollectionKind.current === "watchlist") {
+        collectionRequest.current += 1;
+        setCollectionLoading(true);
+        setCollectionAttempt(value => value + 1);
+      }
+    },
+  );
 
   useLayoutEffect(() => {
     collectionMounted.current = true;
@@ -153,6 +214,10 @@ export function useProfileCollections({ route }: {
   };
 
   return {
+    watchlistBusy,
+    watchlistVisibility,
+    saveWatchlistVisibility,
+    clearWatchlist,
     collectionLoading,
     collectionToolbarHeadingRef,
     collectionFilterButtonRef,

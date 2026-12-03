@@ -176,7 +176,7 @@ export default function Profile() {
     newsletterSubscribed,
     toggleNewsletter,
   } = newsletter;
-  const collections = useProfileCollections({ route });
+  const collections = useProfileCollections({ route, profileOwnerId: profile?.id ?? null, setProfile: identity.setProfile });
   const {
     collectionLoading,
     collectionToolbarHeadingRef,
@@ -423,7 +423,7 @@ export default function Profile() {
       <ProfileListsSection route={route} lists={lists} profile={profile} sectionTarget={sectionTarget} filterValue={profileListFilter} />
       {!profileView && <nav className={styles.overviewLinks} aria-label={t("profileCollections")}>{overviewNavigation.map(({ id, label, collectionKind: kind }) => <Link key={label} to={sectionTarget(id, kind)} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && kind) setCollectionPage(0); }}>{t(label)}<span aria-hidden="true">›</span></Link>)}</nav>}
       {(profileView === "collection" || (!profileView && location.hash.startsWith("#profile-collection"))) && <>
-      <ProfileCollectionsSection collections={collections} route={route} filmsView={filmsView} viewTitle={viewTitle} watchlistIsPublic={profile?.lists.find(list => list.listType === "WATCHLIST")?.isPublic ?? true} />
+      <ProfileCollectionsSection key={profile.id} collections={collections} route={route} filmsView={filmsView} viewTitle={viewTitle} watchlistIsPublic={collections.watchlistVisibility ?? profile.lists.find(list => list.listType === "WATCHLIST")?.isPublic ?? true} />
       </>}
       <section className={styles.section} id="profile-statistics" aria-labelledby="profile-stats">
         <h2 id="profile-stats">{t("profileStats")}</h2>
