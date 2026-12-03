@@ -60,6 +60,7 @@ export default function GlobalSearch() {
   const [expansionFocusPending, setExpansionFocusPending] = useState(false);
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [activeCategoryIndex, setActiveCategoryIndex] = useState(0);
+  const [focusedTab, setFocusedTab] = useState<SearchTab | null>(null);
   const categoryPickerRef = useRef<HTMLDivElement>(null);
   const categoryTriggerRef = useRef<HTMLButtonElement>(null);
   const categoryMenuOriginRef = useRef<HTMLElement | null>(null);
@@ -210,7 +211,8 @@ export default function GlobalSearch() {
     selectTab(value as SearchTab);
   };
 
-  const { setTabRef, handleKeyDown } = useRovingTabs(visibleSearchTabs, selectTab);
+  const { setTabRef, handleKeyDown } = useRovingTabs(visibleSearchTabs);
+  const tabStop = focusedTab && visibleSearchTabs.includes(focusedTab) ? focusedTab : tab;
 
   const tabLabel = (item: SearchTab) => item === "all" ? t("allSearchResults") : item === "films" ? t("films") : item === "users" ? t("users") : item === "lists" ? t("searchLists") : item === "tags" ? t("searchTags") : item === "people" ? t("searchPeople") : item === "reviews" ? t("searchReviews") : t("journal");
   const categoryOptions = ["tmdb", ...visibleSearchTabs];
@@ -325,19 +327,22 @@ export default function GlobalSearch() {
         </div>
       </div>}
 
-      {query && <nav className={styles.resultNav} role="tablist" aria-orientation="horizontal" aria-label={t("globalSearchResults")}>
+      {query && <nav className={styles.resultNav} role="tablist" aria-orientation="horizontal" aria-label={t("globalSearchResults")} onBlur={event => {
+        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setFocusedTab(null);
+      }}>
         {visibleSearchTabs.map(item => <button
           className={tab === item ? styles.activeTab : ""}
           type="button"
           role="tab"
           id={`global-search-tab-${item}`}
           ref={setTabRef(item)}
-          tabIndex={tab === item ? 0 : -1}
+          tabIndex={tabStop === item ? 0 : -1}
           aria-selected={tab === item}
           aria-label={tabLabel(item)}
           aria-describedby={item !== "all" && resultCounts ? `global-search-count-${item}` : undefined}
           aria-controls="global-search-results"
           onClick={() => selectTab(item)}
+          onFocus={() => setFocusedTab(item)}
           onKeyDown={event => handleKeyDown(event, item)}
           key={item}
         >{tabLabel(item)}{item !== "all" && resultCounts && <span id={`global-search-count-${item}`} className={styles.tabCount}> ({resultCounts[item]})</span>}</button>)}

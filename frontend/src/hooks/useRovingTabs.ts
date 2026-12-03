@@ -2,7 +2,7 @@ import { useRef, type KeyboardEvent } from "react";
 
 type TabDirection = "next" | "previous" | "first" | "last";
 
-export function useRovingTabs<T extends string>(tabs: readonly T[], onSelect: (tab: T) => void) {
+export function useRovingTabs<T extends string>(tabs: readonly T[], onSelect?: (tab: T) => void) {
   const tabRefs = useRef<Partial<Record<T, HTMLButtonElement | null>>>({});
 
   const setTabRef = (tab: T) => (button: HTMLButtonElement | null) => {
@@ -17,7 +17,7 @@ export function useRovingTabs<T extends string>(tabs: readonly T[], onSelect: (t
         ? tabs.length - 1
         : (currentIndex + (direction === "next" ? 1 : -1) + tabs.length) % tabs.length;
     const next = tabs[nextIndex];
-    onSelect(next);
+    onSelect?.(next);
     requestAnimationFrame(() => tabRefs.current[next]?.focus());
   };
 

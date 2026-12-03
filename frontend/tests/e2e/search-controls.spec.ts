@@ -67,6 +67,44 @@ test("a local Films match stays in global search", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Dune Постер", exact: true })).toBeVisible();
 });
 
+test("keyboard users can cross an empty Films tab without leaving global search", async ({ page }) => {
+  await mockFilmCatalog(page);
+  await page.route("**/api/tmdb/movies/search**", route => route.fulfill({ json: tmdbSearchPage }));
+  await page.route("**/api/search/global?**", route => route.fulfill({ json: {
+    ...emptyGlobalResults,
+    users: { content: [{ id: 42, username: "filmfan", displayName: "Film Fan", avatarUrl: null, followerCount: 0, followingCount: 0 }], totalElements: 1 },
+  } }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/search?q=Godfather");
+  const all = page.getByRole("tab", { name: "All", exact: true });
+  const films = page.getByRole("tab", { name: "Films", exact: true });
+  const users = page.getByRole("tab", { name: "Users", exact: true });
+  await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-busy", "false");
+  await all.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(films).toBeFocused();
+  await expect(all).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL("/en/search?q=Godfather");
+  await page.keyboard.press("ArrowRight");
+  await expect(users).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("tabpanel", { name: "Users", exact: true }).getByText("Film Fan", { exact: true })).toBeVisible();
+
+  await page.keyboard.press("ArrowLeft");
+  await expect(films).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("tabpanel", { name: "Users", exact: true })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(users).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(films).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/en/films?q=Godfather");
+  await expect(page.getByRole("heading", { name: "Search all TMDB films" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("tabpanel", { name: "Users", exact: true }).getByText("Film Fan", { exact: true })).toBeVisible();
+});
+
 test("TMDB search retries the requested page and returns to it from the film preview", async ({ page }) => {
   await mockFilmCatalog(page);
   const secondMovie = { ...tmdbSearchPage.content[0], tmdbId: 240, title: "The Godfather Part II" };

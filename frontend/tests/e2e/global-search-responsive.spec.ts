@@ -935,6 +935,8 @@ test("desktop categories remain visible and keyboard tabs reveal their focused c
         await page.keyboard.press("ArrowLeft");
         const reviews = page.getByRole("tab", { name: locale === "uk" ? "Огляди" : "Reviews", exact: true });
         await expect(reviews).toBeFocused();
+        await expect(page).toHaveURL(/tab=journal/);
+        await page.keyboard.press("Enter");
         await expect(page).toHaveURL(/tab=reviews/);
         await page.keyboard.press("Tab");
         await expect(page.getByRole("tabpanel")).toBeFocused();
