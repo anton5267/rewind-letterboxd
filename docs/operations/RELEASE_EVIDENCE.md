@@ -2302,3 +2302,7 @@ The current frontend also passed `npm run verify:build` (TypeScript check and Vi
 
 - The Cloudflare candidate passed all seven public accessibility scenarios, including keyboard navigation, baseline response headers, axe WCAG checks, and mobile target size. A separate controlled podcast scenario reproduced the disappearing Retry button while the audio request was pending. Retry now stays focused and ignores duplicate activation while pending. A repeated failure keeps the same control and success moves focus to the audio player if the visitor stayed on Retry.
 - Nine local browser scenarios and `npm run verify:build` passed. The existing bilingual regression now exercises a delayed audio retry and runs in CI. The editor/admin case was verified using local fixtures. The isolated migration replay and its six SQL checks also passed on GitHub for the preceding candidate. [Migration replay](https://github.com/anton5267/rewind-letterboxd/actions/runs/47027362619/job/143983458672)
+
+## Browser CI time limit — 3 December 2026
+
+- For `61b14fa6`, Cloudflare preview, Lighthouse, and Supabase migration replay passed. The `verify` job passed its 184 focused browser cases, including the podcast regression, and all six public accessibility cases. GitHub then cancelled the job at its 15-minute limit during the hosted Auth suite, before the final password-boundary checks. The workflow now allows 20 minutes for the same `verify` steps. [Timed-out job](https://github.com/anton5267/rewind-letterboxd/actions/runs/47028656008/job/143987789281)
