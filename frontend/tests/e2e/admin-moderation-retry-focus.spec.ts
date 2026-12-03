@@ -11,6 +11,11 @@ async function installFixture(page: Page, delayedSuccess = false) {
     if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "admin-moderation-retry-focus" } });
     if (pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
     if (pathname === "/api/notifications/unread-count") return route.fulfill({ json: { count: 0 } });
+    if (pathname === "/api/admin/settings") return route.fulfill({ json: [] });
+    if (pathname === "/api/admin/activity") return route.fulfill({ json: {
+      users: [],
+      metrics: { averageWatched: 0, averageReviews: 0, averageAllLists: 0, averageCustomLists: 0, averageSessionMinutes: null, averageWatchlist: 0 },
+    } });
     if (pathname === "/api/admin/moderation/queue") {
       attempts += 1;
       if (attempts < 3) return route.fulfill({ status: 503, json: {} });
@@ -21,6 +26,27 @@ async function installFixture(page: Page, delayedSuccess = false) {
     return route.fulfill({ json: emptyPage });
   });
   return () => attempts;
+}
+
+for (const [locale, width, dashboard, activity, queue, moderatorLogs] of [
+  ["uk", 1440, "Панель адміністратора", "Список активності", "Черга модерації", "Журнал модераторів"],
+  ["en", 393, "Admin dashboard", "Activity List", "Moderation queue", "Moderator Logs"],
+] as const) {
+  test(`admin activity and system navigation use the selected language in ${locale}`, async ({ page }) => {
+    await installFixture(page);
+    await page.setViewportSize({ width, height: 900 });
+    const navigation = page.getByRole("navigation", { name: dashboard, exact: true });
+
+    await page.goto(`/${locale}/admin?view=logs`);
+    await expect(page.getByRole("heading", { name: activity, exact: true })).toBeVisible();
+    if (width >= 768) {
+      await page.goto(`/${locale}/admin?view=settings`);
+      await navigation.getByRole("link", { name: queue, exact: true }).click();
+      await expect(page).toHaveURL(/[?]view=moderation$/);
+    }
+    await page.goto(`/${locale}/admin?view=moderator-logs`);
+    await expect(navigation.getByRole("link", { name: moderatorLogs, exact: true })).toHaveAttribute("aria-current", "page");
+  });
 }
 
 test("Admin moderation queue Retry retains focus after repeated failure and returns to the queue after recovery", async ({ page }) => {
