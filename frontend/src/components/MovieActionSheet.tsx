@@ -25,6 +25,7 @@ interface MovieActionSheetProps {
   onToggle: (kind: MovieFlag, enabled: boolean) => void;
   onSaveRating: (value: number) => void;
   onRetryRating: () => void;
+  onRetryReview?: () => void;
   onDeleteRating?: () => void;
   onSelectedListChange: (value: string) => void;
   onAddToList: () => void;
@@ -51,6 +52,7 @@ export default function MovieActionSheet({
   onToggle,
   onSaveRating,
   onRetryRating,
+  onRetryReview,
   onDeleteRating,
   onSelectedListChange,
   onAddToList,
@@ -127,6 +129,12 @@ export default function MovieActionSheet({
     {error && <p className={styles.inlineError} role="alert">{error}</p>}
     {message && <p className={styles.inlineStatus} role="status">{message}</p>}
   </div>;
+  const ratingBlocked = busy || ratingLoading || Boolean(onRetryReview);
+  const ratingFeedback = <>
+    {ratingLoading && <span className={styles.inlineStatus} role="status">{t("loading")}</span>}
+    {ratingLoadError && <span className={styles.inlineError} role="alert" data-rating-error="true">{t("loadRatingsError")} <RetryButton label={t("retry")} onClick={onRetryRating} /></span>}
+    {onRetryReview && <span className={styles.inlineError} role="alert" data-rating-review-error="true">{t("loadMyReviewError")} <RetryButton label={t("retry")} onClick={onRetryReview} /></span>}
+  </>;
 
   return <div className={styles.backdrop} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section id="movie-action-sheet" ref={sheetRef} className={`${styles.sheet} ${dateEditorOpen ? styles.dateEditor : ""}`} role="dialog" aria-modal="true" aria-labelledby="movie-action-title">
@@ -136,9 +144,10 @@ export default function MovieActionSheet({
         <label className={styles.dateRow}><span>{t("watchedDateLabel")}</span><span className={styles.dateRowValue}>{displayWatchedDate(watchedOnDraft || null)}</span><input type="date" aria-label={t("watchedDateLabel")} value={watchedOnDraft} max={localToday} disabled={watchedDateLoading || watchedDateSaving} onChange={event => setWatchedOnDraft(event.target.value)} /></label>
         {feedback}
         <div className={styles.dateRatingRow}>
-          <div className={styles.dateRating}><span>{t("rated")}</span><div role="group" aria-label={t("myRating")}>{[1,2,3,4,5].map(value => <button className={value <= rating ? styles.dateRatingActive : ""} key={value} type="button" aria-label={`${t("rateAs")} ${value}`} aria-pressed={rating === value} disabled={ratingLoading || busy} onClick={() => onSaveRating(value)}>★</button>)}</div></div>
+          <div className={styles.dateRating}><span>{t("rated")}</span><div role="group" aria-label={t("myRating")} data-movie-rating-focus="true" tabIndex={-1}>{[1,2,3,4,5].map(value => <button className={value <= rating ? styles.dateRatingActive : ""} key={value} type="button" aria-label={`${t("rateAs")} ${value}`} aria-pressed={rating === value} disabled={ratingBlocked} onClick={() => onSaveRating(value)}>★</button>)}</div></div>
           <div className={styles.dateLike}><span>{t("like")}</span><button type="button" aria-label={`${movie.myFlags?.favorites ? t("unlike") : t("like")} ${movieTitle}`} aria-pressed={movie.myFlags?.favorites ?? false} disabled={busy} onClick={() => onToggle("favorite", movie.myFlags?.favorites ?? false)}>{movie.myFlags?.favorites ? "♥" : "♡"}</button></div>
         </div>
+        {ratingFeedback}
         <p className={styles.dateSynopsis}>{movie.shortPlot ?? ""}</p>
         {watchedDateLoading && <p className={styles.inlineStatus} role="status">{t("loading")}</p>}
         {watchedDateSaveError ? <p className={styles.inlineError} role="alert">{t("watchedDateSaveError")} <RetryButton label={t("retry")} busy={watchedDateSaving} disabled={!watchedOnDraft || watchedDateLoading || watchedDateSaving || busy} onClick={() => void saveWatchedDate()} /></p>
@@ -183,14 +192,13 @@ export default function MovieActionSheet({
               className={`${styles.star} ${rating === value ? styles.starActive : ""}`}
               key={value}
               type="button"
-              disabled={busy || ratingLoading}
+              disabled={ratingBlocked}
               aria-pressed={rating === value}
               aria-label={`${t("rateAs")} ${value}`}
               onClick={() => onSaveRating(value)}
             >★</button>)}
           </div>
-          {ratingLoading && <span className={styles.inlineStatus} role="status">{t("loading")}</span>}
-          {ratingLoadError && <span className={styles.inlineError} role="alert" data-rating-error="true">{t("loadRatingsError")} <RetryButton label={t("retry")} onClick={onRetryRating} /></span>}
+          {ratingFeedback}
           {onDeleteRating && rating > 0 && !ratingLoading && !busy && <button className={styles.removeRating} type="button" onClick={onDeleteRating}>{t("deleteRating")}</button>}
         </div>
 

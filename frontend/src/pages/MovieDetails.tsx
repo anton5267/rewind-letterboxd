@@ -208,7 +208,7 @@ export default function MovieDetails() {
   const reviewsSectionRef = useRef<HTMLElement>(null);
   const movieRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement; userTabbed: boolean } | null>(null);
   const reviewsRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement } | null>(null);
-  const myReviewRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; request: number; isAuth: boolean; userTabbed: boolean } | null>(null);
+  const myReviewRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; request: number; actorId: number | null; fromRating: boolean; userTabbed: boolean } | null>(null);
   const listsRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; userId: number | null } | null>(null);
   const ratingRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; userId: number | null } | null>(null);
 
@@ -342,6 +342,21 @@ export default function MovieDetails() {
     setRatingLoading(true);
     setRatingLoadError(false);
     setRatingAttempt(value => value + 1);
+  };
+
+  const retryMyReview = (fromRating: boolean) => {
+    myReviewRetryFocus.current = {
+      movieId,
+      lang,
+      origin: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+      request: myReviewRequest.current + 1,
+      actorId: currentActorId.current,
+      fromRating,
+      userTabbed: false,
+    };
+    setMyReviewReady(false);
+    setMyReviewError(false);
+    setMyReviewAttempt(value => value + 1);
   };
 
   useEffect(() => {
@@ -548,26 +563,29 @@ export default function MovieDetails() {
       if (event.key === "Tab") pending.userTabbed = true;
     };
     document.addEventListener("keydown", markManualNavigation, true);
-    if (!myReviewReady || pending.movieId !== movieId || pending.lang !== lang || pending.isAuth !== isAuth || pending.request !== myReviewRequest.current) {
+    if (!myReviewReady || pending.movieId !== movieId || pending.lang !== lang || !isAuth || pending.actorId !== currentActorId.current || pending.request !== myReviewRequest.current) {
       return () => document.removeEventListener("keydown", markManualNavigation, true);
     }
     const frame = window.requestAnimationFrame(() => {
       if (myReviewRetryFocus.current !== pending) return;
       myReviewRetryFocus.current = null;
-      if (pending.movieId !== currentMovieId.current || pending.lang !== lang || pending.isAuth !== isAuth || pending.request !== myReviewRequest.current) return;
+      if (pending.movieId !== currentMovieId.current || pending.lang !== lang || pending.actorId !== currentActorId.current || pending.request !== myReviewRequest.current) return;
       if (pending.userTabbed) return;
       const active = document.activeElement;
       if (active !== document.body && active !== pending.origin) return;
-      if (myReviewError) {
+      if (pending.fromRating) {
+        const target = myReviewError ? "[data-rating-review-error] [data-retry-button]" : "[data-movie-rating-focus]";
+        [...document.querySelectorAll<HTMLElement>(target)].find(element => !element.closest("[inert]") && element.getClientRects().length > 0)?.focus();
+      } else if (myReviewError) {
         const message = t("loadMyReviewError");
-        [...document.querySelectorAll<HTMLElement>("[role=alert]")].find(alert => alert.textContent?.includes(message))?.querySelector<HTMLButtonElement>("[data-retry-button]:not(:disabled)")?.focus();
+        [...(reviewsSectionRef.current?.querySelectorAll<HTMLElement>("[role=alert]") ?? [])].find(alert => alert.textContent?.includes(message))?.querySelector<HTMLButtonElement>("[data-retry-button]:not(:disabled)")?.focus();
       } else reviewsSectionRef.current?.focus();
     });
     return () => {
       document.removeEventListener("keydown", markManualNavigation, true);
       window.cancelAnimationFrame(frame);
     };
-  }, [isAuth, lang, movieId, myReviewAttempt, myReviewError, myReviewReady, myReview]);
+  }, [isAuth, lang, movieId, myReviewAttempt, myReviewError, myReviewReady, myReview, user?.id]);
 
   useEffect(() => {
     if (validMovieId) void loadReviews();
@@ -615,6 +633,7 @@ export default function MovieDetails() {
   };
 
   const saveRating = async (value: number) => {
+    if (!myReviewReady || myReviewError) return;
     const requestId = startMutation("rating");
     if (requestId === null) return;
     try {
@@ -889,10 +908,11 @@ export default function MovieDetails() {
                 <button className={`${styles.actionButton} ${movie.myFlags?.watchlist ? styles.actionButtonActive : ""}`} type="button" disabled={mutationBusy !== null} aria-busy={mutationBusy === "watchlist"} onClick={() => void toggle("watchlist", movie.myFlags?.watchlist ?? false)} aria-pressed={movie.myFlags?.watchlist ?? false}><i className="fa-solid fa-bookmark" aria-hidden="true" />{mutationBusy === "watchlist" ? t("loading") : t("watchlist")}</button>
               </div>
               <div className={styles.ratingRow}>
-                {ratingLoading ? <span className={styles.inlineStatus} role="status">{t("loading")}</span> : <span className={styles.ratingLabel}>{t("rate")}</span>}
+                {ratingLoading || !myReviewReady ? <span className={styles.inlineStatus} role="status">{t("loading")}</span> : <span className={styles.ratingLabel}>{t("rate")}</span>}
                 {ratingLoadError && <span className={styles.inlineError} role="alert" data-rating-error="true">{t("loadRatingsError")} <RetryButton label={t("retry")} onClick={retryMovieRating} /></span>}
+                {myReviewError && <span className={styles.inlineError} role="alert" data-rating-review-error="true">{t("loadMyReviewError")} <RetryButton label={t("retry")} onClick={() => retryMyReview(true)} /></span>}
                 <div className={styles.ratingButtons} role="group" aria-label={t("myRating")} data-movie-rating-focus="true" tabIndex={-1}>
-                  {[1, 2, 3, 4, 5].map(value => <button className={rating === value ? styles.ratingActive : ""} key={value} type="button" disabled={mutationBusy !== null || ratingLoading} onClick={() => void saveRating(value)} aria-label={`${t("rateAs")} ${value}`} aria-pressed={rating === value}>★</button>)}
+                  {[1, 2, 3, 4, 5].map(value => <button className={rating === value ? styles.ratingActive : ""} key={value} type="button" disabled={mutationBusy !== null || ratingLoading || !myReviewReady || myReviewError} onClick={() => void saveRating(value)} aria-label={`${t("rateAs")} ${value}`} aria-pressed={rating === value}>★</button>)}
                 </div>
                 {rating > 0 && canDeleteRating && <button className={styles.textButton} type="button" disabled={mutationBusy !== null || ratingLoading} onClick={() => void deleteRating()}>{mutationBusy === "delete-rating" ? t("deleting") : t("deleteRating")}</button>}
               </div>
@@ -932,7 +952,7 @@ export default function MovieDetails() {
           open={mobileActionOpen}
           movie={movie}
           rating={rating}
-          ratingLoading={ratingLoading}
+          ratingLoading={ratingLoading || !myReviewReady}
           ratingLoadError={ratingLoadError}
           mutationBusy={mutationBusy}
           error={error}
@@ -944,6 +964,7 @@ export default function MovieDetails() {
           onToggle={(kind, enabled) => void toggle(kind, enabled)}
           onSaveRating={value => void saveRating(value)}
           onRetryRating={retryMovieRating}
+          onRetryReview={myReviewError ? () => retryMyReview(true) : undefined}
           onDeleteRating={canDeleteRating ? () => void deleteRating() : undefined}
           onSelectedListChange={setSelectedList}
           onAddToList={() => void addToList()}
@@ -986,7 +1007,7 @@ export default function MovieDetails() {
           </>}
           <Pagination className={styles.pagination} page={reviewsPage} totalPages={reviewsTotalPages} label={t("reviewsPagination")} busy={reviewsLoading} onPageChange={page => changeReviewPage(page, false)} />
           {isAuth && !myReviewReady && <p className={styles.loading} role="status">{t("loading")}</p>}
-          {isAuth && myReviewError && <RetryNotice className={styles.alert} message={t("loadMyReviewError")} retryLabel={t("retry")} onRetry={() => { myReviewRetryFocus.current = { movieId, lang, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, request: myReviewRequest.current + 1, isAuth, userTabbed: false }; setMyReviewReady(false); setMyReviewError(false); setMyReviewAttempt(value => value + 1); }} />}
+          {isAuth && myReviewError && <RetryNotice className={styles.alert} message={t("loadMyReviewError")} retryLabel={t("retry")} onRetry={() => retryMyReview(false)} />}
           {isAuth && myReviewReady && !myReviewError && (!myReview || editingReview) && (reviewComposerOpen || editingReview) && <form className={styles.reviewForm} onSubmit={createReview}>
             <label htmlFor="review-content">{t("yourReview")}</label>
             {!editingReview && contentUsage && <p className={styles.reviewQuota} role="status">{quotaText(t("monthlyReviewsUsage"), { used: contentUsage.reviewsUsed, limit: contentUsage.monthlyReviewLimit, remaining: contentUsage.reviewsRemaining })}</p>}

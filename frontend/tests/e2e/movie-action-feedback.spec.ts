@@ -50,6 +50,63 @@ async function installFixture(page: Page, watched = false) {
   return { flagWrites, dateWrites, dateReads: () => dateReads };
 }
 
+for (const { width, dateEditor } of [{ width: 393, dateEditor: false }, { width: 1440, dateEditor: false }, { width: 393, dateEditor: true }]) {
+  test(`rating waits for the user's review and recovers after a failed lookup in ${dateEditor ? "the watched-date editor" : `actions at ${width}px`}`, async ({ page }) => {
+    await installFixture(page, dateEditor);
+    const savedReview = { id: 80, userId: 7, username: "film-reader", content: "My existing review.", rating: 3, createdAt: "2026-10-25T00:00:00Z" };
+    const writes: string[] = [];
+    let reviewReads = 0;
+    let release = () => {};
+    const delayedReview = new Promise<void>(resolve => { release = resolve; });
+    await page.route(url => appApiPath(url.pathname) === "/api/movies/35/reviews/me", async route => {
+      reviewReads++;
+      if (reviewReads === 1) {
+        await delayedReview;
+        return route.fulfill({ status: 503, json: {} });
+      }
+      if (reviewReads === 2) return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({ json: savedReview });
+    });
+    await page.route(url => appApiPath(url.pathname) === "/api/movies/35/rating", route => {
+      writes.push("standalone rating");
+      return route.fulfill({ status: 204 });
+    });
+    await page.route(url => appApiPath(url.pathname) === "/api/reviews/80", route => {
+      writes.push(route.request().method());
+      expect(route.request().postDataJSON()).toEqual({ rating: 5 });
+      return route.fulfill({ json: { ...savedReview, rating: 5 } });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/en/films/35");
+    const mobile = width === 393;
+    if (mobile) await page.getByRole("button", { name: "My actions", exact: true }).click();
+    const surface = mobile ? page.getByRole("dialog", { name: "Dune" }) : page.getByRole("region", { name: "My actions" });
+    if (dateEditor) await surface.getByRole("button", { name: /^Change watched date/ }).click();
+    const rate = surface.getByRole("button", { name: "Rate as 5", exact: true });
+    try {
+      await expect.poll(() => reviewReads).toBe(1);
+      await expect(rate).toBeDisabled();
+    } finally {
+      release();
+    }
+
+    const retry = surface.getByRole("alert").filter({ hasText: "Could not load your review." }).getByRole("button", { name: "Retry" });
+    await expect(retry).toBeVisible();
+    await expect(rate).toBeDisabled();
+    await retry.focus();
+    await retry.press("Enter");
+    await expect.poll(() => reviewReads).toBe(2);
+    await expect(retry).toBeFocused();
+    await retry.press("Enter");
+    await expect(surface.locator("[data-movie-rating-focus]")).toBeFocused();
+    await rate.click();
+    await expect(rate).toHaveAttribute("aria-pressed", "true");
+    if (mobile) await page.keyboard.press("Escape");
+    await expect(page.getByRole("heading", { name: "Your review · 5/5" })).toBeVisible();
+    expect(writes).toEqual(["PATCH"]);
+  });
+}
+
 for (const width of [393, 1440]) {
   test(`watchlist errors and success stay with the current action at ${width}px`, async ({ page }) => {
     const api = await installFixture(page);
