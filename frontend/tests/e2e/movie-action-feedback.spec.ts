@@ -289,6 +289,15 @@ test("saved and deleted ratings stay visible when the film details cannot refres
   await expect(failedRefresh).toBeVisible();
   await expect(existingReview).toBeVisible();
 
+  const adjacentRating = main.getByRole("button", { name: "Rate as 3", exact: true });
+  await adjacentRating.hover();
+  await adjacentRating.evaluate(async element => {
+    await Promise.all(element.getAnimations().map(animation => animation.finished));
+  });
+  await expect(adjacentRating).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(adjacentRating).toHaveAttribute("aria-pressed", "false");
+  await expect(rating).toHaveCSS("background-color", "rgb(242, 199, 119)");
+
   await main.getByRole("button", { name: "Delete rating", exact: true }).click();
   await expect(rating).toHaveAttribute("aria-pressed", "false");
   await expect(failedRefresh).toBeVisible();
