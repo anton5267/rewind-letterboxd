@@ -15,7 +15,8 @@ type CommentAction = { type: "save"; commentId: number | null; text: string } | 
 
 type ThreadTarget = ({ reviewId: number; listId?: never } | { listId: number; reviewId?: never }) & { presentation?: "public-list" };
 
-function CommentErrorNotice({ message, retryLabel, onRetry, disabled = false, busy = false, compactType }: {
+function CommentErrorNotice({ kind, message, retryLabel, onRetry, disabled = false, busy = false, compactType }: {
+  kind: "load" | "action";
   message: string;
   retryLabel: string;
   onRetry: () => void;
@@ -23,7 +24,7 @@ function CommentErrorNotice({ message, retryLabel, onRetry, disabled = false, bu
   busy?: boolean;
   compactType?: "add" | "load";
 }) {
-  return <div className={`${styles.error} ${compactType ? styles.errorCompact : ""} ${compactType === "load" ? styles.errorCompactLoad : ""}`} role="alert"><p>{message}</p><RetryButton label={retryLabel} disabled={disabled} busy={busy} onClick={onRetry} /></div>;
+  return <div className={`${styles.error} ${compactType ? styles.errorCompact : ""} ${compactType === "load" ? styles.errorCompactLoad : ""}`} data-comment-error={kind} role="alert"><p>{message}</p><RetryButton label={retryLabel} disabled={disabled} busy={busy} onClick={onRetry} /></div>;
 }
 
 export default function CommentThread(props: ThreadTarget) {
@@ -51,7 +52,7 @@ function CommentThreadContent(props: ThreadTarget) {
   const [pendingDelete, setPendingDelete] = useState<{ id: number; trigger: HTMLButtonElement } | null>(null);
   const requestId = useRef(0);
   const pendingLoadFocus = useRef<{ targetId: number; origin: HTMLElement | null } | null>(null);
-  const pendingActionFocus = useRef<{ targetId: number; origin: HTMLElement | null } | null>(null);
+  const pendingActionFocus = useRef<{ targetId: number; origin: Element | null } | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const mutationRequest = useRef(0);
   const currentReviewId = useRef(targetId);
@@ -93,7 +94,7 @@ function CommentThreadContent(props: ThreadTarget) {
       if (pending.targetId !== currentReviewId.current) return;
       const active = document.activeElement;
       if (active !== document.body && active !== pending.origin) return;
-      if (failedPage !== null) panelRef.current?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus();
+      if (failedPage !== null) panelRef.current?.querySelector<HTMLButtonElement>('[data-comment-error="load"] [data-retry-button]')?.focus();
       else panelRef.current?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
@@ -108,7 +109,7 @@ function CommentThreadContent(props: ThreadTarget) {
       if (pending.targetId !== currentReviewId.current) return;
       const active = document.activeElement;
       if (active !== document.body && active !== pending.origin) return;
-      if (actionError) panelRef.current?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus();
+      if (actionError) panelRef.current?.querySelector<HTMLButtonElement>('[data-comment-error="action"] [data-retry-button]')?.focus();
       else panelRef.current?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
@@ -116,6 +117,7 @@ function CommentThreadContent(props: ThreadTarget) {
 
   const retryLoad = () => {
     if (failedPage === null) return;
+    pendingActionFocus.current = null;
     pendingLoadFocus.current = { targetId, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null };
     void load(failedPage);
   };
@@ -165,10 +167,16 @@ function CommentThreadContent(props: ThreadTarget) {
     setEditing(current => current === commentId ? null : current);
   };
 
+  const rememberActionFocus = () => {
+    pendingLoadFocus.current = null;
+    pendingActionFocus.current = { targetId, origin: document.activeElement };
+  };
+
   const saveComment = async (value: string, commentId: number | null) => {
     if (!value.trim()) return;
     const currentMutation = startMutation("save");
     if (currentMutation === null) return;
+    rememberActionFocus();
     setActionError("");
     setPendingAction(null);
     try {
@@ -244,9 +252,11 @@ function CommentThreadContent(props: ThreadTarget) {
 
   const retryAction = () => {
     if (!pendingAction) return;
-    pendingActionFocus.current = { targetId, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null };
     if (pendingAction.type === "save") void saveComment(pendingAction.text, pendingAction.commentId);
-    else void deleteCommentAction(pendingAction.id);
+    else {
+      rememberActionFocus();
+      void deleteCommentAction(pendingAction.id);
+    }
   };
 
   const editingVisibleComment = comments.some(comment => comment.id === editing);
@@ -255,8 +265,8 @@ function CommentThreadContent(props: ThreadTarget) {
     <button type="button" onClick={toggle} aria-expanded={expanded}>{expanded ? t("hideComments") : t("showComments")}</button>
     {expanded && <div className={styles.panel} ref={panelRef} tabIndex={-1} data-comments-panel>
       {loading && <p className={styles.loading} role="status">{t("loading")}</p>}
-      {failedPage !== null && <CommentErrorNotice message={t("loadCommentsError")} compactType={lang === "en" ? "load" : undefined} retryLabel={t("retry")} disabled={loading} busy={loading} onRetry={retryLoad} />}
-      {actionError && <CommentErrorNotice message={actionError} compactType={lang === "en" && actionError !== t("listCommentRepliesRestricted") ? "add" : undefined} retryLabel={mutationBusy ? t("loading") : t("retry")} disabled={mutationBusy !== null} busy={mutationBusy !== null} onRetry={retryAction} />}
+      {failedPage !== null && <CommentErrorNotice kind="load" message={t("loadCommentsError")} compactType={lang === "en" ? "load" : undefined} retryLabel={t("retry")} disabled={loading} busy={loading} onRetry={retryLoad} />}
+      {actionError && <CommentErrorNotice kind="action" message={actionError} compactType={lang === "en" && actionError !== t("listCommentRepliesRestricted") ? "add" : undefined} retryLabel={mutationBusy ? t("loading") : t("retry")} disabled={mutationBusy !== null} busy={mutationBusy !== null} onRetry={retryAction} />}
       {sendConfirmed && <p role="status">{t("commentSent")}</p>}
       {!loading && failedPage === null && comments.length === 0 && <p>{t("noComments")}</p>}
       <ul className={styles.list}>

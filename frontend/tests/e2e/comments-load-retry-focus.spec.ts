@@ -263,11 +263,12 @@ for (const lang of ["uk", "en"] as const) {
       if (pathname === `/api/reviews/${review.id}/comments`) {
         if (route.request().method() === "POST") {
           postAttempts++;
-          if (postAttempts === 1) return route.fulfill({ status: 403, json: { message: "Replies are not allowed for this review" } });
+          if (postAttempts <= 2) return route.fulfill({ status: 403, json: { message: "Replies are not allowed for this review" } });
           savedText = route.request().postDataJSON().text;
           return route.fulfill({ json: { id: 7305, reviewId: review.id, userId: user.id, username: user.username, text: savedText } });
         }
-        const content = savedText ? [{ id: 7305, reviewId: review.id, userId: user.id, username: user.username, text: savedText }] : [];
+        if (!savedText) return route.fulfill({ status: 503, json: {} });
+        const content = [{ id: 7305, reviewId: review.id, userId: user.id, username: user.username, text: savedText }];
         return route.fulfill({ json: { content, number: 0, totalElements: content.length, totalPages: content.length ? 1 : 0 } });
       }
       return route.fulfill({ json: [] });
@@ -277,6 +278,8 @@ for (const lang of ["uk", "en"] as const) {
     await page.goto(`/${lang}/reviews/${review.id}`);
     const comments = page.getByRole("region", { name: lang === "uk" ? "Коментарі" : "Comments" });
     await comments.getByRole("button", { name: lang === "uk" ? "Показати коментарі" : "Show comments" }).click();
+    const loadError = comments.getByRole("alert").filter({ hasText: lang === "uk" ? "Не вдалося завантажити коментарі." : "Could not load comments." });
+    await expect(loadError).toBeVisible();
     const composer = comments.getByRole("textbox", { name: lang === "uk" ? "Ваш коментар" : "Your comment" });
     const draft = "This draft survives a permission rejection.";
     await composer.fill(draft);
@@ -284,12 +287,17 @@ for (const lang of ["uk", "en"] as const) {
     const message = lang === "uk"
       ? "Автор обмежив коментування цього огляду або заблокував взаємодію."
       : "The author has restricted comments on this review or blocked this interaction.";
-    await expect(comments.getByRole("alert")).toContainText(message);
+    const submitError = comments.getByRole("alert").filter({ hasText: message });
+    await expect(submitError).toBeVisible();
     await expect(composer).toHaveValue(draft);
-    const retry = comments.getByRole("button", { name: lang === "uk" ? "Спробувати ще" : "Retry" });
-    await retry.focus();
+    const retry = submitError.getByRole("button", { name: lang === "uk" ? "Спробувати ще" : "Retry" });
+    await expect(retry).toBeFocused();
     await retry.press("Enter");
     await expect.poll(() => postAttempts).toBe(2);
+    await expect(retry).toBeFocused();
+    await expect(composer).toHaveValue(draft);
+    await retry.press("Enter");
+    await expect.poll(() => postAttempts).toBe(3);
     await expect(comments.getByText(draft, { exact: true })).toBeVisible();
     await expect(composer).toHaveValue("");
     await expect(comments.locator("[data-comments-panel]")).toBeFocused();
