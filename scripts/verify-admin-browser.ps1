@@ -72,26 +72,35 @@ function Invoke-FixtureSql([string]$Sql) {
     if ($LASTEXITCODE -ne 0) { throw 'The fixture SQL command failed in the selected Compose project.' }
 }
 
-$suffix = [guid]::NewGuid().ToString('N').Substring(0, 12)
-$username = "adminbrowser$suffix"
-$email = "$username@example.invalid"
-$password = 'E2e-admin-password-123!'
-$session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-$fixtureUserId = $null
-$environmentBefore = @{}
-foreach ($name in @('E2E_ADMIN_EMAIL', 'E2E_ADMIN_PASSWORD', 'E2E_ADMIN_USERNAME', 'E2E_BASE_URL')) {
-    $environmentBefore[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
-}
-
-try {
+function Register-FixtureAccount([string]$Username, [string]$Email, [string]$Password) {
+    $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
     $null = Invoke-WebRequest -UseBasicParsing "$BaseUrl/api/auth/csrf" -WebSession $session
     $csrf = $session.Cookies.GetCookies([uri]"$BaseUrl/api/auth/csrf") | Where-Object Name -eq 'XSRF-TOKEN'
     if (-not $csrf) { throw 'CSRF cookie was not issued' }
     $headers = @{ 'X-XSRF-TOKEN' = $csrf.Value }
-    $registration = Invoke-WebRequest -Method POST -UseBasicParsing "$BaseUrl/api/auth/register" -WebSession $session -Headers $headers -ContentType 'application/json' -Body (@{ username = $username; email = $email; password = $password } | ConvertTo-Json -Compress)
+    $registration = Invoke-WebRequest -Method POST -UseBasicParsing "$BaseUrl/api/auth/register" -WebSession $session -Headers $headers -ContentType 'application/json' -Body (@{ username = $Username; email = $Email; password = $Password } | ConvertTo-Json -Compress)
     if ($registration.StatusCode -ne 200) { throw "Registration returned HTTP $($registration.StatusCode)" }
-    $fixtureUserId = [long]($registration.Content | ConvertFrom-Json).id
-    if ($fixtureUserId -le 0) { throw 'Registration did not return a valid fixture user ID.' }
+    $userId = [long]($registration.Content | ConvertFrom-Json).id
+    if ($userId -le 0) { throw 'Registration did not return a valid fixture user ID.' }
+    return $userId
+}
+
+$suffix = [guid]::NewGuid().ToString('N').Substring(0, 12)
+$username = "adminbrowser$suffix"
+$email = "$username@example.invalid"
+$password = 'E2e-admin-password-123!'
+$actorUsername = "adminactor$suffix"
+$actorEmail = "$actorUsername@example.invalid"
+$fixtureUserId = $null
+$fixtureActorId = $null
+$environmentBefore = @{}
+foreach ($name in @('E2E_ADMIN_EMAIL', 'E2E_ADMIN_PASSWORD', 'E2E_ADMIN_USERNAME', 'E2E_ADMIN_NOTIFICATION_ACTOR_ID', 'E2E_BASE_URL')) {
+    $environmentBefore[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+}
+
+try {
+    $fixtureUserId = Register-FixtureAccount $username $email $password
+    $fixtureActorId = Register-FixtureAccount $actorUsername $actorEmail $password
 
     # The role change is performed only for this disposable dev fixture. The app
     # itself has no public role-escalation route.
@@ -102,6 +111,7 @@ try {
         $env:E2E_ADMIN_EMAIL = $email
         $env:E2E_ADMIN_PASSWORD = $password
         $env:E2E_ADMIN_USERNAME = $username
+        $env:E2E_ADMIN_NOTIFICATION_ACTOR_ID = "$fixtureActorId"
         $env:E2E_BASE_URL = $webOrigin
         $playwrightArgs = @('playwright', 'test', $TestPath)
         if ($Headed) { $playwrightArgs += '--headed' }
@@ -118,6 +128,9 @@ finally {
     try {
         if ($fixtureUserId -gt 0) {
             Invoke-FixtureSql "DELETE FROM users WHERE id=$fixtureUserId AND email='$email';" | Out-Null
+        }
+        if ($fixtureActorId -gt 0) {
+            Invoke-FixtureSql "DELETE FROM users WHERE id=$fixtureActorId AND email='$actorEmail';" | Out-Null
         }
     } finally {
         foreach ($name in $environmentBefore.Keys) {

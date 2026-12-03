@@ -148,6 +148,21 @@ for (const locale of ["uk", "en"] as const) {
   });
 }
 
+test("selected genres stay within the mobile film editor", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const selectedGenres = ["Science Fiction", "Adventure", "Action", "Animation", "Fantasy"]
+    .map((name, index) => ({ id: index + 10, name }));
+  const { movies } = await adminMovieFixture(page, { details: { genres: selectedGenres } });
+  await page.route("**/api/genres", route => route.fulfill({ json: selectedGenres }));
+  await movies.getByRole("button", { name: "Edit Film", exact: true }).click();
+  const genres = movies.getByRole("group", { name: "Genres", exact: true });
+  await expect(genres.getByText(selectedGenres.map(genre => genre.name).join(" · "), { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);
+  await genres.locator("summary").click();
+  await expect(genres.getByRole("checkbox", { name: "Adventure", exact: true })).toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);
+});
+
 test("actor character input accepts the shared 150 character limit", async ({ page }) => {
   const { movie, movies, writes } = await adminMovieFixture(page, { details: {
     actors: [{ id: 99100, name: "Existing Actor", characterName: "Existing role", castOrder: 0 }],
