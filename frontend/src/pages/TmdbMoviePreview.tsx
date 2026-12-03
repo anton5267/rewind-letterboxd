@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { getTmdbMoviePreview, type TmdbMoviePreview as TmdbMoviePreviewData } from "../api/movies.api";
 import ResilientImage from "../components/ResilientImage";
@@ -26,6 +26,9 @@ export default function TmdbMoviePreview() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const retryFocus = useRef<{ origin: Element | null; locationKey: string } | null>(null);
+  const errorCard = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const { importingId, importError, addToWatchlist } = useTmdbWatchlistImport();
   const importing = importingId !== null;
 
@@ -46,9 +49,30 @@ export default function TmdbMoviePreview() {
     return () => { current = false; };
   }, [tmdbId, validId, lang, attempt]);
 
-  if (loading) return <main className={styles.state} aria-busy="true"><p role="status">{t("loading")}</p></main>;
-  if (error || !movie) return <main className={styles.state}><div className={styles.stateCard} role="alert">
-    <p>{t("tmdbPreviewError")}</p><RetryButton label={t("retry")} onClick={() => setAttempt(value => value + 1)} />
+  useEffect(() => {
+    const pending = retryFocus.current;
+    if (!pending || loading) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (retryFocus.current !== pending) return;
+      retryFocus.current = null;
+      if (pending.locationKey !== location.key) return;
+      const active = document.activeElement;
+      if (active !== document.body && active !== pending.origin) return;
+      const target = error || !movie ? errorCard.current?.querySelector<HTMLButtonElement>("[data-retry-button]") : titleRef.current;
+      target?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [loading, error, movie, location.key]);
+
+  const retryPreview = () => {
+    retryFocus.current = { origin: document.activeElement, locationKey: location.key };
+    setLoading(true);
+    setAttempt(value => value + 1);
+  };
+
+  if (loading) return <main className={styles.state} aria-label={t("tmdbPreviewLabel")} aria-busy="true"><p role="status">{t("loading")}</p></main>;
+  if (error || !movie) return <main className={styles.state} aria-label={t("tmdbPreviewLabel")}><div ref={errorCard} className={styles.stateCard} role="alert">
+    <p>{t("tmdbPreviewError")}</p>{validId && <RetryButton label={t("retry")} onClick={retryPreview} />}
     <Link to={catalogPath}>{t("backToFilms")}</Link>
   </div></main>;
 
@@ -58,7 +82,7 @@ export default function TmdbMoviePreview() {
   const trailer = safeHttpUrl(movie.trailerUrl);
   const returnTo = `${location.pathname}${location.search}${location.hash}`;
 
-  return <main className={styles.page} data-document-description={movie.overview?.trim() || `${title} · ${t("tmdbPreviewLabel")}`}>
+  return <main className={styles.page} aria-labelledby="tmdb-preview-title" data-document-description={movie.overview?.trim() || `${title} · ${t("tmdbPreviewLabel")}`}>
     <div className={styles.shell}>
       <Link className={styles.back} to={catalogPath}>← {t("backToFilms")}</Link>
       <article className={styles.hero}>
@@ -69,13 +93,13 @@ export default function TmdbMoviePreview() {
           </div>
           <div className={styles.details}>
             <p className={styles.eyebrow}>TMDB · {t("tmdbPreviewLabel")}</p>
-            <h1>{title}</h1>
+            <h1 id="tmdb-preview-title" ref={titleRef} tabIndex={-1}>{title}</h1>
             <p className={styles.meta}>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.runtime ? ` · ${formatMovieDuration(movie.runtime, lang)}` : ""}{movie.voteAverage && movie.voteAverage > 0 ? ` · ★ ${movie.voteAverage.toFixed(1)}` : ""}</p>
             {movie.genres.length > 0 && <ul className={styles.genres}>{movie.genres.map(genre => <li key={genre.tmdbId}>{localizeGenreName(genre.name, lang)}</li>)}</ul>}
             {movie.overview?.trim() && <p className={styles.overview}>{movie.overview}</p>}
             <div className={styles.actions}>
               {isAuth
-                ? <button className={styles.primary} type="button" disabled={!ready || importing} aria-busy={importing} onClick={() => void addToWatchlist(movie.tmdbId, catalogQuery, true)}>{importing ? t("loading") : t("tmdbAddToWatchlist")}</button>
+                ? <button className={styles.primary} type="button" disabled={!ready} aria-disabled={importing} aria-busy={importing} onClick={() => void addToWatchlist(movie.tmdbId, catalogQuery, true)}>{importing ? t("loading") : t("tmdbAddToWatchlist")}</button>
                 : <Link className={styles.primary} to={path("/login")} state={{ returnTo }}>{t("loginToAddFilm")}</Link>}
               {trailer && <a className={styles.secondary} href={trailer} target="_blank" rel="noreferrer">{t("watchTrailer")}</a>}
               <a className={styles.secondary} href={`https://www.themoviedb.org/movie/${movie.tmdbId}`} target="_blank" rel="noreferrer">TMDB ↗</a>

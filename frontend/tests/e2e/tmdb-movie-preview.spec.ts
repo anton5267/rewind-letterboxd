@@ -59,27 +59,39 @@ test("TMDB preview is localized, readable without account and imports only after
   expect(writes).toEqual([]);
 });
 
-test("TMDB preview recovers from a missing film after an accessible retry", async ({ page }) => {
+test("TMDB preview preserves keyboard focus through repeated failure and recovery", async ({ page }) => {
   let attempts = 0;
   await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
   await page.route("**/api/site/config", route => route.fulfill({ json: { defaultLocale: "en", journalEnabled: true, maintenanceMode: false, siteName: "REWIND" } }));
   await page.route("**/api/*/unread-count", route => route.fulfill({ json: { count: 0 } }));
   await page.route("**/api/tmdb/movies/550?**", route => {
     attempts += 1;
-    return attempts === 1
+    return attempts <= 2
       ? route.fulfill({ status: 404, json: { message: "TMDB movie not found" } })
       : route.fulfill({ json: movie });
   });
-  await page.goto("/en/films/tmdb/550");
+  await page.goto("/en/films/tmdb/550?q=Fight+Club&year=1999");
   const retry = page.getByRole("button", { name: "Retry", exact: true });
   await expect(retry).toBeVisible();
+  await expect(page.getByRole("link", { name: /back to film catalog/i })).toHaveAttribute("href", "/en/films?q=Fight+Club&year=1999");
   await retry.focus();
   await retry.press("Enter");
-  await expect(page.getByRole("heading", { name: "Fight Club", exact: true })).toBeVisible();
-  expect(attempts).toBe(2);
+  await expect.poll(() => attempts).toBe(2);
+  await expect(retry).toBeFocused();
+  await retry.press("Enter");
+  const heading = page.getByRole("heading", { name: "Fight Club", exact: true });
+  await expect(heading).toBeVisible();
+  await expect(heading).toBeFocused();
+  expect(attempts).toBe(3);
+
+  await page.goto("/en/films?tmdb=invalid&q=Fight+Club&year=1999");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(retry).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /back to film catalog/i })).toHaveAttribute("href", "/en/films?q=Fight+Club&year=1999");
+  expect(attempts).toBe(3);
 });
 
-test("signed-in user explicitly imports TMDB film and lands on the REWIND film page", async ({ page }) => {
+test("signed-in user can retry an explicit TMDB import with the keyboard", async ({ page }) => {
   await installHostedAuthFixture(page.context());
   await seedHostedAuthSession(page.context());
   const writes: unknown[] = [];
@@ -93,6 +105,7 @@ test("signed-in user explicitly imports TMDB film and lands on the REWIND film p
     if (pathname === "/api/tmdb/movies/550") return route.fulfill({ json: movie });
     if (pathname === "/api/tmdb/movies/import") {
       writes.push(route.request().postDataJSON());
+      if (writes.length === 1) return route.fulfill({ status: 503, json: {} });
       return route.fulfill({ json: { movieId: 77, title: movie.title } });
     }
     return route.fulfill({ status: 404, json: { message: `Fixture not found: ${pathname}` } });
@@ -100,9 +113,13 @@ test("signed-in user explicitly imports TMDB film and lands on the REWIND film p
 
   await page.goto("/en/films/tmdb/550");
   await expect(page.getByRole("heading", { name: "Fight Club", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Add to my Watchlist", exact: true }).click();
+  const add = page.getByRole("button", { name: "Add to my Watchlist", exact: true });
+  await add.press("Enter");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(add).toBeFocused();
+  await add.press("Enter");
   await expect(page).toHaveURL(/\/en\/films\/77$/);
-  expect(writes).toEqual([{ tmdbId: 550, addToWatchlist: true }]);
+  expect(writes).toEqual([{ tmdbId: 550, addToWatchlist: true }, { tmdbId: 550, addToWatchlist: true }]);
 });
 
 for (const fromPreview of [true, false]) test(`a delayed TMDB addition respects ${fromPreview ? "a return to the filtered catalog" : "a new catalog query"}`, async ({ page, context }) => {
@@ -136,6 +153,9 @@ for (const fromPreview of [true, false]) test(`a delayed TMDB addition respects 
     await page.getByRole("button", { name: "Add to my Watchlist", exact: true }).click();
     await expect.poll(() => writes.length).toBe(1);
     if (fromPreview) {
+      const importing = page.getByRole("main").locator("button[aria-busy='true']");
+      await expect(importing).toBeFocused();
+      await page.keyboard.press("Enter");
       await page.getByRole("link", { name: /back to film catalog/i }).click();
       await expect(page).toHaveURL(catalog);
     } else {
