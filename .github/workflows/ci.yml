@@ -88,6 +88,29 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: 3.0.0
+      - name: Allocate local Supabase ports
+        run: |
+          python3 - <<'PY'
+          import os
+          import socket
+          from contextlib import ExitStack
+          from pathlib import Path
+
+          with ExitStack() as listeners:
+              ports = []
+              for _ in range(3):
+                  listener = listeners.enter_context(socket.socket())
+                  listener.bind(("0.0.0.0", 0))
+                  ports.append(listener.getsockname()[1])
+
+              api_port, db_port, shadow_port = ports
+              project = f"rewind-ci-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
+              config = Path("supabase/config.toml")
+              content = config.read_text(encoding="utf-8")
+              content = content.replace("[api]\n", f"[api]\nport = {api_port}\n", 1)
+              content = content.replace("[db]\n", f"[db]\nport = {db_port}\nshadow_port = {shadow_port}\n", 1)
+              config.write_text(f'project_id = "{project}"\n\n' + content, encoding="utf-8")
+          PY
       - name: Start isolated Supabase stack
         run: supabase start --exclude studio,edge-runtime,logflare,vector,supavisor,mailpit
       - name: Replay all migrations from a clean baseline
