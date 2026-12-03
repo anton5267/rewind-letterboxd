@@ -75,6 +75,7 @@ async function mockTaggedLists(page: Page) {
 }
 
 for (const { lang, width, searchLabel, nextLabel, collectionsLabel } of [
+  { lang: "en", width: 320, searchLabel: "Search", nextLabel: "Next", collectionsLabel: "Collections" },
   { lang: "uk", width: 393, searchLabel: "Пошук", nextLabel: "Далі", collectionsLabel: "Добірки" },
   { lang: "en", width: 1440, searchLabel: "Search", nextLabel: "Next", collectionsLabel: "Collections" },
 ]) {
@@ -99,6 +100,39 @@ for (const { lang, width, searchLabel, nextLabel, collectionsLabel } of [
     const back = main.getByRole("link", { name: searchLabel, exact: true });
     await expect(back).toHaveAttribute("href", searchHref, { timeout: 5000 });
     await back.click();
+    await expect(page).toHaveURL(url => url.pathname + url.search === searchHref);
+    await expect(result).toBeVisible();
+  });
+
+  test(`a failed public list can return through tagged Lists to search at ${width}px`, async ({ page }) => {
+    await mockTaggedLists(page);
+    const detailEndpoint = "/api/lists/public/991100";
+    await page.route(`**${detailEndpoint}`, route => route.fulfill({ status: 503, json: {} }));
+    await page.setViewportSize({ width, height: 900 });
+    const searchHref = `/${lang}/search?q=api&tab=tags`;
+    await page.goto(searchHref);
+    const result = page.getByRole("tabpanel").getByRole("link", { name: "API", exact: true });
+    await result.click();
+    const main = page.getByRole("main");
+    const listLink = main.getByRole("heading", { name: sourceListTitles[0] }).getByRole("link");
+    await expect(listLink).toBeVisible();
+    const discoveryHref = page.url();
+    await listLink.click();
+
+    const alert = main.getByRole("alert");
+    await expect(alert).toBeVisible();
+    const retry = alert.getByRole("button");
+    const alertBox = await alert.boundingBox();
+    const retryBox = await retry.boundingBox();
+    expect(retryBox!.x + retryBox!.width).toBeLessThanOrEqual(alertBox!.x + alertBox!.width);
+    await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === detailEndpoint && response.status() === 503),
+      retry.click(),
+    ]);
+    await expect(retry).toBeFocused();
+    await main.getByRole("link", { name: collectionsLabel, exact: true }).click({ timeout: 5000 });
+    await expect(page).toHaveURL(discoveryHref);
+    await main.getByRole("link", { name: searchLabel, exact: true }).click();
     await expect(page).toHaveURL(url => url.pathname + url.search === searchHref);
     await expect(result).toBeVisible();
   });

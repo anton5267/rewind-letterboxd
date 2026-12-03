@@ -31,6 +31,8 @@ export default function PublicList() {
   const backState = !globalSearch && fromDiscovery && typeof state.publicListsSearchOrigin === "string" && state.publicListsSearchOrigin
     ? { globalSearch: state.publicListsSearchOrigin }
     : undefined;
+  const hasBackContext = Boolean(globalSearch) || fromDiscovery;
+  const backLabel = t(globalSearch ? "search" : "discoverLists");
   const { isAuth, user } = useAuth();
   const listId = Number(id);
   const validListId = Number.isSafeInteger(listId) && listId > 0;
@@ -198,10 +200,18 @@ export default function PublicList() {
     void toggleLike();
   };
 
-  if (error) return <main className={styles.statePage} aria-labelledby="public-list-state-title" aria-busy={false}><h1 id="public-list-state-title" className="srOnly">{t("lists")}</h1><div ref={errorRef} tabIndex={-1} className={`${styles.stateError} ${lang === "en" ? styles.stateErrorEn : ""}`} role="alert"><p>{!validListId ? t("invalidListId") : t("loadPublicListError")}</p>{validListId && <RetryButton label={t("retry")} onClick={() => {
-    retryFocus.current = { listId, lang, origin: document.activeElement };
-    setAttempt(value => value + 1);
-  }} />}</div></main>;
+  if (error) return <main className={styles.statePage} aria-labelledby="public-list-state-title" aria-busy={false}>
+    <h1 id="public-list-state-title" className="srOnly">{t("lists")}</h1>
+    <div ref={errorRef} tabIndex={-1} className={`${styles.stateError} ${lang === "en" ? styles.stateErrorEn : ""}`} role="alert">
+      <p>{!validListId ? t("invalidListId") : t("loadPublicListError")}</p>
+      {validListId && <RetryButton label={t("retry")} onClick={() => {
+        errorRef.current?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus({ preventScroll: true });
+        retryFocus.current = { listId, lang, origin: document.activeElement };
+        setAttempt(value => value + 1);
+      }} />}
+    </div>
+    {hasBackContext && <Link className={styles.stateBack} to={backTarget} state={backState}>{backLabel}</Link>}
+  </main>;
   if (loading || !list) return <main className={styles.page} aria-labelledby="public-list-state-title" aria-busy={true}>
     <h1 id="public-list-state-title" className="srOnly">{t("lists")}</h1><p className="srOnly" role="status">{t("loading")}</p>
     <div aria-hidden="true"><div className={styles.hero}><div className={styles.heroInner}><div className={styles.skeletonTitle} data-public-list-skeleton-title /><div className={styles.skeletonLine} data-public-list-skeleton-metadata /></div></div>
@@ -226,8 +236,8 @@ export default function PublicList() {
       {list.movies.length === 0
         ? <img className={styles.heroBackdrop} src="/images/public-list-empty-backdrop.png" alt="" aria-hidden="true" />
         : <ResilientImage className={styles.heroBackdrop} src={heroImage} alt="" aria-hidden="true" loading="eager" fallback={null} />}
-      <div className={`${styles.mobileToolbar} ${globalSearch || fromDiscovery ? styles.returnToolbar : ""}`}>
-        <Link className={styles.mobileBack} to={backTarget} state={backState} aria-label={t(globalSearch ? "search" : "discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
+      <div className={`${styles.mobileToolbar} ${hasBackContext ? styles.returnToolbar : ""}`}>
+        <Link className={styles.mobileBack} to={backTarget} state={backState} aria-label={backLabel}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
         <span>{t("publicLists")}</span>
         <button type="button" className={styles.mobileMore} aria-label={t("listInformation")} aria-haspopup="dialog" aria-expanded={infoOpen} aria-controls="public-list-information" onClick={event => { event.currentTarget.focus(); setInfoOpen(true); }}><img src="/images/movie-more.png" width={25} height={25} alt="" aria-hidden="true" /></button>
       </div>
