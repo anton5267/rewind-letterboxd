@@ -172,6 +172,9 @@ export default function MovieDetails() {
   const [usageAttempt, setUsageAttempt] = useState(0);
   const [editingReview, setEditingReview] = useState(false);
   const [reviewComposerOpen, setReviewComposerOpen] = useState(false);
+  const editReviewButtonRef = useRef<HTMLButtonElement>(null);
+  const openReviewButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileActionsButtonRef = useRef<HTMLButtonElement>(null);
   const [reviewRating, setReviewRating] = useState(0);
   const [lists, setLists] = useState<UserList[]>([]);
   const [listsLoading, setListsLoading] = useState(false);
@@ -804,6 +807,24 @@ export default function MovieDetails() {
     });
   };
 
+  const cancelReview = () => {
+    setEditingReview(false);
+    setReviewComposerOpen(false);
+    setReviewText("");
+    setReviewReplyPreference(null);
+    setReviewRating(0);
+    setReviewError("");
+    const actorId = currentActorId.current;
+    const origin = document.activeElement;
+    window.requestAnimationFrame(() => {
+      if (currentMovieId.current !== movieId || currentActorId.current !== actorId) return;
+      if (document.activeElement !== document.body && document.activeElement !== origin) return;
+      const trigger = editingReview ? editReviewButtonRef.current
+        : [openReviewButtonRef.current, mobileActionsButtonRef.current].find(button => button?.getClientRects().length);
+      (trigger ?? document.getElementById("reviews-title"))?.focus();
+    });
+  };
+
   const shareMovie = useCallback(async () => {
     if (!movie) return;
     const copyLink = async () => {
@@ -884,7 +905,7 @@ export default function MovieDetails() {
           <div className={`${styles.heroToolbar} ${hasContextualBack ? styles.contextReturnToolbar : ""}`}>
             <Link className={styles.heroToolbarButton} to={backPath} state={backState} aria-label={t(backLabel)}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
             <span aria-hidden="true">{movieTitle}</span>
-            {isAuth ? <button className={styles.heroToolbarButton} type="button" aria-haspopup="dialog" aria-controls={mobileActionOpen ? "movie-action-sheet" : undefined} aria-expanded={mobileActionOpen} onClick={event => { event.currentTarget.focus(); setMobileActionOpen(true); }} aria-label={t("myActions")}><img src="/images/movie-more.png" width={25} height={25} alt="" aria-hidden="true" /></button> : <Link className={styles.heroToolbarButton} to={path("/search")} aria-label={t("globalSearch")}>⌕</Link>}
+            {isAuth ? <button ref={mobileActionsButtonRef} className={styles.heroToolbarButton} type="button" aria-haspopup="dialog" aria-controls={mobileActionOpen ? "movie-action-sheet" : undefined} aria-expanded={mobileActionOpen} onClick={event => { event.currentTarget.focus(); setMobileActionOpen(true); }} aria-label={t("myActions")}><img src="/images/movie-more.png" width={25} height={25} alt="" aria-hidden="true" /></button> : <Link className={styles.heroToolbarButton} to={path("/search")} aria-label={t("globalSearch")}>⌕</Link>}
           </div>
           <div className={styles.heroGrid}>
             <div className={styles.posterFrame}>
@@ -950,7 +971,7 @@ export default function MovieDetails() {
                 {listFeedback === "added" && <p className={`${styles.status} ${styles.listFeedback}`} role="status">{t("filmAdded")}</p>}
                 {listFeedback === "failed" && <p className={`${styles.alert} ${styles.listFeedback}`} role="alert">{t("addFilmError")}</p>}
               </div>
-              <button className={styles.heroActionReview} type="button" onClick={focusReview}>{t("review")}</button>
+              <button ref={openReviewButtonRef} className={styles.heroActionReview} type="button" onClick={focusReview}>{t("review")}</button>
             </section>}
           </div>
         </section>
@@ -1009,11 +1030,12 @@ export default function MovieDetails() {
             <h3>{t("yourReview")} · {myReview.rating ?? "—"}/5</h3>
             {myReview.publicationPending && <p role="status">{t("publicationPendingStatus")}</p>}
             {!editingReview && <><p><Link to={reviewLink(myReview.id)} state={reviewLinkState}>{myReview.content}</Link></p>
-              <div className={styles.reviewActions}><button type="button" disabled={mutationBusy !== null} onClick={() => {
+              <div className={styles.reviewActions}><button ref={editReviewButtonRef} type="button" disabled={mutationBusy !== null} onClick={() => {
                 setReviewText(myReview.content);
                 setReviewRating(myReview.rating ?? rating);
                 setReviewReplyPreference(myReview.replyPreference ?? null);
                 setEditingReview(true);
+                focusReview();
               }}>{t("editReview")}</button>
                 <button type="button" disabled={mutationBusy !== null} onClick={event => {
                   if (user?.id == null) return;
@@ -1052,7 +1074,7 @@ export default function MovieDetails() {
             </select>
             {reviewError && <p className={styles.inlineError} role="alert">{reviewError}</p>}
             <div className={styles.reviewFormActions}><button className={styles.primaryButton} type="submit" disabled={mutationBusy !== null || !reviewText.trim() || !chosenReviewRating} aria-busy={mutationBusy === "review"}>{mutationBusy === "review" ? t("saving") : t(editingReview ? "saveReview" : "publishReview")}</button>
-              {editingReview && <button type="button" disabled={mutationBusy !== null} onClick={() => { setEditingReview(false); setReviewComposerOpen(false); setReviewText(""); setReviewReplyPreference(null); setReviewRating(0); setReviewError(""); }}>{t("cancel")}</button>}</div>
+              <button type="button" disabled={mutationBusy !== null} onClick={cancelReview}>{t("cancel")}</button></div>
           </form>}
           {reviewSignInLink && !signInInReviewHeading && <p className={styles.signIn}>{reviewSignInLink}</p>}
         </section>

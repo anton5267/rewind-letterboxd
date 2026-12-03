@@ -2250,3 +2250,8 @@ The current frontend also passed `npm run verify:build` (TypeScript check and Vi
 
 - Confirmed that the mobile Cancel action retained unsaved profile fields and a rejected social-link edit when settings were opened again. Cancel now restores the signed-in user's last confirmed profile fields and social links. The bilingual regressions check that a cancelled website and location edit sends no update, and that reopening Connections after a failed save shows the last saved link.
 - All 26 local Chromium scenarios passed for profile settings, biography, website, social links, avatar/banner, email change and account deletion. `npm run verify:build` passed. The browser used intercepted Auth/API responses, including the email and account-deletion scenarios.
+
+## Review composer cancellation and keyboard focus — 3 December 2026
+
+- Confirmed that opening Edit with the keyboard left the review text field unfocused and that the new-review form had no Cancel action. Edit now focuses the text field. Cancel discards the draft and returns focus to Edit, Review, or the mobile My actions button. The browser checks that a cancelled draft produces no create request and that a failed publish still preserves the draft for retry.
+- All 64 local Playwright scenarios passed in the corresponding Supabase Auth and legacy fixture configurations. Coverage includes film-to-review return navigation, review creation and editing, ratings, likes, and review/list comments. `npm run verify:build` passed. No hosted account or content was used.
