@@ -208,6 +208,48 @@ async function openMessages(page: Page, lang: "uk" | "en") {
 const tick = (page: Page) =>
   page.evaluate(() => (window as PollingWindow).tickMessagePolling());
 
+test("message retries keep focus on their own action when several requests fail", async ({ context, page }) => {
+  const { state } = await fixture(context);
+  state.failRead = true;
+  let sends = 0;
+  await page.route("**/api/conversations/11/messages", route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    sends += 1;
+    if (sends === 1) return route.fulfill({ status: 503, json: {} });
+    const message = { id: 2, conversationId: 11, senderId: 7, body: "Draft for this conversation", createdAt: "2026-11-14T01:00:00Z", readAt: null };
+    state.messages.get(11)?.unshift(message);
+    return route.fulfill({ status: 201, json: message });
+  });
+  await page.setViewportSize({ width: 393, height: 852 });
+  await openMessages(page, "en");
+
+  const retryFor = (text: string) => page.getByRole("alert").filter({ hasText: text }).getByRole("button", { name: "Retry", exact: true });
+  const readRetry = retryFor("Could not mark this conversation as read.");
+  await expect(readRetry).toBeVisible();
+  state.fail = true;
+  await tick(page);
+  await expect(retryFor("Could not refresh messages.")).toBeVisible();
+
+  await readRetry.press("Enter");
+  await expect.poll(() => state.reads.length).toBe(2);
+  await expect(readRetry).toBeFocused();
+
+  const composer = page.getByRole("textbox", { name: "Message text" });
+  await composer.fill("Draft for this conversation");
+  await page.getByRole("button", { name: "Message", exact: true }).click();
+  const sendRetry = retryFor("Could not send the message.");
+  await expect(sendRetry).toBeFocused();
+  await expect(composer).toHaveValue("Draft for this conversation");
+
+  state.fail = false;
+  state.failRead = false;
+  await sendRetry.press("Enter");
+  await expect(page.getByRole("log")).toContainText("Draft for this conversation");
+  await expect(composer).toBeFocused();
+  await expect(composer).toHaveValue("");
+  expect(sends).toBe(2);
+});
+
 test("returning from a participant's profile restores the existing conversation without creating one", async ({ context, page }) => {
   const { state } = await fixture(context);
   await page.setViewportSize({ width: 393, height: 852 });

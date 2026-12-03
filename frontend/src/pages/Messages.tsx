@@ -105,7 +105,7 @@ export default function Messages() {
     retryFocus.current = null;
     const active = document.activeElement;
     if (active !== pending.origin && active !== document.body) return;
-    if (failed) panel?.querySelector<HTMLButtonElement>("[data-retry-button]:not(:disabled)")?.focus();
+    if (failed) document.getElementById(`message-retry-${target}`)?.querySelector<HTMLButtonElement>("[data-retry-button]:not(:disabled)")?.focus();
     else panel?.querySelector<HTMLElement>("h2")?.focus();
   };
 
@@ -149,7 +149,7 @@ export default function Messages() {
       if (pending.composerOrigin) {
         messagePanel.current?.querySelector<HTMLInputElement>("form input")?.focus();
       } else {
-        messagePanel.current?.querySelector<HTMLButtonElement>("[data-retry-button]:not(:disabled)")?.focus();
+        messagePanel.current?.querySelector<HTMLButtonElement>("form [data-retry-button]:not(:disabled)")?.focus();
       }
       return;
     }
@@ -387,7 +387,7 @@ export default function Messages() {
         <aside ref={conversationsPanel} className={styles.panel} aria-label={t("conversations")} aria-busy={conversationsLoading}>
           {!conversationsError && <h2 tabIndex={-1}>{t("conversations")}</h2>}
           {conversationsLoading && <p className={styles.notice} role="status">{t("loading")}</p>}
-          {conversationsError && <RetryNotice className={`${styles.error} ${styles.conversationError} ${lang === "en" ? styles.compactConversationError : ""}`} messageClassName={lang === "en" ? styles.compactConversationErrorText : styles.conversationErrorText} message={t("loadConversationsError")} retryLabel={t("retry")} onRetry={() => { retryFocus.current = { target: "conversations", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; setConversationsLoading(true); setConversationsError(false); setConversationRevision(value => value + 1); }} />}
+          {conversationsError && <RetryNotice id="message-retry-conversations" className={`${styles.error} ${styles.conversationError} ${lang === "en" ? styles.compactConversationError : ""}`} messageClassName={lang === "en" ? styles.compactConversationErrorText : styles.conversationErrorText} message={t("loadConversationsError")} retryLabel={t("retry")} onRetry={() => { retryFocus.current = { target: "conversations", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; setConversationsLoading(true); setConversationsError(false); setConversationRevision(value => value + 1); }} />}
           {!conversationsLoading && !conversationsError && conversations?.content.length === 0 && <p className={styles.empty}>{t("noConversations")}</p>}
           {!conversationsLoading && !conversationsError && conversations && conversations.content.length > 0 && <ul className={styles.conversationList}>
             {conversations.content.map(item => {
@@ -398,19 +398,19 @@ export default function Messages() {
           {conversations && <Pagination className={styles.pagination} page={conversationPage} totalPages={conversations.totalPages} label={t("conversationsPagination")} busy={conversationsLoading || sending} onPageChange={setConversationPage} />}
         </aside>
         <section ref={messagePanel} className={styles.panel} aria-labelledby={selected ? "conversation-title" : undefined} aria-label={selected ? undefined : t("messages")} aria-busy={messagesLoading || targetConversationLoading || sending}>
-          {updates.error && <RetryNotice className={`${styles.error} ${styles.mutedError} ${lang === "en" ? styles.compactError : ""}`} messageClassName={lang === "en" ? styles.compactErrorText : undefined} message={t("refreshMessagesError")} retryLabel={t("retry")}
+          {updates.error && <RetryNotice id="message-retry-refresh" className={`${styles.error} ${styles.mutedError} ${lang === "en" ? styles.compactError : ""}`} messageClassName={lang === "en" ? styles.compactErrorText : undefined} message={t("refreshMessagesError")} retryLabel={t("retry")}
             disabled={updates.refreshing} busy={updates.refreshing} onRetry={() => {
               retryFocus.current = { target: "refresh", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null };
               updates.refresh();
             }} />}
           {!selected && targetConversationLoading && <div className={styles.panelState}><p className={styles.notice} role="status">{t("loading")}</p></div>}
-          {!selected && targetConversationError && <div className={styles.panelState}><RetryNotice className={styles.error} message={t("startConversationError")} retryLabel={t("retry")} onRetry={() => { retryFocus.current = { target: "target-conversation", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; setTargetConversationLoading(true); setTargetConversationError(false); setTargetConversationAttempt(value => value + 1); }} /></div>}
+          {!selected && targetConversationError && <div className={styles.panelState}><RetryNotice id="message-retry-target-conversation" className={styles.error} message={t("startConversationError")} retryLabel={t("retry")} onRetry={() => { retryFocus.current = { target: "target-conversation", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; setTargetConversationLoading(true); setTargetConversationError(false); setTargetConversationAttempt(value => value + 1); }} /></div>}
           {!selected && !targetConversationLoading && !targetConversationError && <div className={styles.panelState}><p className={styles.empty}>{t("chooseConversation")}</p></div>}
           {selected && <>
             <h2 className={styles.conversationTitle} id="conversation-title" tabIndex={-1}><Link to={path(`/users/${selected.otherUser.id}`)}>{getUserIdentity(selected.otherUser, t("someone"))}</Link></h2>
             {messagesLoading && messageItems.length === 0 && <p className={styles.notice} role="status">{t("loading")}</p>}
-            {messagesError && <RetryNotice id="message-load-error" className={styles.error} message={t(threadUnavailable ? "messageThreadUnavailable" : "loadMessagesError")} retryLabel={t("retry")} onRetry={() => { retryFocus.current = { target: "messages", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; setMessagesLoading(true); setMessagesError(false); setMessageRevision(value => value + 1); }} />}
-            {readError && <RetryNotice className={`${styles.error} ${styles.mutedError} ${lang === "en" ? styles.compactError : ""}`} messageClassName={lang === "en" ? styles.compactErrorText : undefined} message={t("markMessagesReadError")} retryLabel={readRetrying ? t("loading") : t("retry")} disabled={readRetrying} busy={readRetrying} onRetry={() => { retryFocus.current = { target: "read", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; void retryMarkRead(); }} />}
+            {messagesError && <RetryNotice id="message-retry-messages" className={styles.error} message={t(threadUnavailable ? "messageThreadUnavailable" : "loadMessagesError")} retryLabel={t("retry")} onRetry={() => { retryFocus.current = { target: "messages", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; setMessagesLoading(true); setMessagesError(false); setMessageRevision(value => value + 1); }} />}
+            {readError && <RetryNotice id="message-retry-read" className={`${styles.error} ${styles.mutedError} ${lang === "en" ? styles.compactError : ""}`} messageClassName={lang === "en" ? styles.compactErrorText : undefined} message={t("markMessagesReadError")} retryLabel={readRetrying ? t("loading") : t("retry")} disabled={readRetrying} busy={readRetrying} onRetry={() => { retryFocus.current = { target: "read", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null }; void retryMarkRead(); }} />}
             {!messagesLoading && !messagesError && messages && messageItems.length === 0 && <p className={`${styles.empty} ${styles.emptyMessages}`}><span>{t("noMessages")}</span></p>}
             {messageItems.length > 0 && <ul className={styles.messageList} role="log" aria-label={t("messages")} aria-live="polite" aria-relevant="additions">
               {[...messageItems].reverse().map(item => <li className={`${styles.messageBubble} ${item.senderId === user?.id ? styles.messageBubbleOwn : ""}`} key={item.id}><div>{editorialText(item.body, t("emptyMessageBody"))}</div><small>{formatDateTime(item.createdAt, lang)}</small></li>)}
@@ -423,7 +423,7 @@ export default function Messages() {
             {messages && <Pagination className={styles.pagination} page={messagePage} totalPages={messages.totalPages} label={t("messagesPagination")} busy={messagesLoading || sending} previousLabel={t("newerMessages")} nextLabel={t("olderMessages")} onPageChange={setMessagePage} />}
             <form className={styles.composer} onSubmit={submit} aria-busy={sending}>
               {sendError && !threadUnavailable && <RetryNotice className={`${styles.error} ${styles.sendError} ${lang === "en" ? styles.compactSendError : ""}`} messageClassName={lang === "en" ? styles.compactSendErrorText : undefined} message={t("sendMessageError")} retryLabel={t("retry")} disabled={sending || !body.trim()} busy={sending} onRetry={sendCurrentMessage} />}
-              <input aria-label={t("messageText")} aria-describedby={threadUnavailable && messagesError ? "message-load-error" : undefined} value={body} maxLength={2000} readOnly={sending || threadUnavailable} onChange={event => setDraft(selected.id, event.target.value)} placeholder={t("messageText")} />
+              <input aria-label={t("messageText")} aria-describedby={threadUnavailable && messagesError ? "message-retry-messages" : undefined} value={body} maxLength={2000} readOnly={sending || threadUnavailable} onChange={event => setDraft(selected.id, event.target.value)} placeholder={t("messageText")} />
               <button type="submit" aria-busy={sending} disabled={!body.trim() || sending || threadUnavailable}>{sending ? t("loading") : t("sendMessage")}</button>
             </form>
           </>}
