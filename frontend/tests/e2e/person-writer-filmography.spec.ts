@@ -18,7 +18,12 @@ test("writer filmography exposes writing credits in accessible film links withou
           rating: 4.5,
           photoUrl: null,
           characterName: null,
-          crewCredits: [{ department: "Writing", job: "Screenplay" }],
+          crewCredits: [
+            { department: "Writing", job: "Screenplay" },
+            { department: "Directing", job: "Director" },
+            { department: "Sound", job: "Songs" },
+            { department: "Crew", job: "Dialogue Coach" },
+          ],
         }],
       } });
     }
@@ -41,9 +46,11 @@ test("writer filmography exposes writing credits in accessible film links withou
     await expect(page.getByLabel(locale === "uk" ? "Ролі" : "Credits", { exact: true })).toHaveCount(0);
     const filmLink = page.getByRole("link", { name: /The Great Flood/ });
     await expect(filmLink).toBeVisible();
+    const credits = locale === "uk" ? "Сценарій, Режисер, Пісні, Dialogue Coach" : "Screenplay, Director, Songs, Dialogue Coach";
     await expect(filmLink).toHaveAccessibleName(
-      locale === "uk" ? /Screenplay.*Рейтинг: 4,5/ : /Screenplay.*Rating: 4.5/,
+      `The Great Flood — 2025 · ${credits} · ${locale === "uk" ? "Рейтинг: 4,5" : "Rating: 4.5"}`,
     );
+    await expect(filmLink.getByText(`2025 · ${credits} · ★ ${locale === "uk" ? "4,5" : "4.5"}`, { exact: true })).toBeVisible();
 
     for (const width of [320, 393, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
