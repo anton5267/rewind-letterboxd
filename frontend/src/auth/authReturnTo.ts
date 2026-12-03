@@ -12,7 +12,7 @@ export function getAuthReturnTo(state: unknown, localizePath: (route: string) =>
   const pathname = returnTo.split(/[?#]/, 1)[0].replace(/\/$/, "");
   if (returnRoutes.some(route => pathname === localizePath(route))) return returnTo;
 
-  const recordRoutes = ["/users", "/films", "/reviews"] as const;
+  const recordRoutes = ["/users", "/films", "/films/tmdb", "/reviews"] as const;
   return recordRoutes.some(route => {
     const prefix = `${localizePath(route)}/`;
     return pathname.startsWith(prefix) && /^[1-9]\d*$/.test(pathname.slice(prefix.length));

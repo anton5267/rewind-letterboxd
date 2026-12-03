@@ -81,8 +81,25 @@ test("TMDB fallback opens a shareable film detail URL and returns to Featured Li
   await expect(page).toHaveURL(featured);
 
   unavailable = false;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await filmLink.click();
+  const header = page.locator("header").first();
+  await header.getByRole("button", { name: "Account", exact: true }).click();
+  await header.getByRole("link", { name: "УКР", exact: true }).click();
+  await expect(page).toHaveURL("/uk/films?tmdb=101");
+  const localizedBack = main.getByRole("link", { name: /Добірки$/ });
+  await expect(localizedBack).toHaveAttribute("href", "/uk/lists/discover?feed=featured");
+  await localizedBack.click();
+  await expect(page).toHaveURL("/uk/lists/discover?feed=featured");
+
   await page.goto(preview);
   await expect(main.getByRole("link", { name: /back to film catalog/i })).toHaveAttribute("href", "/en/films");
+  await main.getByRole("link", { name: "Sign in to add film", exact: true }).click();
+  await expect(page).toHaveURL("/en/login");
+  await header.getByRole("button", { name: "Account", exact: true }).click();
+  await header.getByRole("link", { name: "УКР", exact: true }).click();
+  await expect(page).toHaveURL("/uk/login");
+  expect(await page.evaluate(() => window.history.state?.usr?.returnTo)).toBe("/uk/films?tmdb=101");
 });
 
 test("featured lists omits empty categories when real category data exists", async ({ page }) => {

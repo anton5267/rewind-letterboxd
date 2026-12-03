@@ -56,6 +56,9 @@ test("TMDB preview is localized, readable without account and imports only after
   await expect(page).toHaveURL(/\/uk\/login$/);
   await expect(page.locator('meta[name="description"]')).toHaveCount(0);
   expect(await page.evaluate(() => window.history.state?.usr?.returnTo)).toBe("/uk/films/tmdb/550");
+  await page.getByRole("main").locator('a[href="/uk/forgot-password"]').click();
+  await expect(page).toHaveURL("/uk/forgot-password");
+  expect(await page.evaluate(() => window.history.state?.usr?.returnTo)).toBe("/uk/films/tmdb/550");
   expect(writes).toEqual([]);
 });
 
