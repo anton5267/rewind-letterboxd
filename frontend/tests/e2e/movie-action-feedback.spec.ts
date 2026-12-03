@@ -145,6 +145,105 @@ test("a delayed film response preserves a watchlist change confirmed while it wa
   await expect(watchlist).toHaveAttribute("aria-pressed", "true");
 });
 
+test("saved and deleted ratings stay visible when the film details cannot refresh", async ({ page }) => {
+  await installFixture(page);
+  const writes: string[] = [];
+  let recoverDetails = false;
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/details", route =>
+    writes.length > 0 && !recoverDetails
+      ? route.fulfill({ status: 503, json: {} })
+      : route.fulfill({ json: film }));
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/rating", route => {
+    writes.push(route.request().method());
+    return route.fulfill({ status: 204 });
+  });
+  const otherReview = { id: 45, userId: 46, username: "other-reader", content: "An existing public review.", rating: 4, createdAt: "2026-10-22T00:00:00Z" };
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/reviews", route =>
+    writes.length > 0
+      ? route.fulfill({ status: 503, json: {} })
+      : route.fulfill({ json: { ...emptyPage, content: [otherReview], totalPages: 1, totalElements: 1 } }));
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/films/35");
+  const main = page.getByRole("main");
+  const heading = main.getByRole("heading", { name: "Dune", level: 1 });
+  const rating = main.getByRole("button", { name: /rate as 4/i });
+  const failedRefresh = main.getByRole("alert").filter({ hasText: "Could not refresh film details." });
+  const existingReview = main.getByText(otherReview.content, { exact: true });
+  await expect(existingReview).toBeVisible();
+  await rating.click();
+  await expect(heading).toBeVisible();
+  await expect(rating).toHaveAttribute("aria-pressed", "true");
+  await expect(failedRefresh).toBeVisible();
+  await expect(existingReview).toBeVisible();
+
+  await main.getByRole("button", { name: "Delete rating", exact: true }).click();
+  await expect(rating).toHaveAttribute("aria-pressed", "false");
+  await expect(failedRefresh).toBeVisible();
+  await expect(existingReview).toBeVisible();
+
+  recoverDetails = true;
+  await failedRefresh.getByRole("button", { name: "Retry" }).click();
+  await expect(failedRefresh).toHaveCount(0);
+  await expect(heading).toBeFocused();
+  expect(writes).toEqual(["PUT", "DELETE"]);
+});
+
+test("confirmed review changes survive failed refreshes", async ({ page }) => {
+  await installFixture(page);
+  const writes: string[] = [];
+  const submittedReview = { id: 80, userId: 7, username: "film-reader", createdAt: "2026-10-25T00:00:00Z", rating: 4, content: "Published despite a failed refresh." };
+  const existingReview = { ...submittedReview, id: 81, userId: 8, username: "other-reader", content: "A previously loaded public review." };
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/details", route =>
+    writes.length > 0 ? route.fulfill({ status: 503 }) : route.fulfill({ json: film }));
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/reviews/me", route =>
+    route.fulfill({ status: writes.length > 0 ? 503 : 204 }));
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/reviews", route => {
+    if (route.request().method() === "POST") {
+      writes.push("POST");
+      return route.fulfill({ json: submittedReview });
+    }
+    return writes.length > 0
+      ? route.fulfill({ status: 503 })
+      : route.fulfill({ json: { ...emptyPage, content: [existingReview], totalPages: 1, totalElements: 1 } });
+  });
+  const editedContent = "Edited despite a failed refresh.";
+  await page.route(url => appApiPath(url.pathname) === "/api/reviews/80", route => {
+    const method = route.request().method();
+    writes.push(method);
+    return method === "PATCH"
+      ? route.fulfill({ json: { ...submittedReview, content: editedContent } })
+      : route.fulfill({ status: 204 });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/films/35");
+  const main = page.getByRole("main");
+  const heading = main.getByRole("heading", { name: "Dune", level: 1 });
+  const textarea = main.getByRole("textbox", { name: "Your review" });
+  await expect(main.getByText(existingReview.content, { exact: true })).toBeVisible();
+  await main.getByRole("button", { name: "Review", exact: true }).click();
+  await textarea.fill(submittedReview.content);
+  await main.getByRole("combobox", { name: "Your rating" }).selectOption("4");
+  await main.getByRole("button", { name: "Publish review" }).click();
+  await expect(main.getByRole("link", { name: submittedReview.content })).toBeVisible();
+  await expect(main.getByText(existingReview.content, { exact: true })).toBeVisible();
+
+  await main.getByRole("button", { name: "Edit", exact: true }).click();
+  await textarea.fill(editedContent);
+  await main.getByRole("button", { name: "Save review", exact: true }).click();
+  await expect(main.getByRole("link", { name: editedContent })).toBeVisible();
+
+  await main.getByRole("button", { name: "Delete review", exact: true }).click();
+  await page.getByRole("alertdialog", { name: "Delete review" }).getByRole("button", { name: "Delete review" }).click();
+  await expect(main.getByRole("status").filter({ hasText: "Review deleted." })).toBeVisible();
+  await expect(main.getByRole("link", { name: editedContent })).toHaveCount(0);
+  await expect(heading).toBeVisible();
+  await expect(main.getByRole("button", { name: "Rate as 4", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(main.getByText(existingReview.content, { exact: true })).toBeVisible();
+  expect(writes).toEqual(["POST", "PATCH", "DELETE"]);
+});
+
 test("watched date retry resubmits an unsaved date instead of reloading it", async ({ page }) => {
   const api = await installFixture(page, true);
   await page.setViewportSize({ width: 393, height: 900 });

@@ -177,7 +177,7 @@ export default function MovieDetails() {
   const [reviewReplyPreference, setReviewReplyPreference] = useState<ProfileReplyPreference | null>(null);
   const [reviewError, setReviewError] = useState("");
   const [error, setError] = useState("");
-  const [loadError, setLoadError] = useState("");
+  const [loadError, setLoadError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [reviewsLoading, setReviewsLoading] = useState(true);
@@ -189,8 +189,10 @@ export default function MovieDetails() {
   const [mobileActionOpen, setMobileActionOpen] = useState(false);
   const [desktopListPickerOpen, setDesktopListPickerOpen] = useState(false);
   const loadRequest = useRef(0);
+  const loadedMovieActor = useRef<number | null>(null);
   const flagChangesDuringLoad = useRef<Partial<typeof emptyMovieFlags>>({});
   const reviewsRequest = useRef(0);
+  const loadedReviewsPage = useRef<{ movieId: number; page: number } | null>(null);
   const myReviewRequest = useRef(0);
   const usageRequest = useRef(0);
   const listsRequest = useRef(0);
@@ -307,7 +309,7 @@ export default function MovieDetails() {
   const retryMovieLoad = () => {
     if (document.activeElement instanceof HTMLElement) movieRetryFocus.current = { movieId, lang, origin: document.activeElement, userTabbed: false };
     setLoading(true);
-    setLoadError("");
+    setLoadError(false);
     setLoadAttempt(value => value + 1);
   };
 
@@ -345,6 +347,7 @@ export default function MovieDetails() {
   useEffect(() => {
     mutationRequest.current += 1;
     setMovie(null);
+    loadedReviewsPage.current = null;
     setReviews([]);
     setReviewsTotalPages(0);
     setMyReview(null);
@@ -387,19 +390,28 @@ export default function MovieDetails() {
   const loadMovie = useCallback(async () => {
     if (!validMovieId || currentMovieId.current !== movieId) return;
     const requestId = ++loadRequest.current;
+    const actorId = currentActorId.current;
+    const isCurrentLoad = () => requestId === loadRequest.current
+      && currentMovieId.current === movieId && currentActorId.current === actorId;
     const confirmedFlags: Partial<typeof emptyMovieFlags> = {};
     flagChangesDuringLoad.current = confirmedFlags;
     setLoading(true);
-    setLoadError("");
+    setLoadError(false);
     try {
       const details = await getMovieDetails(movieId);
-      if (requestId !== loadRequest.current || currentMovieId.current !== movieId) return;
+      if (!isCurrentLoad()) return;
+      loadedMovieActor.current = actorId;
       // The response can predate a flag change confirmed during this request.
       setMovie(Object.keys(confirmedFlags).length > 0
         ? { ...details.data, myFlags: { ...emptyMovieFlags, ...details.data.myFlags, ...confirmedFlags } }
         : details.data);
-    } catch { if (requestId === loadRequest.current && currentMovieId.current === movieId) { setMovie(null); setLoadError(t("loadMovieError")); } }
-    finally { if (requestId === loadRequest.current && currentMovieId.current === movieId) setLoading(false); }
+    } catch {
+      if (!isCurrentLoad()) return;
+      if (loadedMovieActor.current !== actorId) setMovie(null);
+      setLoadError(true);
+    } finally {
+      if (isCurrentLoad()) setLoading(false);
+    }
   }, [lang, loadAttempt, movieId, validMovieId]);
 
   const loadReviews = useCallback(async () => {
@@ -415,12 +427,16 @@ export default function MovieDetails() {
         changeReviewPage(getLastPageIndex(reviewPage.data.totalPages), false, true);
         return;
       }
+      loadedReviewsPage.current = { movieId, page: reviewsPage };
       setReviews(reviewPage.data.content);
       setReviewsTotalPages(reviewPage.data.totalPages);
     } catch {
       if (requestId !== reviewsRequest.current || currentMovieId.current !== movieId) return;
-      setReviews([]);
-      setReviewsTotalPages(0);
+      if (loadedReviewsPage.current?.movieId !== movieId || loadedReviewsPage.current.page !== reviewsPage) {
+        loadedReviewsPage.current = null;
+        setReviews([]);
+        setReviewsTotalPages(0);
+      }
       setReviewsLoadError(true);
     } finally { if (requestId === reviewsRequest.current && currentMovieId.current === movieId) setReviewsLoading(false); }
   }, [changeReviewPage, movieId, reviewsAttempt, reviewsPage, validMovieId]);
@@ -572,6 +588,13 @@ export default function MovieDetails() {
     requestId === mutationRequest.current && currentMovieId.current === movieId
       && mutationActorId.current === currentActorId.current;
 
+  const setConfirmedReview = (review: MovieReview | null) => {
+    myReviewRequest.current += 1;
+    setMyReview(review);
+    setMyReviewReady(true);
+    setMyReviewError(false);
+  };
+
   const toggle = async (kind: MovieFlag, enabled: boolean) => {
     const requestId = startMutation(kind);
     if (requestId === null) return;
@@ -596,16 +619,17 @@ export default function MovieDetails() {
     if (requestId === null) return;
     try {
       if (myReview) {
-        await updateReview(myReview.id, { rating: value });
+        const { data } = await updateReview(myReview.id, { rating: value });
         if (!isCurrentMutation(requestId)) return;
-        await loadMyReview();
+        setConfirmedReview(data?.id ? data : { ...myReview, rating: value });
       } else {
         await setMovieRating(movieId, value);
       }
       if (!isCurrentMutation(requestId)) return;
       setRating(value);
+      setRatingLoadError(false);
       if (editingReview) setReviewRating(value);
-      await load();
+      await loadMovie();
       if (!isCurrentMutation(requestId)) return;
       setError("");
     } catch {
@@ -628,14 +652,13 @@ export default function MovieDetails() {
     if (requestId === null) return;
     setReviewError("");
     try {
-      if (wasEditing && myReview) {
-        await updateReview(myReview.id, { content, rating: chosenReviewRating,
+      const { data } = wasEditing && myReview
+        ? await updateReview(myReview.id, { content, rating: chosenReviewRating,
           ...(usesHostedSupabaseAuth ? { replyPreference: reviewReplyPreference } : {}),
-        });
-      } else {
-        await createMovieReview(movieId, content, chosenReviewRating, usesHostedSupabaseAuth ? reviewReplyPreference : undefined);
-      }
+        })
+        : await createMovieReview(movieId, content, chosenReviewRating, usesHostedSupabaseAuth ? reviewReplyPreference : undefined);
       if (!isCurrentMutation(requestId)) return;
+      if (data?.id) setConfirmedReview(data);
       ratingRequest.current += 1;
       setRating(chosenReviewRating);
       setRatingLoading(false);
@@ -648,7 +671,7 @@ export default function MovieDetails() {
       setMessage(t(wasEditing ? "reviewUpdated" : "reviewPublished"));
       setError("");
       if (!wasEditing) setUsageAttempt(value => value + 1);
-      await Promise.all([load(), loadMyReview()]);
+      await Promise.all([load(), data?.id ? null : loadMyReview()]);
       if (!isCurrentMutation(requestId)) return;
     } catch (cause) {
       if (isCurrentMutation(requestId)) {
@@ -673,6 +696,8 @@ export default function MovieDetails() {
     try {
       await deleteReviewRequest(target.reviewId);
       if (!isCurrentMutation(requestId)) return;
+      setConfirmedReview(null);
+      setReviews(current => current.filter(review => review.id !== target.reviewId));
       setEditingReview(false);
       setReviewComposerOpen(false);
       setReviewText("");
@@ -680,7 +705,7 @@ export default function MovieDetails() {
       setReviewRating(0);
       setMessage(t("reviewDeleted"));
       setError("");
-      await Promise.all([load(), loadMyReview()]);
+      await load();
       if (!isCurrentMutation(requestId)) return;
     } catch {
       if (isCurrentMutation(requestId)) setError(t("deleteReviewError"));
@@ -698,9 +723,10 @@ export default function MovieDetails() {
       await deleteMovieRating(movieId);
       if (!isCurrentMutation(requestId)) return;
       setRating(0);
+      setRatingLoadError(false);
       setMessage(t("ratingDeleted"));
       setError("");
-      await load();
+      await loadMovie();
       if (!isCurrentMutation(requestId)) return;
     } catch {
       if (isCurrentMutation(requestId)) setError(t("deleteRatingError"));
@@ -801,9 +827,11 @@ export default function MovieDetails() {
   return <main ref={movieStateRef} className={styles.page} data-movie-id={movie?.id} aria-labelledby={movie ? "movie-title" : "movie-state-title"} aria-busy={pageBusy}>
     <div className={styles.shell}>
       {!movie && <h1 id="movie-state-title" className="srOnly">{t("films")}</h1>}
-      {loadError && <RetryNotice className={styles.alert} message={loadError} retryLabel={t("retry")} onRetry={retryMovieLoad} />}
-      {!mobileActionOpen && error && <div className={styles.alert} role="alert">{error}</div>}
-      {!mobileActionOpen && message && <div className={styles.status} role="status">{message}</div>}
+      {(loadError || (!mobileActionOpen && (error || message))) && <div className={styles.pageFeedback}>
+        {loadError && <RetryNotice className={styles.alert} message={t(movie ? "refreshMovieError" : "loadMovieError")} retryLabel={t("retry")} onRetry={retryMovieLoad} />}
+        {!mobileActionOpen && error && <div className={styles.alert} role="alert">{error}</div>}
+        {!mobileActionOpen && message && <div className={styles.status} role="status">{message}</div>}
+      </div>}
       {loading && !movie && <><p className="srOnly" role="status">{t("loading")}</p>
         <div className={styles.hero} aria-hidden="true"><div className={styles.heroGrid}>
           <div className={styles.posterFrame}><div className={`${styles.poster} ${styles.skeleton}`} /></div>
@@ -951,12 +979,12 @@ export default function MovieDetails() {
             </>}
           </article>}
           {!reviewsLoading && !reviewsLoadError && otherReviews.length === 0 && !myReview && <p className={styles.empty}>{t("noReviews")}</p>}
-          {!reviewsLoading && !reviewsLoadError && otherReviews.slice(0, 2).map(renderReviewCard)}
-          {!reviewsLoading && !reviewsLoadError && (otherReviews.length > 2 || reviewsTotalPages > 1) && <>
+          {!reviewsLoading && otherReviews.slice(0, 2).map(renderReviewCard)}
+          {!reviewsLoading && (otherReviews.length > 2 || reviewsTotalPages > 1) && <>
             <button className={styles.allReviewsButton} type="button" aria-expanded={showAllReviews} aria-controls="additional-movie-reviews" onClick={() => changeReviewPage(reviewsPage, !showAllReviews, true)}>{t(showAllReviews ? "showFewerReviews" : "allReviews")}<span aria-hidden="true">{showAllReviews ? "‹" : "›"}</span></button>
             <div id="additional-movie-reviews" className={styles.additionalReviews}>{otherReviews.slice(2).map(renderReviewCard)}</div>
           </>}
-          {!reviewsLoadError && <Pagination className={styles.pagination} page={reviewsPage} totalPages={reviewsTotalPages} label={t("reviewsPagination")} busy={reviewsLoading} onPageChange={page => changeReviewPage(page, false)} />}
+          <Pagination className={styles.pagination} page={reviewsPage} totalPages={reviewsTotalPages} label={t("reviewsPagination")} busy={reviewsLoading} onPageChange={page => changeReviewPage(page, false)} />
           {isAuth && !myReviewReady && <p className={styles.loading} role="status">{t("loading")}</p>}
           {isAuth && myReviewError && <RetryNotice className={styles.alert} message={t("loadMyReviewError")} retryLabel={t("retry")} onRetry={() => { myReviewRetryFocus.current = { movieId, lang, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, request: myReviewRequest.current + 1, isAuth, userTabbed: false }; setMyReviewReady(false); setMyReviewError(false); setMyReviewAttempt(value => value + 1); }} />}
           {isAuth && myReviewReady && !myReviewError && (!myReview || editingReview) && (reviewComposerOpen || editingReview) && <form className={styles.reviewForm} onSubmit={createReview}>
