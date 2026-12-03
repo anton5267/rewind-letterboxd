@@ -19,6 +19,21 @@
   padding-inline: 16px;
 }
 
+.stateBack {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #666;
+  border-radius: 24px;
+  background: #282828;
+  color: #fff;
+  text-decoration: none;
+}
+.stateBack:hover { background: #383838; }
+.stateBack:focus-visible { outline: 2px solid var(--rewind-gold); outline-offset: 3px; }
+
 @media (min-width: 768px) {
   .pageFeedback { padding-block-start: 112px; }
 }
@@ -1029,15 +1044,15 @@
    The desktop composition is a dark, full-bleed film page with an 811 px
    backdrop, a 275 px poster, and a 1200 px content rail below it. */
 @media (min-width: 768px) {
-  .searchReturnToolbar {
+  .contextReturnToolbar {
     position: absolute;
     inset-block-start: 112px;
     inset-inline-start: max(24px, calc((100% - var(--rewind-content-width)) / 2));
     display: block;
     padding: 0;
   }
-  .searchReturnToolbar > :not(:first-child) { display: none; }
-  .searchReturnToolbar > .heroToolbarButton { background: rgba(12, 12, 12, .65); }
+  .contextReturnToolbar > :not(:first-child) { display: none; }
+  .contextReturnToolbar > .heroToolbarButton { background: rgba(12, 12, 12, .65); }
 
   .page {
     padding: 0 0 160px;

@@ -34,6 +34,7 @@ export default function Person() {
   const filmSource = {
     catalogSearch: location.state?.catalogSearch, globalSearch,
     filmography: location.state?.filmography, similarFilmSource: location.state?.similarFilmSource,
+    publicListSource: location.state?.publicListSource,
   };
   const backState = fromFilm ? filmSource : undefined;
   const desktopBack = (fromFilm || globalSearch) ? <Link className={styles.desktopBack} to={backPath} state={backState}>

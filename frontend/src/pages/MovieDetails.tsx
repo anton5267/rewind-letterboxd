@@ -135,7 +135,10 @@ export default function MovieDetails() {
   const similarFilmSource = state?.similarFilmSource;
   const similarFilmId = similarFilmSource?.id;
   const fromSimilarFilm = Number.isSafeInteger(similarFilmId) && similarFilmId > 0 && similarFilmId !== movieId;
-  const filmSource = { catalogSearch, globalSearch, filmography, similarFilmSource };
+  const publicListSource = state?.publicListSource;
+  const publicListId = publicListSource?.id;
+  const fromPublicList = Number.isSafeInteger(publicListId) && publicListId > 0;
+  const filmSource = { catalogSearch, globalSearch, filmography, similarFilmSource, publicListSource };
   const personSource = { personFromFilmId: movieId, ...filmSource };
   const validMovieId = Number.isSafeInteger(movieId) && movieId > 0;
   const { isAuth, user } = useAuth();
@@ -149,9 +152,15 @@ export default function MovieDetails() {
   const backPath = fromSimilarFilm
     ? { pathname: path(`/films/${similarFilmId}`), search: typeof similarFilmSource.search === "string" ? similarFilmSource.search : "", hash: "#similar-title" }
     : fromFilmography ? `${path(`/people/${filmography.type}/${filmography.id}`)}${filmographySearch ? `?${filmographySearch}` : ""}`
+    : fromPublicList ? {
+      pathname: path(`/lists/public/${publicListId}`),
+      search: typeof publicListSource.search === "string" ? publicListSource.search : "",
+      hash: typeof publicListSource.hash === "string" ? publicListSource.hash : "",
+    }
     : globalSearch ? `${path("/search")}?${globalSearch}` : `${path("/films")}${catalogSearch ? `?${catalogSearch}` : ""}`;
-  const backState = fromSimilarFilm ? similarFilmSource.state : fromFilmography ? filmography.source : undefined;
-  const backLabel = fromSimilarFilm ? "backToMovie" : fromFilmography ? "back" : globalSearch ? "search" : "films";
+  const backState = fromSimilarFilm ? similarFilmSource.state : fromFilmography ? filmography.source : fromPublicList ? publicListSource.state : undefined;
+  const backLabel = fromSimilarFilm ? "backToMovie" : fromFilmography ? "back" : fromPublicList ? "backToPublicList" : globalSearch ? "search" : "films";
+  const hasContextualBack = backLabel !== "films";
   const [movie, setMovie] = useState<MovieDetailsResponse | null>(null);
   const [reviews, setReviews] = useState<MovieReview[]>([]);
   const [reviewsTotalPages, setReviewsTotalPages] = useState(0);
@@ -859,6 +868,7 @@ export default function MovieDetails() {
       {!movie && <h1 id="movie-state-title" className="srOnly">{t("films")}</h1>}
       {(loadError || (!mobileActionOpen && (error || message))) && <div className={styles.pageFeedback}>
         {loadError && <RetryNotice className={styles.alert} message={t(movie ? "refreshMovieError" : "loadMovieError")} retryLabel={t("retry")} onRetry={retryMovieLoad} />}
+        {loadError && !movie && hasContextualBack && <Link className={styles.stateBack} to={backPath} state={backState}><span aria-hidden="true">←</span> {t(backLabel)}</Link>}
         {!mobileActionOpen && error && <div className={styles.alert} role="alert">{error}</div>}
         {!mobileActionOpen && message && <div className={styles.status} role="status">{message}</div>}
       </div>}
@@ -871,7 +881,7 @@ export default function MovieDetails() {
       {movie && <>
         <section className={styles.hero} aria-labelledby="movie-title">
           <ResilientImage className={styles.heroBackdrop} src={heroImage} alt="" aria-hidden="true" loading="eager" fallback={null} />
-          <div className={`${styles.heroToolbar} ${backLabel === "search" ? styles.searchReturnToolbar : ""}`}>
+          <div className={`${styles.heroToolbar} ${hasContextualBack ? styles.contextReturnToolbar : ""}`}>
             <Link className={styles.heroToolbarButton} to={backPath} state={backState} aria-label={t(backLabel)}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
             <span aria-hidden="true">{movieTitle}</span>
             {isAuth ? <button className={styles.heroToolbarButton} type="button" aria-haspopup="dialog" aria-controls={mobileActionOpen ? "movie-action-sheet" : undefined} aria-expanded={mobileActionOpen} onClick={event => { event.currentTarget.focus(); setMobileActionOpen(true); }} aria-label={t("myActions")}><img src="/images/movie-more.png" width={25} height={25} alt="" aria-hidden="true" /></button> : <Link className={styles.heroToolbarButton} to={path("/search")} aria-label={t("globalSearch")}>⌕</Link>}

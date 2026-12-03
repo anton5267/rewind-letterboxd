@@ -20,7 +20,7 @@ function MoviePoster({ movie, fallbackTitle }: { movie: MoviePreview; fallbackTi
 export default function PublicList() {
   const { id } = useParams();
   const { path, t, lang } = useLocale();
-  const { state } = useLocation();
+  const { state, search, hash } = useLocation();
   const globalSearch = typeof state?.globalSearch === "string" ? new URLSearchParams(state.globalSearch).toString() : "";
   const fromDiscovery = typeof state?.publicListsSearch === "string";
   const backTarget = globalSearch ? { pathname: path("/search"), search: globalSearch } : {
@@ -35,6 +35,7 @@ export default function PublicList() {
   const backLabel = t(globalSearch ? "search" : "discoverLists");
   const { isAuth, user } = useAuth();
   const listId = Number(id);
+  const filmLinkState = { publicListSource: { id: listId, search, hash, state } };
   const validListId = Number.isSafeInteger(listId) && listId > 0;
   const likeScope = isAuth && user && validListId ? `${listId}:${user.id}` : null;
   const currentLikeScope = useRef(likeScope);
@@ -276,11 +277,11 @@ export default function PublicList() {
         {list.movies.map((movie, index) => {
           const movieTitle = editorialText(movie.title, t("untitledFilm"));
           return <article className={styles.movieCard} key={movie.id}>
-          <Link className={styles.movieMedia} to={path(`/films/${movie.id}`)} aria-label={`${movieTitle} ${t("poster")}`} aria-describedby={list.isRanked !== false ? `list-${list.id}-rank-${movie.id}` : undefined}>
+          <Link className={styles.movieMedia} to={path(`/films/${movie.id}`)} state={filmLinkState} aria-label={`${movieTitle} ${t("poster")}`} aria-describedby={list.isRanked !== false ? `list-${list.id}-rank-${movie.id}` : undefined}>
             {list.isRanked !== false && <span className={styles.movieRank} data-list-rank="true" id={`list-${list.id}-rank-${movie.id}`}>{index + 1}</span>}
             <MoviePoster movie={movie} fallbackTitle={movieTitle} />
           </Link>
-          <h3><Link to={path(`/films/${movie.id}`)}>{movieTitle}</Link></h3>
+          <h3><Link to={path(`/films/${movie.id}`)} state={filmLinkState}>{movieTitle}</Link></h3>
           <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.rating !== null && <> · ★ {movie.rating}</>}</p>
         </article>;
         })}
