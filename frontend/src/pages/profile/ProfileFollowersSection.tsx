@@ -1,3 +1,4 @@
+import { type ReactNode } from "react";
 import { useLocale } from "../../i18n";
 import styles from "../Profile.module.css";
 import ProfileLoading from "../../components/ProfileLoading";
@@ -20,15 +21,17 @@ interface Props {
     | "networkQuery"
   >;
   route: Pick<ProfileRoute, "profileView">;
+  search: ReactNode;
 }
 
-export default function ProfileFollowersSection({ network, route }: Props) {
+export default function ProfileFollowersSection({ network, route, search }: Props) {
   const { followersLoading, followersError, retryNetwork, followers, refreshNetwork, followersPage, setFollowersPage, networkQuery } = network;
   const { profileView } = route;
   const { t, path } = useLocale();
 
   return <section className={styles.section} id="profile-followers" aria-labelledby="profile-followers-title" aria-busy={followersLoading}>
         <h2 id="profile-followers-title">{t("followers")}</h2>
+        {search}
         {followersLoading && <ProfileLoading label={t("loading")} layout="rows" />}
         {followersError && <RetryNotice className={styles.feedback} message={t("loadNetworkError")} retryLabel={t("retry")} onRetry={() => retryNetwork("profile-followers")} />}
         {!followersLoading && !followersError && followers && (() => {
