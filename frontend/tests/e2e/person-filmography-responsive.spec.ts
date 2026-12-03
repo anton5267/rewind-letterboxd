@@ -93,6 +93,7 @@ test("Person filmography Retry stays available after repeated failure and focuse
   await page.keyboard.press("Enter");
   await expect.poll(() => attempts).toBe(2);
   const repeated = page.getByRole("button", { name: "Спробувати ще" });
+  await expect(repeated).toBeEnabled();
   await expect(repeated).toBeFocused();
   await page.keyboard.press("Enter");
   await expect.poll(() => attempts).toBe(3);
@@ -118,6 +119,7 @@ test("Person filmography genre Retry returns focus after repeat failure and reco
   await retry.press("Enter");
   await expect.poll(() => attempts).toBe(2);
   const repeated = section.getByRole("button", { name: "Спробувати ще" });
+  await expect(repeated).toBeEnabled();
   await expect(repeated).toBeFocused();
   await repeated.press("Enter");
   await expect.poll(() => attempts).toBe(3);
@@ -143,6 +145,7 @@ test("Person genre Retry keeps focus on its own error when filmography also fail
   await expect(filmographyError).toBeVisible();
   await retry.press("Enter");
   await expect.poll(() => genreAttempts).toBe(2);
+  await expect(retry).toBeEnabled();
   await expect(retry).toBeFocused();
   await retry.press("Enter");
   await expect(genresError).toHaveCount(0);

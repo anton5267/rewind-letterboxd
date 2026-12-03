@@ -155,6 +155,7 @@ test("TMDB discovery loads automatically and stays accessible, shareable, and wi
 
   await page.goto("/en/films");
   await expect(page.locator("#tmdb-discovery-toggle")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#tmdb-discovery-panel").getByRole("heading", { name: "TMDB fixture", exact: true })).toBeVisible();
   const requestsBeforePlainSearch = discoveryRequests;
   await page.locator('button[aria-controls="film-filter-controls"]').click();
   await page.getByLabel("Search films").fill("arrival");

@@ -101,6 +101,7 @@ test("TMDB fallback opens a shareable film detail URL and returns to Featured Li
   await expect(main.getByRole("link", { name: /back to film catalog/i })).toHaveAttribute("href", "/en/films");
   await main.getByRole("link", { name: "Sign in to add film", exact: true }).click();
   await expect(page).toHaveURL("/en/login");
+  await expect(main.getByRole("heading", { name: "Welcome back", exact: true })).toBeVisible();
   await header.getByRole("button", { name: "Account", exact: true }).click();
   await header.getByRole("link", { name: "УКР", exact: true }).click();
   await expect(page).toHaveURL("/uk/login");
@@ -150,6 +151,8 @@ for (const category of ["REWIND_COMMUNITY", "FILMMAKER_RECOMMENDATIONS"] as cons
     const retry = page.getByRole("button", { name: "Retry", exact: true });
     await expect(retry).toBeVisible();
     await retry.press("Enter");
+    await expect.poll(() => attempts).toBe(2);
+    await expect(retry).toBeEnabled();
     await expect(retry).toBeFocused();
     await retry.press("Enter");
     await expect(page.getByRole("link", { name: "Recovered list", exact: true }).first()).toBeVisible();
