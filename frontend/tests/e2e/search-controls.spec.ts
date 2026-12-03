@@ -133,6 +133,74 @@ test("TMDB search retries the requested page and returns to it from the film pre
   await expect(preview).toBeVisible();
 });
 
+for (const width of [393, 1440]) {
+  test(`REWIND and TMDB discovery preserve each other's filters and drafts at ${width}px`, async ({ page }) => {
+    let catalogReads = 0;
+    let discoveryReads = 0;
+    await page.route("**/api/genres", route => route.fulfill({ json: [{ id: 1, tmdbId: 18, name: "Drama" }] }));
+    await page.route("**/api/movies/search**", route => {
+      catalogReads++;
+      return route.fulfill({ json: { ...emptyMoviePage, content: [catalogMovie], totalPages: 1, totalElements: 1 } });
+    });
+    await page.route("**/api/tmdb/movies/discover**", route => {
+      discoveryReads++;
+      return route.fulfill({ json: { ...tmdbSearchPage, totalPages: 2 } });
+    });
+
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/en/films?tmdbGenreId=18&tmdbYear=1974&tmdbMinRating=7&tmdbPage=2");
+    const discovery = page.locator("#tmdb-discovery-panel");
+    await expect(discovery.getByRole("heading", { name: "The Godfather" })).toBeVisible();
+    if (width === 393) await page.locator('button[aria-controls="film-filter-controls"]').click();
+    await page.locator("#tmdb-discover-year").fill("197");
+    await page.locator("#film-search-genre").selectOption("1");
+    if (width === 393) await page.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(page).toHaveURL(url => url.searchParams.get("genreId") === "1"
+      && url.searchParams.get("tmdbGenreId") === "18" && url.searchParams.get("tmdbYear") === "1974"
+      && url.searchParams.get("tmdbMinRating") === "7" && url.searchParams.get("tmdbPage") === "2");
+    await expect(page.locator("#tmdb-discover-year")).toHaveValue("197");
+    await expect.poll(() => catalogReads).toBe(2);
+    expect(discoveryReads).toBe(1);
+
+    const query = page.locator("#film-search-query");
+    if (width === 393) await query.fill("Unsubmitted title");
+    await page.locator("#tmdb-discover-rating").selectOption("8");
+    await expect(page).toHaveURL(url => url.searchParams.get("genreId") === "1"
+      && url.searchParams.get("tmdbMinRating") === "8" && !url.searchParams.has("tmdbPage")
+      && !url.searchParams.has("q"));
+    await expect.poll(() => discoveryReads).toBe(2);
+    if (width === 393) await expect(query).toHaveValue("Unsubmitted title");
+    await expect(page.locator("#tmdb-discover-year")).toHaveValue("197");
+    expect(catalogReads).toBe(2);
+  });
+}
+
+test("TMDB title pagination resets only when the title or year actually changes", async ({ page }) => {
+  await mockFilmCatalog(page);
+  await page.route("**/api/movies/search**", route => route.fulfill({ json: emptyMoviePage }));
+  const tmdbReads: { page: string | null; year: string | null }[] = [];
+  await page.route("**/api/tmdb/movies/search**", route => {
+    const params = new URL(route.request().url()).searchParams;
+    tmdbReads.push({ page: params.get("page"), year: params.get("year") });
+    return route.fulfill({ json: { ...tmdbSearchPage, totalPages: 2 } });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/films?q=Godfather&tmdbSearchPage=2&tmdbYear=1972&tmdbPage=2");
+  await expect(page.getByRole("heading", { name: "The Godfather" })).toBeVisible();
+  await page.locator("#film-search-genre").selectOption("18");
+  await expect(page).toHaveURL(url => url.searchParams.get("genreId") === "18" && url.searchParams.get("tmdbSearchPage") === "2");
+  expect(tmdbReads).toEqual([{ page: "2", year: null }]);
+
+  await page.locator("#film-search-year").fill("1974");
+  await expect(page).toHaveURL(url => url.searchParams.get("year") === "1974"
+    && !url.searchParams.has("tmdbSearchPage") && url.searchParams.get("tmdbYear") === "1972"
+    && url.searchParams.get("tmdbPage") === "2");
+  await expect.poll(() => tmdbReads).toEqual([{ page: "2", year: null }, { page: "1", year: "1974" }]);
+  await page.getByRole("button", { name: "Clear search", exact: true }).click();
+  await expect(page.locator("#tmdb-discovery-panel")).toBeVisible();
+  await expect(page.locator("#tmdb-discover-year")).toHaveValue("1972");
+});
+
 test("a delayed TMDB page cannot overwrite results for a newer title", async ({ page }) => {
   await mockFilmCatalog(page);
   let releasePage!: () => void;

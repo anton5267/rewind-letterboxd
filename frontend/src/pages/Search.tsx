@@ -18,6 +18,17 @@ const getPageSize = () => window.matchMedia("(max-width: 820px)").matches
     : 6 * PAGE_ROWS;
 const MAX_PAGE = 2_147_483_647; // The API binds page to a Java int.
 const MAX_TMDB_PAGE = 1250;
+const catalogFilterKeys = ["q", "genreId", "year", "minRating", "sort"] as const;
+const tmdbDiscoveryKeys = ["tmdbPage", "tmdbGenreId", "tmdbYear", "tmdbMinRating"] as const;
+
+function selectSearchParams(params: URLSearchParams, keys: readonly string[]) {
+  const selected = new URLSearchParams();
+  for (const key of keys) {
+    const value = params.get(key);
+    if (value !== null) selected.set(key, value);
+  }
+  return selected.toString();
+}
 
 function getVisiblePages(page: number, totalPages: number) {
   const pages = [...new Set([0, 1, 2, page - 1, page, page + 1, totalPages - 1])]
@@ -37,11 +48,13 @@ export default function Search() {
   const [searchParams, setSearchParams] = useSearchParams();
   const searchKey = searchParams.toString();
   const catalogReturn = { catalogSearch: searchKey };
-  const catalogParams = new URLSearchParams(searchKey);
-  catalogParams.delete("tmdbSearchPage");
-  const catalogSearchKey = catalogParams.toString();
+  const catalogFilterKey = selectSearchParams(searchParams, catalogFilterKeys);
+  const catalogPage = searchParams.get("page");
+  const tmdbDiscoveryKey = selectSearchParams(searchParams, tmdbDiscoveryKeys);
   const tmdbQuery = searchParams.get("q")?.trim() ?? "";
+  const hasTitleQuery = tmdbQuery.length >= 2;
   const tmdbSearchYear = searchParams.get("year") || undefined;
+  const appliedTmdbYear = searchParams.get("tmdbYear") ?? "";
   const requestedTmdbPage = Number(searchParams.get("tmdbSearchPage") ?? 1);
   const tmdbPage = Number.isSafeInteger(requestedTmdbPage) && requestedTmdbPage >= 1 && requestedTmdbPage <= MAX_TMDB_PAGE ? requestedTmdbPage : 1;
   const [query, setQuery] = useState(searchParams.get("q") ?? "");
@@ -75,15 +88,15 @@ export default function Search() {
   const tmdbDiscoveryHeadingRef = useRef<HTMLHeadingElement>(null);
   const tmdbDiscoveryDismissedRef = useRef(false);
   const focusDiscoveryOnOpenRef = useRef(false);
-  const tmdbParamSignatureRef = useRef(["tmdbPage", "tmdbGenreId", "tmdbYear", "tmdbMinRating"].map(key => searchParams.get(key) ?? "").join("|"));
-  const titleQueryActiveRef = useRef((searchParams.get("q")?.trim().length ?? 0) >= 2);
-  const [tmdbYearFilter, setTmdbYearFilter] = useState(searchParams.get("tmdbYear") ?? "");
+  const tmdbParamSignatureRef = useRef(tmdbDiscoveryKey);
+  const titleQueryActiveRef = useRef(hasTitleQuery);
+  const [tmdbYearFilter, setTmdbYearFilter] = useState(appliedTmdbYear);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const filtersFormRef = useRef<HTMLFormElement>(null);
   const filterToggleRef = useRef<HTMLButtonElement>(null);
   const queryInputRef = useRef<HTMLInputElement>(null);
   const filterWasOpen = useRef(false);
-  const searchRetryScope = JSON.stringify([lang, catalogSearchKey, pageSize]);
+  const searchRetryScope = JSON.stringify([lang, catalogFilterKey, catalogPage, pageSize]);
   const pendingSearchRetryFocus = useRef<{ target: "genres" | "results"; scope: string; origin: HTMLElement | null } | null>(null);
 
   useEffect(() => {
@@ -156,16 +169,19 @@ export default function Search() {
   }, [lang, genreRetry]);
 
   useEffect(() => {
-    const params = new URLSearchParams(catalogSearchKey);
+    const params = new URLSearchParams(catalogFilterKey);
     setQuery(params.get("q") ?? "");
     setGenreId(params.get("genreId") ?? "");
     setYear(params.get("year") ?? "");
     setMinRating(params.get("minRating") ?? "");
     setSort(params.get("sort") ?? "newest");
+  }, [catalogFilterKey]);
 
-    const requestedPage = Number(params.get("page") ?? 0);
+  useEffect(() => {
+    const params = new URLSearchParams(catalogFilterKey);
+    const requestedPage = Number(catalogPage ?? 0);
     const validPage = Number.isSafeInteger(requestedPage) && requestedPage >= 0 && requestedPage <= MAX_PAGE;
-    if (params.has("page") && !validPage) {
+    if (catalogPage !== null && !validPage) {
       const next = new URLSearchParams(window.location.search);
       next.set("page", "0");
       setSearchParams(next, { replace: true });
@@ -197,7 +213,7 @@ export default function Search() {
       .catch(() => { if (current) { setResults(null); setError(t("loadFilmsError")); } })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [catalogSearchKey, lang, retry, pageSize]);
+  }, [catalogFilterKey, catalogPage, lang, retry, pageSize]);
 
   useEffect(() => {
     setTmdbResults([]);
@@ -215,18 +231,14 @@ export default function Search() {
     return () => { current = false; window.clearTimeout(timer); };
   }, [tmdbQuery, tmdbSearchYear, tmdbPage, tmdbSearchRetry, lang]);
 
+  useEffect(() => { setTmdbYearFilter(appliedTmdbYear); }, [appliedTmdbYear]);
+
   useEffect(() => {
-    const params = new URLSearchParams(searchKey);
-    setTmdbYearFilter(params.get("tmdbYear") ?? "");
-    if ((params.get("q")?.trim().length ?? 0) >= 2) {
-      setTmdbDiscoveryOpen(false);
+    if (hasTitleQuery || !tmdbDiscoveryOpen) {
       setTmdbDiscoverLoading(false);
       return;
     }
-    if (!tmdbDiscoveryOpen) {
-      setTmdbDiscoverLoading(false);
-      return;
-    }
+    const params = new URLSearchParams(tmdbDiscoveryKey);
     const parsePositive = (value: string | null, max: number) => {
       if (!value || !/^\d+$/.test(value)) return undefined;
       const parsed = Number(value);
@@ -247,27 +259,24 @@ export default function Search() {
       .catch(() => { if (current) { setTmdbDiscoverResults([]); setTmdbDiscoverTotalPages(0); setTmdbDiscoverError(true); } })
       .finally(() => { if (current) setTmdbDiscoverLoading(false); });
     return () => { current = false; };
-  }, [searchKey, lang, tmdbDiscoverRetry, tmdbDiscoveryOpen]);
+  }, [hasTitleQuery, tmdbDiscoveryKey, lang, tmdbDiscoverRetry, tmdbDiscoveryOpen]);
 
   useEffect(() => {
-    const params = new URLSearchParams(searchKey);
-    const titleQueryActive = (params.get("q")?.trim().length ?? 0) >= 2;
-    const tmdbSignature = ["tmdbPage", "tmdbGenreId", "tmdbYear", "tmdbMinRating"].map(key => params.get(key) ?? "").join("|");
-    const tmdbLocationChanged = tmdbSignature !== tmdbParamSignatureRef.current;
-    const returnedFromTitleQuery = titleQueryActiveRef.current && !titleQueryActive;
+    const tmdbLocationChanged = tmdbDiscoveryKey !== tmdbParamSignatureRef.current;
+    const returnedFromTitleQuery = titleQueryActiveRef.current && !hasTitleQuery;
 
     if (tmdbLocationChanged) {
       tmdbDiscoveryDismissedRef.current = false;
     }
-    if (titleQueryActive) {
+    if (hasTitleQuery) {
       setTmdbDiscoveryOpen(false);
     } else if (!tmdbDiscoveryDismissedRef.current && (tmdbLocationChanged || returnedFromTitleQuery)) {
       setTmdbDiscoveryOpen(true);
     }
 
-    tmdbParamSignatureRef.current = tmdbSignature;
-    titleQueryActiveRef.current = titleQueryActive;
-  }, [searchKey]);
+    tmdbParamSignatureRef.current = tmdbDiscoveryKey;
+    titleQueryActiveRef.current = hasTitleQuery;
+  }, [tmdbDiscoveryKey, hasTitleQuery]);
 
   useEffect(() => {
     if (!tmdbDiscoveryOpen || !focusDiscoveryOnOpenRef.current) return;
@@ -317,17 +326,23 @@ export default function Search() {
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [mobileFiltersOpen]);
 
+  const updateCatalogFilters = (filters: Record<(typeof catalogFilterKeys)[number], string>) => {
+    const next = new URLSearchParams(searchKey);
+    if ((next.get("q")?.trim() ?? "") !== filters.q || (next.get("year") ?? "") !== filters.year) next.delete("tmdbSearchPage");
+    next.delete("page");
+    for (const key of catalogFilterKeys) {
+      const value = filters[key];
+      if (value && !(key === "sort" && value === "newest")) next.set(key, value);
+      else next.delete(key);
+    }
+    setSearchParams(next);
+  };
+
   const applyFilters = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const filtersForm = filtersFormRef.current;
     if (filtersForm && event.currentTarget !== filtersForm && !filtersForm.reportValidity()) return;
-    const next = new URLSearchParams();
-    if (query.trim()) next.set("q", query.trim());
-    if (genreId) next.set("genreId", genreId);
-    if (year) next.set("year", year);
-    if (minRating) next.set("minRating", minRating);
-    if (sort !== "newest") next.set("sort", sort);
-    setSearchParams(next);
+    updateCatalogFilters({ q: query.trim(), genreId, year, minRating, sort });
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     if (submitter instanceof HTMLElement) {
       window.requestAnimationFrame(() => {
@@ -341,17 +356,13 @@ export default function Search() {
     const form = event.currentTarget;
     if (!form.checkValidity()) return;
     const value = (id: string) => form.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)?.value ?? "";
-    const next = new URLSearchParams();
-    if (query.trim()) next.set("q", query.trim());
-    const nextGenre = value("film-search-genre");
-    const nextYear = value("film-search-year");
-    const nextRating = value("film-search-rating");
-    const nextSort = value("film-search-sort");
-    if (nextGenre) next.set("genreId", nextGenre);
-    if (nextYear) next.set("year", nextYear);
-    if (nextRating) next.set("minRating", nextRating);
-    if (nextSort !== "newest") next.set("sort", nextSort);
-    setSearchParams(next);
+    updateCatalogFilters({
+      q: query.trim(),
+      genreId: value("film-search-genre"),
+      year: value("film-search-year"),
+      minRating: value("film-search-rating"),
+      sort: value("film-search-sort"),
+    });
   };
 
   const turnPage = (page: number) => {
@@ -418,7 +429,7 @@ export default function Search() {
           <button className={styles.submit} type="submit" aria-label={t("search")} aria-busy={loading}><i className="fa-solid fa-magnifying-glass" aria-hidden="true" /><span className={styles.submitLabel}>{t("search")}</span></button>
           {results && <p className={styles.catalogCount} role="status">{lang === "uk" ? "У каталозі" : "There are"} {formatMovieCount(results.totalElements, lang)}.</p>}
         </form>
-        {(searchParams.get("q")?.trim().length ?? 0) < 2 && <button
+        {!hasTitleQuery && <button
           id="tmdb-discovery-toggle"
           ref={tmdbDiscoveryToggleRef}
           className={styles.tmdbDiscoveryToggle}
@@ -473,7 +484,7 @@ export default function Search() {
         </div>)}</div>
         {!loading && !error && results?.content.length === 0 && <div className={styles.emptyState}>
           <p className={styles.empty}>{t("noFilms")}</p>
-          {searchParams.get("q")?.trim() && <button className={styles.clearSearch} type="button" onClick={clearFilmQuery}>{t("clearSearch")}</button>}
+          {tmdbQuery && <button className={styles.clearSearch} type="button" onClick={clearFilmQuery}>{t("clearSearch")}</button>}
         </div>}
       </div>}
       {error && <div data-search-retry="results"><RetryNotice className={styles.alert} message={error} retryLabel={t("retry")} busy={loading} onRetry={() => retrySearchRequest("results")} /></div>}
@@ -530,7 +541,7 @@ export default function Search() {
         </section>
       </>}
 
-      {(searchParams.get("q")?.trim().length ?? 0) >= 2 && <section className={styles.tmdbSection} aria-labelledby="tmdb-film-results-title" aria-busy={tmdbLoading}>
+      {hasTitleQuery && <section className={styles.tmdbSection} aria-labelledby="tmdb-film-results-title" aria-busy={tmdbLoading}>
         <div className={styles.tmdbHeading}>
           <div><h2 id="tmdb-film-results-title">{t("tmdbSearchTitle")}</h2><p>{t("tmdbSearchHint")}</p></div>
           <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" aria-label="TMDB">TMDB</a>
@@ -563,7 +574,7 @@ export default function Search() {
         </nav>}
       </section>}
 
-      {(searchParams.get("q")?.trim().length ?? 0) < 2 && <section id="tmdb-discovery-panel" className={styles.tmdbSection} hidden={!tmdbDiscoveryOpen} aria-busy={tmdbDiscoverLoading} aria-labelledby="tmdb-discover-title">
+      {!hasTitleQuery && <section id="tmdb-discovery-panel" className={styles.tmdbSection} hidden={!tmdbDiscoveryOpen} aria-busy={tmdbDiscoverLoading} aria-labelledby="tmdb-discover-title">
         <div className={styles.tmdbHeading}>
           <div><h2 id="tmdb-discover-title" ref={tmdbDiscoveryHeadingRef} tabIndex={-1}>{t("tmdbDiscoverTitle")}</h2><p className={styles.tmdbHint}>{t("tmdbDiscoverHint")}</p></div>
           <div className={styles.tmdbHeadingActions}><a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" aria-label="TMDB">TMDB</a><button type="button" aria-label={t("tmdbDiscoverClose")} onClick={() => {
