@@ -110,6 +110,9 @@ export default function UserLists() {
   const [selected, setSelected] = useState<number | null>(null);
   const [selectedListSnapshot, setSelectedListSnapshot] = useState<UserList | null>(null);
   const selectedRef = useRef<number | null>(null);
+  const requestedListRef = useRef(requestedListId);
+  requestedListRef.current = requestedListId;
+  const isSelectedList = (listId: number) => selectedRef.current === listId && requestedListRef.current === listId;
   const editorNameRef = useRef<HTMLInputElement>(null);
   const editAddFilmsRef = useRef<HTMLAnchorElement>(null);
   const selectedHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -289,10 +292,6 @@ export default function UserLists() {
   useEffect(() => {
     if (filmSearchOpen) filmQueryRef.current?.focus();
   }, [filmSearchOpen]);
-
-  useEffect(() => {
-    itemMutation.current += 1;
-  }, [selected]);
 
   useEffect(() => {
     setLinkedList(null);
@@ -483,13 +482,14 @@ export default function UserLists() {
     const listId = selected;
     const requestId = ++itemMutation.current;
     const requestUserId = activeUserId.current;
-    const isCurrentRequest = () => requestUserId !== null && activeUserId.current === requestUserId && selectedRef.current === listId && itemMutation.current === requestId;
+    const isCurrentMutation = () => requestUserId !== null && activeUserId.current === requestUserId && itemMutation.current === requestId;
+    const isCurrentRequest = () => isCurrentMutation() && isSelectedList(listId);
     setItemsBusy(true);
     try {
       await removeMovieFromList(listId, movieId);
       if (isCurrentRequest()) setItems(current => current.filter(item => item.movie.id !== movieId));
     } catch { if (isCurrentRequest()) setError(t("removeItemError")); }
-    finally { if (isCurrentRequest()) setItemsBusy(false); }
+    finally { if (isCurrentMutation()) setItemsBusy(false); }
   };
 
   const selectedList = lists.find(list => list.id === selected)
@@ -523,22 +523,23 @@ export default function UserLists() {
     const ownerId = activeUserId.current;
     const origin = document.activeElement;
     const requestId = ++itemMutation.current;
-    const current = () => ownerId !== null && activeUserId.current === ownerId && selectedRef.current === listId && itemMutation.current === requestId;
+    const isCurrentMutation = () => ownerId !== null && activeUserId.current === ownerId && itemMutation.current === requestId;
+    const isCurrentRequest = () => isCurrentMutation() && isSelectedList(listId);
     setItemsBusy(true);
     setError("");
     try {
       await addMovieToList(listId, movieId);
-      if (!current()) return false;
+      if (!isCurrentRequest()) return false;
       setStatus(t("filmAdded"));
       setItemsReload(value => value + 1);
       return true;
     } catch {
-      if (current()) {
+      if (isCurrentRequest()) {
         pendingAddErrorFocus.current = { ownerId, listId, requestId, origin };
         setError(t("addFilmError"));
       }
       return false;
-    } finally { if (current()) setItemsBusy(false); }
+    } finally { if (isCurrentMutation()) setItemsBusy(false); }
   };
   const focusFilmSearch = () => {
     if (window.matchMedia("(min-width: 1024px)").matches) {
@@ -609,16 +610,19 @@ export default function UserLists() {
     const requestId = ++listMutation.current;
     const requestUserId = activeUserId.current;
     const listId = selectedList.id;
-    const isCurrentRequest = () => requestUserId !== null && activeUserId.current === requestUserId && selectedRef.current === listId && listMutation.current === requestId;
+    const isCurrentMutation = () => requestUserId !== null && activeUserId.current === requestUserId && listMutation.current === requestId;
+    const isCurrentRequest = () => isCurrentMutation() && isSelectedList(listId);
     setSaveBusy(true);
     setError("");
     try {
       const trimmedDescription = editDescription.trim();
       const descriptionUpdate = trimmedDescription === (selectedList.description ?? "") ? undefined : trimmedDescription;
       const { data } = await updateList(selectedList.id, editName.trim(), descriptionUpdate, editPublic, editTags.split(",").map(tag => tag.trim()).filter(Boolean), editRanked, usesHostedSupabaseAuth ? editReplyPreference : undefined);
-      if (!isCurrentRequest()) return;
+      if (!isCurrentMutation()) return;
       setLists(current => current.map(list => list.id === data.id ? data : list));
       setLinkedList(current => current?.id === data.id ? data : current);
+      setSelectedListSnapshot(current => current?.id === data.id ? data : current);
+      if (!isCurrentRequest()) return;
       setEditName(data.name);
       setEditDescription(data.description ?? "");
       setEditPublic(data.isPublic);
@@ -628,7 +632,7 @@ export default function UserLists() {
       setError("");
       setStatus(t("saved"));
     } catch (cause) { if (isCurrentRequest()) setError(t(getSitePolicyErrorKey(cause) ?? "updateListError")); }
-    finally { if (isCurrentRequest()) setSaveBusy(false); }
+    finally { if (isCurrentMutation()) setSaveBusy(false); }
   };
 
   const requestListDelete = (trigger: HTMLButtonElement) => {
@@ -673,7 +677,8 @@ export default function UserLists() {
     if (index < 0 || target < 0 || target >= items.length || target === index) return;
     const requestId = ++itemMutation.current;
     const requestUserId = activeUserId.current;
-    const isCurrentRequest = () => requestUserId !== null && activeUserId.current === requestUserId && selectedRef.current === listId && itemMutation.current === requestId;
+    const isCurrentMutation = () => requestUserId !== null && activeUserId.current === requestUserId && itemMutation.current === requestId;
+    const isCurrentRequest = () => isCurrentMutation() && isSelectedList(listId);
     const focusOrigin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setItemsBusy(true);
     const reordered = [...items];
@@ -691,7 +696,7 @@ export default function UserLists() {
         setError(t("reorderListError"));
       }
     }
-    finally { if (isCurrentRequest()) setItemsBusy(false); }
+    finally { if (isCurrentMutation()) setItemsBusy(false); }
   };
 
   const move = (itemId: number, direction: -1 | 1) => {
