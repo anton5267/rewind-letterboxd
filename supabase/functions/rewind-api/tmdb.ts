@@ -78,13 +78,7 @@ export function mapTmdbMovie(value: unknown, requestedId?: number): TmdbMovie {
     if (job.includes("producer") && !producerMap.has(p.tmdbId)) producerMap.set(p.tmdbId, p);
   }
   const videos = (body.videos && typeof body.videos === "object" ? body.videos : {}) as Record<string, unknown>;
-  let trailerUrl: string | null = null;
-  for (const video of records(videos.results)) {
-    if (text(video.site)?.toLowerCase() !== "youtube" || text(video.type)?.toLowerCase() !== "trailer") continue;
-    const key = text(video.key)?.trim(); if (!key) continue;
-    trailerUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(key)}`;
-    if (video.official === true) break;
-  }
+  const trailerUrl = selectTrailerUrl(videos.results);
   const similar = (body.similar && typeof body.similar === "object" ? body.similar : {}) as Record<string, unknown>;
   const similarTmdbIds = [...new Set(records(similar.results).map((x) => number(x.id)).filter((x): x is number => !!x && x !== tmdbId))].slice(0, 20);
   const external = (body.external_ids && typeof body.external_ids === "object" ? body.external_ids : {}) as Record<string, unknown>;
@@ -96,6 +90,18 @@ export function mapTmdbMovie(value: unknown, requestedId?: number): TmdbMovie {
     voteCount: number(body.vote_count), genres, cast, directors: [...directorMap.values()], producers: [...producerMap.values()],
     crewCredits: [...crewCreditMap.values()], similarTmdbIds,
   };
+}
+
+function selectTrailerUrl(results: unknown): string | null {
+  let trailerUrl: string | null = null;
+  for (const video of records(results)) {
+    if (text(video.site)?.toLowerCase() !== "youtube" || text(video.type)?.toLowerCase() !== "trailer") continue;
+    const key = text(video.key)?.trim();
+    if (!key) continue;
+    trailerUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(key)}`;
+    if (video.official === true) break;
+  }
+  return trailerUrl;
 }
 
 export async function apiGet(path: string, params: Record<string, string>, apiKey: string, fetcher: typeof fetch, baseUrl = API_URL): Promise<Record<string, unknown>> {
@@ -124,7 +130,17 @@ export async function fetchTmdbMovie(
 ): Promise<TmdbMovie> {
   if (!apiKey?.trim()) throw new TmdbError(503, "TMDB integration is disabled");
   const body = await apiGet(`/movie/${id}`, { language: language === "uk" ? "uk-UA" : "en-US", append_to_response: "credits,videos,similar,external_ids" }, apiKey, fetcher, baseUrl);
-  return mapTmdbMovie(body, id);
+  const movie = mapTmdbMovie(body, id);
+  if (language === "uk" && movie.trailerUrl === null) {
+    try {
+      const videos = await apiGet(`/movie/${id}/videos`, { language: "en-US" }, apiKey, fetcher, baseUrl);
+      movie.trailerUrl = selectTrailerUrl(videos.results);
+    } catch (error) {
+      if (!(error instanceof TmdbError)) throw error;
+      // An unavailable trailer must not prevent the localized film from loading.
+    }
+  }
+  return movie;
 }
 export async function searchTmdbMoviePage(
   query: string,
