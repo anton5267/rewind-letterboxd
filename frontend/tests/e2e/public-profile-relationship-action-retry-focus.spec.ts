@@ -111,3 +111,53 @@ test("public profile follow action Retry respects a manual Tab during delayed re
   await expect(manualTarget).toBeFocused();
   await expect(action).not.toBeFocused();
 });
+
+test("the confirmed follower count stays visible through failed network refreshes", async ({ page }) => {
+  await installFixture(page, "follow", 0);
+  let followers = 17;
+  let following = false;
+  let refreshHealthy = false;
+  let statusReads = 0;
+  const writes: string[] = [];
+  await page.route("**/api/users/95161/follow-status", route => {
+    statusReads++;
+    if (writes.length && !refreshHealthy) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ json: { following, followers, followingCount: following ? 4 : 3 } });
+  });
+  await page.route("**/api/users/95161/followers?**", route => {
+    if (writes.length) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ json: { ...emptyPage, totalElements: followers, totalPages: 3 } });
+  });
+  await page.route("**/api/users/95161/follow", route => {
+    const method = route.request().method();
+    writes.push(method);
+    following = method === "POST";
+    followers += following ? 1 : -1;
+    return route.fulfill({ status: 204 });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/users/95161");
+  const count = page.getByRole("link", { name: "Followers", exact: true }).first();
+  const action = page.locator('[data-relationship-action="follow"]');
+  await expect(count).toHaveText("17");
+  await action.click();
+  await expect(action).toHaveText("Unfollow");
+  await expect(count).toHaveText("18");
+  await action.click();
+  await expect(action).toHaveText("Follow");
+  await expect(count).toHaveText("17");
+
+  const retry = page.getByRole("alert").filter({ hasText: "Could not load the follow status." }).getByRole("button", { name: "Retry" });
+  const readsBeforeRetry = statusReads;
+  await retry.click();
+  await expect.poll(() => statusReads).toBe(readsBeforeRetry + 1);
+  await expect(retry).toBeFocused();
+  await expect(count).toHaveText("17");
+
+  refreshHealthy = true;
+  followers = 19;
+  await retry.click();
+  await expect(action).toBeFocused();
+  await expect(count).toHaveText("19");
+  expect(writes).toEqual(["POST", "DELETE"]);
+});

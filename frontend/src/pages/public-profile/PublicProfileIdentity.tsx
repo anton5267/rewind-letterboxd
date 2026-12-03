@@ -32,6 +32,7 @@ export default function PublicProfileIdentity({ profile, followingCount, followe
     blockStatus, blockBusy, blockStatusLoading, blockStatusError, blockError, changeBlock,
     retryRelationshipStatus,
   } = relationships;
+  const followerCount = followStatus?.followers ?? followersCount;
   return <>
 <section style={profileBannerStyle(profile.bannerUrl)} className={styles.hero} aria-labelledby="public-profile-title">
         <div className={`${styles.mobileToolbar} ${globalSearch ? styles.searchReturnToolbar : ""}`}>
@@ -56,10 +57,10 @@ export default function PublicProfileIdentity({ profile, followingCount, followe
         <dl className={styles.heroMetrics}>
           <div><dt>{t("watched")}</dt><dd>{profile.stats.watched}</dd></div>
           <div><dt>{t("following")}</dt><dd><Link to={sectionTarget("public-profile-following", null)} state={state} aria-label={t("following")}>{followingCount ?? "—"}</Link></dd></div>
-          <div><dt>{t("followers")}</dt><dd><Link to={sectionTarget("public-profile-followers", null)} state={state} aria-label={t("followers")}>{followersCount == null ? "—" : formatCompactCount(followersCount, lang)}</Link></dd></div>
+          <div><dt>{t("followers")}</dt><dd><Link to={sectionTarget("public-profile-followers", null)} state={state} aria-label={t("followers")}>{followerCount == null ? "—" : formatCompactCount(followerCount, lang)}</Link></dd></div>
         </dl>
         {isAuth && user?.id !== profile.id && blockStatus && <div className={styles.profileActions}>
-          {followStatus && !blockStatus.blocked && <button className={`${styles.primaryButton} ${styles.relationshipActionFocus}`} data-relationship-action="follow" type="button" aria-busy={followBusy} disabled={followBusy || blockBusy} onClick={() => void changeFollow()}>{followBusy ? t("loading") : followStatus.following ? t("unfollow") : t("follow")}</button>}
+          {followStatus && !blockStatus.blocked && <button className={`${styles.primaryButton} ${styles.relationshipActionFocus}`} data-relationship-action="follow" type="button" aria-busy={followBusy || followStatusLoading} disabled={followBusy || blockBusy || followStatusLoading} onClick={() => void changeFollow()}>{followBusy ? t("loading") : followStatus.following ? t("unfollow") : t("follow")}</button>}
           <button className={`${styles.secondaryButton} ${styles.relationshipActionFocus}`} data-relationship-action="block" type="button" aria-busy={blockBusy} disabled={blockBusy || followBusy} onClick={() => void changeBlock()}>{blockBusy ? t("loading") : blockStatus.blocked ? t("unblockUser") : t("blockProfileUser")}</button>
           {!blockStatus.blocked && !blockBusy && <Link className={styles.messageLink} to={path(`/messages?user=${profile.id}`)}>{t("sendMessage")}</Link>}
         </div>}
@@ -68,9 +69,9 @@ export default function PublicProfileIdentity({ profile, followingCount, followe
         </div>}
       </section>
       {isAuth && user?.id !== profile.id && (followStatusLoading || blockStatusLoading) && <p className={styles.actionStatus} role="status">{t("loading")}</p>}
-      {followStatusError && <RetryNotice className={styles.alert} message={t("loadFollowStatusError")} retryLabel={t("retry")} onRetry={() => retryRelationshipStatus("follow")} />}
+      {followStatusError && <RetryNotice className={styles.alert} message={t("loadFollowStatusError")} retryLabel={t("retry")} disabled={followBusy || blockBusy} onRetry={() => retryRelationshipStatus("follow")} />}
       {blockStatusError && <RetryNotice className={styles.alert} message={t("loadBlockStatusError")} retryLabel={t("retry")} onRetry={() => retryRelationshipStatus("block")} />}
-      {followError && <RetryNotice className={styles.alert} message={t("followError")} retryLabel={t("retry")} disabled={followBusy || blockBusy} busy={followBusy} onRetry={() => void changeFollow()} />}
+      {followError && <RetryNotice className={styles.alert} message={t("followError")} retryLabel={t("retry")} disabled={followBusy || blockBusy || followStatusLoading} busy={followBusy} onRetry={() => void changeFollow()} />}
       {blockError && <RetryNotice className={styles.alert} message={t("blockError")} retryLabel={t("retry")} disabled={blockBusy || followBusy} busy={blockBusy} onRetry={() => void changeBlock()} />}
   </>;
 }

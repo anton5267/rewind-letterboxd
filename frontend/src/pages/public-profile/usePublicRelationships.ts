@@ -72,12 +72,12 @@ export function usePublicRelationships(profileId: number, profile: PublicProfile
     }
     let current = true;
     const request = ++relationshipStatusRequests.current.follow;
-    const isCurrentRequest = () => current && relationshipStatusRequests.current.follow === request;
-    setFollowStatus(null);
+    const isCurrentRequest = () => current && relationshipStatusRequests.current.follow === request
+      && currentProfileId.current === profileId && currentActorId.current === user?.id;
     setFollowStatusLoading(true);
     setFollowStatusError(false);
     getFollowStatus(profileId).then(({ data }) => { if (isCurrentRequest()) setFollowStatus(data); })
-      .catch(() => { if (isCurrentRequest()) { setFollowStatus(null); setFollowStatusError(true); } })
+      .catch(() => { if (isCurrentRequest()) setFollowStatusError(true); })
       .finally(() => { if (isCurrentRequest()) setFollowStatusLoading(false); });
     return () => { current = false; };
   }, [followStatusAttempt, isAuth, profile?.id, profileId, user?.id, validProfileId]);
@@ -137,9 +137,10 @@ export function usePublicRelationships(profileId: number, profile: PublicProfile
     }
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     relationshipMutation.current += 1;
     pendingRelationshipMutationFocus.current = null;
+    setFollowStatus(null);
     setFollowBusy(false);
     setBlockBusy(false);
     setFollowError(false);
@@ -170,8 +171,16 @@ export function usePublicRelationships(profileId: number, profile: PublicProfile
     return () => window.cancelAnimationFrame(frame);
   }, [followBusy, blockBusy, followError, blockError, relationshipStatusScope, t]);
 
+  const applyConfirmedFollowing = (following: boolean) => {
+    setFollowStatus(status => {
+      if (!status || status.following === following) return status;
+      const delta = following ? 1 : -1;
+      return { ...status, following, followers: status.followers == null ? status.followers : Math.max(0, status.followers + delta) };
+    });
+  };
+
   const changeFollow = async () => {
-    if (!isAuth || !user?.id || !validProfileId || !followStatus || blockStatus?.blocked !== false || followBusy || blockBusy) return;
+    if (!isAuth || !user?.id || !validProfileId || !followStatus || followStatusLoading || blockStatus?.blocked !== false || followBusy || blockBusy) return;
     pendingRelationshipMutationFocus.current = { target: "follow", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, scope: relationshipStatusScope };
     const requestId = ++relationshipMutation.current;
     const requestActorId = user.id;
@@ -183,15 +192,18 @@ export function usePublicRelationships(profileId: number, profile: PublicProfile
     try {
       if (followStatus.following) await unfollow(profileId); else await follow(profileId);
       if (!isCurrentRequest()) return;
-      setFollowStatus(status => status ? { ...status, following: nextFollowing } : status);
+      applyConfirmedFollowing(nextFollowing);
+      const statusRequest = ++relationshipStatusRequests.current.follow;
+      const isCurrentStatus = () => isCurrentRequest() && relationshipStatusRequests.current.follow === statusRequest;
+      setFollowStatusLoading(false);
       onNetworkChange();
       try {
         const { data: status } = await getFollowStatus(profileId);
-        if (!isCurrentRequest()) return;
+        if (!isCurrentStatus()) return;
         setFollowStatus(status);
         setFollowStatusError(false);
       } catch {
-        if (isCurrentRequest()) setFollowStatusError(true);
+        if (isCurrentStatus()) setFollowStatusError(true);
       }
     } catch {
       if (isCurrentRequest()) setFollowError(true);
@@ -212,7 +224,11 @@ export function usePublicRelationships(profileId: number, profile: PublicProfile
       const { data } = blockStatus.blocked ? await unblockUser(profileId) : await blockUser(profileId);
       if (!isCurrentRequest()) return;
       setBlockStatus(data);
-      if (data.blocked) setFollowStatus(status => status ? { ...status, following: false } : status);
+      if (data.blocked) {
+        relationshipStatusRequests.current.follow += 1;
+        setFollowStatusLoading(false);
+        applyConfirmedFollowing(false);
+      }
       onNetworkChange();
     } catch {
       if (isCurrentRequest()) setBlockError(true);
