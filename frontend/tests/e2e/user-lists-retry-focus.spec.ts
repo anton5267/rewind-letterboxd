@@ -13,6 +13,22 @@ async function prepare(page: Page) {
   await page.route("**/api/lists/my", route => route.fulfill({ json: [list] }));
 }
 
+test("a mobile owner can return to their lists from a directly opened Watchlist", async ({ page }) => {
+  await prepare(page);
+  const watchlist = { ...list, name: "Watchlist", listType: "WATCHLIST" };
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.route("**/api/lists/my", route => route.fulfill({ json: [watchlist] }));
+  await page.route("**/api/lists/my/page**", route => route.fulfill({ json: { ...pageOfLists, content: [watchlist] } }));
+  await page.route("**/api/lists/98001/items", route => route.fulfill({ json: [] }));
+
+  await page.goto("/uk/lists?list=98001");
+  await expect(page.getByRole("heading", { name: "Watchlist", level: 1 })).toBeVisible();
+  const back = page.getByRole("link", { name: "До профілю", exact: true });
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(/\/uk\/profile\?view=lists(?:#profile-lists)?$/);
+});
+
 test("linked list load retry restores focus on failure and focuses the title after recovery", async ({ page }) => {
   await prepare(page);
   let attempts = 0;

@@ -736,9 +736,9 @@ export default function UserLists() {
   </>;
 
   return <main className={`${styles.page} ${styles.mobileEditorPage} ${!selectedList ? styles.createPage : ""} ${phoneCustomEditor ? styles.phoneCustomPage : ""}`} data-list-editor={!selectedList ? "create" : "edit"} data-film-picker={!selectedList && filmSearchOpen && phoneLayout ? "true" : undefined} data-preview-open={draftPreviewOpen ? "true" : "false"} aria-labelledby="user-lists-title" aria-busy={listsLoading || itemsLoading || itemsBusy || createBusy || saveBusy || deleting}>
-    {!selectedList && <div className={styles.createMobileHeader}>
+    {!phoneCustomEditor && <div className={styles.mobileListHeader}>
       <Link to={path("/profile?view=lists")} aria-label={t("backToProfile")}><img src="/images/list-create-back.svg" alt="" width="18" height="18" /></Link>
-      <span>{t("createListTitle")}</span>
+      <span>{t(selectedList ? "lists" : "createListTitle")}</span>
       <span aria-hidden="true" />
     </div>}
     {!selectedList && filmSearchOpen && phoneLayout && <section id="draft-film-search-mobile" className={styles.mobileFilmPicker} aria-label={t("addFilm")}>
