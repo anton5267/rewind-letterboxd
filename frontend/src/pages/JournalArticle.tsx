@@ -28,9 +28,12 @@ export default function JournalArticle() {
   const errorPanelRef = useRef<HTMLDivElement>(null);
   const focusAfterRetry = useRef(false);
   const retryOrigin = useRef<Element | null>(null);
-  const audioRetryFocus = useRef<{ origin: HTMLElement | null; started: boolean } | null>(null);
+  const audioRetryFocus = useRef<{ origin: Element | null } | null>(null);
 
-  useEffect(() => { focusAfterRetry.current = false; }, [lang, slug]);
+  useEffect(() => {
+    focusAfterRetry.current = false;
+    audioRetryFocus.current = null;
+  }, [lang, slug]);
 
   useEffect(() => {
     if (!focusAfterRetry.current || (!article && !error)) return;
@@ -48,21 +51,17 @@ export default function JournalArticle() {
 
   useEffect(() => {
     const pending = audioRetryFocus.current;
-    if (!pending) return;
-    if (audioLoading) {
-      pending.started = true;
+    if (!pending || audioLoading) return;
+    if (audioError) {
+      audioRetryFocus.current = null;
       return;
     }
-    if (!pending.started) return;
     const frame = window.requestAnimationFrame(() => {
       if (audioRetryFocus.current !== pending) return;
       audioRetryFocus.current = null;
       const active = document.activeElement;
       if (active !== document.body && active !== pending.origin) return;
-      const target = audioError
-        ? audioRef.current?.parentElement?.querySelector<HTMLButtonElement>("[data-retry-button]")
-        : audioRef.current;
-      target?.focus();
+      audioRef.current?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
   }, [audioError, audioLoading]);
@@ -111,8 +110,7 @@ export default function JournalArticle() {
   const title = editorialText(article.title, t("untitledArticle"));
   const articleLang = article.language === "uk" || article.language === "en" ? article.language : lang;
   const retryAudio = () => {
-    audioRetryFocus.current = { origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, started: false };
-    setAudioError(false);
+    audioRetryFocus.current = { origin: document.activeElement };
     setAudioLoading(true);
     audioRef.current?.load();
   };
@@ -140,8 +138,10 @@ export default function JournalArticle() {
               onLoadedMetadata={() => { setAudioLoading(false); setAudioError(false); }}
               onError={() => { setAudioLoading(false); setAudioError(true); }}
             >{t("podcastAudioUnavailable")}</audio>
-            {audioLoading && <p className={`${styles.status} ${styles.audioFeedback}`} role="status">{t("loading")}</p>}
-            {audioError && <RetryNotice className={`${styles.error} ${styles.audioFeedback}`} message={t("podcastAudioLoadError")} retryLabel={t("retry")} onRetry={retryAudio} />}
+            {audioLoading && !audioError && <p className={`${styles.status} ${styles.audioFeedback}`} role="status">{t("loading")}</p>}
+            {audioError && <RetryNotice className={`${audioLoading ? styles.status : styles.error} ${styles.audioFeedback}`}
+              role={audioLoading ? "status" : "alert"} message={t(audioLoading ? "loading" : "podcastAudioLoadError")}
+              retryLabel={t("retry")} onRetry={retryAudio} busy={audioLoading} keepFocusWhileBusy />}
           </div>}
           <div className={styles.body} lang={article.content?.trim() ? articleLang : lang}><JournalBody text={editorialText(article.content, t("noArticleContent"))} blocks={article.contentBlocks} /></div>
         </div>

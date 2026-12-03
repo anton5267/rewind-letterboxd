@@ -36,9 +36,13 @@ for (const fixture of fallbackCases) {
     await page.route("**/api/journal/articles/archive?*", route => route.fulfill({ json: [] }));
     await page.route("**/api/journal/articles/editorial-language-fixture?*", route => route.fulfill({ json: article }));
     let audioRequests = 0;
-    await page.route(audioUrl, route => {
+    let releaseRetry = () => {};
+    const retryReady = new Promise<void>(resolve => { releaseRetry = resolve; });
+    await page.route(audioUrl, async route => {
       audioRequests += 1;
-      return audioRequests < 3
+      const requestNumber = audioRequests;
+      if (requestNumber === 2) await retryReady;
+      return requestNumber < 3
         ? route.fulfill({ status: 503, body: "Media temporarily unavailable" })
         : route.fulfill({ contentType: "audio/wav", body: silentWav() });
     });
@@ -60,9 +64,18 @@ for (const fixture of fallbackCases) {
     await expect(page.getByRole("alert")).toContainText(fixture.audioError);
     const retry = page.getByRole("button", { name: fixture.retry, exact: true });
     await retry.focus();
-    await retry.press("Enter");
-    await expect.poll(() => audioRequests).toBe(2);
+    try {
+      await retry.press("Enter");
+      await expect.poll(() => audioRequests).toBe(2);
+      await expect(retry).toHaveAttribute("aria-busy", "true");
+      await expect(retry).toBeFocused();
+      await page.keyboard.press("Enter");
+      expect(audioRequests).toBe(2);
+    } finally {
+      releaseRetry();
+    }
     const repeatedRetry = page.getByRole("button", { name: fixture.retry, exact: true });
+    await expect(repeatedRetry).toHaveAttribute("aria-busy", "false");
     await expect(repeatedRetry).toBeFocused();
     await repeatedRetry.press("Enter");
     await expect.poll(() => audioRequests).toBe(3);

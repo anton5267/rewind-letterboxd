@@ -239,6 +239,7 @@ jobs:
           tests/e2e/global-search-empty-tmdb-action.spec.ts
           tests/e2e/search-controls.spec.ts
           tests/e2e/journal-retry.spec.ts
+          tests/e2e/editorial-accessibility.spec.ts
           tests/e2e/person-filmography-responsive.spec.ts
           tests/e2e/person-decade-filter.spec.ts
           tests/e2e/person-related-filmographies.spec.ts
