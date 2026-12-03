@@ -76,7 +76,74 @@ for (const width of [393, 1440]) {
     await expect(action).toHaveAttribute("aria-pressed", "true");
     expect(api.flagWrites).toEqual(["POST", "POST", "DELETE"]);
   });
+
+  test(`confirmed film flags stay usable when a details reload would fail at ${width}px`, async ({ page }) => {
+    await installFixture(page);
+    let detailsReads = 0;
+    const writes: string[] = [];
+    await page.route(url => appApiPath(url.pathname) === "/api/movies/35/details", route => {
+      detailsReads++;
+      return detailsReads === 1
+        ? route.fulfill({ json: { ...film, myFlags: { watchlist: false, watched: false, favorites: false } } })
+        : route.fulfill({ status: 503, json: {} });
+    });
+    await page.route(url => /^\/api\/movies\/35\/(watchlist|watched|favorite)$/.test(appApiPath(url.pathname)), route => {
+      const request = route.request();
+      writes.push(`${request.method()} ${new URL(request.url()).pathname.split("/").at(-1)}`);
+      return route.fulfill({ status: 204 });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/en/films/35");
+    const mobile = width === 393;
+    if (mobile) await page.getByRole("button", { name: "My actions", exact: true }).click();
+    const main = page.getByRole("main");
+    const surface = mobile ? page.getByRole("dialog", { name: "Dune" }) : main;
+    for (const name of ["Watchlist", "Watched", mobile ? "Like" : "Favorite"]) {
+      const action = surface.getByRole("button", { name, exact: true });
+      await action.click();
+      await expect(action).toHaveAttribute("aria-pressed", "true");
+      await expect(surface.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+      await expect(main.getByRole("heading", { name: "Dune", level: 1 })).toBeVisible();
+      await action.click();
+      await expect(action).toHaveAttribute("aria-pressed", "false");
+    }
+    expect(detailsReads).toBe(1);
+    expect(writes).toEqual(["POST watchlist", "DELETE watchlist", "POST watched", "DELETE watched", "POST favorite", "DELETE favorite"]);
+  });
 }
+
+test("a delayed film response preserves a watchlist change confirmed while it was loading", async ({ page }) => {
+  await installFixture(page);
+  let delayDetails = false;
+  let releaseDetails = () => {};
+  const pendingDetails = new Promise<void>(resolve => { releaseDetails = resolve; });
+  const isDetails = (url: URL) => appApiPath(url.pathname) === "/api/movies/35/details";
+  await page.route(isDetails, async route => {
+    const refresh = delayDetails;
+    if (refresh) await pendingDetails;
+    return route.fulfill({ json: { ...film, myFlags: { watchlist: false, watched: false, favorites: refresh } } });
+  });
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/reviews/me", route =>
+    delayDetails ? route.fulfill({ status: 204 }) : route.fulfill({ status: 503, json: {} }));
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/watchlist", route => route.fulfill({ status: 204 }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/films/35");
+
+  const main = page.getByRole("main");
+  const retry = main.locator("[aria-labelledby='reviews-title']").getByRole("button", { name: "Retry", exact: true });
+  await expect(retry).toBeVisible();
+  delayDetails = true;
+  await Promise.all([page.waitForRequest(request => isDetails(new URL(request.url()))), retry.click()]);
+  const watchlist = main.getByRole("button", { name: "Watchlist", exact: true });
+  try {
+    await watchlist.click();
+    await expect(watchlist).toHaveAttribute("aria-pressed", "true");
+  } finally {
+    releaseDetails();
+  }
+  await expect(main.getByRole("button", { name: "Favorite", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(watchlist).toHaveAttribute("aria-pressed", "true");
+});
 
 test("watched date retry resubmits an unsaved date instead of reloading it", async ({ page }) => {
   const api = await installFixture(page, true);

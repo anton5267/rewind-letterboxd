@@ -4,7 +4,7 @@ import { getMyContentUsage, type MyContentUsage, type ProfileReplyPreference } f
 import { usesHostedSupabaseAuth } from "../api/supabaseClient";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { clearMovieFlag, getMovieDetails, setMovieFlag, type MovieDetails as MovieDetailsResponse } from "../api/movies.api";
+import { clearMovieFlag, getMovieDetails, setMovieFlag, type MovieDetails as MovieDetailsResponse, type MovieFlag } from "../api/movies.api";
 import { getSitePolicyErrorKey } from "../api/site-policy-errors";
 import ResilientImage from "../components/ResilientImage";
 import RetryButton from "../components/RetryButton";
@@ -30,6 +30,8 @@ type PendingReviewDeletion = {
   actorId: number;
   trigger: HTMLButtonElement;
 };
+
+const emptyMovieFlags = { watched: false, watchlist: false, favorites: false };
 
 function formatExternalRating(source: string, rating: number): string {
   if (/^(imdb|tmdb)$/i.test(source)) return rating.toFixed(1);
@@ -187,6 +189,7 @@ export default function MovieDetails() {
   const [mobileActionOpen, setMobileActionOpen] = useState(false);
   const [desktopListPickerOpen, setDesktopListPickerOpen] = useState(false);
   const loadRequest = useRef(0);
+  const flagChangesDuringLoad = useRef<Partial<typeof emptyMovieFlags>>({});
   const reviewsRequest = useRef(0);
   const myReviewRequest = useRef(0);
   const usageRequest = useRef(0);
@@ -384,12 +387,17 @@ export default function MovieDetails() {
   const loadMovie = useCallback(async () => {
     if (!validMovieId || currentMovieId.current !== movieId) return;
     const requestId = ++loadRequest.current;
+    const confirmedFlags: Partial<typeof emptyMovieFlags> = {};
+    flagChangesDuringLoad.current = confirmedFlags;
     setLoading(true);
     setLoadError("");
     try {
       const details = await getMovieDetails(movieId);
       if (requestId !== loadRequest.current || currentMovieId.current !== movieId) return;
-      setMovie(details.data);
+      // The response can predate a flag change confirmed during this request.
+      setMovie(Object.keys(confirmedFlags).length > 0
+        ? { ...details.data, myFlags: { ...emptyMovieFlags, ...details.data.myFlags, ...confirmedFlags } }
+        : details.data);
     } catch { if (requestId === loadRequest.current && currentMovieId.current === movieId) { setMovie(null); setLoadError(t("loadMovieError")); } }
     finally { if (requestId === loadRequest.current && currentMovieId.current === movieId) setLoading(false); }
   }, [lang, loadAttempt, movieId, validMovieId]);
@@ -564,14 +572,17 @@ export default function MovieDetails() {
     requestId === mutationRequest.current && currentMovieId.current === movieId
       && mutationActorId.current === currentActorId.current;
 
-  const toggle = async (kind: "watched" | "watchlist" | "favorite", enabled: boolean) => {
+  const toggle = async (kind: MovieFlag, enabled: boolean) => {
     const requestId = startMutation(kind);
     if (requestId === null) return;
     try {
       await (enabled ? clearMovieFlag(movieId, kind) : setMovieFlag(movieId, kind));
       if (!isCurrentMutation(requestId)) return;
-      await load();
-      if (!isCurrentMutation(requestId)) return;
+      const flag = kind === "favorite" ? "favorites" : kind;
+      flagChangesDuringLoad.current[flag] = !enabled;
+      setMovie(current => current?.id === movieId
+        ? { ...current, myFlags: { ...emptyMovieFlags, ...current.myFlags, [flag]: !enabled } }
+        : current);
       setMessage(t("saved"));
     } catch {
       if (isCurrentMutation(requestId)) setError(t("changeListError"));
