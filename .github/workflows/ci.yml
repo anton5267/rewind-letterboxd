@@ -294,6 +294,7 @@ jobs:
           tests/e2e/global-search-auth-return.spec.ts
           tests/e2e/film-review-auth-return.spec.ts
           tests/e2e/movie-action-feedback.spec.ts
+          tests/e2e/movie-share-fallback.spec.ts
           tests/e2e/public-list-like-retry-focus.spec.ts
           tests/e2e/review-reply-preference.spec.ts
           tests/e2e/messages-background-updates.spec.ts
@@ -308,8 +309,10 @@ jobs:
           tests/e2e/profile-watchlist-actions.spec.ts
           tests/e2e/own-profile-review-detail-figma.spec.ts
           tests/e2e/profile-media.spec.ts
+          tests/e2e/profile-email-change.spec.ts
           tests/e2e/profile-password-feedback.spec.ts
           tests/e2e/supabase-account-deletion.spec.ts
+          tests/e2e/supabase-email-action.spec.ts
           tests/e2e/profile-social-links-x.spec.ts
           tests/e2e/newsletter-subscription-flow.spec.ts
           tests/e2e/admin-list-detail-figma.spec.ts
