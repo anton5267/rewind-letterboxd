@@ -2,6 +2,7 @@ import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { NotificationItem } from "../../src/api/notifications.api";
+import { signInHostedFixture } from "./fixtures/hosted-auth";
 
 type PollingWindow = Window & {
   tickNotificationPolling(): void;
@@ -324,6 +325,90 @@ test("pending notification polls serialize and cannot undo marking all read", as
   );
   await expect(page.locator("button[data-notification-mark-unread]"))
     .toHaveCount(0);
+});
+
+test("a delayed unread count cannot undo a confirmed read", async ({ context, page }) => {
+  const { state } = await fixture(context);
+  await signInHostedFixture(page, "en");
+  let release = () => {};
+  const delayedCount = new Promise<void>(resolve => { release = resolve; });
+  let freshCounts = 0;
+  await page.route("**/api/notifications/unread-count", async route => {
+    if (state.unread === 0) {
+      freshCounts++;
+      return route.fulfill({ json: { count: 0 } });
+    }
+    await delayedCount;
+    return route.fulfill({ json: { count: 1 }, headers: { "x-fixture-count": "stale" } });
+  });
+  await page.route("**/api/notifications/1/read", route => {
+    state.unread = 0;
+    state.items = state.items.map(item => ({ ...item, readAt: "2026-11-14T00:01:00Z" }));
+    return route.fulfill({ status: 204 });
+  });
+
+  const staleResponse = page.waitForResponse(response => response.headers()["x-fixture-count"] === "stale");
+  const mark = page.locator("button[data-notification-mark-unread]");
+  try {
+    await page.goto("/en/notifications");
+    await mark.click();
+    await expect(mark).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await (await staleResponse).finished();
+  await expect.poll(() => freshCounts).toBeGreaterThan(0);
+  await expect(page.locator("#notifications-title")).toHaveText("Notifications");
+  await expect(mark).toHaveCount(0);
+});
+
+test("the navigation badge keeps the latest unread count", async ({ context, page }) => {
+  const { state, release } = await fixture(context);
+  await openNotifications(page, "en");
+  const badge = page.locator("header").getByRole("button", { name: /^Account\b/ }).locator("[aria-label]");
+  await expect(badge).toHaveText("1");
+  const refreshBadge = () => page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent("rewind:unread-counts-changed", { detail: "notifications" }));
+  });
+  const requests = state.countRequests;
+  state.unread = 3;
+  state.hold = true;
+  const staleResponse = page.waitForResponse(async response =>
+    response.url().endsWith("/notifications/unread-count") && (await response.json()).count === 3);
+  try {
+    await refreshBadge();
+    await expect.poll(() => state.countRequests).toBe(requests + 1);
+    state.unread = 2;
+    state.hold = false;
+    await refreshBadge();
+    await expect(badge).toHaveText("2");
+  } finally {
+    release();
+  }
+  await staleResponse;
+  await page.evaluate(() => new Promise<void>(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+  await expect(badge).toHaveText("2");
+});
+
+test("a notification arriving during mark-all remains in the unread count", async ({ context, page }) => {
+  const { state } = await fixture(context);
+  await openNotifications(page, "en");
+  await page.route("**/api/notifications/read-all", route => {
+    state.items = [
+      notification(2, "Bob"),
+      ...state.items.map(item => ({ ...item, readAt: "2026-11-14T00:01:00Z" })),
+    ];
+    state.unread = 1;
+    return route.fulfill({ status: 204 });
+  });
+  await page.getByRole("button", { name: "Mark all as read", exact: true }).click();
+  await expect(page.locator('button[data-notification-mark-unread="1"]')).toHaveCount(0);
+  await expect(page.locator("#notifications-title")).toHaveText("Notifications (1)");
+  await tick(page);
+  await expect(page.getByRole("link", { name: "Bob", exact: true })).toBeVisible();
+  await expect(page.locator('button[data-notification-mark-unread="2"]')).toBeVisible();
 });
 
 test("an old account's notification poll cannot populate the next account", async ({ context, page }) => {

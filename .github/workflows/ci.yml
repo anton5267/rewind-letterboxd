@@ -271,6 +271,7 @@ jobs:
           tests/e2e/review-reply-preference.spec.ts
           tests/e2e/messages-background-updates.spec.ts
           tests/e2e/messages-send-focus.spec.ts
+          tests/e2e/notification-background-updates.spec.ts
           tests/e2e/notification-mark-focus.spec.ts
           tests/e2e/list-create-draft.spec.ts
           tests/e2e/user-lists-retry-focus.spec.ts

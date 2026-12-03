@@ -57,15 +57,18 @@ function HeaderContent() {
       return;
     }
     let active = true;
+    let unreadRequest = 0;
     const refreshUnread = () => {
       if (!isDocumentVisible()) return;
+      const requestId = ++unreadRequest;
+      const isCurrentRequest = () => active && requestId === unreadRequest;
       void getUnreadMessageCount()
-        .then(({ data }) => { if (active) setUnreadMessages(data.count); })
+        .then(({ data }) => { if (isCurrentRequest()) setUnreadMessages(data.count); })
         .catch(() => {
           // The navigation remains usable when the optional message counter fails.
         });
       void getUnreadNotificationCount()
-        .then(({ data }) => { if (active) setUnreadNotifications(data.count); })
+        .then(({ data }) => { if (isCurrentRequest()) setUnreadNotifications(data.count); })
         .catch(() => {
           // The navigation remains usable when the optional notification counter fails.
         });

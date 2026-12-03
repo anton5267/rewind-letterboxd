@@ -65,11 +65,17 @@ export default function Notifications() {
   const pendingMarkFocus = useRef<{ type: "single"; id: number; origin: HTMLElement | null } | { type: "all"; origin: HTMLElement | null } | null>(null);
   const markMutation = useRef(0);
   const markAllMutation = useRef(0);
+  const unreadRequest = useRef(0);
   const preferencesMutation = useRef(0);
   const notificationReadRetryFocus = useRef<{ target: "unread" | "preferences" | "feed" | "refresh"; scope: string; origin: HTMLElement | null } | null>(null);
   const notificationReadRetryScope = JSON.stringify([lang, isAuth, user?.id ?? null, page]);
 
   activeUserId.current = user?.id ?? null;
+
+  const refreshUnreadCount = () => {
+    unreadRequest.current += 1;
+    setUnreadRevision(value => value + 1);
+  };
 
   const updates = useNotificationUpdates({
     userId: ready && isAuth ? user?.id ?? null : null,
@@ -83,7 +89,7 @@ export default function Notifications() {
     onUnread: setUnread,
     onLocalNotification: () => {
       setNotificationsRevision(value => value + 1);
-      setUnreadRevision(value => value + 1);
+      refreshUnreadCount();
     },
   });
 
@@ -117,7 +123,7 @@ export default function Notifications() {
     if (target === "refresh") {
       updates.refresh();
     } else if (target === "unread") {
-      setUnreadLoading(true); setUnreadError(false); setUnreadRevision(value => value + 1);
+      setUnreadLoading(true); setUnreadError(false); refreshUnreadCount();
     } else if (target === "preferences") {
       setPreferencesLoading(true); setPreferencesError(false); setPreferencesRevision(value => value + 1);
     } else {
@@ -128,6 +134,7 @@ export default function Notifications() {
   useLayoutEffect(() => {
     markMutation.current += 1;
     markAllMutation.current += 1;
+    unreadRequest.current += 1;
     preferencesMutation.current += 1;
     notificationReadRetryFocus.current = null;
     pendingPreferenceFocus.current = null;
@@ -175,12 +182,14 @@ export default function Notifications() {
   useEffect(() => {
     if (!isAuth) return;
     let current = true;
+    const requestId = ++unreadRequest.current;
+    const isCurrentRequest = () => current && requestId === unreadRequest.current;
     setUnreadLoading(true);
     setUnreadError(false);
     getUnreadNotificationCount()
-      .then(({ data: count }) => { if (current) setUnread(count.count); })
-      .catch(() => { if (current) setUnreadError(true); })
-      .finally(() => { if (current) setUnreadLoading(false); });
+      .then(({ data: count }) => { if (isCurrentRequest()) setUnread(count.count); })
+      .catch(() => { if (isCurrentRequest()) setUnreadError(true); })
+      .finally(() => { if (isCurrentRequest()) setUnreadLoading(false); });
     return () => { current = false; };
   }, [isAuth, unreadRevision, user?.id]);
 
@@ -274,7 +283,7 @@ export default function Notifications() {
       if (!isCurrentRequest()) return;
       setData(current => current ? { ...current, content: current.content.map(entry => entry.id === id ? { ...entry, readAt: new Date().toISOString() } : entry) } : current);
       if (item) setUnread(current => Math.max(0, current - 1));
-      else setUnreadRevision(value => value + 1);
+      refreshUnreadCount();
       notifyUnreadCountsChanged("notifications");
     } catch {
       if (isCurrentRequest()) setActionError({ type: "single", id });
@@ -296,6 +305,7 @@ export default function Notifications() {
       if (!isCurrentRequest()) return;
       setData(current => current ? { ...current, content: current.content.map(item => ({ ...item, readAt: item.readAt ?? new Date().toISOString() })) } : current);
       setUnread(0);
+      refreshUnreadCount();
       notifyUnreadCountsChanged("notifications");
     } catch {
       if (isCurrentRequest()) setActionError({ type: "all" });

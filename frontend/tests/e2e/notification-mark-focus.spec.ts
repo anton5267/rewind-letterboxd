@@ -70,7 +70,7 @@ test("marking notifications read returns focus to retry, next action, then headi
   await page.route("**/api/users/me", route => route.fulfill({ json: user }));
   await page.route("**/api/auth/csrf", route => route.fulfill({ json: { token: "notification-focus-fixture" } }));
   await page.route("**/api/auth/refresh", route => route.fulfill({ status: 401, json: {} }));
-  await page.route("**/api/*/unread-count", route => route.fulfill({ json: { count: 2 } }));
+  await page.route("**/api/*/unread-count", route => route.fulfill({ json: { count: 2 - readNotifications.size } }));
   await page.route("**/api/notifications/stream", route => route.abort());
   await page.route("**/api/notifications/preferences", route => {
     if (route.request().method() === "GET") return route.fulfill({ json: { followsEnabled, reviewLikesEnabled: true } });
