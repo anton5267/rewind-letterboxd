@@ -10,6 +10,32 @@ test("Admin can change a film publication status", async ({ page }) => {
   expect(writes.find(write => write.path === `/api/admin/movies/${movie.id}`)?.data).toEqual({ title: movie.title, published: false });
 });
 
+test("the open add-film form stays above catalog search and cards", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { movies, writes } = await adminMovieFixture(page);
+  const heading = movies.getByRole("heading", { name: "Film database", exact: true });
+  const add = movies.locator("summary").filter({ hasText: "Add film" });
+  const panel = add.locator("..").locator(":scope > div");
+  const search = movies.getByRole("search");
+  const cards = movies.getByRole("list", { name: "Catalog films" });
+
+  await add.click();
+  for (const width of [1440, 1920, 1200, 1199, 1024, 768, 767, 393, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [titleBox, addBox, panelBox, searchBox, cardsBox] = await Promise.all(
+      [heading, add, panel, search, cards].map(element => element.boundingBox()),
+    );
+    expect(titleBox!.y + titleBox!.height, `Heading overlaps Add film at ${width}px`).toBeLessThanOrEqual(addBox!.y);
+    expect(panelBox!.y + panelBox!.height, `Form overlaps search at ${width}px`).toBeLessThanOrEqual(searchBox!.y);
+    expect(searchBox!.y + searchBox!.height, `Search overlaps cards at ${width}px`).toBeLessThanOrEqual(cardsBox!.y);
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
+  }
+  await add.click();
+  await expect(panel).toBeHidden();
+  await expect(search).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
 test("Admin can replace the genre selection when editing a film", async ({ page }) => {
   const { movie, movies, writes } = await adminMovieFixture(page);
   const row = movies.getByRole("listitem").filter({ hasText: movie.title });
