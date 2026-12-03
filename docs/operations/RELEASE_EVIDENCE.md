@@ -2260,3 +2260,9 @@ The current frontend also passed `npm run verify:build` (TypeScript check and Vi
 
 - Confirmed at 393px in both languages that keyboard navigation from Help to Privacy kept focus in the reused service rail. The rail now remounts when switching service pages so the existing route transition can focus the destination heading. The regression checks Help → Privacy → Film Data and the current-page marker at each destination.
 - All 68 local Playwright cases passed across responsive service pages, service and general keyboard navigation, Journal filters/history and enabled/disabled states, and newsletter opt-in, opt-out, reload and retry. The newsletter tests used intercepted responses and sent no email. `npm run verify:build` passed.
+
+## List editing and removal recovery — 3 December 2026
+
+- Confirmed that a successful second removal could leave the first failure visible. Starting a removal now clears the earlier feedback, and a confirmed response shows a localized success message. Remove controls identify their films. The Ukrainian and English mobile editor tests reproduced a failed request, verified the film stayed in the list, retried it successfully, and checked both the confirmation and the new entry count.
+- The empty-last-page deletion scenario previously mixed a real Spring account setup with stubbed list responses. The initial local run stopped at signup because the isolated frontend had no Spring service. The scenario now uses fixture Auth and list API responses and exercises the visible tablet list picker at 900px. It passed in both frontend Auth configurations. The separate historical live create/delete and tag-discovery scenarios still require their disposable backend.
+- A total of 53 distinct fixture-backed Playwright cases passed for list creation, editing, privacy controls, ordering, discovery, reactions and retries. `npm run verify:build` passed. No hosted account, film or list was changed.

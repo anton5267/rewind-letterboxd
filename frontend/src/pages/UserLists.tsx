@@ -493,9 +493,14 @@ export default function UserLists() {
     const isCurrentMutation = () => requestUserId !== null && activeUserId.current === requestUserId && itemMutation.current === requestId;
     const isCurrentRequest = () => isCurrentMutation() && isSelectedList(listId);
     setItemsBusy(true);
+    setError("");
+    setStatus("");
     try {
       await removeMovieFromList(listId, movieId);
-      if (isCurrentRequest()) setItems(current => current.filter(item => item.movie.id !== movieId));
+      if (isCurrentRequest()) {
+        setItems(current => current.filter(item => item.movie.id !== movieId));
+        setStatus(t("filmRemovedFromList"));
+      }
     } catch { if (isCurrentRequest()) setError(t("removeItemError")); }
     finally { if (isCurrentMutation()) setItemsBusy(false); }
   };
@@ -887,7 +892,7 @@ export default function UserLists() {
           </div>
           {!detailMode && <div className={styles.itemActions}>
             <button className={styles.itemRemoveButton} type="button" aria-busy={itemsBusy} disabled={itemsBusy || saveBusy || deleting || (selectedList.listType === "CUSTOM" && items.length === 1)} onClick={() => void remove(item.movie.id)}>
-              <img src="/images/list-entry-remove.png" width={25} height={25} alt="" /><span className="srOnly">{t("remove")}</span>
+              <img src="/images/list-entry-remove.png" width={25} height={25} alt="" /><span className="srOnly">{t("remove")} {movieTitle}</span>
             </button>
             {selectedList.listType === "CUSTOM" && <>
               <ListReorderHandle

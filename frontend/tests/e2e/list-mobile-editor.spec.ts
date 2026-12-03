@@ -17,6 +17,7 @@ for (const lang of ["uk", "en"] as const) {
     let failSearch = true;
     let failAdd = true;
     let failItems = 0;
+    let removeAttempts = 0;
 
     await page.route(url => url.pathname.startsWith("/api/"), async route => {
       const request = route.request();
@@ -50,6 +51,12 @@ for (const lang of ["uk", "en"] as const) {
         items = [...items, { id: 98201, position: items.length, movie: candidates.find(movie => movie.id === movieId)! }];
         failItems = 2;
         return route.fulfill({ status: 200, body: "" });
+      }
+      if (url.pathname === "/api/lists/98021/movies/99001" && request.method() === "DELETE") {
+        removeAttempts += 1;
+        if (removeAttempts === 1) return route.fulfill({ status: 503, json: {} });
+        items = items.filter(item => item.movie.id !== 99001);
+        return route.fulfill({ status: 204 });
       }
       return route.fulfill({ json: [] });
     });
@@ -115,15 +122,28 @@ for (const lang of ["uk", "en"] as const) {
     await page.getByRole("button", { name: copy.retry, exact: true }).click();
     await expect(page.getByRole("button", { name: copy.retry, exact: true })).toBeFocused();
     await page.getByRole("button", { name: copy.retry, exact: true }).click();
-    await expect(page.locator('[data-list-item-id="98201"]')).toBeVisible();
+    const addedFilm = page.locator('[data-list-item-id="98201"]');
+    await expect(addedFilm).toBeVisible();
     await expect(addWhiplash).toBeDisabled();
     expect(additions).toEqual([99001, 99001]);
+
+    const removeFilm = addedFilm.getByRole("button", { name: lang === "uk" ? "Прибрати Whiplash" : "Remove Whiplash", exact: true });
+    const removeError = page.getByRole("alert").filter({ hasText: lang === "uk" ? "Не вдалося видалити фільм зі списку." : "Could not remove the film from the list." });
+    await removeFilm.click();
+    await expect(removeError).toBeVisible();
+    await expect(addedFilm).toBeVisible();
+    await removeFilm.click();
+    await expect(addedFilm).toHaveCount(0);
+    await expect(removeError).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: lang === "uk" ? "Фільм видалено зі списку." : "Film removed from the list." })).toBeVisible();
+    expect(removeAttempts).toBe(2);
+
     await query.fill("");
     await expect(addWhiplash).toHaveCount(0);
     await page.getByRole("button", { name: copy.settings, exact: true }).click();
     await expect(page).toHaveURL(/mode=edit$/);
     await expect(entries).toBeFocused();
-    await expect(entries).toContainText("11");
+    await expect(entries).toContainText("10");
     await expect(name).toHaveValue("  Updated list  ");
     await expect(ranked).not.toBeChecked();
     await expect(settings.getByText("newtag", { exact: true })).toBeVisible();
