@@ -56,7 +56,8 @@ test("writer filmography exposes writing credits in accessible film links withou
   }
 });
 
-test("movie details links writer credits to the localized writer filmography route", async ({ page }) => {
+test("the film and writer routes link back to each other on desktop and phone", async ({ page }) => {
+  let writerUnavailable = false;
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname === "/api/movies/3601/details") {
@@ -84,6 +85,7 @@ test("movie details links writer credits to the localized writer filmography rou
       } });
     }
     if (pathname === "/api/writers/1293082") {
+      if (writerUnavailable) return route.fulfill({ status: 503, json: {} });
       return route.fulfill({ json: {
         id: 1293082, name: "Kim Byung-woo", photoUrl: null, type: "WRITER", tmdbId: 1293082,
         careerJobs: ["Writer"],
@@ -95,12 +97,28 @@ test("movie details links writer credits to the localized writer filmography rou
     return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0 } });
   });
 
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en/films/3601");
   const writer = page.getByRole("link", { name: "Kim Byung-woo Writers", exact: true });
   await expect(writer).toBeVisible();
   await expect(writer).toHaveAttribute("href", "/en/people/writer/1293082");
   await writer.click();
   await expect(page).toHaveURL(/\/en\/people\/writer\/1293082\/?$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Kim Byung-woo" })).toBeVisible();
+  const desktopReturnLink = page.getByRole("main").getByRole("link", { name: "Back to film", exact: true });
+  await expect(desktopReturnLink).toHaveAttribute("href", "/en/films/3601");
+  await desktopReturnLink.click();
+  await expect(page).toHaveURL("/en/films/3601");
+  await expect(page.getByRole("heading", { name: "The Great Flood", level: 1 })).toBeVisible();
+
+  writerUnavailable = true;
+  await writer.click();
+  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+  await desktopReturnLink.click();
+  await expect(page).toHaveURL("/en/films/3601");
+
+  writerUnavailable = false;
+  await writer.click();
   await expect(page.getByRole("heading", { level: 1, name: "Kim Byung-woo" })).toBeVisible();
   await page.setViewportSize({ width: 393, height: 852 });
   const returnLink = page.getByRole("main").getByRole("link", { name: "Back", exact: true });

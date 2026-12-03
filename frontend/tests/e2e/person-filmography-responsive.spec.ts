@@ -13,7 +13,7 @@ function films(count: number) {
   }));
 }
 
-test("Person filmography adapts across locales and widths with nullable poster fallbacks", async ({ page }) => {
+test("Person filmography adapts across widths and can return to the original search", async ({ page }) => {
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname === "/api/actors/85") {
@@ -21,6 +21,12 @@ test("Person filmography adapts across locales and widths with nullable poster f
     }
     if (pathname === "/api/directors/19") {
       return route.fulfill({ json: { id: 19, name: "James Cameron", photoUrl: null, type: "DIRECTOR", films: films(2) } });
+    }
+    if (pathname === "/api/search/global") {
+      return route.fulfill({ json: {
+        films: pageOf, users: pageOf, lists: pageOf, reviews: pageOf, journal: pageOf, tags: [],
+        people: [{ id: 19, name: "James Cameron", photoUrl: null, type: "DIRECTOR" }],
+      } });
     }
     if (pathname === "/api/genres") {
       return route.fulfill({ json: [{ id: 16, name: "Science Fiction" }] });
@@ -58,6 +64,16 @@ test("Person filmography adapts across locales and widths with nullable poster f
       await expect(filters).toBeFocused();
     }
   }
+
+  await page.setViewportSize({ width: 1024, height: 900 });
+  const searchPath = "/uk/search?q=Cameron&tab=people";
+  await page.goto(searchPath);
+  const result = page.getByRole("main").getByRole("link", { name: /James Cameron/ });
+  await result.click();
+  await expect(page.getByRole("heading", { level: 1, name: "James Cameron" })).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "Назад до пошуку", exact: true }).click();
+  await expect(page).toHaveURL(searchPath);
+  await expect(result).toBeVisible();
 });
 
 test("Person filmography Retry stays available after repeated failure and focuses its heading after recovery", async ({ page }) => {

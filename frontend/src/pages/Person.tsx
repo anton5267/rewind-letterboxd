@@ -36,6 +36,9 @@ export default function Person() {
     filmography: location.state?.filmography, similarFilmSource: location.state?.similarFilmSource,
   };
   const backState = fromFilm ? filmSource : undefined;
+  const desktopBack = (fromFilm || globalSearch) ? <Link className={styles.desktopBack} to={backPath} state={backState}>
+    <span aria-hidden="true">←</span> {t(fromFilm ? "personBackToFilm" : "personBackToSearch")}
+  </Link> : null;
   const filmPath = (filmId: number) => publicCatalogOnly ? `/${lang}/films/${filmId}/` : path(`/films/${filmId}`);
   const personId = Number(id);
   const validPersonId = Number.isSafeInteger(personId) && personId > 0;
@@ -182,7 +185,12 @@ export default function Person() {
       imageUrl: person && personMatchesRoute ? person.photoUrl : null,
     });
   }, [lang, location.pathname, person?.photoUrl, personMatchesRoute, personName, type]);
-  if (!person || !personMatchesRoute) return <main className={`${styles.page} ${error ? styles.statePage : ""} ${type === "director" ? styles.directorPage : ""}`} aria-labelledby="person-title" aria-busy={loading && !error}><div className={styles.stateBack}><Link className={styles.mobileBack} to={backPath} state={backState} aria-label={t(fromFilm ? "back" : "search")}><img src="/images/help-icon-back.png" alt="" /></Link></div><h1 id="person-title" className={error ? styles.stateTitle : "srOnly"} ref={personHeadingRef} tabIndex={-1}>{t("filmography")}</h1>{error ? <p id="person-filmography-error" className={styles.error} role="alert">{!validPersonType || !validPersonId ? t("invalidPersonId") : t("loadPersonError")} {validPersonType && validPersonId && <RetryButton label={t("retry")} busy={loading} onClick={retryPerson} />}</p> : <PersonLoading identity />}</main>;
+  if (!person || !personMatchesRoute) return <main className={`${styles.page} ${error ? styles.statePage : ""} ${type === "director" ? styles.directorPage : ""}`} aria-labelledby="person-title" aria-busy={loading && !error}>
+    {desktopBack}
+    <div className={styles.stateBack}><Link className={styles.mobileBack} to={backPath} state={backState} aria-label={t(fromFilm ? "back" : "search")}><img src="/images/help-icon-back.png" alt="" /></Link></div>
+    <h1 id="person-title" className={error ? styles.stateTitle : "srOnly"} ref={personHeadingRef} tabIndex={-1}>{t("filmography")}</h1>
+    {error ? <p id="person-filmography-error" className={styles.error} role="alert">{!validPersonType || !validPersonId ? t("invalidPersonId") : t("loadPersonError")} {validPersonType && validPersonId && <RetryButton label={t("retry")} busy={loading} onClick={retryPerson} />}</p> : <PersonLoading identity />}
+  </main>;
 
   const relatedPeople = person.relatedPeople ?? [];
   const roleLabels = { ACTOR: t("personActorRole"), DIRECTOR: t("personDirectorRole"), PRODUCER: t("personProducerRole"), WRITER: t("personWriterRole") };
@@ -211,6 +219,7 @@ export default function Person() {
   return <main className={`${styles.page} ${type === "director" ? styles.directorPage : ""}`} aria-labelledby="person-title" aria-busy={loading || genresLoading} onKeyDown={event => { if (event.key === "Escape" && filtersOpen) { event.preventDefault(); setFiltersOpen(false); filterButton.current?.focus(); } }}>
     <section className={`${styles.hero} ${person.biography?.trim() ? styles.heroWithBiography : ""}`}>
       {personBackdropUrl ? <ResilientImage className={styles.heroBackdrop} src={personBackdropUrl} alt="" aria-hidden="true" loading="eager" fallback={null} /> : null}
+      {desktopBack}
       <div className={styles.mobileToolbar}>
         <Link className={styles.mobileBack} to={backPath} state={backState} aria-label={t(fromFilm ? "back" : "search")}><img src="/images/help-icon-back.png" alt="" /></Link>
         <span>{t("filmography")}</span>
