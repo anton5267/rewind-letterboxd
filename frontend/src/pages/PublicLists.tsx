@@ -454,7 +454,7 @@ export default function PublicLists() {
         {showLandingEmpty && <div className={styles.landingEmpty}><p>{t("noPublicLists")}</p></div>}
       </section> : <>
         {feed === "featured" ? <div ref={featuredResultsRef} className={styles.featuredCategorySections} aria-busy={loading}>
-          {showTmdbFeaturedFallback && <TmdbFeaturedFallback />}
+          {showTmdbFeaturedFallback && <TmdbFeaturedFallback discoveryReturn={discoveryReturn} />}
           {renderedFeaturedGroups.map((group, index) => {
             return <section className={styles.featuredCategorySection} key={group.value} aria-labelledby={`featured-${group.value}-heading`}>
               <div className={styles.sectionHeading}><h2 id={`featured-${group.value}-heading`} tabIndex={-1}>{t(group.labelKey)}</h2></div>

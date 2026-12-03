@@ -6,7 +6,9 @@ import RetryNotice from "./RetryNotice";
 import { formatMovieYear, useLocale } from "../i18n";
 import styles from "./TmdbFeaturedFallback.module.css";
 
-export default function TmdbFeaturedFallback() {
+export default function TmdbFeaturedFallback({ discoveryReturn }: {
+  discoveryReturn: { publicListsSearch: string; publicListsHash: string; publicListsSearchOrigin: string };
+}) {
   const { path, t, lang } = useLocale();
   const [movies, setMovies] = useState<TmdbMovieCandidate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,12 +71,12 @@ export default function TmdbFeaturedFallback() {
         const title = movie.title.trim() || t("untitledFilm");
         const previewHref = `${path("/films")}?tmdb=${movie.tmdbId}`;
         return <li className={styles.movie} key={movie.tmdbId}>
-          <Link className={styles.posterLink} to={previewHref} aria-label={`${title} · TMDB`}>
+          <Link className={styles.posterLink} to={previewHref} state={discoveryReturn} aria-label={`${title} · TMDB`}>
             <ResilientImage className={styles.poster} src={movie.posterUrl} alt="" fallback={<span className={styles.posterFallback} aria-hidden="true">{title.slice(0, 1)}</span>} />
           </Link>
-          <h3><Link to={previewHref}>{title}</Link></h3>
+          <h3><Link to={previewHref} state={discoveryReturn}>{title}</Link></h3>
           <p className={styles.meta}>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.voteAverage != null && movie.voteAverage > 0 ? ` · ★ ${movie.voteAverage.toFixed(1)}` : ""}</p>
-          <Link className={styles.searchLink} to={previewHref}>{t("tmdbFeaturedSearchFilm")}</Link>
+          <Link className={styles.searchLink} to={previewHref} state={discoveryReturn}>{t("tmdbFeaturedSearchFilm")}</Link>
         </li>;
       })}
     </ul>}

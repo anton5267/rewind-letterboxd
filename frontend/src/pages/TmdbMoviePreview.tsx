@@ -22,6 +22,17 @@ export default function TmdbMoviePreview() {
   const catalogPath = `${path("/films")}${catalogQuery ? `?${catalogQuery}` : ""}`;
   const { isAuth, ready } = useAuth();
   const location = useLocation();
+  const { state } = location;
+  const fromDiscovery = typeof state?.publicListsSearch === "string";
+  const backTarget = fromDiscovery ? {
+    pathname: path("/lists/discover"),
+    search: new URLSearchParams(state.publicListsSearch).toString(),
+    hash: typeof state.publicListsHash === "string" ? state.publicListsHash : "",
+  } : catalogPath;
+  const backState = fromDiscovery && typeof state.publicListsSearchOrigin === "string" && state.publicListsSearchOrigin
+    ? { globalSearch: state.publicListsSearchOrigin }
+    : undefined;
+  const backLabel = t(fromDiscovery ? "discoverLists" : "backToFilms");
   const [movie, setMovie] = useState<TmdbMoviePreviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -73,7 +84,7 @@ export default function TmdbMoviePreview() {
   if (loading) return <main className={styles.state} aria-label={t("tmdbPreviewLabel")} aria-busy="true"><p role="status">{t("loading")}</p></main>;
   if (error || !movie) return <main className={styles.state} aria-label={t("tmdbPreviewLabel")}><div ref={errorCard} className={styles.stateCard} role="alert">
     <p>{t("tmdbPreviewError")}</p>{validId && <RetryButton label={t("retry")} onClick={retryPreview} />}
-    <Link to={catalogPath}>{t("backToFilms")}</Link>
+    <Link to={backTarget} state={backState}>{backLabel}</Link>
   </div></main>;
 
   const title = movie.title.trim() || t("untitledFilm");
@@ -84,7 +95,7 @@ export default function TmdbMoviePreview() {
 
   return <main className={styles.page} aria-labelledby="tmdb-preview-title" data-document-description={movie.overview?.trim() || `${title} · ${t("tmdbPreviewLabel")}`}>
     <div className={styles.shell}>
-      <Link className={styles.back} to={catalogPath}>← {t("backToFilms")}</Link>
+      <Link className={styles.back} to={backTarget} state={backState}>← {backLabel}</Link>
       <article className={styles.hero}>
         {backdrop && <div className={styles.backdrop} style={{ backgroundImage: `linear-gradient(90deg, #171717 3%, rgb(23 23 23 / 88%) 48%, rgb(23 23 23 / 35%)), linear-gradient(0deg, #171717, transparent 45%), url("${backdrop}")` }} aria-hidden="true" />}
         <div className={styles.content}>

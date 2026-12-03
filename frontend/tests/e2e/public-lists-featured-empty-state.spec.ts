@@ -44,25 +44,45 @@ test("featured lists shows the localized TMDB fallback when no featured lists ex
   }
 });
 
-test("TMDB fallback opens a shareable film detail URL", async ({ page }) => {
+test("TMDB fallback opens a shareable film detail URL and returns to Featured Lists", async ({ page }) => {
   await installCommonResponses(page, emptyPage);
   await page.route("**/api/site/config", route => route.fulfill({ json: { defaultLocale: "en", journalEnabled: true, maintenanceMode: false, siteName: "REWIND" } }));
   await page.route("**/api/tmdb/movies/discover**", route => route.fulfill({ json: {
     content: [{ tmdbId: 101, title: "TMDB fixture", releaseDate: "2025-01-01", posterUrl: null, overview: "A film from TMDB." }],
     page: 1, totalPages: 1, totalResults: 1,
   } }));
-  await page.route("**/api/tmdb/movies/101?**", route => route.fulfill({ json: {
+  let unavailable = false;
+  await page.route("**/api/tmdb/movies/101?**", route => unavailable ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: {
     tmdbId: 101, imdbId: null, originalLanguage: "en", title: "TMDB fixture", runtime: 100,
     releaseDate: "2025-01-01", overview: "A film from TMDB.", posterUrl: null, backdropUrl: null,
     trailerUrl: null, voteAverage: 7, voteCount: 100, genres: [], cast: [], directors: [], producers: [], similarTmdbIds: [],
   } }));
 
-  await page.goto("/en/lists/discover?feed=featured");
+  const featured = "/en/lists/discover?feed=featured";
+  const preview = "/en/films?tmdb=101";
+  await page.setViewportSize({ width: 393, height: 900 });
+  await page.goto(featured);
   const filmLink = page.getByRole("link", { name: "TMDB fixture · TMDB", exact: true });
-  await expect(filmLink).toHaveAttribute("href", "/en/films?tmdb=101");
+  await expect(filmLink).toHaveAttribute("href", preview);
   await filmLink.click();
-  await expect(page.getByRole("heading", { name: "TMDB fixture", exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/en\/films\?tmdb=101$/);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "TMDB fixture", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(preview);
+  const backToCollections = main.getByRole("link", { name: /Collections$/ });
+  await expect(backToCollections).toHaveAttribute("href", featured);
+  await backToCollections.click();
+  await expect(page).toHaveURL(featured);
+
+  unavailable = true;
+  await filmLink.click();
+  const error = main.getByRole("alert");
+  await expect(error.getByRole("link")).toHaveAttribute("href", featured);
+  await error.getByRole("link").click();
+  await expect(page).toHaveURL(featured);
+
+  unavailable = false;
+  await page.goto(preview);
+  await expect(main.getByRole("link", { name: /back to film catalog/i })).toHaveAttribute("href", "/en/films");
 });
 
 test("featured lists omits empty categories when real category data exists", async ({ page }) => {

@@ -2287,3 +2287,8 @@ The current frontend also passed `npm run verify:build` (TypeScript check and Vi
 
 - Reproduced the writer page returning to a bare film URL and dropping the review page, expanded review view, and section anchor. Cast and crew links now carry the original film query and anchor. The writer regression verifies desktop and mobile return links, the unavailable writer screen, and a filmography detour before returning to the original film.
 - All 18 local Chromium cases passed across writer links, career credits, biographies, responsive filmographies, decade and genre filters, and related roles. `npm run verify:build` passed.
+
+## TMDB preview return to collections — 3 December 2026
+
+- Confirmed that opening a TMDB suggestion from an empty Featured Lists feed sent the visitor to Films on return. The preview now restores the originating Collections view in both successful and failed film loads. Independently opened preview URLs still lead back to the Films catalogue.
+- All 57 local Chromium cases passed across Collections, TMDB previews and imports, catalogue and global search, and the mobile journey through two similar films back to the filtered catalogue. `npm run verify:build` passed. Import requests were intercepted locally.
