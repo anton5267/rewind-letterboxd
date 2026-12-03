@@ -46,6 +46,35 @@ for (const lang of ["uk", "en"] as const) {
     ? { change: "Змінити пароль", error: "Перевірте поточний і новий пароль.", changed: "Пароль змінено. Увійдіть знову." }
     : { change: "Change password", error: "Check your current and new passwords.", changed: "Password changed. Please log in again." };
 
+  test(`correcting an overlong password clears the warning before another submit in ${lang}`, async ({ page }) => {
+    await installHostedAuthFixture(page.context());
+    let changes = 0;
+    await installFixture(page, route => {
+      changes++;
+      return route.fulfill({ status: 503, json: {} });
+    });
+    await page.setViewportSize({ width: lang === "uk" ? 393 : 1440, height: 900 });
+    await signInHostedFixture(page, lang);
+    await page.goto(`/${lang}/profile?settings=authentication`);
+    const form = page.locator("#settings-form-authentication");
+    const password = form.locator("#profile-new-password");
+    const confirmation = form.locator("#profile-confirm-new-password");
+    await form.locator("#profile-current-password").fill(currentPassword);
+    await password.fill("ї".repeat(37));
+    await confirmation.fill("ї".repeat(37));
+    await form.getByRole("button", { name: copy.change, exact: true }).click();
+    const error = page.locator("#profile-action-error");
+    await expect(error).toBeVisible();
+    await expect(password).toBeFocused();
+    await expect(password).toHaveAttribute("aria-invalid", "true");
+    await password.fill(newPassword);
+    await expect(error).toHaveCount(0);
+    await expect(password).toHaveAttribute("aria-invalid", "false");
+    await expect(password).toHaveAttribute("aria-describedby", "profile-password-hint");
+    await expect(password).toBeFocused();
+    expect(changes).toBe(0);
+  });
+
   test(`password visibility controls work independently without submitting in ${lang}`, async ({ page }) => {
     await installHostedAuthFixture(page.context());
     let passwordRequests = 0;
@@ -176,5 +205,10 @@ for (const lang of ["uk", "en"] as const) {
     await expect(displayName).toBeFocused();
     await expect(displayName).toHaveValue("Unaffected profile draft");
     expect(logoutCalls()).toBe(0);
+
+    await page.locator(`a[href="/${lang}/profile?settings=authentication"]:visible`).first().click();
+    for (const id of ["profile-current-password", "profile-new-password", "profile-confirm-new-password"]) {
+      await expect(form.locator(`#${id}`)).toHaveValue("");
+    }
   });
 }

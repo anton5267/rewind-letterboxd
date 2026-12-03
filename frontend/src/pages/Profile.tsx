@@ -300,7 +300,7 @@ export default function Profile() {
 
   if (!isAuth && !accountDeleted && !passwordChanged) return <Navigate to={path("/login")} state={{ returnTo: `${location.pathname}${location.search}${location.hash}` }} replace />;
 
-  const passwordForm = <ProfilePasswordForm account={account} feedback={feedback} />;
+  const passwordForm = <ProfilePasswordForm key={user?.id} account={account} feedback={feedback} />;
 
   const supabaseLinkForm = <ProfileHostedLinkForm identity={identity} account={account} />;
 
