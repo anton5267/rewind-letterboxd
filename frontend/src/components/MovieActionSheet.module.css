@@ -106,7 +106,8 @@
 
 .flagButton:disabled,
 .star:disabled,
-.listControl button:disabled {
+.listControl button:disabled,
+.listControl button[aria-disabled="true"] {
   cursor: wait;
   opacity: .58;
 }

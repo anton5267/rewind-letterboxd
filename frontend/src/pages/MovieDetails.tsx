@@ -169,6 +169,7 @@ export default function MovieDetails() {
   const [listsLoadError, setListsLoadError] = useState(false);
   const [listsAttempt, setListsAttempt] = useState(0);
   const [selectedList, setSelectedList] = useState("");
+  const [listFeedback, setListFeedback] = useState<"added" | "failed" | null>(null);
   const [rating, setRating] = useState(0);
   const [ratingLoading, setRatingLoading] = useState(false);
   const [ratingLoadError, setRatingLoadError] = useState(false);
@@ -377,6 +378,7 @@ export default function MovieDetails() {
     setRating(0);
     setRatingLoadError(false);
     setSelectedList("");
+    setListFeedback(null);
     setError("");
     setMessage("");
     setMutationBusy(null);
@@ -387,6 +389,8 @@ export default function MovieDetails() {
   useEffect(() => {
     mutationRequest.current += 1;
     setMutationBusy(null);
+    setSelectedList("");
+    setListFeedback(null);
     setPendingReviewDeletion(null);
     setError("");
     setMessage("");
@@ -598,6 +602,7 @@ export default function MovieDetails() {
     mutationActorId.current = currentActorId.current;
     setError("");
     setMessage("");
+    setListFeedback(null);
     setMutationBusy(kind);
     return requestId;
   };
@@ -754,16 +759,22 @@ export default function MovieDetails() {
     }
   };
 
+  const changeSelectedList = (value: string) => {
+    setSelectedList(value);
+    setListFeedback(null);
+  };
+
   const addToList = async () => {
-    if (!selectedList || currentMovieId.current !== movieId) return;
+    const list = lists.find(item => String(item.id) === selectedList);
+    if (!list || listsLoading || listsLoadError) return;
     const requestId = startMutation("list");
     if (requestId === null) return;
     try {
-      await addMovieToList(Number(selectedList), movieId);
+      await addMovieToList(list.id, movieId);
       if (!isCurrentMutation(requestId)) return;
-      setMessage(t("filmAdded"));
+      setListFeedback("added");
     } catch {
-      if (isCurrentMutation(requestId)) setError(t("addFilmError"));
+      if (isCurrentMutation(requestId)) setListFeedback("failed");
     } finally {
       if (isCurrentMutation(requestId)) setMutationBusy(null);
     }
@@ -916,16 +927,18 @@ export default function MovieDetails() {
                 </div>
                 {rating > 0 && canDeleteRating && <button className={styles.textButton} type="button" disabled={mutationBusy !== null || ratingLoading} onClick={() => void deleteRating()}>{mutationBusy === "delete-rating" ? t("deleting") : t("deleteRating")}</button>}
               </div>
-              <button className={styles.heroActionListToggle} type="button" aria-expanded={desktopListPickerOpen} aria-controls="desktop-movie-list-picker" onClick={() => setDesktopListPickerOpen(value => !value)}>{t(desktopListPickerOpen ? "cancel" : "addToLists")}</button>
+              <button className={styles.heroActionListToggle} type="button" aria-expanded={desktopListPickerOpen} aria-controls="desktop-movie-list-picker" disabled={mutationBusy === "list"} onClick={() => setDesktopListPickerOpen(value => !value)}>{t(desktopListPickerOpen ? "cancel" : "addToLists")}</button>
               <div id="desktop-movie-list-picker" className={styles.listPicker} hidden={!desktopListPickerOpen} data-movie-list-focus="true" tabIndex={-1} aria-label={t("addToList")}>
                 {listsLoading && <><p className="srOnly" role="status">{t("loading")}</p><div className={styles.skeletonControl} aria-hidden="true" /></>}
                 {listsLoadError && <RetryNotice className={styles.alert} message={t("loadListsError")} retryLabel={t("retry")} onRetry={retryMovieLists} />}
                 {!listsLoading && !listsLoadError && lists.length === 0 && <p className={styles.empty}>{t("noLists")}</p>}
                 {!listsLoading && !listsLoadError && lists.length > 0 && <>
                   <label htmlFor="movie-list">{t("addToList")}</label>
-                  <select id="movie-list" value={selectedList} onChange={event => setSelectedList(event.target.value)}><option value="">{t("chooseList")}</option>{lists.map(list => <option key={list.id} value={list.id}>{editorialText(list.name, t("lists"))}</option>)}</select>
-                  <button className={styles.primaryButton} type="button" disabled={!selectedList || mutationBusy !== null} aria-busy={mutationBusy === "list"} onClick={() => void addToList()}>{mutationBusy === "list" ? t("saving") : t("add")}</button>
+                  <select id="movie-list" value={selectedList} disabled={mutationBusy !== null} onChange={event => changeSelectedList(event.target.value)}><option value="">{t("chooseList")}</option>{lists.map(list => <option key={list.id} value={list.id}>{editorialText(list.name, t("lists"))}</option>)}</select>
+                  <button className={styles.primaryButton} type="button" disabled={!selectedList} aria-disabled={mutationBusy !== null} aria-busy={mutationBusy === "list"} onClick={() => void addToList()}>{mutationBusy === "list" ? t("saving") : t("add")}</button>
                 </>}
+                {listFeedback === "added" && <p className={`${styles.status} ${styles.listFeedback}`} role="status">{t("filmAdded")}</p>}
+                {listFeedback === "failed" && <p className={`${styles.alert} ${styles.listFeedback}`} role="alert">{t("addFilmError")}</p>}
               </div>
               <button className={styles.heroActionReview} type="button" onClick={focusReview}>{t("review")}</button>
             </section>}
@@ -961,12 +974,13 @@ export default function MovieDetails() {
           listsLoading={listsLoading}
           listsLoadError={listsLoadError}
           selectedList={selectedList}
+          listFeedback={listFeedback}
           onToggle={(kind, enabled) => void toggle(kind, enabled)}
           onSaveRating={value => void saveRating(value)}
           onRetryRating={retryMovieRating}
           onRetryReview={myReviewError ? () => retryMyReview(true) : undefined}
           onDeleteRating={canDeleteRating ? () => void deleteRating() : undefined}
-          onSelectedListChange={setSelectedList}
+          onSelectedListChange={changeSelectedList}
           onAddToList={() => void addToList()}
           onRetryLists={retryMovieLists}
           onReview={focusReview}

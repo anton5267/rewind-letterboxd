@@ -22,6 +22,7 @@ interface MovieActionSheetProps {
   listsLoading: boolean;
   listsLoadError: boolean;
   selectedList: string;
+  listFeedback: "added" | "failed" | null;
   onToggle: (kind: MovieFlag, enabled: boolean) => void;
   onSaveRating: (value: number) => void;
   onRetryRating: () => void;
@@ -49,6 +50,7 @@ export default function MovieActionSheet({
   listsLoading,
   listsLoadError,
   selectedList,
+  listFeedback,
   onToggle,
   onSaveRating,
   onRetryRating,
@@ -222,8 +224,10 @@ export default function MovieActionSheet({
                 <option value="">{t("chooseList")}</option>
                 {lists.map(list => <option key={list.id} value={list.id}>{editorialText(list.name, t("lists"))}</option>)}
               </select>
-              <button type="button" disabled={!selectedList || busy} aria-busy={mutationBusy === "list"} onClick={onAddToList}>{t("add")}</button>
+              <button type="button" disabled={!selectedList} aria-disabled={busy} aria-busy={mutationBusy === "list"} onClick={onAddToList}>{mutationBusy === "list" ? t("saving") : t("add")}</button>
             </div>}
+            {listFeedback === "added" && <p className={styles.inlineStatus} role="status">{t("filmAdded")}</p>}
+            {listFeedback === "failed" && <p className={styles.inlineError} role="alert">{t("addFilmError")}</p>}
           </div>
         </div>
 

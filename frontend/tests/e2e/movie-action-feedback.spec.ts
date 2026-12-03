@@ -108,6 +108,61 @@ for (const { width, dateEditor } of [{ width: 393, dateEditor: false }, { width:
 }
 
 for (const width of [393, 1440]) {
+  test(`adding a film keeps feedback and selection with the list picker at ${width}px`, async ({ page }) => {
+    await installFixture(page);
+    const writes: number[] = [];
+    let release = () => {};
+    const delayed = new Promise<void>(resolve => { release = resolve; });
+    await page.route(url => appApiPath(url.pathname) === "/api/lists/my", route => route.fulfill({ json: [
+      { id: 21, name: "Weekend picks" }, { id: 22, name: "Science fiction" },
+    ] }));
+    await page.route(url => /^\/api\/lists\/\d+\/movies$/.test(appApiPath(url.pathname)), async route => {
+      writes.push(Number(appApiPath(new URL(route.request().url()).pathname).split("/")[3]));
+      expect(route.request().postDataJSON()).toEqual({ movieId: 35 });
+      if (writes.length === 1) {
+        await delayed;
+        return route.fulfill({ status: 503, json: {} });
+      }
+      return route.fulfill({ status: 204 });
+    });
+
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/en/films/35");
+    const mobile = width === 393;
+    if (mobile) await page.getByRole("button", { name: "My actions", exact: true }).click();
+    const surface = mobile ? page.getByRole("dialog", { name: "Dune" }) : page.getByRole("region", { name: "My actions" });
+    await surface.getByRole("button", { name: "Add to lists", exact: true }).click();
+    const picker = surface.locator(mobile ? "#mobile-movie-list-picker" : "#desktop-movie-list-picker");
+    const selection = picker.getByRole("combobox");
+    const add = picker.getByRole("button", { name: "Add", exact: true });
+    const error = picker.getByRole("alert").filter({ hasText: "Could not add the film to the list." });
+    const receipt = picker.getByRole("status").filter({ hasText: "Film added to the list." });
+
+    await selection.selectOption("21");
+    await add.focus();
+    await add.press("Enter");
+    try {
+      await expect.poll(() => writes).toEqual([21]);
+      await expect(selection).toBeDisabled();
+      await page.keyboard.press("Enter");
+    } finally {
+      release();
+    }
+
+    await expect(error).toBeVisible();
+    await expect(selection).toHaveValue("21");
+    await expect(add).toBeFocused();
+    await add.press("Enter");
+    await expect(receipt).toBeVisible();
+    await expect(error).toHaveCount(0);
+
+    await selection.selectOption("22");
+    await expect(receipt).toHaveCount(0);
+    await add.click();
+    await expect(receipt).toBeVisible();
+    expect(writes).toEqual([21, 21, 22]);
+  });
+
   test(`watchlist errors and success stay with the current action at ${width}px`, async ({ page }) => {
     const api = await installFixture(page);
     await page.setViewportSize({ width, height: 900 });

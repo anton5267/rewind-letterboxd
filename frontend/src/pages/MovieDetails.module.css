@@ -477,6 +477,8 @@
   border-radius: 8px;
 }
 
+.listFeedback { grid-column: 1 / -1; margin: 0; }
+
 .ratingButtons[data-movie-rating-focus="true"]:focus {
   outline: 3px solid var(--rewind-cyan);
   outline-offset: 3px;
@@ -663,6 +665,7 @@
 .actionButton:disabled,
 .ratingButtons button:disabled,
 .primaryButton:disabled,
+.listPicker button[aria-disabled="true"],
 .reviewActions button:disabled,
 .reviewFormActions button:disabled {
   cursor: not-allowed;
