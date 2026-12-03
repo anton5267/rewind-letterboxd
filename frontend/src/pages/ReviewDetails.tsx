@@ -17,6 +17,8 @@ function Initial({ value }: { value: string }) {
   return <span aria-hidden="true">{value.trim().slice(0, 1).toUpperCase() || "R"}</span>;
 }
 
+type ReviewReaction = { reviewId: number; viewerId: number; liked: boolean; likes: number };
+
 export default function ReviewDetails() {
   const { id } = useParams();
   const reviewId = Number(id);
@@ -37,7 +39,10 @@ export default function ReviewDetails() {
   const [error, setError] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [liked, setLiked] = useState(false);
+  // The viewer's reaction can finish loading before the public review does.
+  const [reaction, setReaction] = useState<ReviewReaction | null>(null);
+  const viewerReaction = reaction && reaction.reviewId === reviewId && reaction.viewerId === viewerId ? reaction : null;
+  const liked = viewerReaction?.liked ?? false;
   const [likeStatusLoading, setLikeStatusLoading] = useState(false);
   const [likeStatusError, setLikeStatusError] = useState(false);
   const [likeStatusAttempt, setLikeStatusAttempt] = useState(0);
@@ -96,7 +101,7 @@ export default function ReviewDetails() {
 
   useLayoutEffect(() => {
     mutationRequest.current += 1;
-    setLiked(false);
+    setReaction(null);
     setLikeStatusLoading(ready && viewerId !== null && validReviewId);
     setLikeStatusError(false);
     setLikeBusy(false);
@@ -151,7 +156,7 @@ export default function ReviewDetails() {
 
   useEffect(() => {
     if (!ready || viewerId === null || !validReviewId) {
-      setLiked(false);
+      setReaction(null);
       setLikeStatusLoading(false);
       setLikeStatusError(false);
       return;
@@ -163,23 +168,22 @@ export default function ReviewDetails() {
     getReviewLikeStatus(reviewId)
       .then(({ data }) => {
         if (!current) return;
-        setLiked(data.liked);
-        setReview(previous => previous ? { ...previous, likes: data.likes } : previous);
+        setReaction({ reviewId, viewerId, liked: data.liked, likes: data.likes });
       })
       .catch(() => {
         if (!current) return;
-        setLiked(false);
+        setReaction(null);
         setLikeStatusError(true);
       })
       .finally(() => { if (current) setLikeStatusLoading(false); });
     return () => { current = false; };
-  }, [viewerId, ready, reviewId, validReviewId, likeStatusAttempt]);
+  }, [viewerId, ready, reviewId, validReviewId, retry, likeStatusAttempt]);
 
   const toggleLike = async () => {
-    if (!review || review.id !== reviewId || viewerId === null || likeBusy || likeStatusLoading || likeStatusError) return;
+    if (!review || review.id !== reviewId || !viewerReaction || likeBusy || likeStatusLoading || likeStatusError) return;
     const requestId = ++mutationRequest.current;
     const reviewIdAtStart = review.id;
-    const likedAtStart = liked;
+    const likedAtStart = viewerReaction.liked;
     setLikeBusy(true);
     setLikeError(false);
     try {
@@ -187,17 +191,11 @@ export default function ReviewDetails() {
       else await likeReview(reviewIdAtStart);
       if (requestId !== mutationRequest.current || currentReviewId.current !== reviewIdAtStart) return;
       const nextLiked = !likedAtStart;
-      setLiked(nextLiked);
-      setReview(previous => previous
-        ? {
-          ...previous,
-          likes: Math.max(0, previous.likes + (nextLiked ? 1 : -1)),
-          likedBy: nextLiked && user
-            ? previous.likedBy.some(member => member.id === user.id) ? previous.likedBy
-              : [...previous.likedBy, { id: user.id, username: user.username, displayName: null, avatarUrl: user.avatarUrl ?? null }]
-            : previous.likedBy.filter(member => member.id !== user?.id),
-        }
-        : previous);
+      setReaction({
+        ...viewerReaction,
+        liked: nextLiked,
+        likes: Math.max(0, viewerReaction.likes + (nextLiked ? 1 : -1)),
+      });
     } catch {
       if (requestId === mutationRequest.current && currentReviewId.current === reviewIdAtStart) setLikeError(true);
     } finally {
@@ -221,6 +219,14 @@ export default function ReviewDetails() {
   }} />}</div></main>;
 
   const authorName = getUserName(review.author, t("someone"));
+  const likes = viewerReaction?.likes ?? review.likes;
+  let likedBy = review.likedBy;
+  if (viewerReaction && user) {
+    if (!liked) likedBy = likedBy.filter(member => member.id !== user.id);
+    else if (!likedBy.some(member => member.id === user.id)) {
+      likedBy = [...likedBy, { id: user.id, username: user.username, displayName: user.displayName ?? null, avatarUrl: user.avatarUrl ?? null }];
+    }
+  }
   const movieTitle = editorialText(review.movie.title, t("untitledFilm"));
   const year = formatMovieYear(review.movie.releaseDate, t("unknownYear"));
   const metaItems = [year, review.movie.durationMinutes ? formatMovieDuration(review.movie.durationMinutes, lang) : null, review.movie.ageRating].filter((item): item is string => Boolean(item));
@@ -271,8 +277,8 @@ export default function ReviewDetails() {
             <div className={styles.likeActions}>
               {isAuth && likeStatusLoading && <p className={styles.likeStatus} role="status">{t("loading")}</p>}
               {isAuth && likeStatusError && <p className={styles.likeError} data-review-like-status-error role="alert">{t("likeReviewError")} <RetryButton label={t("retry")} onClick={retryPageLikeStatus} /></p>}
-              {isAuth && !likeStatusLoading && !likeStatusError && <button ref={likeActionButton} data-review-like-action className={`${styles.likeButton} ${liked ? styles.likeButtonActive : ""}`} type="button" aria-label={`${liked ? t("unlike") : t("like")} (${review.likes})`} aria-busy={likeBusy} aria-pressed={liked} disabled={likeBusy} onClick={event => startPageLikeMutation(event.currentTarget)}>
-                <img src="/images/review-like.png" width={36} height={36} alt="" aria-hidden="true" /><span className={styles.likeCount}>{likeBusy ? t("loading") : review.likes}</span>
+              {isAuth && viewerReaction && !likeStatusLoading && !likeStatusError && <button ref={likeActionButton} data-review-like-action className={`${styles.likeButton} ${liked ? styles.likeButtonActive : ""}`} type="button" aria-label={`${liked ? t("unlike") : t("like")} (${likes})`} aria-busy={likeBusy} aria-pressed={liked} disabled={likeBusy} onClick={event => startPageLikeMutation(event.currentTarget)}>
+                <img src="/images/review-like.png" width={36} height={36} alt="" aria-hidden="true" /><span className={styles.likeCount}>{likeBusy ? t("loading") : likes}</span>
               </button>}
               {!isAuth && <Link className={styles.likeButton} to={path("/login")} state={{ returnTo: `${pathname}${search}${hash}` }} aria-label={`${t("loginToLikeReview")} (${review.likes})`}><img src="/images/review-like.png" width={36} height={36} alt="" aria-hidden="true" /><span className={styles.likeCount}>{review.likes}</span></Link>}
               {likeError && <p className={styles.likeError} data-review-like-mutation-error role="alert">{t("likeReviewError")} <RetryButton label={t("retry")} disabled={likeBusy} busy={likeBusy} onClick={retryPageLikeMutation} /></p>}
@@ -295,10 +301,10 @@ export default function ReviewDetails() {
           <div><p className={styles.eyebrow}>{t("community")}</p><h2 id="review-likers-title">{t("membersWhoLikedReview")}</h2></div>
         </div>
       {!isAuth && <Link className={styles.mobileLikeSignIn} to={path("/login")} state={{ returnTo: `${pathname}${search}${hash}` }}>{t("loginToLikeReview")}</Link>}
-        {review.likedBy.length > 0 ? <div className={styles.likers} onFocusCapture={event => {
+        {likedBy.length > 0 ? <div className={styles.likers} onFocusCapture={event => {
           if (event.target instanceof HTMLElement) event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
         }}>
-          {review.likedBy.map(user => <Link className={styles.liker} to={path(`/users/${user.id}`)} aria-label={getUserName(user, t("someone"))} title={getUserName(user, t("someone"))} key={user.id}>
+          {likedBy.map(user => <Link className={styles.liker} to={path(`/users/${user.id}`)} aria-label={getUserName(user, t("someone"))} title={getUserName(user, t("someone"))} key={user.id}>
             <ResilientImage src={user.avatarUrl} alt={getUserName(user, t("someone"))} fallback={<Initial value={getUserName(user, t("someone"))} />} />
           </Link>)}
         </div> : <p className={styles.noLikes}>{t("noReviewLikes")}</p>}
@@ -310,7 +316,7 @@ export default function ReviewDetails() {
       movieId={review.movie.id}
       movieTitle={movieTitle}
       subtitle={`${t("reviewBy")} ${authorName}`}
-      likes={review.likes}
+      likes={likes}
       liked={liked}
       likeBusy={likeBusy}
       likeError={likeError}
