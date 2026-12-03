@@ -178,12 +178,21 @@ test("bulk TMDB sync validates unique ID pairs and submits them through the sync
     expect(writes).toEqual([]);
   }
   await field.fill("940001,550");
-  page.once("dialog", dialog => dialog.dismiss());
   await submit.click();
+  const confirmation = page.getByRole("alertdialog", { name: "Bulk catalog sync" });
+  await expect(confirmation).toHaveAccessibleDescription("Confirm sync of these catalog records (1)");
+  await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
+  expect(writes).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(confirmation).toBeHidden();
+  await expect(submit).toBeFocused();
+  await expect(field).toHaveValue("940001,550");
   expect(writes).toEqual([]);
   await field.fill("movie_id,tmdb_id\n000940001,000550\n940002,603");
-  page.once("dialog", dialog => dialog.accept());
   await submit.click();
+  await expect(confirmation).toHaveAccessibleDescription("Confirm sync of these catalog records (2)");
+  expect(writes).toEqual([]);
+  await confirmation.getByRole("button", { name: "Sync pairs", exact: true }).click();
   await expect(form.getByRole("status")).toHaveText("Bulk sync finished: 2/2");
   expect(writes).toEqual([{ path: "/api/admin/movies/tmdb-sync/batch", data: { movies: [{ movieId: 940001, tmdbId: 550 }, { movieId: 940002, tmdbId: 603 }], syncSimilar: false } }]);
 });
@@ -234,8 +243,8 @@ test("bulk TMDB sync chunks requests and reports unknown outcomes without auto-r
   const form = movies.getByRole("form", { name: "Bulk catalog sync" });
   const pairs = Array.from({ length: 21 }, (_, index) => `${index + 1},${index + 1000}`).join("\n");
   await form.getByRole("textbox", { name: "Film ID pairs" }).fill(pairs);
-  page.once("dialog", dialog => dialog.accept());
   await form.getByRole("button", { name: "Sync pairs" }).click();
+  await page.getByRole("alertdialog", { name: "Bulk catalog sync" }).getByRole("button", { name: "Sync pairs", exact: true }).click();
   await expect(form.getByRole("alert")).toHaveText("A batch did not return a response. Check movie data before retrying unconfirmed pairs.: 20/21");
   await expect(form.getByText("The outcome for these pairs is unknown; check them in the catalog first:")).toBeVisible();
   await expect(form.getByText("21 → 1020")).toBeVisible();
