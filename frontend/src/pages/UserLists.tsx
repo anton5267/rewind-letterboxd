@@ -117,8 +117,9 @@ export default function UserLists() {
   const editAddFilmsRef = useRef<HTMLAnchorElement>(null);
   const selectedHeadingRef = useRef<HTMLHeadingElement>(null);
   const mobileEntriesRef = useRef<HTMLButtonElement>(null);
-  const [mobileEntriesOpen, setMobileEntriesOpen] = useState(false);
   const [phoneLayout, setPhoneLayout] = useState(() => window.matchMedia("(max-width: 767px)").matches);
+  const mobileEntriesOpen = phoneLayout && !detailMode && selected !== null && location.hash === "#add-films";
+  const previousEntries = useRef<{ ownerId: number | null; listId: number | null } | null>(null);
   const viewportEditorFocus = useRef<{ field: string; ownerId: number | null; listId: number | null; start: number | null; end: number | null } | null>(null);
   const focusEditor = useRef(false);
   const [items, setItems] = useState<UserListItem[]>([]);
@@ -239,15 +240,21 @@ export default function UserLists() {
     if (pending.start !== null && pending.end !== null) target.setSelectionRange(pending.start, pending.end);
   }, [phoneLayout]);
 
-  useEffect(() => { setMobileEntriesOpen(false); }, [selected, user?.id, lang, detailMode]);
-  useEffect(() => {
-    if (phoneLayout && !detailMode && selected !== null && location.hash === "#add-films") setMobileEntriesOpen(true);
-  }, [phoneLayout, detailMode, selected, location.hash]);
-  useEffect(() => {
-    if (!mobileEntriesOpen || !phoneLayout) return;
-    selectedHeadingRef.current?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }, [mobileEntriesOpen, phoneLayout]);
+  useLayoutEffect(() => {
+    const ownerId = user?.id ?? null;
+    if (mobileEntriesOpen) {
+      previousEntries.current = { ownerId, listId: selected };
+      selectedHeadingRef.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
+
+    const previous = previousEntries.current;
+    previousEntries.current = null;
+    if (previous?.ownerId === ownerId && previous.listId === selected && document.activeElement === document.body) {
+      mobileEntriesRef.current?.focus();
+    }
+  }, [mobileEntriesOpen, selected, user?.id]);
 
   useEffect(() => {
     listMutation.current += 1;
@@ -434,6 +441,7 @@ export default function UserLists() {
 
   useEffect(() => {
     if (requestedListId === null || linkedLoading || linkedError) return;
+    if (mobileEntriesRef.current === document.activeElement) return;
     const target = detailMode ? selectedHeadingRef.current : location.hash === "#add-films" ? editAddFilmsRef.current : editorNameRef.current;
     target?.focus();
   }, [requestedListId, detailMode, linkedLoading, linkedError, selected, location.hash]);
@@ -497,13 +505,17 @@ export default function UserLists() {
     ?? (selectedListSnapshot?.id === selected ? selectedListSnapshot : null);
   const listControlsBusy = listsLoading || itemsBusy || createBusy || saveBusy || deleting;
   const phoneCustomEditor = phoneLayout && !detailMode && selectedList?.listType === "CUSTOM";
-  const closeMobileEntries = () => {
-    const ownerId = activeUserId.current;
-    const listId = selected;
-    setMobileEntriesOpen(false);
-    window.requestAnimationFrame(() => {
-      if (activeUserId.current === ownerId && selectedRef.current === listId) mobileEntriesRef.current?.focus();
+  const openMobileEntries = () => {
+    navigate({ pathname: location.pathname, search: location.search, hash: "#add-films" }, {
+      state: { ...location.state, listEntriesFromSettings: true },
     });
+  };
+  const closeMobileEntries = () => {
+    if (location.state?.listEntriesFromSettings === true) {
+      navigate(-1);
+      return;
+    }
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: location.state });
   };
   const cancelMobileSettings = () => {
     if (!selectedList || listControlsBusy) return;
@@ -806,7 +818,7 @@ export default function UserLists() {
         initialTagsFocus={viewportEditorFocus.current?.field === "tags"}
         publicHref={selectedList.isPublic ? path(`/lists/public/${selectedList.id}`) : undefined}
         onName={setEditName} onDescription={setEditDescription} onTags={setEditTags} onPublic={setEditPublic} onRanked={setEditRanked}
-        onEntries={() => setMobileEntriesOpen(true)} onCancel={cancelMobileSettings} onSave={saveList} onDelete={requestListDelete}
+        onEntries={openMobileEntries} onCancel={cancelMobileSettings} onSave={saveList} onDelete={requestListDelete}
       />}
       {phoneCustomEditor && mobileEntriesOpen && <>
         <header className={styles.entriesToolbar}>

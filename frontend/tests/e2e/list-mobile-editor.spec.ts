@@ -78,6 +78,13 @@ for (const lang of ["uk", "en"] as const) {
     await settings.getByRole("button", { name: copy.tags, exact: true }).click();
     await settings.getByRole("textbox", { name: copy.tags, exact: true }).fill("newtag, favorites");
     await entries.click();
+    await expect(page).toHaveURL(/mode=edit#add-films$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/mode=edit$/);
+    await expect(entries).toBeFocused();
+    await expect(name).toHaveValue("  Updated list  ");
+    await page.goForward();
+    await expect(page).toHaveURL(/mode=edit#add-films$/);
 
     const finder = page.getByRole("search", { name: copy.add, exact: true });
     const query = finder.getByRole("searchbox", { name: copy.add, exact: true });
@@ -114,6 +121,7 @@ for (const lang of ["uk", "en"] as const) {
     await query.fill("");
     await expect(addWhiplash).toHaveCount(0);
     await page.getByRole("button", { name: copy.settings, exact: true }).click();
+    await expect(page).toHaveURL(/mode=edit$/);
     await expect(entries).toBeFocused();
     await expect(entries).toContainText("11");
     await expect(name).toHaveValue("  Updated list  ");
@@ -130,7 +138,13 @@ for (const lang of ["uk", "en"] as const) {
     await settings.getByRole("button", { name: copy.cancel, exact: true }).click();
     await expect(page).toHaveURL(/mode=view/);
     expect(updates).toHaveLength(1);
-    await page.getByRole("link", { name: copy.settings, exact: true }).click();
+    await page.getByRole("link", { name: copy.add, exact: true }).click();
+    await expect(page).toHaveURL(/mode=edit#add-films$/);
+    await expect(finder).toBeVisible();
+    await page.getByRole("button", { name: copy.settings, exact: true }).click();
+    await expect(page).toHaveURL(/mode=edit$/);
+    await expect(entries).toBeFocused();
+    await page.reload();
     await expect(name).toHaveValue("Updated list");
     await expect(ranked).not.toBeChecked();
     await settings.getByRole("button", { name: copy.tags, exact: true }).click();
