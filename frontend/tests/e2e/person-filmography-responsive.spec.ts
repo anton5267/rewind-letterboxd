@@ -78,8 +78,11 @@ test("Person filmography adapts across widths and can return to the original sea
 
 test("Person filmography Retry stays available after repeated failure and focuses its heading after recovery", async ({ page }) => {
   let attempts = 0;
+  let releaseRetry!: () => void;
+  const pendingRetry = new Promise<void>(resolve => { releaseRetry = resolve; });
   await page.route("**/api/actors/85?**", async route => {
     attempts += 1;
+    if (attempts === 2) await pendingRetry;
     if (attempts < 3) return route.fulfill({ status: 503, json: {} });
     return route.fulfill({ json: { id: 85, name: "Brad Pitt", photoUrl: null, type: "ACTOR", films: [] } });
   });
@@ -89,13 +92,17 @@ test("Person filmography Retry stays available after repeated failure and focuse
   await page.goto("/uk/people/actor/85");
   await expect(page.getByRole("alert")).toBeVisible();
   const retry = page.getByRole("button", { name: "Спробувати ще" });
-  await retry.focus();
-  await page.keyboard.press("Enter");
-  await expect.poll(() => attempts).toBe(2);
+  try {
+    await retry.press("Enter");
+    await expect.poll(() => attempts).toBe(2);
+    await expect(retry).toHaveCount(0);
+  } finally {
+    releaseRetry();
+  }
   const repeated = page.getByRole("button", { name: "Спробувати ще" });
   await expect(repeated).toBeEnabled();
   await expect(repeated).toBeFocused();
-  await page.keyboard.press("Enter");
+  await repeated.press("Enter");
   await expect.poll(() => attempts).toBe(3);
   await expect(page.getByText("Фільмів не знайдено.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Brad Pitt", level: 1 })).toBeFocused();

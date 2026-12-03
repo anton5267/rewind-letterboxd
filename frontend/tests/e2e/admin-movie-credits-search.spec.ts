@@ -71,8 +71,12 @@ for (const outcome of ["success", "failure"] as const) {
         await results.getByRole("button", { name: "Add", exact: true }).click();
         await expect(group.getByRole("button", { name: `Remove New ${role.type}`, exact: true })).toBeVisible();
       }
+      const saved = page.waitForResponse(response => response.request().method() === "PUT"
+        && new URL(response.url()).pathname === `/api/admin/movies/${state.movie.id}`);
       await state.movies.getByRole("button", { name: "Save", exact: true }).click();
-      expect(state.writes.find(write => write.path === `/api/admin/movies/${state.movie.id}`)?.data).toMatchObject({
+      const response = await saved;
+      expect(response.ok()).toBe(true);
+      expect(response.request().postDataJSON()).toMatchObject({
         actorCredits: [{ actorId: 31, characterName: null, castOrder: 0 }], directorIds: [32], producerIds: [33],
       });
     } finally {
