@@ -17,6 +17,7 @@ for (const locale of ["uk", "en"] as const) {
       relatedUserId: null, reviewId,
     };
     let readRequests = 0;
+    let reviewUnavailable = false;
 
     await page.route(url => appApiPath(url.pathname) !== "", route => {
       const request = route.request();
@@ -39,7 +40,7 @@ for (const locale of ["uk", "en"] as const) {
         readRequests += 1;
         return route.fulfill({ status: 204, body: "" });
       }
-      if (pathname === `/api/reviews/${reviewId}`) return route.fulfill({ json: {
+      if (pathname === `/api/reviews/${reviewId}`) return reviewUnavailable ? route.fulfill({ status: 404 }) : route.fulfill({ json: {
         id: reviewId, content: "The review linked from the notification.", rating: 4, createdAt: "2026-11-03T11:00:00Z",
         author: { id: 99202, username: "review-author", displayName: "Review Author", avatarUrl: null },
         movie: { id: 99204, title: "Linked film", releaseDate: "2020-01-01", durationMinutes: 120, ageRating: null, photoUrl: null, backdropUrl: null, trailerUrl: null },
@@ -67,6 +68,13 @@ for (const locale of ["uk", "en"] as const) {
     await expect(reviewLink).toHaveAttribute("href", `/${locale}/reviews/${reviewId}?from=notifications&page=2`);
     await page.setViewportSize({ width: 393, height: 852 });
     await reviewLink.click();
+    await page.getByRole("link", { name: locale === "uk" ? "Назад до сповіщень" : "Back to notifications", exact: true }).click();
+    await expect(page).toHaveURL(`/${locale}/notifications?page=2`);
+    await expect(reviewLink).toBeVisible();
+    reviewUnavailable = true;
+    if (locale === "en") await page.setViewportSize({ width: 1440, height: 900 });
+    await reviewLink.click();
+    await expect(page.getByRole("heading", { name: locale === "uk" ? "Огляд недоступний" : "Review unavailable", exact: true })).toBeVisible();
     await page.getByRole("link", { name: locale === "uk" ? "Назад до сповіщень" : "Back to notifications", exact: true }).click();
     await expect(page).toHaveURL(`/${locale}/notifications?page=2`);
     await expect(reviewLink).toBeVisible();

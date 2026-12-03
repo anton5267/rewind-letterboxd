@@ -35,6 +35,17 @@
 }
 
 .stateError p { color: #ffd2d2; }
+.stateBack {
+  display: flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  margin: 8px auto 0;
+  padding-inline: 12px;
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.stateBack:focus-visible { outline: 2px solid #54cbd2; outline-offset: 3px; }
 
 .state h1 { margin: 0 0 10px; font-size: clamp(32px, 6vw, 64px); }
 .state p { color: #bbb; }
@@ -199,7 +210,7 @@
 
 @media (min-width: 1263px) {
   .page { min-height: 0; padding: 0; }
-  .back:not(.searchBack) { visibility: hidden; }
+  .back:not(.sourceBack) { visibility: hidden; }
   .hero { min-height: 1215px; background: #000; }
   .heroBackdrop { height: 818px; }
   .heroShade { background: linear-gradient(180deg, rgba(0, 0, 0, .05) 0%, rgba(0, 0, 0, .08) 32%, rgba(0, 0, 0, .8) 52%, #000 67.3%); }

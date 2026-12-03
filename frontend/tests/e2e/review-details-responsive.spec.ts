@@ -89,9 +89,38 @@ test("review detail distinguishes unavailable records from retryable load failur
   await expect(page.getByRole("heading", { name: "Огляд недоступний" })).toBeVisible();
   await expect(page.getByText("Цей огляд не існує або недоступний.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Спробувати ще" })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("link", { name: "Назад до оглядів" })).toHaveAttribute("href", "/uk/reviews");
+  await page.goto("/uk/reviews/99001?from=reviews&sort=recent&page=2");
+  await expect(page.getByRole("main").getByRole("link", { name: "Назад до оглядів" })).toHaveAttribute("href", "/uk/reviews?sort=recent&page=2");
 
   await page.goto("/en/reviews/99002");
   await expect(page.getByRole("heading", { name: "Review unavailable" })).toBeVisible();
   await expect(page.getByText("Could not load this review.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+});
+
+test("an unavailable review returns to the search even after another failed Retry", async ({ page }) => {
+  let reviewReads = 0;
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/users/me") return route.fulfill({ status: 401 });
+    if (url.pathname === "/api/reviews/99002") {
+      reviewReads++;
+      return route.fulfill({ status: 503 });
+    }
+    if (url.pathname === "/api/search/global") {
+      const empty = { content: [], totalElements: 0 };
+      return route.fulfill({ json: { films: { ...empty, totalPages: 0, number: 0, size: 12 }, users: empty, lists: empty, reviews: empty, journal: empty, tags: [], people: [] } });
+    }
+    return route.fulfill({ json: {} });
+  });
+  await page.goto("/en/reviews/99002?from=search&q=Dune&tab=reviews");
+  const main = page.getByRole("main");
+  const retry = main.getByRole("button", { name: "Retry", exact: true });
+  await retry.click();
+  await expect.poll(() => reviewReads).toBe(2);
+  await expect(retry).toBeFocused();
+  const back = main.getByRole("link", { name: "Search", exact: true });
+  await back.click();
+  await expect(page).toHaveURL("/en/search?q=Dune&tab=reviews");
 });

@@ -9,6 +9,7 @@ const film = {
 const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 12 };
 
 test("returning from a film review restores the review page and expanded cards", async ({ page }) => {
+  let reviewUnavailable = false;
   const reviews = [70, 71, 72].map(id => ({
     id, userId: id + 10, username: `writer-${id}`, content: `Review ${id}`,
     rating: 4, createdAt: "2026-10-18T12:30:00Z",
@@ -22,7 +23,7 @@ test("returning from a film review restores the review page and expanded cards",
       const number = Number(url.searchParams.get("page") ?? 0);
       return route.fulfill({ json: { ...emptyPage, number, totalPages: 2, totalElements: 4, content: number === 1 ? reviews : [{ ...reviews[0], id: 69, username: "first-page-writer" }] } });
     }
-    if (url.pathname === "/api/reviews/72") return route.fulfill({ json: {
+    if (url.pathname === "/api/reviews/72") return reviewUnavailable ? route.fulfill({ status: 404 }) : route.fulfill({ json: {
       ...reviews[2], movie: film, author: { id: 82, username: "writer-72", displayName: "Film Writer" }, likes: 0, likedBy: [],
     } });
     if (url.pathname.endsWith("/likes")) return route.fulfill({ json: 0 });
@@ -41,10 +42,19 @@ test("returning from a film review restores the review page and expanded cards",
   await expect(page.getByRole("navigation", { name: "Review pages" })).toContainText("Page 2 of 2");
 
   await review.click();
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("link", { name: "Back to film", exact: true }).click();
+  await page.setViewportSize({ width: 393, height: 900 });
   await expect(review).toBeVisible();
   await expect(page).toHaveURL("/en/films/35?reviewPage=2&reviewView=all#reviews-title");
   await expect(page.locator("#reviews-title")).toBeFocused();
+
+  reviewUnavailable = true;
+  await review.click();
+  await expect(page.getByRole("heading", { name: "Review unavailable" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to film", exact: true }).click();
+  await expect(review).toBeVisible();
+  await expect(page).toHaveURL("/en/films/35?reviewPage=2&reviewView=all#reviews-title");
 });
 
 for (const { entry, destination, linkName, width } of [

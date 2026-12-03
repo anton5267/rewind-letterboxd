@@ -55,6 +55,7 @@ export default function ReviewDetails() {
   currentReviewId.current = reviewId;
   const reviewTitle = useRef<HTMLHeadingElement>(null);
   const stateTitle = useRef<HTMLHeadingElement>(null);
+  const stateAlert = useRef<HTMLDivElement>(null);
   const likeActionButton = useRef<HTMLButtonElement>(null);
   const pageLikeRetryFocus = useRef<{ kind: "like-status" | "like-mutation"; origin: HTMLElement | null; started: boolean } | null>(null);
   const retryFocus = useRef<{ reviewId: number; origin: Element | null } | null>(null);
@@ -119,7 +120,8 @@ export default function ReviewDetails() {
       retryFocus.current = null;
       if (pending.reviewId !== currentReviewId.current) return;
       if (document.activeElement === document.body || document.activeElement === pending.origin) {
-        (error ? stateTitle.current : reviewTitle.current)?.focus();
+        const retryButton = stateAlert.current?.querySelector<HTMLButtonElement>("[data-retry-button]");
+        (error ? retryButton ?? stateTitle.current : reviewTitle.current)?.focus();
       }
     });
     return () => window.cancelAnimationFrame(frame);
@@ -205,6 +207,23 @@ export default function ReviewDetails() {
 
   const closeRatingSheet = useCallback(() => setRatingSheetOpen(false), []);
 
+  const filmOrigin = origin === "film" ? state?.filmReturn : undefined;
+  const originFilmId = typeof filmOrigin?.movieId === "number" && Number.isSafeInteger(filmOrigin.movieId) && filmOrigin.movieId > 0
+    ? filmOrigin.movieId : null;
+  const sourceFilmId = review?.id === reviewId ? review.movie.id : originFilmId;
+  const sourceFilmPath = sourceFilmId === null ? null : path(`/films/${sourceFilmId}`);
+  const filmReturn = sourceFilmId !== null && originFilmId === sourceFilmId ? filmOrigin : undefined;
+  const filmReviewParams = new URLSearchParams();
+  if (origin === "film") {
+    const reviewPage = reviewParams.get("reviewPage");
+    if (reviewPage) filmReviewParams.set("reviewPage", reviewPage);
+    if (reviewParams.get("reviewView") === "all") filmReviewParams.set("reviewView", "all");
+  }
+  const backToReviewSource = backTarget ? { pathname: path(backTarget.route), search: reviewParams.toString() }
+    : origin === "film" && sourceFilmPath ? { pathname: sourceFilmPath, search: filmReviewParams.toString(), hash: "#reviews-title" }
+    : sourceFilmPath ?? path("/reviews");
+  const backLabel = t(backTarget?.label ?? (sourceFilmPath ? "backToMovie" : "backToReviews"));
+
   if (loading) return <main className={styles.page} aria-labelledby="review-state-title" aria-busy={true}>
     <h1 id="review-state-title" className="srOnly">{t("review")}</h1><p className="srOnly" role="status">{t("loadingReview")}</p>
     <div className={`${styles.back} ${styles.skeleton}`} aria-hidden="true" />
@@ -213,10 +232,20 @@ export default function ReviewDetails() {
       <div className={styles.filmCopy}><div className={styles.skeletonTitle} /><div className={styles.skeletonLine} /><div className={styles.authorMeta}><div className={styles.skeletonLine} /></div><div className={styles.reviewBody}>{[0, 1, 2, 3, 4].map(item => <div className={styles.skeletonLine} key={item} />)}</div></div>
     </div></div></div>
   </main>;
-  if (error || !review) return <main className={styles.state} aria-labelledby="review-state-title" aria-busy={false}><div className={styles.stateError} role="alert"><h1 id="review-state-title" ref={stateTitle} tabIndex={-1}>{t("reviewUnavailable")}</h1><p>{!validReviewId ? t("invalidReviewId") : notFound ? t("reviewNotFound") : t("loadReviewError")}</p>{validReviewId && !notFound && <RetryButton label={t("retry")} onClick={() => {
-    retryFocus.current = { reviewId, origin: document.activeElement };
-    setRetry(value => value + 1);
-  }} />}</div></main>;
+  if (error || !review) return <main className={styles.state} aria-labelledby="review-state-title" aria-busy={false}>
+    <div className={styles.stateError}>
+      <div ref={stateAlert} role="alert">
+        <h1 id="review-state-title" ref={stateTitle} tabIndex={-1}>{t("reviewUnavailable")}</h1>
+        <p>{!validReviewId ? t("invalidReviewId") : notFound ? t("reviewNotFound") : t("loadReviewError")}</p>
+        {validReviewId && !notFound && <RetryButton label={t("retry")} onClick={() => {
+          stateAlert.current?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus({ preventScroll: true });
+          retryFocus.current = { reviewId, origin: document.activeElement };
+          setRetry(value => value + 1);
+        }} />}
+      </div>
+      <Link className={styles.stateBack} to={backToReviewSource} state={filmReturn}>{backLabel}</Link>
+    </div>
+  </main>;
 
   const authorName = getUserName(review.author, t("someone"));
   const likes = viewerReaction?.likes ?? review.likes;
@@ -233,23 +262,13 @@ export default function ReviewDetails() {
   const trailerUrl = safeHttpUrl(review.movie.trailerUrl);
   const filmPath = path(`/films/${review.movie.id}`);
   const searchReturn = origin === "search" ? { globalSearch: reviewParams.toString() } : undefined;
-  const filmReturn = origin === "film" && state?.filmReturn?.movieId === review.movie.id ? state.filmReturn : undefined;
-  const filmReviewParams = new URLSearchParams();
-  if (origin === "film") {
-    const reviewPage = reviewParams.get("reviewPage");
-    if (reviewPage) filmReviewParams.set("reviewPage", reviewPage);
-    if (reviewParams.get("reviewView") === "all") filmReviewParams.set("reviewView", "all");
-  }
-  const backToReviewSource = backTarget ? { pathname: path(backTarget.route), search: reviewParams.toString() }
-    : origin === "film" ? { pathname: filmPath, search: filmReviewParams.toString(), hash: "#reviews-title" }
-    : filmPath;
 
   return <main className={styles.page} aria-labelledby="review-title" aria-busy={likeStatusLoading || likeBusy}>
     <section className={styles.hero}>
       <ResilientImage className={styles.heroBackdrop} src={review.movie.backdropUrl} alt="" aria-hidden="true" loading="eager" fallback={null} />
       <div className={styles.heroShade} aria-hidden="true" />
       <div className={styles.heroInner}>
-        <Link className={`${styles.back} ${origin === "search" ? styles.searchBack : ""}`} to={backToReviewSource} state={filmReturn} aria-label={t(backTarget?.label ?? "backToMovie")}><img className={styles.backIcon} src="/images/help-icon-back.png" alt="" aria-hidden="true" width={25} height={25} /></Link>
+        <Link className={`${styles.back} ${backTarget || origin === "film" ? styles.sourceBack : ""}`} to={backToReviewSource} state={filmReturn} aria-label={backLabel}><img className={styles.backIcon} src="/images/help-icon-back.png" alt="" aria-hidden="true" width={25} height={25} /></Link>
         {isAuth && <button className={styles.more} type="button" aria-haspopup="dialog" aria-controls={ratingSheetOpen ? "rating-sheet-dialog" : undefined} aria-expanded={ratingSheetOpen} aria-label={t("moreOptions")} onClick={event => { event.currentTarget.focus(); setRatingSheetOpen(true); }}>⋯</button>}
         <div className={styles.filmBlock}>
           <div className={styles.posterColumn}>
