@@ -59,7 +59,7 @@ test("TMDB fallback opens a shareable film detail URL and returns to Featured Li
   } }));
 
   const featured = "/en/lists/discover?feed=featured";
-  const preview = "/en/films?tmdb=101";
+  const preview = "/en/films/?tmdb=101";
   await page.setViewportSize({ width: 393, height: 900 });
   await page.goto(featured);
   const filmLink = page.getByRole("link", { name: "TMDB fixture · TMDB", exact: true });
@@ -86,7 +86,12 @@ test("TMDB fallback opens a shareable film detail URL and returns to Featured Li
   const header = page.locator("header").first();
   await header.getByRole("button", { name: "Account", exact: true }).click();
   await header.getByRole("link", { name: "УКР", exact: true }).click();
-  await expect(page).toHaveURL("/uk/films?tmdb=101");
+  await expect(page).toHaveURL("/uk/films/?tmdb=101");
+  await page.route(url => url.pathname === "/uk/films" && url.searchParams.get("tmdb") === "101", route =>
+    route.fulfill({ status: 308, headers: { location: "/uk/films/?tmdb=101" } }),
+  );
+  await page.reload();
+  await expect(page).toHaveURL("/uk/films/?tmdb=101");
   const localizedBack = main.getByRole("link", { name: /Добірки$/ });
   await expect(localizedBack).toHaveAttribute("href", "/uk/lists/discover?feed=featured");
   await localizedBack.click();
@@ -99,7 +104,7 @@ test("TMDB fallback opens a shareable film detail URL and returns to Featured Li
   await header.getByRole("button", { name: "Account", exact: true }).click();
   await header.getByRole("link", { name: "УКР", exact: true }).click();
   await expect(page).toHaveURL("/uk/login");
-  expect(await page.evaluate(() => window.history.state?.usr?.returnTo)).toBe("/uk/films?tmdb=101");
+  expect(await page.evaluate(() => window.history.state?.usr?.returnTo)).toBe("/uk/films/?tmdb=101");
 });
 
 test("featured lists omits empty categories when real category data exists", async ({ page }) => {

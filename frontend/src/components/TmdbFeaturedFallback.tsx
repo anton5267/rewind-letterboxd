@@ -69,7 +69,8 @@ export default function TmdbFeaturedFallback({ discoveryReturn }: {
     {!isLoading && !hasError && movies.length > 0 && <ul className={styles.grid}>
       {movies.map(movie => {
         const title = movie.title.trim() || t("untitledFilm");
-        const previewHref = `${path("/films")}?tmdb=${movie.tmdbId}`;
+        // Use the static catalogue URL so reloads preserve the collection return state.
+        const previewHref = `${path("/films/")}?tmdb=${movie.tmdbId}`;
         return <li className={styles.movie} key={movie.tmdbId}>
           <Link className={styles.posterLink} to={previewHref} state={discoveryReturn} aria-label={`${title} · TMDB`}>
             <ResilientImage className={styles.poster} src={movie.posterUrl} alt="" fallback={<span className={styles.posterFallback} aria-hidden="true">{title.slice(0, 1)}</span>} />
