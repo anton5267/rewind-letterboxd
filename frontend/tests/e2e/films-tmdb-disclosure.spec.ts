@@ -23,6 +23,44 @@ const tmdbPage = {
   totalResults: 20,
 };
 
+test("desktop film details return to the filtered catalogue from success and error states", async ({ page }) => {
+  const film = catalog.content[0];
+  const filteredCatalogue = "/en/films?q=Catalog&year=2025&sort=rating_desc&page=1";
+  let unavailable = false;
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (url.pathname === "/api/movies/search") return route.fulfill({ json: { ...catalog, number: 1 } });
+    if (url.pathname === `/api/movies/${film.id}/details`) {
+      return unavailable ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: {
+        ...film, genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: [],
+      } });
+    }
+    if (url.pathname === `/api/movies/${film.id}/reviews`) return route.fulfill({ json: { content: [], totalPages: 0 } });
+    if (url.pathname.startsWith("/api/tmdb/")) return route.fulfill({ json: tmdbPage });
+    return route.fulfill({ json: [] });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(filteredCatalogue);
+  const filmPoster = page.getByRole("link", { name: `${film.title} Poster`, exact: true });
+  const filmPage = page.getByRole("main");
+  const back = filmPage.getByRole("link", { name: "Films", exact: true });
+  await expect(filmPoster).toBeVisible();
+  await filmPoster.click();
+  await expect(filmPage.getByRole("heading", { name: film.title, exact: true, level: 1 })).toBeVisible();
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(filteredCatalogue);
+
+  unavailable = true;
+  await filmPoster.click();
+  await expect(filmPage.getByRole("alert")).toBeVisible();
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(filteredCatalogue);
+});
+
 test("TMDB discovery loads automatically and stays accessible, shareable, and within the Films layout", async ({ page }, testInfo) => {
   let discoveryRequests = 0;
   await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));

@@ -160,7 +160,7 @@ export default function MovieDetails() {
     : globalSearch ? `${path("/search")}?${globalSearch}` : `${path("/films")}${catalogSearch ? `?${catalogSearch}` : ""}`;
   const backState = fromSimilarFilm ? similarFilmSource.state : fromFilmography ? filmography.source : fromPublicList ? publicListSource.state : undefined;
   const backLabel = fromSimilarFilm ? "backToMovie" : fromFilmography ? "back" : fromPublicList ? "backToPublicList" : globalSearch ? "search" : "films";
-  const hasContextualBack = backLabel !== "films";
+  const hasContextualBack = backLabel !== "films" || Boolean(catalogSearch);
   const [movie, setMovie] = useState<MovieDetailsResponse | null>(null);
   const [reviews, setReviews] = useState<MovieReview[]>([]);
   const [reviewsTotalPages, setReviewsTotalPages] = useState(0);
