@@ -231,6 +231,7 @@ jobs:
           tests/e2e/movie-lists-retry-focus.spec.ts
           tests/e2e/list-description-edit.spec.ts
           tests/e2e/movie-retry-focus.spec.ts
+          tests/e2e/movie-mobile-alignment.spec.ts
           tests/e2e/register-mobile-figma-states.spec.ts
           tests/e2e/tmdb-movie-preview.spec.ts
           tests/e2e/route-transition.spec.ts

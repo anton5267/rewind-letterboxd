@@ -2,7 +2,7 @@ import { isAxiosError } from "axios";
 import ReplyPreferenceField from "../components/ReplyPreferenceField";
 import { getMyContentUsage, type MyContentUsage, type ProfileReplyPreference } from "../api/profile.api";
 import { usesHostedSupabaseAuth } from "../api/supabaseClient";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FocusEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { clearMovieFlag, getMovieDetails, setMovieFlag, type MovieDetails as MovieDetailsResponse, type MovieFlag } from "../api/movies.api";
 import { getSitePolicyErrorKey } from "../api/site-policy-errors";
@@ -33,6 +33,20 @@ type PendingReviewDeletion = {
 };
 
 const emptyMovieFlags = { watched: false, watchlist: false, favorites: false };
+
+function revealFocusedRailCard({ currentTarget: rail, target }: FocusEvent<HTMLDivElement>) {
+  if (!(target instanceof HTMLElement) || rail.scrollWidth <= rail.clientWidth) return;
+
+  const card = target.getBoundingClientRect();
+  const viewport = rail.getBoundingClientRect();
+  if (card.left >= viewport.left && card.right <= viewport.right) return;
+
+  // A small scroll can snap back to the previous card and leave the focused card clipped.
+  rail.scrollBy({
+    left: card.left + card.width / 2 - (viewport.left + viewport.width / 2),
+    behavior: "instant",
+  });
+}
 
 function formatExternalRating(source: string, rating: number): string {
   if (/^(imdb|tmdb)$/i.test(source)) return rating.toFixed(1);
@@ -1004,7 +1018,7 @@ export default function MovieDetails() {
         </section>
         <section className={styles.mobileDetailSection} aria-labelledby="mobile-crew-title">
           <div className={styles.mobileSectionHeading}><h2 id="mobile-crew-title">{t("castAndCrew")}</h2></div>
-          {mobileCrew.length > 0 ? <div className={styles.crewRail}>
+          {mobileCrew.length > 0 ? <div className={styles.crewRail} onFocus={revealFocusedRailCard}>
             {mobileCrew.map(item => <Link className={styles.crewCard} key={item.id} to={path(`/people/${item.type}/${item.personId}`)} state={personSource}>
               <span className={styles.crewAvatar} aria-hidden="true"><ResilientImage src={item.photoUrl} alt="" fallback={<span>{item.name.slice(0, 1).toUpperCase()}</span>} /></span>
               <strong>{item.name}</strong>
@@ -1107,7 +1121,7 @@ export default function MovieDetails() {
               search: discoveryGenreId ? `?tmdbGenreId=${discoveryGenreId}` : "",
               hash: "#tmdb-discovery-panel",
             }}>{t("tmdbDiscoverOpen")}</Link>
-          </div> : <div className={styles.similarGrid}>{movie.similarMovies.map(item => {
+          </div> : <div className={styles.similarGrid} onFocus={revealFocusedRailCard}>{movie.similarMovies.map(item => {
             const similarTitle = editorialText(item.title, t("untitledFilm"));
             return <Link className={styles.similarCard} key={item.id} to={path(`/films/${item.id}`)} state={similarFilmLinkState} aria-label={similarTitle}>
               <span className={styles.similarPoster}><ResilientImage src={item.photoUrl} alt="" fallback={<span className={styles.similarFallback} aria-hidden="true">{similarTitle.slice(0, 1)}</span>} /></span>
