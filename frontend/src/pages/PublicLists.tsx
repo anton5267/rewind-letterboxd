@@ -8,6 +8,7 @@ import TmdbFeaturedFallback from "../components/TmdbFeaturedFallback";
 import Pagination from "../components/Pagination";
 import RetryNotice from "../components/RetryNotice";
 import { editorialText, formatCompactCount, formatMovieCount, useLocale } from "../i18n";
+import { useFilmResultReturn } from "../hooks/useFilmResultReturn";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { toTagSlug } from "../utils/tagSlug";
 import { getUserInitial, getUserName } from "../utils/userIdentity";
@@ -128,6 +129,11 @@ export default function PublicLists() {
   const [landingLists, setLandingLists] = useState<Record<LandingFeed, PublicList[]>>(createLandingLists);
   const [landingErrors, setLandingErrors] = useState<Record<LandingFeed, boolean>>(createLandingErrors);
   const [landingLoading, setLandingLoading] = useState<Record<LandingFeed, boolean>>(() => createLandingLoading(isLanding));
+  const anyLandingLoading = Object.values(landingLoading).some(Boolean);
+  const { resultLink } = useFilmResultReturn(
+    isLanding ? !anyLandingLoading : !loading && !error && loadedFeedRequestKey === currentFeedRequestKey,
+    "public-list-card-",
+  );
   const landingActive = useRef(false);
   const landingRequestIds = useRef<Record<LandingFeed, number>>(createLandingRequestIds());
   const featuredResultsRef = useRef<HTMLDivElement>(null);
@@ -331,8 +337,11 @@ export default function PublicLists() {
         ? t("recentlyLikedListsTitle")
         : t("recentListsTitle");
 
-  const renderListCard = (list: PublicList, variant: "feed" | "rail" | "liked" | "tagged") => {
+  const renderListCard = (list: PublicList, variant: "feed" | "rail" | "liked" | "tagged", cardFeed = feed) => {
     const listName = editorialText(list.name, t("lists"));
+    const listPath = path(`/lists/public/${list.id}`);
+    const posterAnchor = `public-list-card-${cardFeed}-poster-${list.id}`;
+    const titleAnchor = `public-list-card-${cardFeed}-title-${list.id}`;
     const compact = variant === "feed" && isCompactFeed;
     const featured = variant === "feed" && feed === "featured";
     const tagged = variant === "tagged";
@@ -341,11 +350,11 @@ export default function PublicLists() {
     const cardClass = `${tagged ? styles.taggedCard : landing ? `${styles.card} ${styles.railCard}${variant === "liked" ? ` ${styles.likedCard}` : ""}` : compact ? `${styles.featuredCard}${popularFeedCard ? ` ${styles.popularFeedCard}` : ""}` : `${styles.card}${popularFeedCard ? ` ${styles.popularFeedCard}` : ""}`} rewindMotionSurface`;
     const posterClass = tagged ? styles.taggedPosterLink : landing ? `${styles.posterLink} ${styles.railPosterLink}` : compact ? styles.featuredPosterLink : styles.posterLink;
     return <article className={cardClass} key={list.id}>
-      <Link className={posterClass} to={path(`/lists/public/${list.id}`)} state={discoveryReturn} aria-label={listName}>
+      <Link id={posterAnchor} className={posterClass} to={listPath} {...resultLink({ anchor: posterAnchor }, discoveryReturn)} aria-label={listName}>
         <ListPosterStack movies={list.previewMovies ?? []} label={listName} fallbackTitle={t("untitledFilm")} size={compact ? "featured" : "compact"} layout={landing || compact || tagged || featured ? "catalog" : "fan"} />
       </Link>
       <div className={styles.cardBody}>
-        <h2><Link to={path(`/lists/public/${list.id}`)} state={discoveryReturn}>{listName}</Link>{tagged && list.itemCount != null && <span className={styles.taggedCount}>{formatMovieCount(list.itemCount, lang)}</span>}{popularFeedCard && list.itemCount != null && <span className={styles.feedCount}>{formatMovieCount(list.itemCount, lang)}</span>}{variant === "liked" && list.itemCount != null && <span className={styles.landingCount}>{formatMovieCount(list.itemCount, lang)}</span>}</h2>
+        <h2><Link id={titleAnchor} to={listPath} {...resultLink({ anchor: titleAnchor }, discoveryReturn)}>{listName}</Link>{tagged && list.itemCount != null && <span className={styles.taggedCount}>{formatMovieCount(list.itemCount, lang)}</span>}{popularFeedCard && list.itemCount != null && <span className={styles.feedCount}>{formatMovieCount(list.itemCount, lang)}</span>}{variant === "liked" && list.itemCount != null && <span className={styles.landingCount}>{formatMovieCount(list.itemCount, lang)}</span>}</h2>
         {feed === "featured" && <p className={styles.featuredCreator}>
           <span className={styles.featuredAvatar} aria-hidden="true">
             <ResilientImage src={list.ownerAvatarUrl} alt="" fallback={<span>{getUserInitial({ username: list.ownerUsername })}</span>} />
@@ -379,7 +388,6 @@ export default function PublicLists() {
     </div>}
   </section> : null;
 
-  const anyLandingLoading = Object.values(landingLoading).some(Boolean);
   const anyLandingContent = landingSections.some(section => landingLists[section.key].length > 0);
   const anyLandingError = Object.values(landingErrors).some(Boolean);
   const showLandingEmpty = !anyLandingLoading && !anyLandingContent && !anyLandingError;
@@ -446,7 +454,7 @@ export default function PublicLists() {
                 loadLandingFeed(section.key);
               }} />}
               {!sectionLoading && !landingErrors[section.key] && sectionLists.length > 0 && <div className={styles.landingRail}>
-                {sectionLists.map(list => renderListCard(list, section.key === "recentlyLiked" ? "liked" : "rail"))}
+                {sectionLists.map(list => renderListCard(list, section.key === "recentlyLiked" ? "liked" : "rail", section.feed))}
               </div>}
             </section>
           );

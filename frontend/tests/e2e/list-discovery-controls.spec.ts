@@ -130,14 +130,15 @@ test("unfiltered public list feed selection maps to the expected API endpoint", 
   }
 });
 
-test("returning through films and a public list keeps its discovery page and filter", async ({ page }) => {
+test("returning through films and a public list keeps its discovery page, filter and film focus", async ({ page }) => {
   const film = { id: 986410, title: "Featured from the list", photoUrl: null, rating: null, releaseDate: null };
+  const firstFilm = { ...film, id: 986409, title: "First film on the list" };
   const similar = { ...film, id: 986411, title: "Similar to the list film" };
   let filmUnavailable = false;
   const lists = ["First page list", "Second page list"].map((name, index) => ({
     id: 986300 + index, name, description: null, ownerId: 986100, ownerUsername: "reader",
-    ownerAvatarUrl: null, tags: [], likeCount: 0, itemCount: 1, previewMovies: [],
-    publishedAt: "2026-11-14T00:00:00Z", movies: [film],
+    ownerAvatarUrl: null, tags: [], likeCount: 0, itemCount: 2, previewMovies: [],
+    publishedAt: "2026-11-14T00:00:00Z", movies: [firstFilm, film],
   }));
   await page.route(/^https?:\/\/[^/]+\/api\//, route => {
     const url = new URL(route.request().url());
@@ -167,18 +168,27 @@ test("returning through films and a public list keeps its discovery page and fil
     await expect(page.getByRole("heading", { name: "First page list" })).toBeVisible();
     await page.getByRole("navigation", { name: "Public list pages" }).getByRole("button", { name: "Next", exact: true }).click();
     const secondList = page.getByRole("heading", { level: 2, name: /Second page list/ }).getByRole("link");
+    const secondListPoster = page.locator('a[aria-label="Second page list"]');
     await secondList.click();
     await expect(page.getByRole("heading", { level: 1, name: "Second page list" })).toBeVisible();
     await page.goBack();
     await expect(secondList).toBeVisible();
     await expect(page).toHaveURL(`${discovery}&page=2`);
+    await expect(secondList).toBeFocused();
 
-    await secondList.click();
+    await secondListPoster.click();
     if (filter.includes("drama")) {
       await page.setViewportSize({ width: 1440, height: 900 });
       filmUnavailable = true;
     }
-    await page.getByRole("link", { name: `${film.title} Poster`, exact: true }).click();
+    const filmPoster = page.getByRole("link", { name: `${film.title} Poster`, exact: true });
+    if (!filmUnavailable) {
+      await filmPoster.press("Enter");
+      await expect(page.getByRole("heading", { level: 1, name: film.title })).toBeVisible();
+      await page.goBack();
+      await expect(filmPoster).toBeFocused();
+    }
+    await filmPoster.click();
     if (filmUnavailable) {
       await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
     } else {
@@ -195,9 +205,11 @@ test("returning through films and a public list keeps its discovery page and fil
     await expect(backToList).toHaveAttribute("href", "/en/lists/public/986301");
     await backToList.click();
     await expect(page.getByRole("heading", { level: 1, name: "Second page list" })).toBeVisible();
+    await expect(filmPoster).toBeFocused();
     await page.getByRole("main").getByRole("link", { name: "Collections", exact: true }).click();
     await expect(secondList).toBeVisible();
     await expect(page).toHaveURL(`${discovery}&page=2`);
+    await expect(secondListPoster).toBeFocused();
   }
 
   await page.goto("/en/lists/discover?feed=popular&tag=drama&page=9&source=fixture#lists-grid-heading");
@@ -205,7 +217,7 @@ test("returning through films and a public list keeps its discovery page and fil
   await expect(page.getByRole("heading", { level: 2, name: /Second page list/ })).toBeVisible();
 });
 
-test("public lists landing follows the Figma section layout without a duplicate feed rail", async ({ page }) => {
+test("public lists landing keeps its section layout and returns to the selected feed card", async ({ page }) => {
   const lists = ["Featured", "Popular", "Liked", "Crew"].map((name, index) => ({
     id: 986000 + index,
     name: `${name} list`,
@@ -223,7 +235,11 @@ test("public lists landing follows the Figma section layout without a duplicate 
     if (url.pathname === "/api/tags/popular") return route.fulfill({ json: [{ id: 986200, name: "Drama", slug: "drama" }] });
     if (["/api/lists/public/featured", "/api/lists/public/team", "/api/lists/public/popular", "/api/lists/public/recently-liked", "/api/lists/public"].includes(url.pathname)) {
       const index = url.pathname.endsWith("/featured") ? 0 : url.pathname.endsWith("/popular") ? 1 : url.pathname.endsWith("/recently-liked") ? 2 : 3;
-      return route.fulfill({ json: { content: [lists[index]], totalPages: 1, totalElements: 1, number: 0, size: 6 } });
+      const content = index === 1 ? [lists[0], lists[1]] : [lists[index]];
+      return route.fulfill({ json: { content, totalPages: 1, totalElements: content.length, number: 0, size: 6 } });
+    }
+    if (url.pathname === `/api/lists/public/${lists[0].id}`) {
+      return route.fulfill({ json: { ...lists[0], publishedAt: "2026-11-14T00:00:00Z", movies: [] } });
     }
     return route.fulfill({ json: [] });
   });
@@ -243,5 +259,10 @@ test("public lists landing follows the Figma section layout without a duplicate 
     }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `Public lists landing must not overflow at ${width}px`).toBeLessThanOrEqual(1);
+    const popularPoster = main.locator('section[aria-labelledby="landing-popular-heading"] a[aria-label="Featured list"]');
+    await popularPoster.press("Enter");
+    await expect(main.getByRole("heading", { name: "Featured list", level: 1 })).toBeVisible();
+    await page.goBack();
+    await expect(popularPoster).toBeFocused();
   }
 });
