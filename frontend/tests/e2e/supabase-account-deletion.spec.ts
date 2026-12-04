@@ -92,11 +92,16 @@ test("hosted account deletion asks for confirmation, preserves the session on re
   expect(deletionPasswords).toEqual(["incorrect-password", "correct-password"]);
 });
 
-test("the account deletion confirmation is visible on mobile in English", async ({ context, page }) => {
+test("mobile profile settings open account deletion in English", async ({ context, page }) => {
   const { releaseLogout } = await installDeletionFixture(context);
   releaseLogout();
   await page.setViewportSize({ width: 393, height: 852 });
-  await page.goto("/en/profile#profile-delete-form-title");
+  await page.goto("/en/profile?settings=profile");
+  const deletionLink = page.getByRole("navigation", { name: "Profile actions" }).getByRole("link", { name: "Delete account", exact: true });
+  await expect(deletionLink).toBeVisible();
+  expect((await deletionLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await deletionLink.click();
+  await expect(page).toHaveURL(/\/en\/profile#profile-delete-form-title$/);
   const form = page.locator('form[aria-labelledby="profile-delete-form-title"]');
   await form.getByLabel("Current password").fill("correct-password");
   await form.getByRole("button", { name: "Delete account", exact: true }).click();

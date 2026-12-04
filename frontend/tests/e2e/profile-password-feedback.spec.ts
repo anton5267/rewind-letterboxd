@@ -84,7 +84,14 @@ for (const lang of ["uk", "en"] as const) {
     });
     await page.setViewportSize({ width: 393, height: 900 });
     await signInHostedFixture(page, lang);
-    await page.goto(`/${lang}/profile?settings=authentication`);
+    await page.goto(`/${lang}/profile?settings=profile`);
+    const displayName = page.locator("#profile-display-name");
+    await displayName.fill("Unsubmitted fixture name");
+    const changeLink = page.getByRole("link", { name: copy.change, exact: true });
+    await expect(changeLink).toBeVisible();
+    expect((await changeLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await changeLink.click();
+    await expect(page).toHaveURL(`/${lang}/profile?settings=authentication`);
 
     const form = page.locator("#settings-form-authentication");
     const fields = [
@@ -124,6 +131,9 @@ for (const lang of ["uk", "en"] as const) {
     await expect(fields[1]).toHaveAttribute("type", "text");
     await expect(fields[2]).toHaveAttribute("type", "text");
     expect(passwordRequests).toBe(0);
+    await page.getByRole("link", { name: lang === "uk" ? "Назад" : "Back", exact: true }).click();
+    await expect(page).toHaveURL(`/${lang}/profile?settings=profile`);
+    await expect(displayName).toHaveValue("Unsubmitted fixture name");
   });
 
   test(`password settings retry focuses action error and signs out after success in ${lang}`, async ({ page }) => {
