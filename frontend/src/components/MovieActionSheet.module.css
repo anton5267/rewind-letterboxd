@@ -482,3 +482,15 @@
   .dateEditorContent { position: absolute; top: 0; right: 0; left: 0; height: calc(100% - 92px); }
   .dateEditorActions { bottom: calc(42px + env(safe-area-inset-bottom)); }
 }
+
+@media (max-width: 767px) and (max-height: 420px) {
+  .backdrop:has(.dateEditor) {
+    align-items: center;
+    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+  }
+  .dateEditor { height: auto; max-height: 100%; border-radius: 20px; }
+  .dateEditorHeading { position: static; height: auto; padding: 12px 16px; }
+  .dateEditorContent { position: static; height: auto; overflow: visible; }
+  .dateRatingRow { padding-inline: 16px; }
+  .dateEditorActions { position: static; padding: 0 16px 16px; }
+}
