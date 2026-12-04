@@ -634,12 +634,20 @@ const typedMessages: Record<Language, Record<TranslationKey, string>> = {
 };
 export type Translator = (key: TranslationKey) => string;
 
+// Pages redirects document requests to the directory URL. Use that URL up front
+// so reloading an account form keeps its React Router return destination.
+const staticAuthFlowPath = /^\/(?:auth|login|forgot-password|register)(?=[?#]|$)/;
+
 export function useLocale() {
   const location = useLocation();
   const lang: Language = location.pathname.startsWith("/en/") || location.pathname === "/en" ? "en" : "uk";
   return {
     lang,
-    path: (route: string) => `/${lang}${route.startsWith("/") ? route : `/${route}`}`,
+    path: (route: string) => {
+      const localRoute = route.startsWith("/") ? route : `/${route}`;
+      const href = import.meta.env.PROD ? localRoute.replace(staticAuthFlowPath, "$&/") : localRoute;
+      return `/${lang}${href}`;
+    },
     t: (key: TranslationKey) => typedMessages[lang][key] ?? key,
     otherLanguagePath: `/${lang === "uk" ? "en" : "uk"}${location.pathname.replace(/^\/(uk|en)/, "")}${location.search}${location.hash}`,
   };
