@@ -37,12 +37,11 @@ test("the open add-film form stays above catalog search and cards", async ({ pag
   expect(writes).toEqual([]);
 });
 
-test("the Ukrainian add-film editor fits the catalog at desktop zoom", async ({ page }) => {
+test("the Ukrainian add-film editor fits the catalog at desktop zoom", async ({ page, baseURL }) => {
   // A 1920px screen at 125% zoom leaves about 1536 CSS pixels.
   await page.setViewportSize({ width: 1536, height: 768 });
-  const { writes } = await adminMovieFixture(page);
-  await page.goto("/uk/admin?view=movies");
-  const movies = page.getByRole("region", { name: "База фільмів", exact: true });
+  const hostedBaseURL = baseURL?.startsWith("https://") ? `${baseURL.replace(/\/$/, "")}/` : undefined;
+  const { movies, writes } = await adminMovieFixture(page, { hostedBaseURL, lang: "uk" });
   const heading = movies.getByRole("heading", { name: "База фільмів", exact: true });
   const add = movies.locator("summary").filter({ hasText: "Додати фільм" });
   const panel = add.locator("..").locator(":scope > div");
@@ -65,9 +64,12 @@ test("the Ukrainian add-film editor fits the catalog at desktop zoom", async ({ 
     await expect(title).toHaveValue("Тестова назва");
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
   }
-  await add.click();
+  await panel.getByRole("button", { name: "Скасувати", exact: true }).click();
   await expect(title).toBeHidden();
+  await expect(add).toBeFocused();
   await expect(search).toBeVisible();
+  await add.press("Enter");
+  await expect(title).toHaveValue("");
   expect(writes).toEqual([]);
 });
 
