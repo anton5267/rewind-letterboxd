@@ -88,28 +88,42 @@ test("failed deployment check keeps the loaded page", async ({ page }) => {
   expect(documentLoads).toBe(1);
 });
 
-test("a deleted production route stylesheet recovers through Vite", async ({ page }) => {
+test("a deleted production route stylesheet triggers one recovery reload", async ({ page }) => {
   await page.goto("en/help/");
   await expect(page.locator("main")).toBeVisible();
   const entry = await page.locator('script[type="module"][src]').first().getAttribute("src");
   test.skip(!entry?.includes("/assets/"), "Requires a Vite production preview to exercise the generated preloader.");
 
-  let deletedStylesheets = 0;
-  let documentLoads = 0;
-  page.on("request", request => { if (request.resourceType() === "document") documentLoads += 1; });
-  await page.route("**/assets/About-*.css", route => {
-    deletedStylesheets += 1;
-    return deletedStylesheets === 1
-      ? route.fulfill({ status: 404, contentType: "text/plain", body: "Deleted previous stylesheet" })
-      : route.continue();
+  let stylesheetFailures = 0;
+  let deploymentChecks = 0;
+  let recoveryNavigations = 0;
+  page.on("request", request => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame() && !request.redirectedFrom()) {
+      recoveryNavigations += 1;
+    }
   });
-  await page.route(url => url.pathname === baseURL.pathname, route => route.fulfill({
-    contentType: "text/html", body: `<script type="module" src="${baseURL.pathname}assets/index-next.js"></script>`,
-  }));
+  await page.route("**/assets/About-*.css", route => {
+    if (recoveryNavigations > 0) return route.continue();
+    stylesheetFailures += 1;
+    return route.fulfill({ status: 404, contentType: "text/plain", body: "Deleted previous stylesheet" });
+  });
+  await page.route(url => url.pathname === baseURL.pathname, route => {
+    if (route.request().resourceType() !== "fetch") return route.continue();
+    deploymentChecks += 1;
+    return route.fulfill({
+      contentType: "text/html",
+      body: `<script type="module" src="${baseURL.pathname}assets/index-next.js"></script>`,
+    });
+  });
 
+  const recovered = page.waitForEvent("load");
   await page.locator('a[href$="/en/about"]').first().click();
+  await recovered;
   await expect(page.locator("#about-title")).toBeVisible();
-  expect(deletedStylesheets).toBe(2);
-  expect(documentLoads).toBe(1);
+  await expect(page).toHaveURL(/\/en\/about\/?$/);
+  expect(stylesheetFailures).toBeGreaterThan(0);
+  expect(deploymentChecks).toBe(1);
+  expect(recoveryNavigations).toBe(1);
+  expect(await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)!).entry, storageKey)).toBe(new URL(entry!, baseURL).href);
   await expect(page.locator("#app-error-title")).toHaveCount(0);
 });
