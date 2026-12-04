@@ -9,7 +9,7 @@ const openedResults = new Map<string, FilmResultOrigin>();
 export function readFilmResultOrigin(value: unknown): FilmResultOrigin | undefined {
   if (!value || typeof value !== "object" || !("anchor" in value)) return;
   if (typeof value.anchor !== "string"
-    || !/^(?:film-result-(?:film|review)|film-credit-(?:actor|director|producer|writer)|filmography-result-(?:person-films|person-(?:actor|director|producer)-\d+-grid))-\d+$/.test(value.anchor)) return;
+    || !/^(?:film-result-(?:film|review)|film-credit-(?:actor|director|producer|writer)|filmography-result-(?:person-films|person-(?:actor|director|producer)-\d+-grid)|public-list-film-\d+)-\d+$/.test(value.anchor)) return;
   return { anchor: value.anchor, expanded: "expanded" in value && value.expanded === true };
 }
 
@@ -24,7 +24,7 @@ export function useFilmResultReturn(ready: boolean, anchorPrefix?: string) {
   useEffect(() => {
     if (!ready || !anchor || restoredEntry.current === key) return;
     if (anchorPrefix && !anchor.startsWith(anchorPrefix)) return;
-    if (hash && !anchor.startsWith("film-credit-") && !anchor.startsWith("filmography-result-")) return;
+    if (hash && !anchor.startsWith("film-credit-") && !anchor.startsWith("filmography-result-") && !anchor.startsWith("public-list-film-")) return;
     const frame = window.requestAnimationFrame(() => {
       const target = document.getElementById(anchor)
         ?? [...document.querySelectorAll<HTMLAnchorElement>("a[data-return-anchor]")]

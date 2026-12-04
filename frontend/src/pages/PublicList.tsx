@@ -8,6 +8,7 @@ import ContentReportAction from "../components/ContentReportAction";
 import { useAuth } from "../context/AuthContext";
 import { editorialText, formatMovieYear, formatRelativeTime, useLocale } from "../i18n";
 import { useDialogFocusTrap } from "../hooks/useDialogFocusTrap";
+import { useFilmResultReturn } from "../hooks/useFilmResultReturn";
 import { toTagSlug } from "../utils/tagSlug";
 import { getUserInitial, getUserName } from "../utils/userIdentity";
 import styles from "./PublicList.module.css";
@@ -35,7 +36,7 @@ export default function PublicList() {
   const backLabel = t(globalSearch ? "search" : "discoverLists");
   const { isAuth, user } = useAuth();
   const listId = Number(id);
-  const filmLinkState = { publicListSource: { id: listId, search, hash, state } };
+  const publicListSource = { id: listId, search, hash, state };
   const validListId = Number.isSafeInteger(listId) && listId > 0;
   const likeScope = isAuth && user && validListId ? `${listId}:${user.id}` : null;
   const currentLikeScope = useRef(likeScope);
@@ -50,6 +51,8 @@ export default function PublicList() {
   const [likeError, setLikeError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const filmAnchorPrefix = `public-list-film-${listId}-`;
+  const { rememberResult } = useFilmResultReturn(!loading && !error && list?.id === listId, filmAnchorPrefix);
   const [attempt, setAttempt] = useState(0);
   const [infoOpen, setInfoOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -276,8 +279,19 @@ export default function PublicList() {
       {list.movies.length === 0 ? <p className={styles.empty}>{t("emptyPublicList")}</p> : <div className={styles.movieGrid}>
         {list.movies.map((movie, index) => {
           const movieTitle = editorialText(movie.title, t("untitledFilm"));
+          const anchor = `${filmAnchorPrefix}${movie.id}`;
+          const returnOrigin = { anchor };
+          const filmLinkState = { publicListSource: { ...publicListSource, state: { ...state, restoreFilmResult: returnOrigin } } };
           return <article className={styles.movieCard} key={movie.id}>
-          <Link className={styles.movieMedia} to={path(`/films/${movie.id}`)} state={filmLinkState} aria-label={`${movieTitle} ${t("poster")}`} aria-describedby={list.isRanked !== false ? `list-${list.id}-rank-${movie.id}` : undefined}>
+          <Link
+            id={anchor}
+            className={styles.movieMedia}
+            to={path(`/films/${movie.id}`)}
+            state={filmLinkState}
+            onClick={rememberResult(returnOrigin)}
+            aria-label={`${movieTitle} ${t("poster")}`}
+            aria-describedby={list.isRanked !== false ? `list-${list.id}-rank-${movie.id}` : undefined}
+          >
             {list.isRanked !== false && <span className={styles.movieRank} data-list-rank="true" id={`list-${list.id}-rank-${movie.id}`}>{index + 1}</span>}
             <MoviePoster movie={movie} fallbackTitle={movieTitle} />
           </Link>

@@ -130,14 +130,15 @@ test("unfiltered public list feed selection maps to the expected API endpoint", 
   }
 });
 
-test("returning through films and a public list keeps its discovery page and filter", async ({ page }) => {
+test("returning through films and a public list keeps its discovery page, filter and film focus", async ({ page }) => {
   const film = { id: 986410, title: "Featured from the list", photoUrl: null, rating: null, releaseDate: null };
+  const firstFilm = { ...film, id: 986409, title: "First film on the list" };
   const similar = { ...film, id: 986411, title: "Similar to the list film" };
   let filmUnavailable = false;
   const lists = ["First page list", "Second page list"].map((name, index) => ({
     id: 986300 + index, name, description: null, ownerId: 986100, ownerUsername: "reader",
-    ownerAvatarUrl: null, tags: [], likeCount: 0, itemCount: 1, previewMovies: [],
-    publishedAt: "2026-11-14T00:00:00Z", movies: [film],
+    ownerAvatarUrl: null, tags: [], likeCount: 0, itemCount: 2, previewMovies: [],
+    publishedAt: "2026-11-14T00:00:00Z", movies: [firstFilm, film],
   }));
   await page.route(/^https?:\/\/[^/]+\/api\//, route => {
     const url = new URL(route.request().url());
@@ -178,7 +179,14 @@ test("returning through films and a public list keeps its discovery page and fil
       await page.setViewportSize({ width: 1440, height: 900 });
       filmUnavailable = true;
     }
-    await page.getByRole("link", { name: `${film.title} Poster`, exact: true }).click();
+    const filmPoster = page.getByRole("link", { name: `${film.title} Poster`, exact: true });
+    if (!filmUnavailable) {
+      await filmPoster.press("Enter");
+      await expect(page.getByRole("heading", { level: 1, name: film.title })).toBeVisible();
+      await page.goBack();
+      await expect(filmPoster).toBeFocused();
+    }
+    await filmPoster.click();
     if (filmUnavailable) {
       await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
     } else {
@@ -195,6 +203,7 @@ test("returning through films and a public list keeps its discovery page and fil
     await expect(backToList).toHaveAttribute("href", "/en/lists/public/986301");
     await backToList.click();
     await expect(page.getByRole("heading", { level: 1, name: "Second page list" })).toBeVisible();
+    await expect(filmPoster).toBeFocused();
     await page.getByRole("main").getByRole("link", { name: "Collections", exact: true }).click();
     await expect(secondList).toBeVisible();
     await expect(page).toHaveURL(`${discovery}&page=2`);
