@@ -1,4 +1,5 @@
 import type { HttpRouteContext } from "../context.ts";
+import { RewindApiError } from "../errors.ts";
 import { optionalPositiveInteger } from "../parsers/query.ts";
 import { confirmedAuthUser, json, repositoryFailure } from "../response.ts";
 
@@ -100,6 +101,10 @@ export async function handleTmdbCatalogRoutes(context: HttpRouteContext): Promis
       corsHeaders.set("Cache-Control", "public, max-age=300, stale-while-revalidate=600");
       return json(result, 200, corsHeaders);
     } catch (error) {
+      if (error instanceof RewindApiError && error.status === 404) {
+        const rewindMovieId = await repository.findPublishedMovieIdByTmdbId?.(tmdbId).catch(() => null);
+        if (rewindMovieId != null) return json({ message: error.message, rewindMovieId }, 404, corsHeaders);
+      }
       return repositoryFailure(error, "Unable to load TMDB movie", corsHeaders);
     }
   }

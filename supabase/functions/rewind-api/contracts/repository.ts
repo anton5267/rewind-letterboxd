@@ -16,6 +16,7 @@ export interface RewindApiRepository {
   searchTmdbCatalog?(query: string, year: number | null, page: number, language: "uk" | "en"): Promise<TmdbMovieSearchResponse>;
   discoverTmdbCatalog?(input: TmdbMovieDiscoveryInput): Promise<TmdbMovieSearchResponse>;
   getTmdbMoviePreview?(tmdbId: number, language: "uk" | "en"): Promise<TmdbMovie>;
+  findPublishedMovieIdByTmdbId?(tmdbId: number): Promise<number | null>;
   importTmdbCatalogMovie?(authUser: HostedAuthUser, tmdbId: number, addToWatchlist?: boolean): Promise<{ movieId: number; title: string }>;
   getPublicWatchedFilmCount?(): Promise<number>;
   listGenres(): Promise<GenreResponse[]>;

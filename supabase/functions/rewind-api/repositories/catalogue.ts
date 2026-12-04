@@ -17,9 +17,24 @@ export const catalogueRepository: Pick<RewindApiRepository,
   | "searchMovies"
   | "searchGlobal"
   | "getMovieDetails"
+  | "findPublishedMovieIdByTmdbId"
   | "searchPeople"
   | "getPersonFilmography"
 > = {
+
+  async findPublishedMovieIdByTmdbId(tmdbId) {
+    const connection = await pool.connect();
+    try {
+      await connection.queryObject("SET ROLE rewind_edge_reader");
+      const { rows } = await connection.queryObject<{ id: string }>({
+        text: "SELECT id::text AS id FROM rewind.movies WHERE tmdb_id = $1 AND is_published = TRUE",
+        args: [tmdbId],
+      });
+      return rows[0] ? safeId(rows[0].id, "Movie ID") : null;
+    } finally {
+      connection.release();
+    }
+  },
 
   async listGenres(): Promise<GenreResponse[]> {
     const connection = await pool.connect();

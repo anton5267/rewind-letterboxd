@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { getTmdbMoviePreview, type TmdbMoviePreview as TmdbMoviePreviewData } from "../api/movies.api";
@@ -35,7 +36,7 @@ export default function TmdbMoviePreview() {
   const backLabel = t(fromDiscovery ? "discoverLists" : "backToFilms");
   const [movie, setMovie] = useState<TmdbMoviePreviewData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<{ rewindMovieId: number | null } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const retryFocus = useRef<{ origin: Element | null; locationKey: string } | null>(null);
   const errorCard = useRef<HTMLDivElement>(null);
@@ -47,15 +48,20 @@ export default function TmdbMoviePreview() {
     let current = true;
     setMovie(null);
     setLoading(true);
-    setError(false);
+    setError(null);
     if (!validId) {
-      setError(true);
+      setError({ rewindMovieId: null });
       setLoading(false);
       return () => { current = false; };
     }
     getTmdbMoviePreview(tmdbId, lang)
       .then(({ data }) => { if (current) setMovie(data); })
-      .catch(() => { if (current) setError(true); })
+      .catch((cause: unknown) => {
+        if (!current) return;
+        const response = isAxiosError<{ rewindMovieId?: unknown }>(cause) ? cause.response : undefined;
+        const id = response?.status === 404 ? response.data?.rewindMovieId : null;
+        setError({ rewindMovieId: typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : null });
+      })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [tmdbId, validId, lang, attempt]);
@@ -69,7 +75,9 @@ export default function TmdbMoviePreview() {
       if (pending.locationKey !== location.key) return;
       const active = document.activeElement;
       if (active !== document.body && active !== pending.origin) return;
-      const target = error || !movie ? errorCard.current?.querySelector<HTMLButtonElement>("[data-retry-button]") : titleRef.current;
+      const target = error || !movie
+        ? errorCard.current?.querySelector<HTMLElement>(error?.rewindMovieId ? "[data-rewind-film-link]" : "[data-retry-button]")
+        : titleRef.current;
       target?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
@@ -83,7 +91,9 @@ export default function TmdbMoviePreview() {
 
   if (loading) return <main className={styles.state} aria-label={t("tmdbPreviewLabel")} aria-busy="true"><p role="status">{t("loading")}</p></main>;
   if (error || !movie) return <main className={styles.state} aria-label={t("tmdbPreviewLabel")}><div ref={errorCard} className={styles.stateCard} role="alert">
-    <p>{t("tmdbPreviewError")}</p>{validId && <RetryButton label={t("retry")} onClick={retryPreview} />}
+    <p>{t("tmdbPreviewError")}</p>
+    {error?.rewindMovieId && <Link className={styles.primary} data-rewind-film-link to={path(`/films/${error.rewindMovieId}`)} state={{ catalogSearch: catalogQuery }}>{t("tmdbOpenInRewind")}</Link>}
+    {validId && <RetryButton label={t("retry")} onClick={retryPreview} />}
     <Link to={backTarget} state={backState}>{backLabel}</Link>
   </div></main>;
 

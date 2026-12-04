@@ -39,7 +39,7 @@
 .attribution { margin-top: 28px; color: var(--rewind-muted); font-size: 12px; line-height: 1.5; }
 .state { display: grid; min-height: 70vh; place-items: center; padding: 120px 24px 48px; background: var(--rewind-surface); color: #f5f5f5; }
 .stateCard { display: grid; gap: 16px; justify-items: center; }
-.stateCard a { color: #e9c477; }
+.stateCard a:not(.primary) { color: #e9c477; }
 @media (max-width: 760px) {
   .page { padding: 90px 0 48px; }
   .shell { padding: 0 16px; }

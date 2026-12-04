@@ -94,6 +94,30 @@ test("TMDB preview preserves keyboard focus through repeated failure and recover
   expect(attempts).toBe(3);
 });
 
+for (const [locale, label] of [["uk", "Відкрити в REWIND"], ["en", "Open in REWIND"]] as const) {
+  test(`TMDB preview opens the published REWIND card after a provider 404 in ${locale}`, async ({ page }) => {
+    await page.route(url => appApiPath(url.pathname) !== "", route => {
+      const path = appApiPath(new URL(route.request().url()).pathname);
+      if (route.request().method() !== "GET") throw new Error("Opening an existing film must not import it");
+      if (path === "/api/tmdb/movies/1608982") return route.fulfill({ status: 404, json: { message: "TMDB movie not found", rewindMovieId: 19 } });
+      if (path === "/api/movies/19/details") return route.fulfill({ json: {
+        id: 19, title: "From the Ashes: The Pit", genres: [], actors: [], directors: [], producers: [],
+        externalRatings: [], similarMovies: [], myFlags: null,
+      } });
+      return route.fulfill({ status: 401, json: {} });
+    });
+
+    const query = "q=From+the+Ashes&year=2026";
+    await page.goto(`/${locale}/films?tmdb=1608982&${query}`);
+    const link = page.getByRole("link", { name: label, exact: true });
+    await expect(link).toBeVisible();
+    await link.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`/${locale}/films/19/?$`));
+    await expect(page.getByRole("heading", { name: "From the Ashes: The Pit", level: 1 })).toBeVisible();
+    await expect(page.locator(`main a[href="/${locale}/films?${query}"]`).first()).toBeVisible();
+  });
+}
+
 test("signed-in user can retry an explicit TMDB import with the keyboard", async ({ page }) => {
   await installHostedAuthFixture(page.context());
   await seedHostedAuthSession(page.context());
