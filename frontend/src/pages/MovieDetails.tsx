@@ -2,7 +2,7 @@ import { isAxiosError } from "axios";
 import ReplyPreferenceField from "../components/ReplyPreferenceField";
 import { getMyContentUsage, type MyContentUsage, type ProfileReplyPreference } from "../api/profile.api";
 import { usesHostedSupabaseAuth } from "../api/supabaseClient";
-import { useCallback, useEffect, useRef, useState, type FocusEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { clearMovieFlag, getMovieDetails, setMovieFlag, type MovieDetails as MovieDetailsResponse, type MovieFlag } from "../api/movies.api";
 import { getSitePolicyErrorKey } from "../api/site-policy-errors";
@@ -251,11 +251,25 @@ export default function MovieDetails() {
   const movieStateRef = useRef<HTMLElement>(null);
   const movieTitleRef = useRef<HTMLHeadingElement>(null);
   const reviewsSectionRef = useRef<HTMLElement>(null);
+  const myReviewHeadingRef = useRef<HTMLHeadingElement>(null);
+  const savedReviewFocus = useRef<{ movieId: number; actorId: number | null; form: HTMLFormElement } | null>(null);
   const movieRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement; userTabbed: boolean } | null>(null);
   const reviewsRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement } | null>(null);
   const myReviewRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; request: number; actorId: number | null; fromRating: boolean; userTabbed: boolean } | null>(null);
   const listsRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; userId: number | null } | null>(null);
   const ratingRetryFocus = useRef<{ movieId: number; lang: string; origin: HTMLElement | null; userId: number | null } | null>(null);
+
+  useLayoutEffect(() => {
+    const pending = savedReviewFocus.current;
+    if (!pending || editingReview || reviewComposerOpen) return;
+    savedReviewFocus.current = null;
+    if (pending.movieId !== currentMovieId.current || pending.actorId !== currentActorId.current) return;
+    const active = document.activeElement;
+    if (active !== document.body && !pending.form.contains(active)) return;
+    const target = myReviewHeadingRef.current ?? reviewsSectionRef.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [editingReview, reviewComposerOpen]);
 
   useEffect(() => {
     if ((hash !== "#reviews-title" && hash !== "#similar-title") || loading || movie?.id !== movieId) return;
@@ -710,12 +724,13 @@ export default function MovieDetails() {
   const chosenReviewRating = reviewRating || (ratingLoading || ratingLoadError ? 0 : rating);
   const reviewSaving = mutationBusy === "review";
 
-  const createReview = async (event: React.FormEvent) => {
+  const createReview = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (mutationBusy || currentMovieId.current !== movieId) return;
     const content = reviewText.trim();
     if (!content) return;
     if (!chosenReviewRating) return;
+    const form = event.currentTarget;
     const wasEditing = editingReview;
     const requestId = startMutation("review");
     if (requestId === null) return;
@@ -735,9 +750,10 @@ export default function MovieDetails() {
       setReviewRating(0);
       setReviewText("");
       setReviewReplyPreference(null);
+      savedReviewFocus.current = { movieId, actorId: currentActorId.current, form };
       setEditingReview(false);
       setReviewComposerOpen(false);
-      setMessage(t(wasEditing ? "reviewUpdated" : "reviewPublished"));
+      if (!data?.publicationPending) setMessage(t(wasEditing ? "reviewUpdated" : "reviewPublished"));
       setError("");
       if (!wasEditing) setUsageAttempt(value => value + 1);
       await Promise.all([load(), data?.id ? null : loadMyReview()]);
@@ -1081,7 +1097,7 @@ export default function MovieDetails() {
           {reviewsLoading && <><p className="srOnly" role="status">{t("loading")}</p>{[0, 1].map(item => <div className={`${styles.review} ${styles.skeletonReview}`} aria-hidden="true" key={item}><div className={styles.skeletonLine} /><div className={styles.skeletonLine} /><div className={styles.skeletonLine} /></div>)}</>}
           {reviewsLoadError && <RetryNotice className={styles.alert} message={t("loadReviewsError")} retryLabel={t("retry")} onRetry={retryMovieReviews} />}
           {isAuth && myReview && <article className={`${styles.review} ${styles.myReview}`}>
-            <h3>{t("yourReview")} · {myReview.rating ?? "—"}/5</h3>
+            <h3 ref={myReviewHeadingRef} tabIndex={-1}>{t("yourReview")} · {myReview.rating ?? "—"}/5</h3>
             {myReview.publicationPending && <p role="status">{t("publicationPendingStatus")}</p>}
             {!editingReview && <><p><Link to={reviewLink(myReview.id)} state={reviewLinkState}>{myReview.content}</Link></p>
               <div className={styles.reviewActions}><button ref={editReviewButtonRef} type="button" disabled={mutationBusy !== null} onClick={() => {

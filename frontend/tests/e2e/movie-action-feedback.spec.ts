@@ -445,14 +445,18 @@ test("confirmed review changes survive failed refreshes", async ({ page }) => {
   await main.getByRole("button", { name: "Review", exact: true }).click();
   await textarea.fill(submittedReview.content);
   await main.getByRole("combobox", { name: "Your rating" }).selectOption("4");
-  await main.getByRole("button", { name: "Publish review" }).click();
+  await main.getByRole("button", { name: "Publish review" }).press("Enter");
   await expect(main.getByRole("link", { name: submittedReview.content })).toBeVisible();
+  const savedReview = main.getByRole("heading", { name: "Your review · 4/5", exact: true });
+  await expect(savedReview).toBeFocused();
+  await expect(savedReview).toBeInViewport({ ratio: 1 });
   await expect(main.getByText(existingReview.content, { exact: true })).toBeVisible();
 
   await main.getByRole("button", { name: "Edit", exact: true }).click();
   await textarea.fill(editedContent);
-  await main.getByRole("button", { name: "Save review", exact: true }).click();
+  await main.getByRole("button", { name: "Save review", exact: true }).press("Enter");
   await expect(main.getByRole("link", { name: editedContent })).toBeVisible();
+  await expect(savedReview).toBeFocused();
 
   await main.getByRole("button", { name: "Delete review", exact: true }).click();
   await page.getByRole("alertdialog", { name: "Delete review" }).getByRole("button", { name: "Delete review" }).click();
@@ -478,7 +482,7 @@ test("a failed review publication keeps the draft ready for keyboard retry", asy
       return route.fulfill({ status: 503, json: {} });
     }
     return route.fulfill({ json: {
-      id: 80, userId: 7, username: "film-reader", createdAt: "2026-10-25T00:00:00Z", rating: 4, content: draft,
+      id: 80, userId: 7, username: "film-reader", createdAt: "2026-10-25T00:00:00Z", rating: 4, content: draft, publicationPending: true,
     } });
   });
 
@@ -511,6 +515,9 @@ test("a failed review publication keeps the draft ready for keyboard retry", asy
     await expect(error).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Enter");
     await expect(page.getByRole("link", { name: draft, exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your review · 4/5", exact: true })).toBeFocused();
+    await expect(page.getByRole("status").filter({ hasText: "Awaiting administrator approval" })).toBeVisible();
+    await expect(page.getByText("Review published.", { exact: true })).toHaveCount(0);
     expect(submissions).toEqual([
       expect.objectContaining({ content: draft, rating: 4 }),
       expect.objectContaining({ content: draft, rating: 4 }),
