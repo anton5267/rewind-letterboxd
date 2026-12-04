@@ -2,6 +2,35 @@ import { expect, test } from "@playwright/test";
 
 const fontAwesomeCss = "/fontawesome/css/all.min.css";
 
+test("mobile catalogue and lists render their controls without downloading the full solid font", async ({ page }) => {
+  const fullFontRequests: string[] = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname.endsWith("/fa-solid-900.woff2")) fullFontRequests.push(request.url());
+  });
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (path === "/api/genres" || path.startsWith("/api/tags")) return route.fulfill({ json: [] });
+    return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0 } });
+  });
+
+  for (const [route, icons] of [
+    ["/uk/films/", [["sliders", "\uf1de"]]],
+    ["/uk/lists/discover/", [["chevron-left", "\uf053"], ["clock-rotate-left", "\uf1da"]]],
+  ] as const) {
+    await page.goto(route);
+    for (const [icon, glyph] of icons) {
+      const visibleIcon = page.locator(`.fa-${icon}:visible`).first();
+      await expect(visibleIcon).toBeVisible();
+      await expect(visibleIcon).toHaveCSS("font-family", '"Rewind Startup Icons", "Font Awesome 6 Free"');
+      expect(await visibleIcon.evaluate(element => getComputedStyle(element, "::before").content)).toBe(`"${glyph}"`);
+      await expect.poll(() => page.evaluate(() => performance.getEntriesByName(new URL("/fontawesome/webfonts/rewind-startup-icons.woff2", location.origin).href).length)).toBe(1);
+    }
+  }
+  expect(fullFontRequests).toEqual([]);
+});
+
 test("Font Awesome does not block DOMContentLoaded while its stylesheet downloads", async ({ page }) => {
   let releaseStylesheet!: () => void;
   const stylesheetGate = new Promise<void>(resolve => { releaseStylesheet = resolve; });

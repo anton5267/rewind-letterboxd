@@ -30,6 +30,24 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Rewind Startup Icons";
+  src: url("/fontawesome/webfonts/rewind-startup-icons.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+}
+
+.fa-solid:is(.fa-chevron-left, .fa-clock-rotate-left, .fa-sliders) {
+  font-family: "Rewind Startup Icons", "Font Awesome 6 Free";
+  font-style: normal;
+  font-weight: 900;
+}
+
+.fa-solid.fa-chevron-left::before { content: "\f053"; }
+.fa-solid.fa-clock-rotate-left::before { content: "\f1da"; }
+.fa-solid.fa-sliders::before { content: "\f1de"; }
+
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { margin: 0; min-width: 0; width: 100%; }
 html { scroll-behavior: smooth; }
