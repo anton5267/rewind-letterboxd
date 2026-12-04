@@ -32,6 +32,7 @@ test("the mobile language link keeps the film and sign-in return in the selected
   await expect(page).toHaveURL("/en/films/35?reviewView=all#reviews-title");
   await page.getByRole("link", { name: /^Log in to rate or write a review/i }).click();
   await expect(page).toHaveURL("/en/login");
+  await expect(page.getByRole("heading", { name: "Welcome back", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Українська", exact: true }).click();
   await expect(page).toHaveURL("/uk/login");
   await page.getByLabel("Електронна пошта", { exact: true }).fill("fixture@example.invalid");

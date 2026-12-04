@@ -14,7 +14,7 @@ export function getAuthReturnTo(state: unknown, localizePath: (route: string) =>
 
   const recordRoutes = ["/users", "/films", "/films/tmdb", "/reviews", "/lists/public"] as const;
   return recordRoutes.some(route => {
-    const prefix = `${localizePath(route)}/`;
+    const prefix = `${localizePath(route).replace(/\/$/, "")}/`;
     return pathname.startsWith(prefix) && /^[1-9]\d*$/.test(pathname.slice(prefix.length));
   }) ? returnTo : null;
 }
