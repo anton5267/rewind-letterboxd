@@ -89,6 +89,8 @@ function HomeContent() {
   const { config, loaded: siteConfigLoaded } = useSiteConfig();
   const journalEnabled = !siteConfigLoaded || config?.journalEnabled !== false;
   const location = useLocation();
+  const accountDeleted = ready && !isAuth && location.state?.accountDeleted === true;
+  const deletionNotice = useRef<HTMLParagraphElement>(null);
   const guestTitle = t("homeTitle");
   const guestTitleSentences = guestTitle.match(/[^.!?]+[.!?]+/g) ?? [guestTitle];
   const [popular, setPopular] = useState<MovieCard[]>([]);
@@ -109,6 +111,15 @@ function HomeContent() {
   const focusScope = `${location.key}:${lang}:${ready}:${isAuth ? user?.id : "guest"}`;
   const currentFocusScope = useRef(focusScope);
   currentFocusScope.current = focusScope;
+
+  useEffect(() => {
+    if (!accountDeleted) return;
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      deletionNotice.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [accountDeleted, location.key]);
 
   useEffect(() => {
     if (isAuth) {
@@ -235,6 +246,7 @@ function HomeContent() {
   const allSectionsLoading = hasPendingSectionLoads(sectionLoading, isAuth);
 
   return <main className={styles.page} aria-labelledby="home-title" data-document-title={t("homePageTitle")} data-member-home={isAuth ? "true" : undefined} aria-busy={allSectionsLoading}>
+    {accountDeleted && <p ref={deletionNotice} className={styles.accountDeletionNotice} role="status" tabIndex={-1}>{t("accountDeletionComplete")}</p>}
     <section className={`${styles.hero} ${isAuth ? styles.memberHero : ""}`}>
       {!isAuth && <p className={styles.eyebrow}>{t("homeEyebrow")}</p>}
       <h1 id="home-title" tabIndex={-1} aria-label={isAuth ? t("homeWelcomeTitle") : guestTitle}>{isAuth ? t("homeWelcomeTitle") : guestTitleSentences.map(sentence => <span className={styles.heroTitleSentence} key={sentence}>{sentence}</span>)}</h1>
