@@ -304,6 +304,7 @@ jobs:
           tests/e2e/public-list-like-retry-focus.spec.ts
           tests/e2e/review-reply-preference.spec.ts
           tests/e2e/messages-background-updates.spec.ts
+          tests/e2e/messages-mobile-figma.spec.ts
           tests/e2e/messages-send-focus.spec.ts
           tests/e2e/notification-background-updates.spec.ts
           tests/e2e/notification-mark-focus.spec.ts

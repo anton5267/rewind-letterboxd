@@ -32,7 +32,7 @@ test(`message send button recovers focus to Retry and composer while preserving 
       id: 95002,
       conversationId: conversation.id,
       senderId: user.id,
-      body: sendAttempts === 3 ? "Manual Tab message draft" : "Keyboard message draft",
+      body: sendAttempts === 3 ? "Message with focus moved" : "Keyboard message draft",
       createdAt: "2026-11-03T00:00:00Z",
       readAt: null,
     };
@@ -76,20 +76,28 @@ test(`message send button recovers focus to Retry and composer while preserving 
   await expect(retry).toBeFocused();
   await expect(composer).toHaveJSProperty("readOnly", false);
 
+  await page.setViewportSize({ width: 320, height: 852 });
+  const alertBox = (await sendAlert.boundingBox())!;
+  const retryBox = (await retry.boundingBox())!;
+  expect(retryBox.x + retryBox.width).toBeLessThanOrEqual(alertBox.x + alertBox.width);
+  expect(retryBox.y + retryBox.height).toBeLessThanOrEqual(alertBox.y + alertBox.height);
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
+
   await retry.click();
   await expect(page.getByText("Keyboard message draft").last()).toBeVisible();
   await expect(composer).toHaveValue("");
   await expect(composer).toBeFocused();
   expect(sendAttempts).toBe(2);
 
-  await composer.fill("Manual Tab message draft");
+  await page.setViewportSize({ width: 393, height: 852 });
+  await composer.fill("Message with focus moved");
   await page.getByRole("button", { name: lang === "uk" ? "Написати" : "Message" }).click();
   await expect(composer).toHaveJSProperty("readOnly", true);
-  await page.keyboard.press("Tab");
-  const manualFocus = await page.evaluate(() => document.activeElement instanceof HTMLElement ? document.activeElement.outerHTML : "");
-  expect(manualFocus).not.toBe("");
-  await expect(page.getByText("Manual Tab message draft").last()).toBeVisible();
-  expect(await page.evaluate(() => document.activeElement instanceof HTMLElement ? document.activeElement.outerHTML : "")).toBe(manualFocus);
+  const participant = title.getByRole("link");
+  await participant.focus();
+  await expect(participant).toBeFocused();
+  await expect(page.getByText("Message with focus moved").last()).toBeVisible();
+  await expect(participant).toBeFocused();
   expect(sendAttempts).toBe(3);
 
   const captureDirectory = resolve(process.cwd(), "../artifacts/functional-audit-20261103/messages-send-focus");
