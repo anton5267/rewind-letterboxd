@@ -1,8 +1,9 @@
 import path from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { createCloudflareCatalogBuildEnvironment } from "./cloudflare-pages-build-config.mjs";
+import { addCloudflareStartupCacheHeaders, createCloudflareCatalogBuildEnvironment } from "./cloudflare-pages-build-config.mjs";
 
 const frontendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoDir = path.dirname(frontendDir);
@@ -27,3 +28,9 @@ run("node", ["frontend/scripts/prerender-public-catalog-routes.mjs"], {
   env: { ...process.env, ...catalogBuildEnvironment },
 });
 run("node", ["frontend/scripts/verify-language-root-routes.mjs"]);
+
+const distDir = path.join(frontendDir, "dist");
+const headersPath = path.join(distDir, "_headers");
+const headers = readFileSync(headersPath, "utf8");
+const index = readFileSync(path.join(distDir, "index.html"), "utf8");
+writeFileSync(headersPath, addCloudflareStartupCacheHeaders(headers, index));
