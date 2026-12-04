@@ -1127,6 +1127,16 @@ SELECT
         ageRating = 'PG-13'; rating = 8.5; shortPlot = 'Created in disposable rehearsal'; photoUrl = 'https://example.invalid/poster.jpg'
     }
     $adminMovie = $adminMovieCreate.Content | ConvertFrom-Json
+    $draftDetailsResponse = Invoke-Edge 'GET' "/api/admin/movies/$($adminMovie.id)" 'admin-token'
+    $draftDetails = $draftDetailsResponse.Content | ConvertFrom-Json
+    $guestDraftDetails = Invoke-Edge 'GET' "/api/movies/$($adminMovie.id)/details" ''
+    if ($draftDetailsResponse.StatusCode -ne 200 -or $draftDetails.id -ne $adminMovie.id -or
+        $draftDetails.title -ne 'Edge Admin Fixture' -or $draftDetails.durationMinutes -ne 101 -or
+        $null -eq $draftDetails.actors -or $draftDetails.actors.Count -ne 0 -or
+        $null -eq $draftDetails.writers -or $draftDetails.writers.Count -ne 0 -or
+        $guestDraftDetails.StatusCode -ne 404) {
+        throw "Draft details visibility or empty credits changed: admin=$($draftDetailsResponse.Content); public=$($guestDraftDetails.StatusCode)"
+    }
     $adminMovieSearchResponse = Invoke-Edge 'GET' '/api/admin/movies?q=Edge%20Admin%20Fixture&page=0&size=10' 'admin-token'
     $adminMovieSearch = $adminMovieSearchResponse.Content | ConvertFrom-Json
     $adminMovieInvalidUpdate = Invoke-Edge 'PUT' "/api/admin/movies/$($adminMovie.id)" 'admin-token' @{ trailerUrl = 'javascript:alert(1)' }

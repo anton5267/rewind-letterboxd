@@ -5,109 +5,94 @@ interface MovieDetailsQueryClient {
   queryObject<T>(query: { text: string; args: unknown[] }): Promise<{ rows: T[] }>;
 }
 
+interface CreditRow {
+  id: string;
+  name: string;
+  photo_url: string | null;
+}
+
+interface MovieCardRow {
+  id: string;
+  title: string;
+  release_date: string | null;
+  rating: string | null;
+  photo_url: string | null;
+}
+
+interface MovieDetailsRow extends MovieCardRow {
+  imdb_id: string | null;
+  tmdb_id: string | null;
+  original_language: string | null;
+  duration_minutes: string | null;
+  age_rating: string | null;
+  short_plot: string | null;
+  backdrop_url: string | null;
+  trailer_url: string | null;
+  genres: { id: string; name: string }[];
+  directors: CreditRow[];
+  producers: CreditRow[];
+  actors: (CreditRow & { character_name: string | null; cast_order: string | null })[];
+  writers: { tmdb_id: string; name: string; photo_url: string | null }[];
+  external_ratings: { source: string; rating: string; votes_count: string | null; last_updated_at: string }[];
+  similar_movies: MovieCardRow[];
+}
+
 export async function readMovieDetails(
   connection: MovieDetailsQueryClient,
   id: number,
   includeUnpublished = false,
 ): Promise<MovieDetailsResponse | null> {
-  const [movieResult, genreResult, directorResult, producerResult, actorResult, ratingResult, similarResult, writerResult] = await Promise.all([
-    connection.queryObject<{
-      id: string;
-      imdb_id: string | null;
-      tmdb_id: string | null;
-      original_language: string | null;
-      title: string;
-      duration_minutes: string | null;
-      release_date: string | null;
-      age_rating: string | null;
-      rating: string | null;
-      short_plot: string | null;
-      photo_url: string | null;
-      backdrop_url: string | null;
-      trailer_url: string | null;
-    }>({
-      text: `SELECT id::text AS id, imdb_id, tmdb_id::text AS tmdb_id, original_language, title,
-                    duration_minutes::text AS duration_minutes, release_date::text AS release_date,
-                    age_rating, rating::text AS rating, short_plot, photo_url, backdrop_url, trailer_url
-             FROM rewind.movies WHERE id = $1 AND (is_published = TRUE OR $2::boolean)`,
-      args: [id, includeUnpublished],
-    }),
-    connection.queryObject<{ id: string; name: string }>({
-      text: `SELECT g.id::text AS id, g.name
-             FROM rewind.movie_genres mg JOIN rewind.genres g ON g.id = mg.genre_id
-             WHERE mg.movie_id = $1 ORDER BY g.name ASC`,
-      args: [id],
-    }),
-    connection.queryObject<{ id: string; name: string; photo_url: string | null }>({
-      text: `SELECT d.id::text AS id, d.name, d.photo_url
-             FROM rewind.movie_directors md JOIN rewind.directors d ON d.id = md.director_id
-             WHERE md.movie_id = $1 ORDER BY d.name ASC`,
-      args: [id],
-    }),
-    connection.queryObject<{ id: string; name: string; photo_url: string | null }>({
-      text: `SELECT p.id::text AS id, p.name, p.photo_url
-             FROM rewind.movie_producers mp JOIN rewind.producers p ON p.id = mp.producer_id
-             WHERE mp.movie_id = $1 ORDER BY p.name ASC, p.id ASC`,
-      args: [id],
-    }),
-    connection.queryObject<{
-      id: string;
-      name: string;
-      photo_url: string | null;
-      character_name: string | null;
-      cast_order: string | null;
-    }>({
-      text: `SELECT a.id::text AS id, a.name, a.photo_url, ma.character_name,
-                    ma.cast_order::text AS cast_order
-             FROM rewind.movie_actors ma JOIN rewind.actors a ON a.id = ma.actor_id
-             WHERE ma.movie_id = $1 ORDER BY ma.cast_order NULLS LAST, a.name ASC`,
-      args: [id],
-    }),
-    connection.queryObject<{
-      source: string;
-      rating: string;
-      votes_count: string | null;
-      last_updated_at: string;
-    }>({
-      text: `SELECT source, rating::text AS rating, votes_count::text AS votes_count,
-                    to_char(last_updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS last_updated_at
-             FROM rewind.external_ratings WHERE movie_id = $1 ORDER BY source ASC`,
-      args: [id],
-    }),
-    connection.queryObject<{
-      id: string;
-      title: string;
-      release_date: string | null;
-      rating: string | null;
-      photo_url: string | null;
-    }>({
-      text: `SELECT m.id::text AS id, m.title, m.release_date::text AS release_date,
-                    m.rating::text AS rating, m.photo_url
-             FROM rewind.similar_movies sm JOIN rewind.movies m
-               ON m.id = sm.similar_movie_id AND m.is_published = TRUE
-             WHERE sm.movie_id = $1
-             ORDER BY m.release_date DESC NULLS LAST, m.id DESC`,
-      args: [id],
-    }),
-    connection.queryObject<{ tmdb_id: string; name: string; photo_url: string | null }>({
-      text: `SELECT DISTINCT ON (c.tmdb_person_id) c.tmdb_person_id::text AS tmdb_id,
-                    c.person_name AS name, c.photo_url
-             FROM rewind.movie_crew_credits c
-             JOIN rewind.movies m ON m.id = c.movie_id AND (m.is_published = TRUE OR $2::boolean)
-             WHERE c.movie_id = $1 AND ${writingCreditPredicate("c")}
-             ORDER BY c.tmdb_person_id, c.person_name, c.photo_url NULLS LAST`,
-      args: [id, includeUnpublished],
-    }),
-  ]);
-  const first = movieResult.rows[0];
-  if (!first) return null;
+  // Aggregate each one-to-many relation independently so credits and ratings
+  // do not multiply one another. Keep IDs as strings until the safe JSON check.
+  const { rows: [movie] } = await connection.queryObject<MovieDetailsRow>({
+    text: `SELECT m.id::text AS id, m.imdb_id, m.tmdb_id::text AS tmdb_id, m.original_language, m.title,
+                  m.duration_minutes::text AS duration_minutes, m.release_date::text AS release_date,
+                  m.age_rating, m.rating::text AS rating, m.short_plot, m.photo_url, m.backdrop_url, m.trailer_url,
+                  COALESCE((SELECT json_agg(json_build_object('id', g.id::text, 'name', g.name) ORDER BY g.name)
+                    FROM rewind.movie_genres mg JOIN rewind.genres g ON g.id = mg.genre_id
+                    WHERE mg.movie_id = m.id), '[]'::json) AS genres,
+                  COALESCE((SELECT json_agg(json_build_object('id', d.id::text, 'name', d.name, 'photo_url', d.photo_url) ORDER BY d.name)
+                    FROM rewind.movie_directors md JOIN rewind.directors d ON d.id = md.director_id
+                    WHERE md.movie_id = m.id), '[]'::json) AS directors,
+                  COALESCE((SELECT json_agg(json_build_object('id', p.id::text, 'name', p.name, 'photo_url', p.photo_url) ORDER BY p.name, p.id)
+                    FROM rewind.movie_producers mp JOIN rewind.producers p ON p.id = mp.producer_id
+                    WHERE mp.movie_id = m.id), '[]'::json) AS producers,
+                  COALESCE((SELECT json_agg(json_build_object('id', a.id::text, 'name', a.name, 'photo_url', a.photo_url,
+                                      'character_name', ma.character_name, 'cast_order', ma.cast_order::text)
+                                      ORDER BY ma.cast_order NULLS LAST, a.name)
+                    FROM rewind.movie_actors ma JOIN rewind.actors a ON a.id = ma.actor_id
+                    WHERE ma.movie_id = m.id), '[]'::json) AS actors,
+                  COALESCE((SELECT json_agg(json_build_object('tmdb_id', writer.tmdb_person_id::text,
+                                      'name', writer.person_name, 'photo_url', writer.photo_url) ORDER BY writer.tmdb_person_id)
+                    FROM (
+                      SELECT DISTINCT ON (c.tmdb_person_id) c.tmdb_person_id, c.person_name, c.photo_url
+                      FROM rewind.movie_crew_credits c
+                      WHERE c.movie_id = m.id AND ${writingCreditPredicate("c")}
+                      ORDER BY c.tmdb_person_id, c.person_name, c.photo_url NULLS LAST
+                    ) writer), '[]'::json) AS writers,
+                  COALESCE((SELECT json_agg(json_build_object('source', r.source, 'rating', r.rating::text,
+                                      'votes_count', r.votes_count::text, 'last_updated_at',
+                                      to_char(r.last_updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')) ORDER BY r.source)
+                    FROM rewind.external_ratings r WHERE r.movie_id = m.id), '[]'::json) AS external_ratings,
+                  COALESCE((SELECT json_agg(json_build_object('id', related.id::text, 'title', related.title,
+                                      'release_date', related.release_date::text, 'rating', related.rating::text,
+                                      'photo_url', related.photo_url) ORDER BY related.release_date DESC NULLS LAST, related.id DESC)
+                    FROM rewind.similar_movies sm JOIN rewind.movies related
+                      ON related.id = sm.similar_movie_id AND related.is_published = TRUE
+                    WHERE sm.movie_id = m.id), '[]'::json) AS similar_movies
+           FROM rewind.movies m
+           WHERE m.id = $1 AND (m.is_published = TRUE OR $2::boolean)`,
+    args: [id, includeUnpublished],
+  });
+  if (!movie) return null;
+
   const safeId = (value: string, field: string): number => {
     const numericId = Number(value);
     if (!Number.isSafeInteger(numericId)) throw new Error(`${field} is outside the safe JSON integer range`);
     return numericId;
   };
   const nullableNumber = (value: string | null): number | null => value === null ? null : Number(value);
-  const content = (row: { id: string; title: string; release_date: string | null; rating: string | null; photo_url: string | null }) => ({
+  const content = (row: MovieCardRow) => ({
     id: safeId(row.id, "Movie ID"),
     title: row.title,
     releaseDate: row.release_date,
@@ -115,41 +100,41 @@ export async function readMovieDetails(
     photoUrl: row.photo_url,
   });
   return {
-    id: safeId(first.id, "Movie ID"),
-    imdbId: first.imdb_id,
-    tmdbId: nullableNumber(first.tmdb_id),
-    originalLanguage: first.original_language,
-    title: first.title,
-    durationMinutes: nullableNumber(first.duration_minutes),
-    releaseDate: first.release_date,
-    ageRating: first.age_rating,
-    rating: nullableNumber(first.rating),
-    shortPlot: first.short_plot,
-    photoUrl: first.photo_url,
-    backdropUrl: first.backdrop_url,
-    trailerUrl: first.trailer_url,
-    genres: genreResult.rows.map(row => ({ id: safeId(row.id, "Genre ID"), name: row.name })),
-    directors: directorResult.rows.map(row => ({ id: safeId(row.id, "Director ID"), name: row.name, photoUrl: row.photo_url })),
-    producers: producerResult.rows.map(row => ({ id: safeId(row.id, "Producer ID"), name: row.name, photoUrl: row.photo_url })),
-    actors: actorResult.rows.map(row => ({
+    id: safeId(movie.id, "Movie ID"),
+    imdbId: movie.imdb_id,
+    tmdbId: nullableNumber(movie.tmdb_id),
+    originalLanguage: movie.original_language,
+    title: movie.title,
+    durationMinutes: nullableNumber(movie.duration_minutes),
+    releaseDate: movie.release_date,
+    ageRating: movie.age_rating,
+    rating: nullableNumber(movie.rating),
+    shortPlot: movie.short_plot,
+    photoUrl: movie.photo_url,
+    backdropUrl: movie.backdrop_url,
+    trailerUrl: movie.trailer_url,
+    genres: movie.genres.map(row => ({ id: safeId(row.id, "Genre ID"), name: row.name })),
+    directors: movie.directors.map(row => ({ id: safeId(row.id, "Director ID"), name: row.name, photoUrl: row.photo_url })),
+    producers: movie.producers.map(row => ({ id: safeId(row.id, "Producer ID"), name: row.name, photoUrl: row.photo_url })),
+    actors: movie.actors.map(row => ({
       id: safeId(row.id, "Actor ID"),
       name: row.name,
       photoUrl: row.photo_url,
       characterName: row.character_name,
       castOrder: nullableNumber(row.cast_order),
     })),
-    writers: writerResult.rows.map(row => ({
+    writers: movie.writers.map(row => ({
       tmdbId: safeId(row.tmdb_id, "TMDB person ID"),
       name: row.name,
       photoUrl: row.photo_url,
     })),
-    externalRatings: ratingResult.rows.map(row => ({
+    externalRatings: movie.external_ratings.map(row => ({
       source: row.source,
       rating: Number(row.rating),
       votesCount: nullableNumber(row.votes_count),
       lastUpdatedAt: row.last_updated_at,
     })),
-    similarMovies: similarResult.rows.map(content),
+    similarMovies: movie.similar_movies.map(content),
     myFlags: null,
   };
 }

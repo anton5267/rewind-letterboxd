@@ -1,34 +1,41 @@
 import { readMovieDetails } from "./repositories/shared/movie_details.ts";
 
-Deno.test("shared movie details excludes unpublished records by default and preserves nullable credits", async () => {
+Deno.test("shared movie details loads all sections in one read and preserves visibility and response shape", async () => {
   for (const includeUnpublished of [false, true]) {
     const queries: { text: string; args: unknown[] }[] = [];
     const connection = {
       async queryObject<T>(query: { text: string; args: unknown[] }): Promise<{ rows: T[] }> {
         queries.push(query);
-        let rows: unknown[] = [];
-        if (query.text.includes("FROM rewind.movies WHERE")) {
-          rows = [{ id: "51", imdb_id: null, tmdb_id: null, original_language: "uk", title: "Draft film",
-            duration_minutes: null, release_date: null, age_rating: null, rating: null, short_plot: null,
-            photo_url: null, backdrop_url: null, trailer_url: null }];
-        } else if (query.text.includes("FROM rewind.movie_actors")) {
-          rows = [{ id: "7", name: "Actor", photo_url: null, character_name: null, cast_order: null }];
-        }
+        const rows: unknown[] = [{ id: "51", imdb_id: null, tmdb_id: "550", original_language: "uk", title: "Draft film",
+          duration_minutes: "90", release_date: "2025-01-02", age_rating: null, rating: "4.5", short_plot: null,
+          photo_url: null, backdrop_url: null, trailer_url: null,
+          genres: [{ id: "3", name: "Drama" }],
+          directors: [{ id: "4", name: "Director", photo_url: null }],
+          producers: [{ id: "5", name: "Producer", photo_url: null }],
+          actors: [{ id: "7", name: "Actor", photo_url: null, character_name: null, cast_order: null }],
+          writers: [{ tmdb_id: "18", name: "Writer", photo_url: null }],
+          external_ratings: [{ source: "TMDB", rating: "7.5", votes_count: "42", last_updated_at: "2026-01-02T03:04:05.000000Z" }],
+          similar_movies: [{ id: "19", title: "Similar film", release_date: null, rating: null, photo_url: null }],
+        }];
         return { rows: rows as T[] };
       },
     };
     const result = includeUnpublished
       ? await readMovieDetails(connection, 51, true)
       : await readMovieDetails(connection, 51);
-    if (queries.length !== 8 || JSON.stringify(queries[0].args) !== JSON.stringify([51, includeUnpublished])
-      || !queries[0].text.includes("is_published = TRUE OR $2::boolean")
-      || !queries[6].text.includes("m.is_published = TRUE")
-      || !queries[7].text.includes("LOWER(BTRIM(c.department)) = 'writing'")
-      || !queries[7].text.includes("NOT LIKE '%storyboard%'")
-      || !queries[7].text.includes("NOT LIKE '%script supervisor%'")
-      || !queries[7].text.includes("NOT LIKE '%script coordinator%'")
-      || result?.id !== 51 || result.originalLanguage !== "uk" || result.actors[0].castOrder !== null
-      || result.actors[0].characterName !== null || result.writers.length !== 0 || result.myFlags !== null) {
+    const [{ text, args }] = queries;
+    if (queries.length !== 1 || JSON.stringify(args) !== JSON.stringify([51, includeUnpublished])
+      || !text.includes("m.is_published = TRUE OR $2::boolean")
+      || !text.includes("related.is_published = TRUE")
+      || !text.includes("LOWER(BTRIM(c.department)) = 'writing'")
+      || !text.includes("NOT LIKE '%storyboard%'")
+      || !text.includes("NOT LIKE '%script supervisor%'")
+      || !text.includes("NOT LIKE '%script coordinator%'")
+      || result?.id !== 51 || result.originalLanguage !== "uk" || result.tmdbId !== 550 || result.durationMinutes !== 90
+      || result.genres[0].id !== 3 || result.directors[0].id !== 4 || result.producers[0].id !== 5
+      || result.actors[0].castOrder !== null || result.actors[0].characterName !== null || result.writers[0].tmdbId !== 18
+      || result.externalRatings[0].rating !== 7.5 || result.externalRatings[0].votesCount !== 42
+      || result.similarMovies[0].id !== 19 || result.similarMovies[0].rating !== null || result.myFlags !== null) {
       throw new Error("Movie details visibility, parameters or existing response shape changed");
     }
   }
