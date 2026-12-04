@@ -303,6 +303,49 @@ ROLLBACK;
         if ($LASTEXITCODE -ne 0) { throw 'Local Edge catalogue load verification failed.' }
     }
 
+    $recommendationFixture = @'
+INSERT INTO rewind.genres (id, name, tmdb_id) VALUES
+  (91001, 'Fixture adventure', 91001), (91002, 'Fixture mystery', 91002), (91003, 'Fixture documentary', 91003);
+INSERT INTO rewind.movies (id, title, release_date, is_published) VALUES
+  (91001, 'Recommendation source', '2020-01-01', TRUE),
+  (91002, 'Two common genres', '2025-01-01', TRUE),
+  (91003, 'One genre and closer release', '2020-02-01', TRUE),
+  (91004, 'Unpublished match', '2020-01-01', FALSE),
+  (91005, 'Different genre', '2020-01-01', TRUE),
+  (91006, 'One genre and further release', '2021-01-01', TRUE),
+  (91007, 'One genre and a later release', '2022-01-01', TRUE),
+  (91008, 'One genre and a late release', '2023-01-01', TRUE),
+  (91009, 'One genre and the same release', '2023-01-01', TRUE),
+  (91010, 'One genre without release date', NULL, TRUE);
+INSERT INTO rewind.movie_genres (movie_id, genre_id) VALUES
+  (91001,91001),(91001,91002),(91002,91001),(91002,91002),
+  (91003,91002),(91004,91001),(91004,91002),(91005,91003),(91006,91002),
+  (91007,91002),(91008,91002),(91009,91002),(91010,91002);
+INSERT INTO rewind.similar_movies (movie_id, similar_movie_id) VALUES (91001,91004);
+'@
+    docker exec $postgresName psql -v ON_ERROR_STOP=1 -U postgres -d rewind_test -c $recommendationFixture | Out-Null
+    Assert-DockerSuccess 'similar-film fixture creation'
+    $recommendationUrl = $functionUrl -replace '/api/genres$', '/api/movies/91001/details'
+    $fallback = Invoke-RestMethod -Uri $recommendationUrl -Headers @{ Origin = $pagesOrigin } -TimeoutSec 10
+    if (($fallback.similarMovies.id -join ',') -ne '91002,91003,91006,91007,91009,91008' -or
+        $fallback.genres[0].tmdbId -ne 91001) {
+        throw "Unexpected genre recommendations or TMDB mapping: $($fallback | ConvertTo-Json -Depth 5 -Compress)"
+    }
+
+    $isolatedUrl = $functionUrl -replace '/api/genres$', '/api/movies/91005/details'
+    $isolated = Invoke-RestMethod -Uri $isolatedUrl -Headers @{ Origin = $pagesOrigin } -TimeoutSec 10
+    if ($null -eq $isolated.similarMovies -or $isolated.similarMovies.Count -ne 0) {
+        throw 'A standalone genre must not return unrelated or unpublished recommendations.'
+    }
+
+    docker exec $postgresName psql -v ON_ERROR_STOP=1 -U postgres -d rewind_test -c 'INSERT INTO rewind.similar_movies (movie_id, similar_movie_id) VALUES (91001,91006);' | Out-Null
+    Assert-DockerSuccess 'explicit recommendation fixture'
+    $explicit = Invoke-RestMethod -Uri $recommendationUrl -Headers @{ Origin = $pagesOrigin } -TimeoutSec 10
+    if (($explicit.similarMovies.id -join ',') -ne '91006') {
+        throw 'Published explicit suggestions must remain authoritative.'
+    }
+    Write-Output 'Similar films: deterministic ranked fallback, publication guards, no-match result and explicit precedence passed.'
+
     Write-Output 'Edge Function type check: passed.'
     Write-Output 'PostgreSQL catalogue migrations/seeds: 50 movies, 17 genres, 153 genre links, 383 actors, 400 cast links, 52 directors, 54 director links, 50 ratings, 300 similar links.'
 Write-Output 'PostgreSQL RLS: enabled on all 18 fixture tables; catalog reader is SELECT-only; private user rows are owner-scoped; anon/authenticated have no schema access.'

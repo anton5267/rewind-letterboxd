@@ -579,6 +579,15 @@
   color: #bdb7b0;
 }
 
+.similarDiscoveryLink {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--rewind-cyan);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .similarGrid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

@@ -70,6 +70,28 @@ test("the film synopsis shows the localized catalog genre for film 35", async ({
   }
 });
 
+test("a film without catalogue recommendations opens TMDB discovery for its genre", async ({ page }) => {
+  await installFixture(page);
+  const documentary = { id: 18, name: "Documentary", tmdbId: 99 };
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/details", route =>
+    route.fulfill({ json: { ...film, title: "You Can See Everything", genres: [documentary] } }));
+  await page.route(url => appApiPath(url.pathname) === "/api/genres", route =>
+    route.fulfill({ json: [documentary] }));
+  const discoveries: (string | null)[] = [];
+  await page.route(url => appApiPath(url.pathname) === "/api/tmdb/movies/discover", route => {
+    discoveries.push(new URL(route.request().url()).searchParams.get("genreId"));
+    return route.fulfill({ json: { content: [], page: 1, totalPages: 0, totalResults: 0 } });
+  });
+
+  await page.setViewportSize({ width: 393, height: 900 });
+  await page.goto("/uk/films/35");
+  await page.locator('section[aria-labelledby="similar-title"]').getByRole("link", { name: "Відкрити каталог TMDB" }).click();
+  await expect(page).toHaveURL(/\/uk\/films\?tmdbGenreId=99#tmdb-discovery-panel$/);
+  await expect(page.locator("#tmdb-discover-genre")).toHaveValue("99");
+  await expect(page.locator("#tmdb-discover-title")).toBeFocused();
+  expect(discoveries).toEqual(["99"]);
+});
+
 test("film links to its IMDb ratings page only when the IMDb identifier is valid", async ({ page }) => {
   await installFixture(page);
   let imdbId: string | null = "tt1160419";
