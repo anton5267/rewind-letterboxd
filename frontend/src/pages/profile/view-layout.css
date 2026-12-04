@@ -27,6 +27,39 @@
 .networkList, .listCards { margin: 0; padding: 0; list-style: none; }
 .desktopReviewsHeading { display: none; }
 .networkBack { display: none; }
+@media (min-width: 768px) {
+  .page[data-network-view="true"] .content > .section { position: relative; }
+  .networkToolbar { display: block; position: absolute; inset-block-start: 10px; inset-inline-end: 0; }
+  .networkToolbar > :is(a, h2) { display: none; }
+  .networkToolbar > button {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border: 1px solid #555;
+    border-radius: 50%;
+    background: #282828;
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .networkToolbar > button:hover { background: #383838; }
+  .networkSearch { display: grid; width: min(100%, 360px); gap: 6px; margin: 0 0 20px auto; }
+  .networkSearch input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid #555;
+    border-radius: 12px;
+    padding: 8px 12px;
+    background: #282828;
+    color: #fff;
+    font: inherit;
+  }
+  .networkSearch p { margin: 0; color: var(--rewind-muted); font-size: 13px; }
+}
+.networkToolbar > button:focus-visible,
+.networkSearch input:focus-visible { outline: 2px solid var(--rewind-cyan); outline-offset: 2px; }
 .heroProfileEdit,
 .reviewsBack { display: none; }
 @media (min-width: 1024px) {

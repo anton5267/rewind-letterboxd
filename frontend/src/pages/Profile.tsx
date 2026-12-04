@@ -296,6 +296,26 @@ export default function Profile() {
   const filmsView = profileView === "collection" && collectionKind === "watched";
 
   const viewTitle = networkView ? t(profileView === "followers" ? "followers" : "following") : profileView === "ratings" ? t("allRatings") : profileView === "lists" ? t("searchLists") : profileView === "reviews" ? t(requestedReviewValue === null ? "reviews" : "review") : filmsView ? t("films") : collectionKind === "favorites" ? t("likes") : t("wantsToSee");
+  const closeNetworkSearchOnEscape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !network.networkFilterOpen) return;
+    event.preventDefault();
+    network.setNetworkFilterOpen(false);
+    window.requestAnimationFrame(() => networkFilterButtonRef.current?.focus());
+  };
+  const networkSearch = networkView && <>
+    <div className={`${styles.collectionToolbar} ${styles.networkToolbar}`}>
+      <Link to={sectionTarget("profile-overview", null)} aria-label={t("profile")}>←</Link>
+      <h2 ref={networkToolbarHeadingRef} tabIndex={-1}>{viewTitle}</h2>
+      <button ref={networkFilterButtonRef} type="button" aria-label={t("filters")} aria-expanded={network.networkFilterOpen} aria-controls={network.networkFilterOpen ? "profile-network-filters" : undefined} onClick={() => network.setNetworkFilterOpen(!network.networkFilterOpen)} onKeyDown={closeNetworkSearchOnEscape}>
+        <i className="fa-solid fa-sliders" aria-hidden="true" />
+      </button>
+    </div>
+    {network.networkFilterOpen && <div className={`${styles.networkFilter} ${styles.networkSearch}`} id="profile-network-filters" role="search" onKeyDown={closeNetworkSearchOnEscape}>
+      <label className="srOnly" htmlFor="profile-network-filter-input">{t("searchUsers")}</label>
+      <input id="profile-network-filter-input" type="search" aria-describedby="profile-network-filter-hint" maxLength={80} autoFocus value={network.networkFilter} placeholder={t("searchUsers")} onChange={event => network.setNetworkFilter(event.target.value)} />
+      <p id="profile-network-filter-hint">{t("searchProfileNetwork")}</p>
+    </div>}
+  </>;
 
   return <FollowActionsProvider><main className={styles.page} data-profile-view={profileView ?? undefined} data-review-detail={requestedReviewValue !== null || undefined} data-network-view={networkView || undefined} data-films-view={filmsView || undefined} onFocusCapture={event => {
     const target = event.target;
@@ -309,19 +329,14 @@ export default function Profile() {
     {profileLoading && <ProfileLoading label={t("loading")} layout="identity" />}
     {profileLoadError && <RetryNotice className={styles.feedback} message={t("loadProfileError")} retryLabel={t("retry")} onRetry={() => { pendingProfileLoadFocus.current = { origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, attempt: profileAttempt + 1, scope: currentProfileLoadFocusScope.current, request: profileLoadRequest.current + 1 }; setProfileLoading(true); setProfileLoadError(false); setProfileAttempt(value => value + 1); }} />}
     {profile && <>
-      {(filmsView || networkView) && <div className={styles.collectionToolbar}>
+      {filmsView && <div className={styles.collectionToolbar}>
         <Link to={sectionTarget("profile-overview", null)} aria-label={t("profile")}>←</Link>
-        <h2 ref={filmsView ? collectionToolbarHeadingRef : networkView ? networkToolbarHeadingRef : undefined} tabIndex={filmsView || networkView ? -1 : undefined}>{viewTitle}</h2>
-        {filmsView ? <button ref={collectionFilterButtonRef} type="button" aria-label={t("filters")} aria-expanded={collectionFiltersOpen} aria-controls="profile-collection-filters" onClick={() => setCollectionFiltersOpen(value => !value)} onKeyDown={event => { closeCollectionFiltersOnEscape(event); }}><i className="fa-solid fa-sliders" aria-hidden="true" /></button> : <button ref={networkFilterButtonRef} type="button" aria-label={t("filters")} aria-expanded={network.networkFilterOpen} aria-controls="profile-network-filters" onClick={() => network.setNetworkFilterOpen(!network.networkFilterOpen)} onKeyDown={event => { if (event.key === "Escape" && network.networkFilterOpen) { event.preventDefault(); network.setNetworkFilterOpen(false); window.requestAnimationFrame(() => networkFilterButtonRef.current?.focus()); } }}><i className="fa-solid fa-sliders" aria-hidden="true" /></button>}
+        <h2 ref={collectionToolbarHeadingRef} tabIndex={-1}>{viewTitle}</h2>
+        <button ref={collectionFilterButtonRef} type="button" aria-label={t("filters")} aria-expanded={collectionFiltersOpen} aria-controls="profile-collection-filters" onClick={() => setCollectionFiltersOpen(value => !value)} onKeyDown={closeCollectionFiltersOnEscape}><i className="fa-solid fa-sliders" aria-hidden="true" /></button>
       </div>}
       {profileView === "lists" && profileListFilterOpen && <div className={styles.networkFilter} id="profile-list-filters" role="search" onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); closeProfileListFilter(); } }}>
         <label className="srOnly" htmlFor="profile-list-filter-input">{t("searchLists")}</label>
         <input id="profile-list-filter-input" type="search" autoFocus value={profileListFilter} placeholder={t("searchLists")} onChange={event => setProfileListFilter(event.target.value)} />
-      </div>}
-      {networkView && network.networkFilterOpen && <div className={styles.networkFilter} id="profile-network-filters" role="search" onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); network.setNetworkFilterOpen(false); window.requestAnimationFrame(() => networkFilterButtonRef.current?.focus()); } }}>
-        <label className="srOnly" htmlFor="profile-network-filter-input">{t("searchUsers")}</label>
-        <input id="profile-network-filter-input" type="search" maxLength={80} autoFocus value={network.networkFilter} placeholder={t("searchUsers")} onChange={event => network.setNetworkFilter(event.target.value)} />
-        <p>{t("searchProfileNetwork")}</p>
       </div>}
       <section style={profileBannerStyle(profile.bannerUrl)} className={`${styles.hero}${savedSocialLinks && savedSocialLinks.userId === user?.id && savedSocialLinks.links.length ? ` ${styles.hasSocialLinks}` : ""}`} aria-labelledby="profile-identity">
         {profileView === "lists" && <Link className={styles.heroCreate} to={path("/lists")} aria-label={t("newList")}>＋</Link>}
@@ -400,10 +415,10 @@ export default function Profile() {
       </>}
       <ProfileFollowingPreview network={network} sectionTarget={sectionTarget} />
       {(profileView === "following" || (!profileView && location.hash.startsWith("#profile-following"))) && <>
-      <ProfileFollowingSection network={network} route={route} />
+      <ProfileFollowingSection network={network} route={route} search={networkSearch} />
       </>}
       {(profileView === "followers" || (!profileView && location.hash.startsWith("#profile-followers"))) && <>
-      <ProfileFollowersSection network={network} route={route} />
+      <ProfileFollowersSection network={network} route={route} search={networkSearch} />
       </>}
       <ProfileListsSection route={route} lists={lists} profile={profile} sectionTarget={sectionTarget} filterValue={profileListFilter} />
       {!profileView && <nav className={styles.overviewLinks} aria-label={t("profileCollections")}>{overviewNavigation.map(({ id, label, collectionKind: kind }) => <Link key={label} to={sectionTarget(id, kind)} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && kind) setCollectionPage(0); }}>{t(label)}<span aria-hidden="true">›</span></Link>)}</nav>}

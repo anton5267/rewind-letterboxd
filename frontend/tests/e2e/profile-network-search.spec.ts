@@ -32,18 +32,26 @@ for (const [view, lang] of [["followers", "en"], ["following", "uk"]] as const) 
       return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0, count: 0 } });
     });
 
-    await page.setViewportSize({ width: 393, height: 852 });
-    await page.goto(`/${lang}/profile?view=${view}`);
-    const section = page.locator(`#profile-${view}`);
-    await expect(section.getByText("Reader 0", { exact: true })).toBeVisible();
-    const filterButton = page.getByRole("button", { name: lang === "uk" ? "Фільтри" : "Filters", exact: true });
-    await filterButton.click();
-    const search = page.getByRole("searchbox", { name: lang === "uk" ? "Пошук користувачів" : "Search users" });
-    await search.fill("midnight");
-    await expect(section.getByText(otherMember.displayName, { exact: true })).toBeVisible();
-    await expect(section.getByRole("navigation")).toHaveCount(0);
-    await search.press("Escape");
-    await expect(filterButton).toBeFocused();
-    await expect(section.getByText("Reader 0", { exact: true })).toBeVisible();
+    for (const width of [393, 768, 1440]) {
+      await page.setViewportSize({ width, height: 852 });
+      await page.goto(`/${lang}/profile?view=${view}`);
+      const section = page.locator(`#profile-${view}`);
+      await expect(section.getByText("Reader 0", { exact: true })).toBeVisible();
+      const filterButton = page.getByRole("button", { name: lang === "uk" ? "Фільтри" : "Filters", exact: true });
+      await expect(filterButton, `Network search at ${width}px`).toBeVisible();
+      await filterButton.press("Enter");
+      const search = page.getByRole("searchbox", { name: lang === "uk" ? "Пошук користувачів" : "Search users" });
+      await expect(search).toBeFocused();
+      await search.fill("midnight");
+      const result = section.getByText(otherMember.displayName, { exact: true });
+      await expect(result).toBeVisible();
+      const searchBox = await search.boundingBox();
+      const resultBox = await result.boundingBox();
+      expect(searchBox!.y + searchBox!.height).toBeLessThan(resultBox!.y);
+      await expect(section.getByRole("navigation")).toHaveCount(0);
+      await search.press("Escape");
+      await expect(filterButton).toBeFocused();
+      await expect(section.getByText("Reader 0", { exact: true })).toBeVisible();
+    }
   });
 }
