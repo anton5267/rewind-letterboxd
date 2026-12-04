@@ -2,6 +2,12 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Keyboard navigation and Journal archive — 4 December 2026
+
+- Both published frontends passed the focused watched-date tests in Chromium and WebKit. Opening the editor focuses its heading, reverse tabbing wraps to Save, Tab reaches the date, and Escape restores focus to My actions. The retry case resubmits the unsaved date. An initial GitHub Pages WebKit run had TLS connection failures before the app loaded. All four cases passed on the next run. [Keyboard focus PR](https://github.com/anton5267/rewind-letterboxd/pull/206) · [Cloudflare deployment](https://d0498c38.rewind-site-preview.pages.dev/) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47418803989)
+- Both published frontends passed the Chrome and WebKit keyboard tests for the first Tab and the Home signup link at 568×320px. The signup link stays above the mobile navigation with reduced motion enabled. Enter opens registration. WebKit also runs the shared skip-link regression in CI. [Cloudflare deployment](https://b12ca93a.rewind-site-preview.pages.dev/) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47421169096)
+- Public Journal feed and archive endpoints returned HTTP 200 with zero published entries. With a fixture article, both hosts passed the Ukrainian mobile Chromium and English desktop WebKit flows. Selecting an archive month, opening and reloading the article, then activating its Back link restores the month and focuses the same visible article. The fixture leaves hosted content unchanged.
+
 ## Mobile profile and film actions — 4 December 2026
 
 - On the mobile profile, the empty message now follows the Recent activity heading in both languages. Chrome and WebKit verified the 361×92px section and the heading-to-message gap at 393px on both published frontends. Auth and application responses were intercepted. [Profile PR](https://github.com/anton5267/rewind-letterboxd/pull/205) · [Cloudflare deployment](https://860dcdcc.rewind-site-preview.pages.dev/) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47415598999)
