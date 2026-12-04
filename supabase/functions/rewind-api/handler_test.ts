@@ -1503,11 +1503,11 @@ Deno.test("follow and activity routes require confirmed identity and preserve id
   }
 });
 
-Deno.test("block routes preserve symmetric status, confirmation and forbidden-follow behavior", async () => {
+Deno.test("block routes preserve the other user's block when removing the viewer's block", async () => {
   const calls: unknown[] = [];
   const handler = authHandler({
-    async getBlockStatus(_user, id) { calls.push(["status", id]); return { blocked: false }; },
-    async setBlock(_user, id, blocked) { calls.push(["block", id, blocked]); return true; },
+    async getBlockStatus(_user, id) { calls.push(["status", id]); return { blocked: true, blockedByViewer: false }; },
+    async setBlock(_user, id, blocked) { calls.push(["block", id, blocked]); return { blocked: true, blockedByViewer: blocked }; },
     async setFollow() { throw new RewindApiError(403, "User interaction is blocked"); },
   });
   const denied = await authHandler({})(new Request("https://project.supabase.co/api/users/7/block-status"));
@@ -1515,9 +1515,10 @@ Deno.test("block routes preserve symmetric status, confirmation and forbidden-fo
   const blocked = await handler(new Request("https://project.supabase.co/api/users/7/block", { method: "POST", headers: { Authorization: "Bearer valid-token" } }));
   const unblocked = await handler(new Request("https://project.supabase.co/api/users/7/block", { method: "DELETE", headers: { Authorization: "Bearer valid-token" } }));
   const follow = await handler(new Request("https://project.supabase.co/api/users/7/follow", { method: "POST", headers: { Authorization: "Bearer valid-token" } }));
-  if (denied.status !== 401 || status.status !== 200 || (await status.json()).blocked
-    || blocked.status !== 200 || !(await blocked.json()).blocked
-    || unblocked.status !== 200 || (await unblocked.json()).blocked
+  const remoteBlock = { blocked: true, blockedByViewer: false };
+  if (denied.status !== 401 || status.status !== 200 || JSON.stringify(await status.json()) !== JSON.stringify(remoteBlock)
+    || blocked.status !== 200 || JSON.stringify(await blocked.json()) !== JSON.stringify({ blocked: true, blockedByViewer: true })
+    || unblocked.status !== 200 || JSON.stringify(await unblocked.json()) !== JSON.stringify(remoteBlock)
     || follow.status !== 403
     || JSON.stringify(calls) !== JSON.stringify([["status", 7], ["block", 7, true], ["block", 7, false]])) {
     throw new Error(`Block status or interaction guard changed: ${JSON.stringify(calls)}`);

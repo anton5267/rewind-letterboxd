@@ -1,6 +1,6 @@
 import { enrichCommunityUsers } from "./shared/community.ts";
 import type { RewindApiRepository } from "../contracts/repository.ts";
-import type { ActivityResponse, FollowStatusResponse, PopularReviewerPageResponse, PopularReviewerResponse, PublicSocialUser } from "../contracts/social.ts";
+import type { ActivityResponse, BlockStatusResponse, FollowStatusResponse, PopularReviewerPageResponse, PopularReviewerResponse, PublicSocialUser } from "../contracts/social.ts";
 import { RewindApiError } from "../http/errors.ts";
 import { parseSafeCount } from "../http/parsers/query.ts";
 import {
@@ -17,6 +17,15 @@ import {
 
 function toPublicUser(row: { id: string; username: string; display_name: string | null; avatar_url: string | null }): PublicSocialUser {
   return { id: safeId(row.id, "User ID"), username: row.username, displayName: row.display_name?.trim() || row.username, avatarUrl: row.avatar_url };
+}
+
+async function readBlockStatus(connection: PgConnection, viewerId: number, targetId: number): Promise<BlockStatusResponse> {
+  const { rows } = await connection.queryObject<{ blocker_id: string }>({
+    text: `SELECT blocker_id::text FROM rewind.user_blocks
+           WHERE (blocker_id = $1 AND blocked_id = $2) OR (blocker_id = $2 AND blocked_id = $1)`,
+    args: [viewerId, targetId],
+  });
+  return { blocked: rows.length > 0, blockedByViewer: rows.some(row => row.blocker_id === String(viewerId)) };
 }
 
 function toActivity(row: {
@@ -349,20 +358,16 @@ export const socialRepository: Pick<RewindApiRepository,
     try {
       const target = await connection.queryObject({ text: "SELECT 1 FROM rewind.users WHERE id = $1 AND is_active", args: [targetId] });
       if (!target.rows.length) { await connection.queryObject("COMMIT"); return null; }
-      const result = await connection.queryObject<{ blocked: boolean }>({
-        text: `SELECT EXISTS(SELECT 1 FROM rewind.user_blocks WHERE
-               (blocker_id = $1 AND blocked_id = $2) OR (blocker_id = $2 AND blocked_id = $1)) AS blocked`,
-        args: [userId, targetId],
-      });
+      const status = await readBlockStatus(connection, userId, targetId);
       await connection.queryObject("COMMIT");
-      return { blocked: result.rows[0]?.blocked ?? false };
+      return status;
     } catch (error) {
       try { await connection.queryObject("ROLLBACK"); } catch { /* transaction may already be closed */ }
       throw error;
     } finally { connection.release(); }
   },
 
-  async setBlock(authUser, targetId, blocked): Promise<boolean | null> {
+  async setBlock(authUser, targetId, blocked): Promise<BlockStatusResponse | null> {
     const { connection, userId } = await beginUserTransaction(authUser);
     try {
       const target = await connection.queryObject({ text: "SELECT 1 FROM rewind.users WHERE id = $1 AND is_active", args: [targetId] });
@@ -380,8 +385,9 @@ export const socialRepository: Pick<RewindApiRepository,
       } else {
         await connection.queryObject({ text: "DELETE FROM rewind.user_blocks WHERE blocker_id = $1 AND blocked_id = $2", args: [userId, targetId] });
       }
+      const status = await readBlockStatus(connection, userId, targetId);
       await connection.queryObject("COMMIT");
-      return true;
+      return status;
     } catch (error) {
       try { await connection.queryObject("ROLLBACK"); } catch { /* transaction may already be closed */ }
       throw error;

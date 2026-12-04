@@ -2,6 +2,7 @@ import { profileBannerStyle } from "../../utils/profileBannerStyle";
 import ProfileSocialLinks from "../../components/ProfileSocialLinks";
 import { Link, useLocation } from "react-router-dom";
 import { type PublicCollection, type PublicProfileResponse } from "../../api/profile.api";
+import { viewerOwnsBlock } from "../../api/social.api";
 import ResilientImage from "../../components/ResilientImage";
 import RetryNotice from "../../components/RetryNotice";
 import { useAuth } from "../../context/AuthContext";
@@ -58,7 +59,7 @@ export default function PublicProfileIdentity({ profile, backNavigation, followi
         </dl>
         {isAuth && user?.id !== profile.id && blockStatus && <div className={styles.profileActions}>
           {followStatus && !blockStatus.blocked && <button className={`${styles.primaryButton} ${styles.relationshipActionFocus}`} data-relationship-action="follow" type="button" aria-busy={followBusy || followStatusLoading} disabled={followBusy || blockBusy || followStatusLoading} onClick={() => void changeFollow()}>{followBusy ? t("loading") : followStatus.following ? t("unfollow") : t("follow")}</button>}
-          <button className={`${styles.secondaryButton} ${styles.relationshipActionFocus}`} data-relationship-action="block" type="button" aria-busy={blockBusy} disabled={blockBusy || followBusy} onClick={() => void changeBlock()}>{blockBusy ? t("loading") : blockStatus.blocked ? t("unblockUser") : t("blockProfileUser")}</button>
+          <button className={`${styles.secondaryButton} ${styles.relationshipActionFocus}`} data-relationship-action="block" type="button" aria-busy={blockBusy} disabled={blockBusy || followBusy} onClick={() => void changeBlock()}>{blockBusy ? t("loading") : viewerOwnsBlock(blockStatus) ? t("unblockUser") : t("blockProfileUser")}</button>
           {!blockStatus.blocked && !blockBusy && <Link className={styles.messageLink} to={path(`/messages?user=${profile.id}`)}>{t("sendMessage")}</Link>}
         </div>}
         {!isAuth && <div className={styles.profileActions}>

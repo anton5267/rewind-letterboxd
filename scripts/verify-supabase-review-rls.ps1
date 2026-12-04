@@ -764,10 +764,13 @@ FROM rewind.lists WHERE id=$publicListId;
     $block = $blockResponse.Content | ConvertFrom-Json
     $blockStatusResponse = Invoke-Edge 'GET' '/api/users/1/block-status' 'actor-token'
     $blockStatus = $blockStatusResponse.Content | ConvertFrom-Json
+    $incomingBlockStatus = Invoke-Edge 'GET' '/api/users/2/block-status' 'owner-token'
+    $incomingBlock = $incomingBlockStatus.Content | ConvertFrom-Json
     $followWhileBlocked = Invoke-Edge 'POST' '/api/users/1/follow' 'actor-token'
     $blockedFollows = Invoke-Postgres "SELECT COUNT(*) FROM rewind.follows WHERE (follower_id=1 AND following_id=2) OR (follower_id=2 AND following_id=1);" 'block removes both follow directions'
-    if ($reverseFollow.StatusCode -ne 204 -or $blockResponse.StatusCode -ne 200 -or -not $block.blocked -or
-        $blockStatusResponse.StatusCode -ne 200 -or -not $blockStatus.blocked -or
+    if ($reverseFollow.StatusCode -ne 204 -or $blockResponse.StatusCode -ne 200 -or -not $block.blocked -or -not $block.blockedByViewer -or
+        $blockStatusResponse.StatusCode -ne 200 -or -not $blockStatus.blocked -or -not $blockStatus.blockedByViewer -or
+        $incomingBlockStatus.StatusCode -ne 200 -or $incomingBlock.blocked -ne $true -or $incomingBlock.blockedByViewer -ne $false -or
         $followWhileBlocked.StatusCode -ne 403 -or $blockedFollows -ne '0') {
         throw "Block flow failed: reverse=$($reverseFollow.StatusCode); block=$($blockResponse.StatusCode) $($blockResponse.Content); status=$($blockStatusResponse.StatusCode) $($blockStatusResponse.Content); following=$($followWhileBlocked.StatusCode) $($followWhileBlocked.Content); remaining=$blockedFollows"
     }
@@ -775,6 +778,14 @@ FROM rewind.lists WHERE id=$publicListId;
     $blockedMessageSend = Invoke-Edge 'POST' "/api/conversations/$($conversation.id)/messages" 'owner-token' @{ body = 'should be blocked' }
     if ($blockedMessageRead.StatusCode -ne 403 -or $blockedMessageSend.StatusCode -ne 403) {
         throw "Blocked users exchanged messages: read=$($blockedMessageRead.StatusCode) $($blockedMessageRead.Content); send=$($blockedMessageSend.StatusCode) $($blockedMessageSend.Content)"
+    }
+    $mutualBlockResponse = Invoke-Edge 'POST' '/api/users/2/block' 'owner-token'
+    $mutualBlock = $mutualBlockResponse.Content | ConvertFrom-Json
+    $removeViewerBlockResponse = Invoke-Edge 'DELETE' '/api/users/2/block' 'owner-token'
+    $remainingBlock = $removeViewerBlockResponse.Content | ConvertFrom-Json
+    if ($mutualBlockResponse.StatusCode -ne 200 -or $mutualBlock.blocked -ne $true -or $mutualBlock.blockedByViewer -ne $true -or
+        $removeViewerBlockResponse.StatusCode -ne 200 -or $remainingBlock.blocked -ne $true -or $remainingBlock.blockedByViewer -ne $false) {
+        throw "Removing one of two blocks should preserve the other block: $($remainingBlock | ConvertTo-Json -Compress)"
     }
     $unblockResponse = Invoke-Edge 'DELETE' '/api/users/1/block' 'actor-token'
     $unblocked = $unblockResponse.Content | ConvertFrom-Json

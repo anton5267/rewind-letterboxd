@@ -94,9 +94,8 @@ export async function handleSocialRoutes(context: HttpRouteContext): Promise<Res
         }
         if (isBlockAction) {
           if (!repository.setBlock) return json({ message: "Not found" }, 404, corsHeaders);
-          const blocked = await repository.setBlock(authUser, userId, request.method === "POST");
-          return blocked === null ? json({ message: "User not found" }, 404, corsHeaders)
-            : json({ blocked: request.method === "POST" }, 200, corsHeaders);
+          const status = await repository.setBlock(authUser, userId, request.method === "POST");
+          return status ? json(status, 200, corsHeaders) : json({ message: "User not found" }, 404, corsHeaders);
         }
         if (!repository.setFollow) return json({ message: "Not found" }, 404, corsHeaders);
         const ok = await repository.setFollow(authUser, userId, request.method === "POST");
