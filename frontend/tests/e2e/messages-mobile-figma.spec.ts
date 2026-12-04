@@ -77,6 +77,26 @@ async function expectBox(locator: Locator, expected: { x: number; y: number; wid
   }).toEqual(expected);
 }
 
+for (const [locale, state] of [["uk", "conversation-error"], ["en", "conversation-error"], ["en", "read-error"], ["en", "refresh-error"]] as const) {
+  test(`the ${locale} ${state} Retry button fits inside the card on a narrow phone`, async ({ page }) => {
+    await openMessagesWithState(page, locale, state);
+    if (state === "refresh-error") {
+      await expect(page.getByRole("log")).toBeVisible();
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    }
+
+    await page.setViewportSize({ width: 320, height: 852 });
+    const alert = page.getByRole("alert");
+    const retry = alert.getByRole("button", { name: locale === "uk" ? "Спробувати ще" : "Retry", exact: true });
+    await expect(retry).toBeVisible();
+    const cardBox = (await alert.boundingBox())!;
+    const buttonBox = (await retry.boundingBox())!;
+    expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+    expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height);
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
+  });
+}
+
 for (const locale of ["uk", "en"] as const) {
   test(`mobile Figma no-conversations state (${locale})`, async ({ page }) => {
     await openMessagesWithState(page, locale, "no-conversations");

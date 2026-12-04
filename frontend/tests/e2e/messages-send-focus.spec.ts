@@ -76,12 +76,20 @@ test(`message send button recovers focus to Retry and composer while preserving 
   await expect(retry).toBeFocused();
   await expect(composer).toHaveJSProperty("readOnly", false);
 
+  await page.setViewportSize({ width: 320, height: 852 });
+  const alertBox = (await sendAlert.boundingBox())!;
+  const retryBox = (await retry.boundingBox())!;
+  expect(retryBox.x + retryBox.width).toBeLessThanOrEqual(alertBox.x + alertBox.width);
+  expect(retryBox.y + retryBox.height).toBeLessThanOrEqual(alertBox.y + alertBox.height);
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
+
   await retry.click();
   await expect(page.getByText("Keyboard message draft").last()).toBeVisible();
   await expect(composer).toHaveValue("");
   await expect(composer).toBeFocused();
   expect(sendAttempts).toBe(2);
 
+  await page.setViewportSize({ width: 393, height: 852 });
   await composer.fill("Manual Tab message draft");
   await page.getByRole("button", { name: lang === "uk" ? "Написати" : "Message" }).click();
   await expect(composer).toHaveJSProperty("readOnly", true);
