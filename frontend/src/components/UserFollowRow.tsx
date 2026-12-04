@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, type LinkProps } from "react-router-dom";
 import { blockUser, getBlockStatus, unblockUser, viewerOwnsBlock, type BlockStatus, type CommunityUser } from "../api/social.api";
 import { useFollowAction } from "../context/FollowActionsContext";
 import { useDialogFocusTrap } from "../hooks/useDialogFocusTrap";
@@ -13,7 +13,7 @@ import styles from "./UserFollowRow.module.css";
 
 type ReviewerMetrics = { watched: number; lists: number; likes: number };
 
-export default function UserFollowRow({ user, href, linkState, meta, subtitle, label, reviewerMetrics, presentation, showMobileMoreAction = false, hideMobileNetworkStats = false, avatarFallback = "initial", figmaReviewerActions = false, onFollowSettled, children }: { user: CommunityUser; href: string; linkState?: Record<string, unknown>; meta?: string; subtitle?: string; label?: string; reviewerMetrics?: ReviewerMetrics; presentation?: "communityShowcase" | "communityDirectory" | "profileNetwork"; showMobileMoreAction?: boolean; hideMobileNetworkStats?: boolean; avatarFallback?: "initial" | "silhouette"; figmaReviewerActions?: boolean; onFollowSettled?: () => void; children?: ReactNode }) {
+export default function UserFollowRow({ user, href, linkState, profileLink, meta, subtitle, label, reviewerMetrics, presentation, showMobileMoreAction = false, hideMobileNetworkStats = false, avatarFallback = "initial", figmaReviewerActions = false, onFollowSettled, children }: { user: CommunityUser; href: string; linkState?: Record<string, unknown>; profileLink?: Pick<LinkProps, "id" | "onClick">; meta?: string; subtitle?: string; label?: string; reviewerMetrics?: ReviewerMetrics; presentation?: "communityShowcase" | "communityDirectory" | "profileNetwork"; showMobileMoreAction?: boolean; hideMobileNetworkStats?: boolean; avatarFallback?: "initial" | "silhouette"; figmaReviewerActions?: boolean; onFollowSettled?: () => void; children?: ReactNode }) {
   const { t, path } = useLocale();
   const { pathname, search, hash } = useLocation();
   const loginState = { returnTo: `${pathname}${search}${hash}` };
@@ -188,7 +188,7 @@ export default function UserFollowRow({ user, href, linkState, meta, subtitle, l
   };
 
   return <li data-network-member-id={user.id} className={`${styles.row} ${reviewerMetrics || presentation === "communityDirectory" ? styles.reviewerRow : ""} ${presentation ? styles[presentation] : ""} ${hideMobileNetworkStats ? styles.hideMobileNetworkStats : ""}`}>
-    <Link className={styles.userLink} to={href} state={linkState} aria-label={label}>
+    <Link {...profileLink} className={styles.userLink} to={href} state={linkState} aria-label={label}>
       <ResilientImage className={styles.avatar} src={user.avatarUrl} alt="" width={44} height={44}
         fallback={<span className={`${styles.avatarFallback} ${presentation === "profileNetwork" ? styles.profileAvatarFallback : ""} ${avatarFallback === "silhouette" ? styles.silhouetteFallback : ""}`} aria-hidden="true">{avatarFallback === "silhouette" ? null : getUserInitial(user)}</span>} />
       <span className={styles.userCopy}>

@@ -13,7 +13,7 @@ import type { usePublicRelationships } from "./usePublicRelationships";
 
 interface Props {
   profile: PublicProfileResponse;
-  backNavigation: { pathname: string; search: string; label: string; contextual: boolean };
+  backNavigation: { pathname: string; search: string; label: string; contextual: boolean; state?: { restoreFilmResult: { anchor: string } } };
   followingCount?: number;
   followersCount?: number;
   relationships: ReturnType<typeof usePublicRelationships>;
@@ -34,7 +34,7 @@ export default function PublicProfileIdentity({ profile, backNavigation, followi
   return <>
 <section style={profileBannerStyle(profile.bannerUrl)} className={styles.hero} aria-labelledby="public-profile-title">
         <div className={`${styles.mobileToolbar} ${backNavigation.contextual ? styles.contextReturnToolbar : ""}`}>
-          <Link className={styles.mobileBack} to={backNavigation} aria-label={backNavigation.label}>
+          <Link className={styles.mobileBack} to={backNavigation} state={backNavigation.state} aria-label={backNavigation.label}>
             <img src="/images/public-profile-back.png" width="25" height="25" alt="" />
           </Link>
           <span className={styles.mobileMore} aria-hidden="true">

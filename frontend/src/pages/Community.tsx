@@ -7,6 +7,7 @@ import { getDirectoryUsers, getHqUsers, getPopularReviewers, type CommunityUserP
 import { useLocale } from "../i18n";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { FollowActionsProvider } from "../context/FollowActionsContext";
+import { useFilmResultReturn } from "../hooks/useFilmResultReturn";
 import styles from "./Community.module.css";
 
 type CommunitySection = "reviewers" | "hq" | "directory";
@@ -36,6 +37,7 @@ export default function Community() {
   const [directoryQuery, setDirectoryQuery] = useState(directorySearch);
   const [sectionLoading, setSectionLoading] = useState<Record<CommunitySection, boolean>>({ reviewers: true, hq: true, directory: true });
   const [sectionErrors, setSectionErrors] = useState<CommunitySectionErrors>({});
+  const { rememberResult } = useFilmResultReturn(!sectionLoading.directory && directory !== null, "community-directory-member-");
   const [attempt, setAttempt] = useState(0);
   const [sectionAttempts, setSectionAttempts] = useState<Record<CommunitySection, number>>({ reviewers: 0, hq: 0, directory: 0 });
   const searchToggleRef = useRef<HTMLButtonElement>(null);
@@ -233,7 +235,10 @@ export default function Community() {
             }}>{t("clearSearch")}</button>
           </div>}
           {directoryMembers.some(member => member.watchedCount !== undefined) && <div className={styles.directoryMetricsHeading} aria-hidden="true"><span>{t("watched")}</span><span>{t("searchLists")}</span><span>{t("likes")}</span></div>}
-          {directoryMembers.length > 0 && <ul className={styles.list}>{directoryMembers.map(member => <CommunityMemberCard key={member.id} user={member} />)}</ul>}
+          {directoryMembers.length > 0 && <ul className={styles.list}>{directoryMembers.map(member => {
+            const anchor = `community-directory-member-${member.id}`;
+            return <CommunityMemberCard key={member.id} user={member} profileLink={{ id: anchor, onClick: rememberResult({ anchor }) }} />;
+          })}</ul>}
           {sectionLoading.directory && !directory && <p className={styles.loading} role="status">{t("loading")}</p>}
           {sectionErrors.directory && <RetryNotice className={styles.sectionStatus} message={t("loadCommunityError")} retryLabel={t("retry")} onRetry={() => retrySection("directory")} />}
           {!sectionLoading.directory && !sectionErrors.directory && directoryMembers.length === 0 && <p className={styles.empty}>{t("noUsers")}</p>}
