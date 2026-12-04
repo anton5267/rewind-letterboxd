@@ -9,7 +9,7 @@ Deno.test("shared movie details loads all sections in one read and preserves vis
         const rows: unknown[] = [{ id: "51", imdb_id: null, tmdb_id: "550", original_language: "uk", title: "Draft film",
           duration_minutes: "90", release_date: "2025-01-02", age_rating: null, rating: "4.5", short_plot: null,
           photo_url: null, backdrop_url: null, trailer_url: null,
-          genres: [{ id: "3", name: "Drama" }],
+          genres: [{ id: "3", name: "Drama", tmdb_id: "18" }, { id: "4", name: "Unknown", tmdb_id: null }],
           directors: [{ id: "4", name: "Director", photo_url: null }],
           producers: [{ id: "5", name: "Producer", photo_url: null }],
           actors: [{ id: "7", name: "Actor", photo_url: null, character_name: null, cast_order: null }],
@@ -32,7 +32,8 @@ Deno.test("shared movie details loads all sections in one read and preserves vis
       || !text.includes("NOT LIKE '%script supervisor%'")
       || !text.includes("NOT LIKE '%script coordinator%'")
       || result?.id !== 51 || result.originalLanguage !== "uk" || result.tmdbId !== 550 || result.durationMinutes !== 90
-      || result.genres[0].id !== 3 || result.directors[0].id !== 4 || result.producers[0].id !== 5
+      || result.genres[0].id !== 3 || result.genres[0].tmdbId !== 18 || "tmdbId" in result.genres[1]
+      || result.directors[0].id !== 4 || result.producers[0].id !== 5
       || result.actors[0].castOrder !== null || result.actors[0].characterName !== null || result.writers[0].tmdbId !== 18
       || result.externalRatings[0].rating !== 7.5 || result.externalRatings[0].votesCount !== 42
       || result.similarMovies[0].id !== 19 || result.similarMovies[0].rating !== null || result.myFlags !== null) {

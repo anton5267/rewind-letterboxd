@@ -89,7 +89,7 @@ export default function Search() {
   const tmdbDiscoveryToggleRef = useRef<HTMLButtonElement>(null);
   const tmdbDiscoveryHeadingRef = useRef<HTMLHeadingElement>(null);
   const tmdbDiscoveryDismissedRef = useRef(false);
-  const focusDiscoveryOnOpenRef = useRef(false);
+  const focusDiscoveryOnOpenRef = useRef(location.hash === "#tmdb-discovery-panel");
   const tmdbParamSignatureRef = useRef(tmdbDiscoveryKey);
   const titleQueryActiveRef = useRef(hasTitleQuery);
   const [tmdbYearFilter, setTmdbYearFilter] = useState(appliedTmdbYear);

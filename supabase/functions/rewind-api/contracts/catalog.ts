@@ -61,7 +61,7 @@ export interface MovieDetailsResponse {
   photoUrl: string | null;
   backdropUrl: string | null;
   trailerUrl: string | null;
-  genres: { id: number; name: string }[];
+  genres: { id: number; name: string; tmdbId?: number }[];
   directors: { id: number; name: string; photoUrl: string | null }[];
   producers: { id: number; name: string; photoUrl: string | null }[];
   writers: { tmdbId: number; name: string; photoUrl: string | null }[];

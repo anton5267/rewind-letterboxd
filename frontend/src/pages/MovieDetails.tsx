@@ -896,6 +896,7 @@ export default function MovieDetails() {
   ].slice(0, 9) : [];
   const movieTitle = movie ? editorialText(movie.title, t("untitledFilm")) : t("untitledFilm");
   const storylineGenre = movie?.genres[0]?.name.trim();
+  const discoveryGenreId = movie?.genres.find(({ tmdbId }) => tmdbId != null && Number.isSafeInteger(tmdbId) && tmdbId > 0)?.tmdbId;
   const movieYear = formatMovieYear(movie?.releaseDate, "");
   const documentTitle = movieYear ? `${movieTitle} (${movieYear})` : movieTitle;
   const pageBusy = loading || reviewsLoading || listsLoading || ratingLoading || (isAuth && !myReviewReady) || mutationBusy !== null;
@@ -1099,7 +1100,14 @@ export default function MovieDetails() {
         </section>
         <section className={`${styles.section} ${styles.similarSection}`} aria-labelledby="similar-title">
           <div className={styles.sectionHeading}><p className={styles.eyebrow}>{t("similarFilms")}</p><h2 id="similar-title" tabIndex={-1}>{t("similarFilms")}</h2></div>
-          {movie.similarMovies.length === 0 ? <p className={styles.empty}>{t("noSimilarFilms")}</p> : <div className={styles.similarGrid}>{movie.similarMovies.map(item => {
+          {movie.similarMovies.length === 0 ? <div>
+            <p className={styles.empty}>{t("noSimilarFilms")}</p>
+            <Link className={styles.similarDiscoveryLink} to={{
+              pathname: path("/films"),
+              search: discoveryGenreId ? `?tmdbGenreId=${discoveryGenreId}` : "",
+              hash: "#tmdb-discovery-panel",
+            }}>{t("tmdbDiscoverOpen")}</Link>
+          </div> : <div className={styles.similarGrid}>{movie.similarMovies.map(item => {
             const similarTitle = editorialText(item.title, t("untitledFilm"));
             return <Link className={styles.similarCard} key={item.id} to={path(`/films/${item.id}`)} state={similarFilmLinkState} aria-label={similarTitle}>
               <span className={styles.similarPoster}><ResilientImage src={item.photoUrl} alt="" fallback={<span className={styles.similarFallback} aria-hidden="true">{similarTitle.slice(0, 1)}</span>} /></span>

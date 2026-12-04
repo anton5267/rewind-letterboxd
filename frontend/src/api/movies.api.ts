@@ -1,5 +1,5 @@
 import api from "./axios";
-import type { MovieCard } from "./search.api";
+import type { Genre, MovieCard } from "./search.api";
 
 export interface MovieDetails {
   id: number;
@@ -15,7 +15,7 @@ export interface MovieDetails {
   ageRating: string | null;
   rating: number | null;
   trailerUrl: string | null;
-  genres: { id: number; name: string }[];
+  genres: Genre[];
   actors: { id: number; name: string; photoUrl?: string | null; characterName: string | null; castOrder?: number | null }[];
   directors: { id: number; name: string; photoUrl?: string | null }[];
   producers: { id: number; name: string }[];

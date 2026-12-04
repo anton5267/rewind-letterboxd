@@ -28,7 +28,7 @@ interface MovieDetailsRow extends MovieCardRow {
   short_plot: string | null;
   backdrop_url: string | null;
   trailer_url: string | null;
-  genres: { id: string; name: string }[];
+  genres: { id: string; name: string; tmdb_id?: string | null }[];
   directors: CreditRow[];
   producers: CreditRow[];
   actors: (CreditRow & { character_name: string | null; cast_order: string | null })[];
@@ -48,7 +48,7 @@ export async function readMovieDetails(
     text: `SELECT m.id::text AS id, m.imdb_id, m.tmdb_id::text AS tmdb_id, m.original_language, m.title,
                   m.duration_minutes::text AS duration_minutes, m.release_date::text AS release_date,
                   m.age_rating, m.rating::text AS rating, m.short_plot, m.photo_url, m.backdrop_url, m.trailer_url,
-                  COALESCE((SELECT json_agg(json_build_object('id', g.id::text, 'name', g.name) ORDER BY g.name)
+                  COALESCE((SELECT json_agg(json_build_object('id', g.id::text, 'name', g.name, 'tmdb_id', g.tmdb_id::text) ORDER BY g.name)
                     FROM rewind.movie_genres mg JOIN rewind.genres g ON g.id = mg.genre_id
                     WHERE mg.movie_id = m.id), '[]'::json) AS genres,
                   COALESCE((SELECT json_agg(json_build_object('id', d.id::text, 'name', d.name, 'photo_url', d.photo_url) ORDER BY d.name)
@@ -79,7 +79,24 @@ export async function readMovieDetails(
                                       'photo_url', related.photo_url) ORDER BY related.release_date DESC NULLS LAST, related.id DESC)
                     FROM rewind.similar_movies sm JOIN rewind.movies related
                       ON related.id = sm.similar_movie_id AND related.is_published = TRUE
-                    WHERE sm.movie_id = m.id), '[]'::json) AS similar_movies
+                    WHERE sm.movie_id = m.id),
+                    CASE WHEN m.is_published THEN (
+                      SELECT json_agg(json_build_object('id', candidate.id::text, 'title', candidate.title,
+                                        'release_date', candidate.release_date::text, 'rating', candidate.rating::text,
+                                        'photo_url', candidate.photo_url) ORDER BY candidate.shared_genres DESC,
+                                        candidate.release_distance NULLS LAST, candidate.release_date DESC NULLS LAST, candidate.id DESC)
+                      FROM (
+                        SELECT related.id, related.title, related.release_date, related.rating, related.photo_url,
+                               COUNT(*) AS shared_genres, ABS(related.release_date - m.release_date) AS release_distance
+                        FROM rewind.movie_genres source_genre
+                        JOIN rewind.movie_genres related_genre ON related_genre.genre_id = source_genre.genre_id
+                        JOIN rewind.movies related ON related.id = related_genre.movie_id AND related.is_published = TRUE
+                        WHERE source_genre.movie_id = m.id AND related.id <> m.id
+                        GROUP BY related.id
+                        ORDER BY shared_genres DESC, release_distance NULLS LAST, related.release_date DESC NULLS LAST, related.id DESC
+                        LIMIT 6
+                      ) candidate
+                    ) END, '[]'::json) AS similar_movies
            FROM rewind.movies m
            WHERE m.id = $1 AND (m.is_published = TRUE OR $2::boolean)`,
     args: [id, includeUnpublished],
@@ -113,7 +130,14 @@ export async function readMovieDetails(
     photoUrl: movie.photo_url,
     backdropUrl: movie.backdrop_url,
     trailerUrl: movie.trailer_url,
-    genres: movie.genres.map(row => ({ id: safeId(row.id, "Genre ID"), name: row.name })),
+    genres: movie.genres.map(row => {
+      const tmdbId = Number(row.tmdb_id);
+      return {
+        id: safeId(row.id, "Genre ID"),
+        name: row.name,
+        ...(Number.isSafeInteger(tmdbId) && tmdbId > 0 ? { tmdbId } : {}),
+      };
+    }),
     directors: movie.directors.map(row => ({ id: safeId(row.id, "Director ID"), name: row.name, photoUrl: row.photo_url })),
     producers: movie.producers.map(row => ({ id: safeId(row.id, "Producer ID"), name: row.name, photoUrl: row.photo_url })),
     actors: movie.actors.map(row => ({
