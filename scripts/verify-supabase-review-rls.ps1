@@ -1125,12 +1125,28 @@ SELECT
     $adminMovieCreate = Invoke-Edge 'POST' '/api/admin/movies' 'admin-token' @{
         title = 'Edge Admin Fixture'; imdbId = 'tt9999001'; durationMinutes = 101; releaseDate = '2024-02-29';
         ageRating = 'PG-13'; rating = 8.5; shortPlot = 'Created in disposable rehearsal'; photoUrl = 'https://example.invalid/poster.jpg'
+        published = $false
     }
     $adminMovie = $adminMovieCreate.Content | ConvertFrom-Json
+    $draftDetailsResponse = Invoke-Edge 'GET' "/api/admin/movies/$($adminMovie.id)" 'admin-token'
+    $draftDetails = $draftDetailsResponse.Content | ConvertFrom-Json
+    $guestDraftDetails = Invoke-Edge 'GET' "/api/movies/$($adminMovie.id)/details" ''
+    if ($adminMovieCreate.StatusCode -ne 200 -or $adminMovie.published -ne $false -or
+        $draftDetailsResponse.StatusCode -ne 200 -or $draftDetails.id -ne $adminMovie.id -or
+        $draftDetails.title -ne 'Edge Admin Fixture' -or $draftDetails.durationMinutes -ne 101 -or
+        $null -eq $draftDetails.actors -or $draftDetails.actors.Count -ne 0 -or
+        $null -eq $draftDetails.writers -or $draftDetails.writers.Count -ne 0 -or
+        $guestDraftDetails.StatusCode -ne 404) {
+        throw "Draft details visibility or empty credits changed: admin=$($draftDetailsResponse.Content); public=$($guestDraftDetails.StatusCode)"
+    }
     $adminMovieSearchResponse = Invoke-Edge 'GET' '/api/admin/movies?q=Edge%20Admin%20Fixture&page=0&size=10' 'admin-token'
     $adminMovieSearch = $adminMovieSearchResponse.Content | ConvertFrom-Json
     $adminMovieInvalidUpdate = Invoke-Edge 'PUT' "/api/admin/movies/$($adminMovie.id)" 'admin-token' @{ trailerUrl = 'javascript:alert(1)' }
-    $adminMovieUpdate = Invoke-Edge 'PUT' "/api/admin/movies/$($adminMovie.id)" 'admin-token' @{ title = 'Updated Edge Admin Fixture'; rating = 9.1; role = 'ADMIN' }
+    $adminMovieUpdate = Invoke-Edge 'PUT' "/api/admin/movies/$($adminMovie.id)" 'admin-token' @{ title = 'Updated Edge Admin Fixture'; rating = 9.1; published = $true; role = 'ADMIN' }
+    $guestPublishedDetails = Invoke-Edge 'GET' "/api/movies/$($adminMovie.id)/details" ''
+    if ($guestPublishedDetails.StatusCode -ne 200 -or ($guestPublishedDetails.Content | ConvertFrom-Json).title -ne 'Updated Edge Admin Fixture') {
+        throw "Published movie details missing after publish: update=$($adminMovieUpdate.Content); public=$($guestPublishedDetails.StatusCode)"
+    }
     $adminMovieDelete = Invoke-Edge 'DELETE' "/api/admin/movies/$($adminMovie.id)" 'admin-token'
     $adminMovieDeleteAgain = Invoke-Edge 'DELETE' "/api/admin/movies/$($adminMovie.id)" 'admin-token'
     $adminMovieCount = Invoke-Postgres 'SELECT COUNT(*) FROM rewind.movies;' 'admin movie CRUD leaves seeded catalog count intact'
