@@ -314,6 +314,7 @@
 
 @media (max-width: 1100px) {
   .helpSteps { gap: 0; }
+  .helpHero .lead { font-variation-settings: "opsz" 16; }
   .helpStep { gap: 48px; }
   .helpGuides { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
   .helpGuide:nth-child(n) { grid-column: auto; }
@@ -390,7 +391,15 @@
   .helpCopy { width: calc(100% + 8px); }
   .helpCopy h3, .helpGuide h3 { margin: 0 0 8px; color: #f5f2ed; font-size: 18px; line-height: 24px; }
   .helpCopy p, .helpGuide p { color: #c7c9cf; font-size: 15px; line-height: 22.5px; }
-  .helpContent .guideLink { min-height: 18px; margin-top: 6px; color: #e5b057; font-size: 13px; line-height: 18px; }
+  .helpContent .guideLink {
+    display: flex;
+    width: fit-content;
+    min-height: 18px;
+    margin: 6px 0 2.2px;
+    color: #e5b057;
+    font-size: 13px;
+    line-height: 18px;
+  }
   .helpGuides { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0; padding: 0 4px; }
   .helpGuide { position: relative; width: auto; padding: 24px 0 15px; font-family: var(--rewind-font-sans); }
   .helpGuide + .helpGuide::before { position: absolute; top: 0; right: 0; left: 0; height: 1px; background: #4a4a4a; content: ""; }
@@ -437,6 +446,7 @@
   .filmDataContent .editorialIntro { padding-bottom: 25px; }
   .faqContent .editorialSection { position: relative; padding: 0 0 42px; }
   .faqContent .editorialBody { font-size: 15px; line-height: 22.5px; }
+  :is(.faqContent, .hqAccountsContent) .editorialSection > p { font-variation-settings: "opsz" 15; }
   .faqContent .editorialSection h3 { margin: 0 0 16.25px; font-size: 19px; line-height: 23.75px; }
   .faqContent .editorialSection:not(:last-child)::after { position: absolute; right: 0; bottom: 23px; left: 0; height: 1px; background: #4a4a4a; content: ""; }
   .faqContent .editorialSection:last-child { padding-bottom: 28px; }
