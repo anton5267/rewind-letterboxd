@@ -1,7 +1,31 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createCloudflareCatalogBuildEnvironment } from "./cloudflare-pages-build-config.mjs";
+import * as pages from "./cloudflare-pages-build-config.mjs";
+
+const { createCloudflareCatalogBuildEnvironment } = pages;
+
+test("Cloudflare caches only versioned startup files linked by the build", () => {
+  const headers = "/*\n  X-Frame-Options: DENY\n";
+  const html = `<link rel="icon" href="/favicon.svg">
+    <script type="module" src="/assets/index-A3b4Cd56.js"></script>
+    <link rel="modulepreload" href="/assets/vendor-E7fgHi89.js">
+    <link rel="preload" href="/assets/vendor-E7fgHi89.js">
+    <link rel="stylesheet" href="/assets/index-X1y2Za34.css">
+    <script src="/assets/unversioned.js"></script>`;
+
+  assert.equal(pages.addCloudflareStartupCacheHeaders(headers, html), `${headers}
+# Vite changes these URLs when their contents change.
+/assets/index-A3b4Cd56.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/vendor-E7fgHi89.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/index-X1y2Za34.css
+  Cache-Control: public, max-age=31536000, immutable
+`);
+});
 
 test("Cloudflare catalog metadata uses the stable project URL, not a deployment URL", () => {
   const env = createCloudflareCatalogBuildEnvironment({
