@@ -35,7 +35,8 @@ async function verifyRetry(page: Page, locale: "uk" | "en", view: "following" | 
   await page.setViewportSize({ width: 393, height: 844 });
   await page.goto(`/${locale}/profile?view=${view}`);
   const section = page.locator(`#profile-${view}`);
-  await expect(section.getByRole("heading", { name: heading })).toBeVisible();
+  const toolbarHeading = section.locator('h2[tabindex="-1"]');
+  await expect(toolbarHeading).toHaveText(heading);
   const retry = section.getByRole("button", { name: locale === "uk" ? "Спробувати ще" : "Retry" });
   await expect(retry).toBeVisible();
   await retry.focus();
@@ -45,7 +46,6 @@ async function verifyRetry(page: Page, locale: "uk" | "en", view: "following" | 
 
   await section.getByRole("button", { name: locale === "uk" ? "Спробувати ще" : "Retry" }).press("Enter");
   await expect.poll(attempts).toBe(3);
-  const toolbarHeading = page.locator("h2").filter({ hasText: heading }).first();
   await expect(toolbarHeading).toBeVisible();
   await expect(toolbarHeading).toBeFocused();
   await expect(toolbarHeading).toHaveCSS("outline-style", "solid");

@@ -91,8 +91,8 @@
   .page:not([data-profile-view]):not([data-network-view]):not([data-films-view]) .heroMetrics { margin-top: 0; }
   .content > section.section.previewSection[id="profile-overview"] > h2 { margin: 0 0 24px; font-size: 14px; font-weight: 600; line-height: 16px; }
   :global(#profile-activity) { display: flex; flex-direction: column; }
-  :global(#profile-activity) > .previewHeading { display: contents; }
-  :global(#profile-activity) > .previewHeading > h2 { order: 1; margin: 0 0 24px; font-size: 14px; font-weight: 600; line-height: 16px; }
+  :global(#profile-activity):has(> .overviewPosterGrid) > .previewHeading { display: contents; }
+  :global(#profile-activity):has(> .overviewPosterGrid) > .previewHeading > h2 { order: 1; margin: 0 0 24px; font-size: 14px; font-weight: 600; line-height: 16px; }
   :global(#profile-activity) > ul { order: 2; }
   :global(#profile-activity) li[data-activity-rated="true"] .activityCaption { display: none; }
   :global(#profile-activity) .activityRating { height: 11px; gap: 2px; margin-top: 9px; }
