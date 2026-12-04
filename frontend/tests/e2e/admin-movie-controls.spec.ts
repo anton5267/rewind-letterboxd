@@ -119,7 +119,7 @@ test("Admin can edit actor, director, and producer credits", async ({ page }) =>
   await importTmdb.click();
   const row = movies.getByRole("listitem").filter({ hasText: movie.title });
   await row.getByRole("button", { name: "Edit Film", exact: true }).click();
-  const language = movies.getByLabel("Original language (ISO code, for example en)");
+  const language = movies.getByRole("textbox", { name: /^Original language/ });
   await expect(language).toHaveValue("ja");
   await language.fill("fr");
 
@@ -386,6 +386,37 @@ for (const width of [320, 1440]) {
     await expect(edit).toBeFocused();
     await movies.locator("summary").filter({ hasText: "Add film" }).click();
     await expect(title).toHaveValue("");
+    expect(writes).toEqual([]);
+  });
+}
+
+for (const { lang, edit, language } of [
+  { lang: "uk", edit: "Редагувати фільм", language: /^Оригінальна мова/ },
+  { lang: "en", edit: "Edit Film", language: /^Original language/ },
+] as const) {
+  test(`the ${lang} original-language label stays inside the film editor`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { movies, writes } = await adminMovieFixture(page, {
+      lang,
+      hostedBaseURL: baseURL?.startsWith("https://") ? `${baseURL.replace(/\/$/, "")}/` : undefined,
+    });
+    await movies.getByRole("button", { name: edit, exact: true }).click();
+    const input = movies.getByRole("textbox", { name: language });
+    await expect(input).toHaveValue("ja");
+    for (const width of [1440, 1907, 1360, 1200, 1199, 768, 393, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      const { content, panel } = await input.evaluate(element => {
+        const label = element.closest("label")!;
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        const { left, right } = range.getBoundingClientRect();
+        const bounds = element.closest("form")!.parentElement!.getBoundingClientRect();
+        return { content: { left, right }, panel: { left: bounds.left, right: bounds.right } };
+      });
+      expect(content.left, `Language field at ${width}px`).toBeGreaterThanOrEqual(panel.left);
+      expect(content.right, `Language field at ${width}px`).toBeLessThanOrEqual(panel.right);
+      await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
+    }
     expect(writes).toEqual([]);
   });
 }
