@@ -171,6 +171,33 @@ for (const route of appShellRoutes) {
   }
 }
 
+let publicMemberIds = [];
+try {
+  const members = await fetchAllPages("/users/directory", "public profiles");
+  const ids = members.map(member => member?.id);
+  if (ids.some(id => !Number.isSafeInteger(id) || id <= 0)) {
+    throw new Error("Public directory returned an invalid member ID.");
+  }
+  publicMemberIds = ids;
+} catch (error) {
+  console.warn(`Skipping optional public profile shells: ${error.message}`);
+}
+
+for (const id of publicMemberIds) {
+  for (const language of ["uk", "en"]) {
+    await writeRoute({
+      route: `${language}/users/${id}`,
+      language,
+      title: language === "uk" ? "Профіль учасника" : "Member profile",
+      description: language === "uk"
+        ? "Публічний профіль учасника спільноти REWIND."
+        : "A public profile in the REWIND community.",
+      noindex: true,
+    }, { includeInSitemap: false });
+    appShellRouteCount += 1;
+  }
+}
+
 const movies = await fetchAllPages("/movies/search", "movies");
 for (const movie of movies) {
   if (!Number.isSafeInteger(movie.id) || movie.id <= 0 || typeof movie.title !== "string" || !movie.title.trim()) {
