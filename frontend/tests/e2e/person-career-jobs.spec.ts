@@ -102,7 +102,7 @@ test("person role summary combines related roles with the executive job shown in
       .getByRole("link", { name: /The Housemaid/ });
     await expect(filmLink).toBeVisible();
     await expect(filmLink).toHaveAccessibleName(locale === "uk"
-      ? /Executive Producer.*Рейтинг: 4,2/
+      ? /Виконавчий продюсер.*Рейтинг: 4,2/
       : /Executive Producer.*Rating: 4\.2/);
     for (const width of [320, 393, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });

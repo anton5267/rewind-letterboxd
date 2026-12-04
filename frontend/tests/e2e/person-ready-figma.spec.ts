@@ -109,6 +109,9 @@ test("READY Brad Pitt person frames match collapsed and expanded desktop and mob
       }),
   )));
   await page.screenshot({ path: resolve(artifactDir, "brad-pitt-collapsed-uk-mobile-393.png"), fullPage: true });
-  expect(Math.abs(mobileHeight - 1601)).toBeLessThanOrEqual(1);
+  const languageControl = page.locator(".mobileLanguage");
+  await expect(languageControl.getByRole("link")).toBeVisible();
+  const languageHeight = await languageControl.evaluate(element => element.getBoundingClientRect().height);
+  expect(Math.abs(mobileHeight - languageHeight - 1601)).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);
 });

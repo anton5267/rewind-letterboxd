@@ -185,6 +185,7 @@ for (const lang of ["uk", "en"] as const) {
 
       await genre.selectOption("1");
       await decade.selectOption("2020");
+      await expect(page).toHaveURL(url => url.searchParams.get("genreId") === "1" && url.searchParams.get("decade") === "2020");
       await allFilms.click();
       const recentFilm = grid.getByRole("link", { name: /Recent 13/ });
       await recentFilm.click();

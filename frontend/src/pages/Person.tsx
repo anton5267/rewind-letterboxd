@@ -233,7 +233,10 @@ export default function Person() {
       <div className={styles.mobileToolbar}>
         <Link className={styles.mobileBack} to={backPath} state={backState} aria-label={t(fromFilm ? "back" : "search")}><img src="/images/help-icon-back.png" alt="" /></Link>
         <span>{t("filmography")}</span>
-        <button ref={filterButton} className={styles.mobileSearch} type="button" aria-label={t("filters")} aria-expanded={filtersOpen} aria-controls={["person-filters", ...relatedSectionIds.map(id => `${id}-filters`)].join(" ")} onClick={() => setFiltersOpen(value => !value)}><img src={filterIcon} alt="" /></button>
+        <button ref={filterButton} className={styles.mobileSearch} type="button" aria-label={t("filters")} aria-expanded={filtersOpen} aria-controls={["person-filters", ...relatedSectionIds.map(id => `${id}-filters`)].join(" ")} onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          setFiltersOpen(value => !value);
+        }}><img src={filterIcon} alt="" /></button>
       </div>
       <div className={styles.heroIdentity}>
         <ResilientImage className={styles.avatar} src={person.photoUrl} alt={personName} fallback={<div className={styles.avatarFallback} aria-hidden="true">{personName.slice(0, 1).toUpperCase()}</div>} />

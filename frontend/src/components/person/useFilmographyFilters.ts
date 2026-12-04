@@ -14,14 +14,17 @@ export function useFilmographyFilters(sectionId?: string) {
   const decade = get("decade");
   const expanded = get("expanded") === "1";
 
-  const update = (changes: Partial<Record<Filter, string>>) => {
-    const next = new URLSearchParams(params);
-    for (const [filter, value] of Object.entries(changes)) {
+  const update = (changes: Partial<Record<Filter, string | ((value: string) => string)>>) => {
+    // BrowserRouter updates the URL synchronously, before React renders the new filters.
+    const next = new URLSearchParams(window.location.search);
+    const previous = next.toString();
+    for (const [filter, change] of Object.entries(changes)) {
       const name = key(filter as Filter);
+      const value = typeof change === "function" ? change(next.get(name) ?? "") : change;
       if (value) next.set(name, value);
       else next.delete(name);
     }
-    if (next.toString() !== params.toString()) setParams(next, { state });
+    if (next.toString() !== previous) setParams(next, { state });
   };
 
   return {
@@ -32,7 +35,7 @@ export function useFilmographyFilters(sectionId?: string) {
     setSort: (value: string) => update({ sort: value === "newest" ? "" : value, expanded: "" }),
     setGenreId: (value: string) => update({ genreId: value, expanded: "" }),
     setDecade: (value: string) => update({ decade: value, expanded: "" }),
-    toggleExpanded: () => update({ expanded: expanded ? "" : "1" }),
+    toggleExpanded: () => update({ expanded: value => value === "1" ? "" : "1" }),
     reset: () => update({ genreId: "", decade: "", expanded: "" }),
   };
 }
