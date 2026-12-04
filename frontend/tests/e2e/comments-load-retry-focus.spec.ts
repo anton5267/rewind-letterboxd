@@ -10,6 +10,7 @@ test("posting from an earlier review comment page confirms the send and preserve
   const existing = { id: 4410, reviewId: review.id, userId: 4403, username: "reviewer", text: "First page comment" };
   const firstPage = [existing, ...Array.from({ length: 19 }, (_, index) => ({ ...existing, id: 4411 + index, text: `Earlier comment ${index + 2}` }))];
   const created = { ...existing, id: 4430, userId: 4404, username: "reader", text: "Newest comment" };
+  const submissions: unknown[] = [];
   await page.route(url => url.pathname.startsWith("/api/"), route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -18,24 +19,36 @@ test("posting from an earlier review comment page confirms the send and preserve
     if (url.pathname === `/api/reviews/${review.id}`) return route.fulfill({ json: review });
     if (url.pathname.endsWith("/like-status")) return route.fulfill({ json: { likes: 0, liked: false } });
     if (url.pathname === `/api/reviews/${review.id}/comments`) {
-      if (request.method() === "POST") return route.fulfill({ json: created });
+      if (request.method() === "POST") {
+        submissions.push(request.postDataJSON().text);
+        return submissions.length === 1 ? route.fulfill({ status: 503 }) : route.fulfill({ json: created });
+      }
       const number = Number(url.searchParams.get("page") ?? 0);
       return route.fulfill({ json: { content: number === 0 ? firstPage : [created], number, totalPages: 2, totalElements: 21 } });
     }
     return route.fulfill({ json: {} });
   });
+  await page.setViewportSize({ width: 393, height: 640 });
   await page.goto(`/en/reviews/${review.id}`);
   const thread = page.getByRole("region", { name: "Comments", exact: true });
   await thread.getByRole("button", { name: "Show comments" }).click();
   await expect(thread.getByText(existing.text, { exact: true })).toBeVisible();
   await thread.getByLabel("Your comment").fill(created.text);
-  await thread.getByRole("button", { name: "Send", exact: true }).click();
+  await thread.getByRole("button", { name: "Send", exact: true }).press("Enter");
+  const alert = thread.getByRole("alert").filter({ hasText: "Could not add the comment." });
+  const retry = alert.getByRole("button", { name: "Retry", exact: true });
+  await expect(thread.getByLabel("Your comment")).toHaveValue(created.text);
+  await expect(retry).toBeFocused();
+  await expect(retry).toBeInViewport({ ratio: 1 });
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Enter");
   await expect(thread.getByRole("status").filter({ hasText: "Comment sent." })).toBeVisible();
   await expect(thread.getByText(existing.text, { exact: true })).toBeVisible();
   await expect(thread.getByText(created.text, { exact: true })).toHaveCount(0);
   await thread.getByRole("button", { name: "Next", exact: true }).click();
   await expect(thread.getByText(created.text, { exact: true })).toHaveCount(1);
   await expect(thread.getByRole("status").filter({ hasText: "Comment sent." })).toHaveCount(0);
+  expect(submissions).toEqual([created.text, created.text]);
 });
 
 test("Review comments Retry returns focus after another failure and empty recovery", async ({ page }) => {
