@@ -189,7 +189,7 @@ test("journal renders the dark editorial feed with cover art", async ({ page }) 
       await expect.poll(() => artwork.nth(imageIndex).evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     }
   }
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   const intro = await page.locator('[class*="intro"]').boundingBox();
   expect(intro?.x).toBe(0);
   expect(intro?.width).toBe(1440);
@@ -258,7 +258,7 @@ test("READY Journal podcast feed matches the desktop Figma frame", async ({ page
     await image.scrollIntoViewIfNeeded();
     await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   const leadCover = await page.locator("article").first().locator('[class*="cover"]').boundingBox();
   const nextCover = await page.locator("article").nth(1).locator('[class*="cover"]').boundingBox();
   const footer = await page.locator("footer").boundingBox();
@@ -307,7 +307,7 @@ test("READY Journal community feed matches its desktop Figma frame", async ({ pa
     await image.scrollIntoViewIfNeeded();
     await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   const leadCover = await page.locator("article").first().locator('[class*="cover"]').boundingBox();
   const nextCover = await page.locator("article").nth(1).locator('[class*="cover"]').boundingBox();
   const footer = await page.locator("footer").boundingBox();
@@ -389,7 +389,7 @@ test("READY Journal mixed feed uses its exact Figma covers and poster stacks", a
       await expect.poll(() => images.nth(imageIndex).evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     }
   }
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   const leadCover = await articles.first().locator('[class*="cover"]').boundingBox();
   const secondCover = await articles.nth(1).locator('[class*="cover"]').boundingBox();
   const footer = await page.locator("footer").boundingBox();
@@ -406,7 +406,7 @@ test("READY Journal mixed feed uses its exact Figma covers and poster stacks", a
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
-test("journal article keeps its cover and content in the editorial frame", async ({ page }) => {
+async function installChristmasArticleFixture(page: Page) {
   const articleAsset = (file: string) => `https://journal-article-fixture.invalid/${file}`;
   await page.route("https://journal-article-fixture.invalid/**", async route => {
     const filename = new URL(route.request().url()).pathname.slice(1);
@@ -456,7 +456,10 @@ test("journal article keeps its cover and content in the editorial frame", async
       { type: "paragraph", text: "Together they create a story where laughter and tears intertwine, giving the audience not only entertainment but also a reason to reflect on what makes Christmas special." },
     ],
   } }));
+}
 
+test("journal article keeps its cover and content in the editorial frame", async ({ page }) => {
+  await installChristmasArticleFixture(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en/journal/editorial-frame-fixture");
 
@@ -549,13 +552,41 @@ test("journal article keeps its cover and content in the editorial frame", async
   expect(Math.abs(articleGeometry.footer!.y - 2855)).toBeLessThanOrEqual(10);
   const captureDirectory = resolve(process.cwd(), "../artifacts/visual-audit-20261201/journal");
   mkdirSync(captureDirectory, { recursive: true });
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await page.screenshot({ path: resolve(captureDirectory, "rewind-christmas-article-en-desktop-1440.png"), fullPage: true });
+});
+
+test("the mobile Journal article aligns its author, cover and excerpt with Figma", async ({ page }) => {
+  await installChristmasArticleFixture(page);
   await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("en/journal/editorial-frame-fixture");
   await expect(page.getByText("Sulyma Bohdan", { exact: true })).toBeVisible();
-  await expect(page.locator('[class*="coverHero"] img')).toHaveCount(3);
+  const phoneLead = await page.evaluate(() => {
+    const cover = document.querySelector<HTMLElement>('[class*="coverHero"]')!;
+    const byline = document.querySelector<HTMLElement>('[class*="byline"]')!;
+    const excerpt = document.querySelector<HTMLElement>('[class*="excerpt"]')!;
+    const { x, y, width, height } = cover.getBoundingClientRect();
+    return {
+      x, coverTop: y + window.scrollY, width, height,
+      authorTop: byline.getBoundingClientRect().top + window.scrollY,
+      excerptTop: excerpt.getBoundingClientRect().top + window.scrollY,
+      authorColor: getComputedStyle(byline).color,
+      coverRadius: getComputedStyle(cover).borderRadius,
+    };
+  });
+  expect(phoneLead).toMatchObject({ x: 16, width: 361, authorColor: "rgb(184, 184, 184)", coverRadius: "24px" });
+  expect(Math.abs(phoneLead.authorTop - 274)).toBeLessThanOrEqual(8);
+  expect(Math.abs(phoneLead.coverTop - 320)).toBeLessThanOrEqual(8);
+  expect(Math.abs(phoneLead.height - 249)).toBeLessThanOrEqual(1);
+  expect(Math.abs(phoneLead.excerptTop - 621)).toBeLessThanOrEqual(8);
+  const coverImages = page.locator('[class*="coverHero"] img');
+  await expect(coverImages).toHaveCount(3);
+  await expect.poll(() => coverImages.evaluateAll(images => images.every(image => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
   await expect(page.locator('[class*="articleContent"] figure[class*="figure"] img')).toHaveCount(3);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  for (const width of [393, 320]) {
+    await page.setViewportSize({ width, height: 852 });
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
+  }
 });
 
 test("Awards journal feed renders the five Figma source covers", async ({ page }) => {
@@ -610,7 +641,7 @@ test("Awards journal feed renders the five Figma source covers", async ({ page }
   expect(loadedNames).toEqual(coverNames);
   const dimensions = await covers.evaluateAll(images => images.map(image => [image.naturalWidth, image.naturalHeight]));
   expect(dimensions).toEqual([[515, 296], [444, 407], [444, 407], [442, 408], [442, 408]]);
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   const posterStacks = page.locator("[data-journal-poster-stack]");
   await expect(posterStacks).toHaveCount(5);
   const stackBoxes = await posterStacks.evaluateAll(elements => elements.map(element => {
@@ -726,7 +757,7 @@ test("READY Platform feed renders the exact Figma cover collage and poster stack
       await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     }
   }
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   expect(await page.locator("article").nth(1).locator('[class*="cover"]').boundingBox()).toMatchObject({ x: 120, y: 995, width: 444, height: 408 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
 });
