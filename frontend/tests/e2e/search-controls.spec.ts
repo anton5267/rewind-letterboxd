@@ -708,7 +708,8 @@ test("the mobile film detail back button restores catalog filters and the result
   }
   await page.getByRole("main").getByRole("link", { name: "Films", exact: true }).click();
   await expect(page).toHaveURL(catalog);
-  await expect(poster).toBeVisible();
+  await expect(poster).toBeFocused();
+  await expect(poster).toBeInViewport();
 });
 
 for (const tab of ["films", "people"] as const) {
