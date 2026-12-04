@@ -40,6 +40,8 @@ for (const width of [393, 1440]) {
     await expect(pagination.getByRole("status")).toHaveText("Page 2 of 2");
     await story.click();
     await expect(main.getByRole("heading", { level: 1, name: article.title })).toBeVisible();
+    await page.reload();
+    await expect(main.getByRole("heading", { level: 1, name: article.title })).toBeVisible();
     await main.getByRole("link", { name: "Journal", exact: true }).click();
     await expect(page).toHaveURL(filteredFeed);
     await expect(category).toHaveValue("Interviews");
