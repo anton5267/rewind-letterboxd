@@ -8,7 +8,7 @@ import ContentReportAction from "../components/ContentReportAction";
 import { useAuth } from "../context/AuthContext";
 import { editorialText, formatMovieYear, formatRelativeTime, useLocale } from "../i18n";
 import { useDialogFocusTrap } from "../hooks/useDialogFocusTrap";
-import { useFilmResultReturn } from "../hooks/useFilmResultReturn";
+import { readFilmResultOrigin, useFilmResultReturn } from "../hooks/useFilmResultReturn";
 import { toTagSlug } from "../utils/tagSlug";
 import { getUserInitial, getUserName } from "../utils/userIdentity";
 import styles from "./PublicList.module.css";
@@ -29,8 +29,11 @@ export default function PublicList() {
     search: fromDiscovery ? new URLSearchParams(state.publicListsSearch).toString() : "",
     hash: typeof state?.publicListsHash === "string" ? state.publicListsHash : "",
   };
-  const backState = !globalSearch && fromDiscovery && typeof state.publicListsSearchOrigin === "string" && state.publicListsSearchOrigin
-    ? { globalSearch: state.publicListsSearchOrigin }
+  const backState = !globalSearch && fromDiscovery
+    ? {
+      globalSearch: typeof state.publicListsSearchOrigin === "string" ? state.publicListsSearchOrigin : undefined,
+      restoreFilmResult: readFilmResultOrigin(state.filmResultOrigin),
+    }
     : undefined;
   const hasBackContext = Boolean(globalSearch) || fromDiscovery;
   const backLabel = t(globalSearch ? "search" : "discoverLists");
