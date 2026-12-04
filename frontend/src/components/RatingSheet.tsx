@@ -21,6 +21,7 @@ interface RatingSheetProps {
   onToggleLike: () => void;
   onClose: () => void;
   reportReviewId?: number;
+  focusReportOnOpen?: boolean;
 }
 
 export default function RatingSheet({
@@ -38,6 +39,7 @@ export default function RatingSheet({
   onToggleLike,
   onClose,
   reportReviewId,
+  focusReportOnOpen,
 }: RatingSheetProps) {
   const { t } = useLocale();
   const [rating, setRating] = useState(0);
@@ -54,10 +56,13 @@ export default function RatingSheet({
   const [reportError, setReportError] = useState(false);
   const requestIdentity = useRef(0);
   const doneButtonRef = useRef<HTMLButtonElement>(null);
+  const reportBlockRef = useRef<HTMLDivElement>(null);
   const likeButtonRef = useRef<HTMLButtonElement>(null);
   const firstRatingRef = useRef<HTMLButtonElement>(null);
   const retryFocus = useRef<{ kind: "like-status" | "rating" | "like-mutation"; origin: HTMLElement | null; started: boolean } | null>(null);
-  const sheetRef = useDialogFocusTrap<HTMLElement>(true, onClose, { initialFocusRef: doneButtonRef });
+  const sheetRef = useDialogFocusTrap<HTMLElement>(true, onClose, {
+    initialFocusRef: focusReportOnOpen && reportReviewId !== undefined ? reportBlockRef : doneButtonRef,
+  });
 
   useEffect(() => {
     const pending = retryFocus.current;
@@ -160,6 +165,7 @@ export default function RatingSheet({
 
   const submitReport = async () => {
     if (!reportReviewId || reportBusy || reportLoading || reportError || reportStatus?.reported) return;
+    reportBlockRef.current?.focus();
     setReportBusy(true);
     setReportError(false);
     try {
@@ -240,14 +246,17 @@ export default function RatingSheet({
 
       {likeStatusError && !subtitle && <p className={styles.error} data-like-status-error role="alert">{t("likeReviewError")} <RetryButton label={t("retry")} size="large" onClick={retryLikeStatus} /></p>}
 
-      {subtitle && reportReviewId !== undefined && <div className={styles.reportBlock}>
-        <p className={styles.ratingLabel}>{t("reportReview")}</p>
+      {subtitle && reportReviewId !== undefined && <div ref={reportBlockRef} className={styles.reportBlock} role="group" aria-labelledby="review-report-title" tabIndex={-1} aria-busy={reportBusy || reportLoading}>
+        <p className={styles.ratingLabel} id="review-report-title">{t("reportReview")}</p>
         {reportLoading && <p className={styles.status} role="status">{t("loading")}</p>}
-        {reportError && <p className={styles.error} role="alert">{t("reportReviewError")} <button type="button" onClick={() => setReportAttempt(value => value + 1)}>{t("retry")}</button></p>}
+        {reportError && <p className={styles.error} role="alert">{t("reportReviewError")} <button type="button" onClick={() => {
+          reportBlockRef.current?.focus();
+          setReportAttempt(value => value + 1);
+        }}>{t("retry")}</button></p>}
         {!reportLoading && !reportError && reportStatus?.reported && <p className={styles.status} role="status">{t("reviewReported")}{reportStatus.reason ? ` · ${t(`reviewReportReason_${reportStatus.reason}`)}` : ""}</p>}
         {!reportLoading && !reportError && !reportStatus?.reported && <>
           <label className={styles.reportLabel} htmlFor="review-report-reason">{t("reportedReason")}</label>
-          <select id="review-report-reason" className={styles.reportSelect} value={reportReason} onChange={event => setReportReason(event.target.value as ReviewReportReason)}>
+          <select id="review-report-reason" className={styles.reportSelect} value={reportReason} disabled={reportBusy} onChange={event => setReportReason(event.target.value as ReviewReportReason)}>
             <option value="SPAM">{t("reviewReportReason_SPAM")}</option>
             <option value="INAPPROPRIATE_CONTENT">{t("reviewReportReason_INAPPROPRIATE_CONTENT")}</option>
             <option value="BULLYING">{t("reviewReportReason_BULLYING")}</option>
