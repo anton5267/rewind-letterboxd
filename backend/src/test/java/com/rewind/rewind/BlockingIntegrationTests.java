@@ -1,6 +1,7 @@
 package com.rewind.rewind;
 
 import com.rewind.rewind.message.service.MessageService;
+import com.rewind.rewind.social.dto.BlockStatusResponse;
 import com.rewind.rewind.social.service.BlockService;
 import com.rewind.rewind.social.service.FollowService;
 import com.rewind.rewind.user.dto.UserRegisterRequest;
@@ -37,8 +38,13 @@ class BlockingIntegrationTests {
         var conversation = messages.start(blockerEmail, targetId);
         assertTrue(follows.status(blockerEmail, targetId).following());
 
-        assertTrue(blocks.block(blockerEmail, targetId).blocked());
-        assertTrue(blocks.status(blockerEmail, targetId).blocked());
+        var ownedBlock = new BlockStatusResponse(true, true);
+        var incomingBlock = new BlockStatusResponse(true, false);
+        assertEquals(ownedBlock, blocks.block(blockerEmail, targetId));
+        assertEquals(ownedBlock, blocks.status(blockerEmail, targetId));
+        assertEquals(incomingBlock, blocks.status(targetEmail, blockerId));
+        assertEquals(ownedBlock, blocks.block(targetEmail, blockerId));
+        assertEquals(incomingBlock, blocks.unblock(targetEmail, blockerId));
         assertFalse(follows.status(blockerEmail, targetId).following());
         assertTrue(messages.mine(blockerEmail, 0, 20).isEmpty());
         assertTrue(messages.mine(targetEmail, 0, 20).isEmpty());
@@ -47,7 +53,7 @@ class BlockingIntegrationTests {
         assertThrows(ResponseStatusException.class, () -> messages.start(targetEmail, blockerId));
         assertThrows(ResponseStatusException.class, () -> messages.messages(targetEmail, conversation.id(), 0, 20));
 
-        assertFalse(blocks.unblock(blockerEmail, targetId).blocked());
+        assertEquals(new BlockStatusResponse(false, false), blocks.unblock(blockerEmail, targetId));
         assertEquals(1, messages.mine(blockerEmail, 0, 20).getTotalElements());
         follows.follow(targetEmail, blockerId);
         assertTrue(follows.status(targetEmail, blockerId).following());

@@ -26,7 +26,9 @@ public class BlockService {
     public BlockStatusResponse status(String email, Long targetId) {
         User current = users.findByEmail(email).orElseThrow();
         requireActiveTarget(targetId);
-        return new BlockStatusResponse(isBlocked(current.getId(), targetId));
+        boolean blockedByViewer = blocks.existsByBlockerIdAndBlockedId(current.getId(), targetId);
+        boolean blocked = blockedByViewer || blocks.existsByBlockerIdAndBlockedId(targetId, current.getId());
+        return new BlockStatusResponse(blocked, blockedByViewer);
     }
 
     @Transactional
@@ -37,7 +39,7 @@ public class BlockService {
         blocks.insertIgnore(current.getId(), target.getId());
         follows.deleteByFollowerIdAndFollowingId(current.getId(), target.getId());
         follows.deleteByFollowerIdAndFollowingId(target.getId(), current.getId());
-        return new BlockStatusResponse(true);
+        return new BlockStatusResponse(true, true);
     }
 
     @Transactional
@@ -45,7 +47,8 @@ public class BlockService {
         User current = users.findByEmail(email).orElseThrow();
         requireActiveTarget(targetId);
         blocks.deleteByBlockerIdAndBlockedId(current.getId(), targetId);
-        return new BlockStatusResponse(false);
+        boolean incomingBlock = blocks.existsByBlockerIdAndBlockedId(targetId, current.getId());
+        return new BlockStatusResponse(incomingBlock, false);
     }
 
     @Transactional(readOnly = true)
