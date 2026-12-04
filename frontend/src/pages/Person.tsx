@@ -17,6 +17,7 @@ import styles from "./Person.module.css";
 import filterIcon from "../assets/figma/home-person/person-filter.png";
 import { setPublicCatalogMetadata } from "../utils/publicCatalogSeo";
 import { getFilmDecade } from "../utils/filmDecade";
+import { readFilmResultOrigin } from "../hooks/useFilmResultReturn";
 
 const publicCatalogOnly = import.meta.env.VITE_PUBLIC_CATALOG_ONLY === "true";
 
@@ -38,7 +39,8 @@ export default function Person() {
     filmography: location.state?.filmography, similarFilmSource: location.state?.similarFilmSource,
     publicListSource: location.state?.publicListSource, filmResultOrigin: location.state?.filmResultOrigin,
   };
-  const backState = fromFilm ? filmSource : undefined;
+  const creditOrigin = readFilmResultOrigin(location.state?.personFromFilmCredit);
+  const backState = fromFilm ? { ...filmSource, restoreFilmResult: creditOrigin } : undefined;
   const desktopBack = (fromFilm || globalSearch) ? <Link className={styles.desktopBack} to={backPath} state={backState}>
     <span aria-hidden="true">←</span> {t(fromFilm ? "personBackToFilm" : "personBackToSearch")}
   </Link> : null;
@@ -51,6 +53,7 @@ export default function Person() {
       type, id: personId, search: location.search,
       source: {
         personFromFilmId: sourceFilmId, personFromFilmSearch: sourceFilmSearch, personFromFilmHash: sourceFilmHash,
+        personFromFilmCredit: creditOrigin,
         ...filmSource,
       },
     },

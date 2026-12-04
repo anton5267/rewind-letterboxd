@@ -111,6 +111,33 @@ for (const { width, lang } of [{ width: 320, lang: "en" }, { width: 393, lang: "
   });
 }
 
+for (const { width, back } of [
+  { width: 393, back: "page link" },
+  { width: 393, back: "browser history" },
+  { width: 1440, back: "page link" },
+] as const) {
+  test(`returning from a filmography restores the cast link at ${width}px via ${back}`, async ({ page }) => {
+    const actor = actors[3];
+    await fixture(page);
+    await page.route(`**/api/actors/${actor.id}?**`, route => route.fulfill({ json: {
+      ...actor, type: "ACTOR", films: [],
+    } }));
+    await page.route("**/api/genres", route => route.fulfill({ json: [] }));
+    await page.setViewportSize({ width, height: 750 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const source = `/en/films/${movieId}?reviewView=all#similar-title`;
+    await page.goto(source);
+    const credit = page.getByRole("link", { name: new RegExp(`^${actor.name}`) });
+    await credit.press("Enter");
+    await expect(page.getByRole("heading", { name: actor.name, exact: true })).toBeVisible();
+    if (back === "browser history") await page.goBack();
+    else await page.getByRole("main").getByRole("link", { name: width < 768 ? "Back" : "Back to film", exact: true }).click();
+    await expect(page).toHaveURL(source);
+    await expect(credit).toBeFocused();
+    await expect(credit).toBeInViewport({ ratio: 1 });
+  });
+}
+
 test("desktop movie retains its full hero plot and six-column recommendation layout", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const state = await fixture(page);
