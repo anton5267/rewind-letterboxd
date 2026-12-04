@@ -2,6 +2,16 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Block ownership — 4 December 2026
+
+- Edge v88 reports whether either person has blocked the interaction and whether the viewer owns a block. Removing the viewer's block keeps follow and messaging unavailable while the other person's block is active. The deployed 96-file bundle matched the tested source, and both production origins passed CORS, guest denial for block status, and public catalogue reads. [Release](https://github.com/anton5267/rewind-letterboxd/pull/184) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47369844315)
+- Two disposable users exercised mutual follows, blocking, and independent unblocking through the browser with real local Supabase Auth and PostgreSQL. Blocking removed both follows. Removing only one block preserved the other. The full isolated PostgreSQL integration passed at the exact PR head. Both published frontends passed the profile interaction checks in Chromium and WebKit using intercepted account and relationship responses. [CI](https://github.com/anton5267/rewind-letterboxd/actions/runs/47366534803)
+
+## Global search startup and empty results — 4 December 2026
+
+- Both production frontends requested the correct mobile or desktop search hero even with the application script blocked. In two separate Chrome DevTools recordings on Cloudflare with a 393px viewport, Slow 4G and 4× CPU slowdown, the hero request started at 4,012ms before release and 653ms after release. LCP was 4,623ms and 4,488ms respectively. These are lab observations. [Hero preload](https://github.com/anton5267/rewind-letterboxd/pull/181)
+- In Ukrainian Chromium at 393px and English WebKit at 320px, both sites kept the field focused and the results header in place when the live search for Dune returned no matches. Editing the same query to **Send Help** displayed film 33. All production requests in these journeys were reads. [Empty result layout](https://github.com/anton5267/rewind-letterboxd/pull/182) · [Responsive search in CI](https://github.com/anton5267/rewind-letterboxd/pull/183)
+
 ## Catalogue ratings and mobile list ratings — 4 December 2026
 
 - Both production sites now filter and sort on the same public ten-point score they display. An explicit catalogue rating takes precedence. Films without one use the TMDB rating when votes are recorded, and the interface attributes that score to TMDB. Edge v87 returned ten films at the 8+ threshold during the rollout. Both production origins preserved CORS and pagination. The endpoint accepted 10 and rejected 10.1. [Catalogue release](https://github.com/anton5267/rewind-letterboxd/pull/175)
@@ -89,6 +99,7 @@ This page records production checks and what each check covered. Detailed histor
 - The local Edge process used its standard single-connection pool. Increasing concurrency mainly increased latency. Hosted connection capacity, sustained traffic, authenticated writes, CDN effects, and provider calls were outside this measurement.
 - The live TMDB job was active at 03:00 UTC. Its last five scheduler entries through 3 December succeeded. All 70 published films had a linked TMDB ID, 50 had a successful refresh in the prior seven days, and 20 had no refresh attempt recorded. Scheduler success confirms the HTTP request was queued. The per-film refresh table records actual outcomes.
 - REWIND film 19, **From the Ashes: The Pit**, returned HTTP 200. TMDB search still returned its linked ID `1608982`, while the TMDB-backed detail endpoint returned 404 in Ukrainian and English. The latest refresh attempt recorded `TMDB_NOT_FOUND`. The published fallback now links to film 19 in both languages on the primary and reserve sites. [PR #118](https://github.com/anton5267/rewind-letterboxd/pull/118)
+- At the 16:05 UTC recheck on 4 December, all 70 published films had a linked TMDB ID and 59 had refreshed successfully during the previous seven days. The daily job processed all ten films in its latest batch successfully. Ten films had yet to receive a recorded attempt. Film 19 still had the previous worker result recorded, and its live TMDB detail returned HTTP 200 in both languages. Chromium and WebKit opened that detail on both public hosts and confirmed that a controlled TMDB 404 led to the saved REWIND card.
 
 ## Catalogue return and Admin Movies layout — 4 December 2026
 
