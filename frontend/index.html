@@ -7,12 +7,45 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-RZTATo876BtWfkXVXaQR1hCqGX3EBEoxfqsQzA3YOmE='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' https: blob:; connect-src 'self' https://cuirmicbzspomijgkkwo.supabase.co wss://cuirmicbzspomijgkkwo.supabase.co https://raw.githubusercontent.com; upgrade-insecure-requests"
+      content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-/QB4CExjbTvGLZd32INFwKZD2U62mPt1pG2F51/lhIs='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' https: blob:; connect-src 'self' https://cuirmicbzspomijgkkwo.supabase.co wss://cuirmicbzspomijgkkwo.supabase.co https://raw.githubusercontent.com; upgrade-insecure-requests"
     />
     <title>Rewind</title>
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
     <!-- A CSP-hashed inline hint starts the current route's hero request as soon as the head is parsed. -->
-    <script id="rewind-hero-preload">(()=>{const b=new URL(".",document.querySelector('link[rel="icon"]')?.href??location.href),p=location.pathname.slice(b.pathname.length),l=/^(uk|en)\/lists\/discover\/?$/.test(p),h=/^(uk|en)\/home\/?$/.test(p),f=/^(uk|en)\/films\/?$/.test(p)&&!new URLSearchParams(location.search).has("tmdb");if((!l&&!h&&!f)||(l&&new URLSearchParams(location.search).has("tag")))return;if(h){try{if(Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).some(k=>k&&/^sb-.+-auth-token$/.test(k)))return}catch{return}}const m=matchMedia("(max-width: 767px)").matches,g=m?"images/home-hero-guest-mobile.webp":"images/home-hero-guest.webp",a=document.createElement("link");a.rel="preload";a.as="image";a.href=new URL(h?g:f?(m?"images/search-hero-phone.webp":"images/search-hero-desktop.webp"):"images/search-hero-phone.webp",b).href;if((l||f)&&m)a.media="(max-width: 767px)";a.fetchPriority="high";document.head.append(a)})();</script>
+    <script id="rewind-hero-preload">
+      (() => {
+        const base = new URL(".", document.querySelector('link[rel="icon"]')?.href ?? location.href);
+        const path = location.pathname.slice(base.pathname.length);
+        const query = new URLSearchParams(location.search);
+        const home = /^(uk|en)\/home\/?$/.test(path);
+        const lists = /^(uk|en)\/lists\/discover\/?$/.test(path) && !query.has("tag");
+        const films = /^(uk|en)\/films\/?$/.test(path) && !query.has("tmdb");
+        const search = /^(uk|en)\/search\/?$/.test(path);
+        if (!home && !lists && !films && !search) return;
+        if (home) {
+          try {
+            const storageKeys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+            if (storageKeys.some(key => key && /^sb-.+-auth-token$/.test(key))) return;
+          } catch {
+            return;
+          }
+        }
+
+        const phoneViewport = "(max-width: 767px)";
+        const mobile = matchMedia(phoneViewport).matches;
+        let image = mobile ? "images/search-hero-phone.webp" : "images/search-hero-desktop.webp";
+        if (home) image = mobile ? "images/home-hero-guest-mobile.webp" : "images/home-hero-guest.webp";
+        if (lists) image = "images/search-hero-phone.webp";
+
+        const preload = document.createElement("link");
+        preload.rel = "preload";
+        preload.as = "image";
+        preload.href = new URL(image, base).href;
+        if (!home && mobile) preload.media = phoneViewport;
+        preload.fetchPriority = "high";
+        document.head.append(preload);
+      })();
+    </script>
 
     <!-- Fetch Font Awesome early without blocking the first render. -->
     <link
