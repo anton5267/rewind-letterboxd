@@ -1,6 +1,24 @@
 
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+
+const preloadFilmsRoute: Plugin = {
+  name: 'rewind-films-route-preload',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, { bundle }) {
+      const films = Object.values(bundle ?? {}).find(output =>
+        output.type === 'chunk' && output.isDynamicEntry && output.facadeModuleId?.endsWith('/src/pages/Search.tsx')
+      )
+      if (!films || films.type !== 'chunk') return html
+      const styles = [...(films.viteMetadata?.importedCss ?? [])].join(' ')
+      return html.replace('<script id="rewind-hero-preload">', () =>
+        `<script id="rewind-hero-preload" data-films-module="${films.fileName}" data-films-styles="${styles}">`
+      )
+    },
+  },
+}
 
 export default defineConfig(({ mode }) => {
   // Vite loads .env files after evaluating its config, so explicitly load the
@@ -32,7 +50,7 @@ export default defineConfig(({ mode }) => {
           }
         }
       },
-    }],
+    }, preloadFilmsRoute],
     server: {
       // The API dev CORS allowlist includes 5173 and 5174, not Vite's next free port.
       port: Number(env.VITE_DEV_PORT || 5173),
