@@ -36,7 +36,7 @@ The production migration registry was read-only checked before rollout on 1 Dece
 
 ## Supabase Free backup and recovery — partially accepted
 
-On 3 December 2026, the scheduled export uploaded encrypted artifact `15671580689`. The manual restore on `master` restored that artifact into disposable PostgreSQL 17.11, matched the encrypted rowset manifest and verified tables, foreign keys and sequences. The artifact expires on 2 January 2027 at 01:30 CET. Use the source run ID `47003652957` for another rehearsal while that artifact is available. [Scheduled backup](https://github.com/anton5267/rewind-letterboxd/actions/runs/47003652957) · [Verified restore](https://github.com/anton5267/rewind-letterboxd/actions/runs/47117206193)
+On 4 December 2026, the scheduled export uploaded encrypted artifact `15804726623`. The manual restore on `master` restored that artifact into disposable PostgreSQL 17.11, matched the encrypted rowset manifest and verified tables, foreign keys and sequences. The artifact expires on 3 January 2027 at 03:12 UTC. Use the source run ID `47257256784` for another rehearsal while that artifact is available. [Scheduled backup](https://github.com/anton5267/rewind-letterboxd/actions/runs/47257256784) · [Verified restore](https://github.com/anton5267/rewind-letterboxd/actions/runs/47310542544)
 
 ### GitHub Actions encrypted application export
 
