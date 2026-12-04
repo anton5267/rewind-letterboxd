@@ -2,6 +2,16 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Block ownership — 4 December 2026
+
+- Edge v88 reports whether either person has blocked the interaction and whether the viewer owns a block. Removing the viewer's block keeps follow and messaging unavailable while the other person's block is active. The deployed 96-file bundle matched the tested source, and both production origins passed CORS, guest denial for block status, and public catalogue reads. [Release](https://github.com/anton5267/rewind-letterboxd/pull/184) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47369844315)
+- Two disposable users exercised mutual follows, blocking, and independent unblocking through the browser with real local Supabase Auth and PostgreSQL. Blocking removed both follows. Removing only one block preserved the other. The full isolated PostgreSQL integration passed at the exact PR head. Both published frontends passed the profile interaction checks in Chromium and WebKit using intercepted account and relationship responses. [CI](https://github.com/anton5267/rewind-letterboxd/actions/runs/47366534803)
+
+## Global search startup and empty results — 4 December 2026
+
+- Both production frontends requested the correct mobile or desktop search hero even with the application script blocked. In two separate Chrome DevTools recordings on Cloudflare with a 393px viewport, Slow 4G and 4× CPU slowdown, the hero request started at 4,012ms before release and 653ms after release. LCP was 4,623ms and 4,488ms respectively. These are lab observations. [Hero preload](https://github.com/anton5267/rewind-letterboxd/pull/181)
+- In Ukrainian Chromium at 393px and English WebKit at 320px, both sites kept the field focused and the results header in place when the live search for Dune returned no matches. Editing the same query to **Send Help** displayed film 33. All production requests in these journeys were reads. [Empty result layout](https://github.com/anton5267/rewind-letterboxd/pull/182) · [Responsive search in CI](https://github.com/anton5267/rewind-letterboxd/pull/183)
+
 ## Catalogue ratings and mobile list ratings — 4 December 2026
 
 - Both production sites now filter and sort on the same public ten-point score they display. An explicit catalogue rating takes precedence. Films without one use the TMDB rating when votes are recorded, and the interface attributes that score to TMDB. Edge v87 returned ten films at the 8+ threshold during the rollout. Both production origins preserved CORS and pagination. The endpoint accepted 10 and rejected 10.1. [Catalogue release](https://github.com/anton5267/rewind-letterboxd/pull/175)
