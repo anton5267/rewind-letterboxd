@@ -152,7 +152,6 @@ export default function UserLists() {
   const tagsCollapseTimer = useRef<number | null>(null);
   const tagsInputRef = useRef<HTMLInputElement>(null);
   const tagsToggleRef = useRef<HTMLButtonElement>(null);
-  const listDetailHeadingRef = useRef<HTMLHeadingElement>(null);
   const listsHeadingRef = useRef<HTMLHeadingElement>(null);
   const retryFocus = useRef<{ kind: "linked" | "films" | "items" | "lists"; route: string; lang: string; userId: number | null; query: string; selected: number | null; origin: HTMLElement | null } | null>(null);
 
@@ -417,6 +416,7 @@ export default function UserLists() {
     const failed = pending.kind === "linked" ? linkedError
       : pending.kind === "films" ? filmSearchError
         : pending.kind === "items" ? itemsLoadError : listsLoadError;
+    if (pending.kind === "linked" && !failed) return;
     if (pending.kind === "films" && pending.query !== filmQuery) {
       retryFocus.current = null;
       return;
@@ -437,7 +437,6 @@ export default function UserLists() {
             ? document.querySelector<HTMLElement>("[data-selected-list]")
             : document.querySelector<HTMLElement>('[aria-labelledby="my-lists-heading"]');
       if (failed) scope?.querySelector<HTMLElement>("[data-retry-button]")?.focus();
-      else if (pending.kind === "linked") listDetailHeadingRef.current?.focus();
       else if (pending.kind === "films") (phoneLayout ? mobileFilmQueryRef : filmQueryRef).current?.focus();
       else if (pending.kind === "items") (selectedHeadingRef.current ?? editorNameRef.current)?.focus();
       else listsHeadingRef.current?.focus();
@@ -469,6 +468,11 @@ export default function UserLists() {
 
   useEffect(() => {
     if (requestedListId === null || linkedLoading || linkedError) return;
+    const pending = retryFocus.current;
+    if (pending?.kind === "linked") {
+      retryFocus.current = null;
+      if (document.activeElement !== document.body && document.activeElement !== pending.origin) return;
+    }
     if (mobileEntriesRef.current === document.activeElement) return;
     const target = detailMode ? selectedHeadingRef.current : location.hash === "#add-films" ? editAddFilmsRef.current : editorNameRef.current;
     target?.focus();
@@ -477,7 +481,7 @@ export default function UserLists() {
   if (!ready) return <main className={styles.page} aria-labelledby="user-lists-loading-title" aria-busy={true}><h1 id="user-lists-loading-title" className="srOnly">{t("lists")}</h1><div className={styles.stateCard} role="status"><span className={styles.stateMark} aria-hidden="true">…</span><strong>{t("loading")}</strong></div></main>;
   if (!isAuth) return <Navigate to={path("/login")} replace state={{ returnTo: `${location.pathname}${location.search}${location.hash}` }} />;
   if (requestedListValue !== null && (linkedLoading || linkedError || linkedList?.id !== requestedListId)) return <main className={styles.page} aria-labelledby="list-detail-title" aria-busy={linkedLoading}>
-    <div className={styles.content}><h1 ref={listDetailHeadingRef} id="list-detail-title" tabIndex={-1} className={styles.retryFocusHeading}>{t("lists")}</h1>
+    <div className={styles.content}><h1 id="list-detail-title" tabIndex={-1} className={styles.retryFocusHeading}>{t("lists")}</h1>
       {linkedError ? <div className={styles.alert} role="alert">{t("loadListsError")} <RetryButton label={t("retry")} onClick={() => { rememberRetry("linked", document.activeElement as HTMLElement); setLinkedRetry(value => value + 1); }} /></div> : <p role="status">{t("loading")}</p>}
       <Link className={styles.browseFilms} to={path("/lists")}>{t("newList")}</Link>
     </div>
