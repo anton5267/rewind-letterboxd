@@ -127,6 +127,7 @@
 }
 
 .reportBlock .ratingLabel { margin: 0; color: var(--rewind-muted); font-size: 14px; }
+.reportBlock:focus-visible { outline: 2px solid var(--rewind-cyan); outline-offset: 3px; }
 .reportLabel { color: #ddd6e3; font-size: 13px; }
 .reportSelect,
 .reportButton {
