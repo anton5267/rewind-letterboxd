@@ -6,6 +6,7 @@ import { useLocale } from "../i18n";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { getUnreadMessageCount } from "../api/messages.api";
 import { getUnreadNotificationCount } from "../api/notifications.api";
+import { getAuthReturnTo } from "../auth/authReturnTo";
 import LanguageSwitchLink from "./LanguageSwitchLink";
 import { UNREAD_COUNTS_CHANGED_EVENT } from "../utils/unreadEvents";
 import { isDocumentVisible } from "../utils/documentVisibility";
@@ -22,6 +23,9 @@ function HeaderContent() {
   const navigate = useNavigate();
   const location = useLocation();
   const { path, t } = useLocale();
+  const returnTo = getAuthReturnTo({ returnTo: location.pathname + location.search + location.hash }, path)
+    ?? getAuthReturnTo(location.state, path);
+  const guestAuthState = returnTo ? { returnTo } : undefined;
   const { config, loaded: siteConfigLoaded } = useSiteConfig();
   const journalEnabled = !siteConfigLoaded || config?.journalEnabled !== false;
   const [logoutError, setLogoutError] = useState(false);
@@ -268,9 +272,9 @@ function HeaderContent() {
               {user?.role === "ADMIN" && <Link to={path("/admin")}>{t("adminDashboard")}</Link>}
               <button type="button" aria-disabled={logoutBusy || undefined} aria-busy={logoutBusy} onClick={() => { void handleLogout(); }}>{t("logout")}</button>
             </> : <>
-              <Link to={path("/auth")}>{t("account")}</Link>
-              <Link to={path("/login")}>{t("login")}</Link>
-              <Link to={path("/register")}>{t("register")}</Link>
+              <Link to={path("/auth")} state={guestAuthState}>{t("account")}</Link>
+              <Link to={path("/login")} state={guestAuthState}>{t("login")}</Link>
+              <Link to={path("/register")} state={guestAuthState}>{t("register")}</Link>
             </>}
             <LanguageSwitchLink compact />
           </div>}
@@ -301,9 +305,9 @@ function HeaderContent() {
             {user?.role === "ADMIN" && <Link to={path("/admin")}>{t("adminDashboard")}</Link>}
             <button type="button" aria-disabled={logoutBusy || undefined} aria-busy={logoutBusy} onClick={() => { void handleLogout(); }}>{t("logout")}</button>
           </> : <>
-            <Link to={path("/auth")}>{t("account")}</Link>
-            <Link to={path("/login")}>{t("login")}</Link>
-            <Link to={path("/register")}>{t("register")}</Link>
+            <Link to={path("/auth")} state={guestAuthState}>{t("account")}</Link>
+            <Link to={path("/login")} state={guestAuthState}>{t("login")}</Link>
+            <Link to={path("/register")} state={guestAuthState}>{t("register")}</Link>
           </>}
           <LanguageSwitchLink compact />
         </nav>
@@ -314,7 +318,7 @@ function HeaderContent() {
         <NavLink to={path("/search")} aria-label={t("search")}><MobileNavIcon name="search" /><span className={mobilePopularReviewsHeader ? styles.visuallyHidden : mobileHomeHeader || mobileDetailHeader || mobileListDetailHeader ? undefined : styles.visuallyHidden}>{t("search")}</span></NavLink>
         <NavLink to={path("/films")} aria-label={t("add")}><MobileNavIcon name="add" /><span className={mobilePopularReviewsHeader ? styles.visuallyHidden : mobileHomeHeader || mobileDetailHeader || mobileListDetailHeader ? undefined : styles.visuallyHidden}>{t("add")}</span></NavLink>
         {journalEnabled && <NavLink to={path("/journal")} aria-label={t("journal")}><MobileNavIcon name="journal" /><span className={mobilePopularReviewsHeader ? styles.visuallyHidden : mobileHomeHeader || mobileDetailHeader || mobileListDetailHeader ? undefined : styles.visuallyHidden}>{t("journal")}</span></NavLink>}
-        <NavLink to={path(isAuth ? "/profile" : "/auth")} aria-label={t("profile")}><MobileNavIcon name="profile" /><span className={mobilePopularReviewsHeader ? styles.visuallyHidden : mobileHomeHeader || mobileDetailHeader || mobileListDetailHeader ? undefined : styles.visuallyHidden}>{t("profile")}</span></NavLink>
+        <NavLink to={path(isAuth ? "/profile" : "/auth")} state={isAuth ? undefined : { returnTo: path("/profile") }} aria-label={t("profile")}><MobileNavIcon name="profile" /><span className={mobilePopularReviewsHeader ? styles.visuallyHidden : mobileHomeHeader || mobileDetailHeader || mobileListDetailHeader ? undefined : styles.visuallyHidden}>{t("profile")}</span></NavLink>
       </nav>
 
     </header>

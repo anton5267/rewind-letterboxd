@@ -68,6 +68,59 @@ test("desktop Account closes and restores focus when a link selects the current 
   await expect(account).toBeFocused();
 });
 
+const accountEntryJourneys = [
+  { width: 1440, source: "/en/lists/public/985000?from=discovery#public-list-heading", entry: "Account" },
+  { width: 393, source: "/en/journal?category=News", entry: "Menu" },
+  { width: 393, source: "/en/films?q=Send+Help", entry: "Profile" },
+] as const;
+
+for (const { width, source, entry } of accountEntryJourneys) {
+  test(`signing in from ${entry} opens its intended page`, async ({ context, page }) => {
+    await installHostedAuthFixture(context);
+    const member = {
+      id: 7, username: "header-member", displayName: "Header Member", role: "USER",
+      stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 },
+      lists: [], recentRatings: [], recentReviews: [],
+    };
+    await context.route(url => url.pathname.startsWith("/api/"), route => {
+      const request = route.request();
+      const { pathname } = new URL(request.url());
+      if (pathname === "/api/users/me") return request.headers().authorization
+        ? route.fulfill({ json: member })
+        : route.fulfill({ status: 401, json: {} });
+      if (pathname === "/api/profile/me") return route.fulfill({ json: member });
+      if (pathname === "/api/lists/public/985000") return route.fulfill({ json: {
+        id: 985000, name: "Header sign-in list", description: "", ownerId: 8, ownerUsername: "list-owner",
+        tags: [], movies: [], likeCount: 0,
+      } });
+      if (pathname.endsWith("/like-status")) return route.fulfill({ json: { liked: false, likes: 0 } });
+      if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
+      if (["/api/genres", "/api/journal/articles/archive", "/api/profile/me/social-links"].includes(pathname)) {
+        return route.fulfill({ json: [] });
+      }
+      return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0 } });
+    });
+
+    await page.setViewportSize({ width, height: 852 });
+    await page.goto(source);
+    const header = page.getByRole("banner");
+    if (entry === "Profile") {
+      await header.getByRole("link", { name: "Profile", exact: true }).click();
+      await page.getByRole("main").getByRole("link", { name: "Log In", exact: true }).click();
+    } else {
+      await header.getByRole("button", { name: entry, exact: true }).click();
+      const menu = page.locator(entry === "Menu" ? "#mobile-more-menu" : "#desktop-account-links");
+      await menu.getByRole("link", { name: "Log in", exact: true }).click();
+    }
+
+    await expect(page).toHaveURL("/en/login");
+    await page.getByLabel("Email", { exact: true }).fill("fixture@example.invalid");
+    await page.getByLabel("Password", { exact: true }).fill("fixture-password-only");
+    await page.getByRole("main").getByRole("button", { name: "Log in", exact: true }).click();
+    await expect(page).toHaveURL(entry === "Profile" ? "/en/profile" : source);
+  });
+}
+
 for (const width of [393, 1440]) test(`navigation locks sign-out while pending and allows retry after failure at ${width}px`, async ({ context, page }) => {
   await installHostedAuthFixture(context);
   await seedHostedAuthSession(context);
