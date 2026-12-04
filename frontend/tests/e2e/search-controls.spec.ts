@@ -685,6 +685,37 @@ for (const [source, width, useBrowserBack] of [
   await expect(result).toBeInViewport();
 });
 
+test("quick browser Back restores the search poster before the film screen loads", async ({ page }) => {
+  await page.route("**/api/search/global?**", route => route.fulfill({ json: {
+    ...emptyGlobalResults, films: { ...emptyMoviePage, content: [catalogMovie], totalElements: 1 },
+  } }));
+  let releaseFilm!: () => void;
+  const pendingFilm = new Promise<void>(resolve => { releaseFilm = resolve; });
+  await page.route(url => /\/(?:src\/pages\/MovieDetails\.tsx|assets\/MovieDetails-[\w-]+\.js)$/.test(url.pathname), async route => {
+    await pendingFilm;
+    await route.continue();
+  });
+  await page.setViewportSize({ width: 393, height: 852 });
+  const search = "/en/search?q=Film";
+  await page.goto(search);
+  const panel = page.getByRole("tabpanel");
+  const poster = panel.getByRole("link", { name: `${catalogMovie.title} Poster`, exact: true });
+  await expect(poster).toBeVisible();
+  await panel.focus();
+  try {
+    // A mobile WebKit tap can activate the poster while focus stays on its panel.
+    await poster.evaluate((link: HTMLElement) => link.click());
+    await expect(page).toHaveURL(new RegExp(`/films/${catalogMovie.id}/?$`));
+    await expect(panel).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(search);
+    await expect(poster).toBeFocused();
+    await expect(poster).toBeInViewport();
+  } finally {
+    releaseFilm();
+  }
+});
+
 test("returning from a film restores an expanded global-search review result", async ({ page }) => {
   const reviews = Array.from({ length: 4 }, (_, index) => ({
     id: 920_000 + index, movieId: catalogMovie.id, movieTitle: catalogMovie.title, moviePhotoUrl: null,
