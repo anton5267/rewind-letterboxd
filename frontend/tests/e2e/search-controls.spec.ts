@@ -590,6 +590,96 @@ test("valid film page URL and sort survive unchanged", async ({ page }) => {
   await expect(page.locator("#film-search-sort")).toHaveValue("title_asc");
 });
 
+for (const [source, width, useBrowserBack] of [
+  ["catalog", 393, true], ["catalog", 1440, false], ["search", 393, false], ["search", 1440, true],
+] as const) test(`${source} returns focus to the opened film at ${width}px by ${useBrowserBack ? "browser" : "film detail"} Back`, async ({ page }) => {
+  const films = Array.from({ length: 24 }, (_, index) => ({
+    ...catalogMovie, id: catalogMovie.id + index, title: `Film for return ${index + 1}`,
+  }));
+  const film = films[20];
+  await mockFilmCatalog(page);
+  await page.route("**/api/movies/search**", route => route.fulfill({ json: {
+    ...emptyMoviePage, content: films, number: 1, totalPages: 2, totalElements: 48, size: 24,
+  } }));
+  await page.route("**/api/search/global?**", route => route.fulfill({ json: {
+    ...emptyGlobalResults, films: { ...emptyMoviePage, content: films, totalElements: films.length },
+  } }));
+  await page.route(`**/api/movies/${film.id}/details`, route => route.fulfill({ json: {
+    ...film, genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: [],
+  } }));
+  await page.route(`**/api/movies/${film.id}/reviews?**`, route => route.fulfill({ json: emptyMoviePage }));
+  await page.setViewportSize({ width, height: 852 });
+  const url = source === "catalog" ? "/en/films?genreId=18&sort=title_asc&page=1" : "/en/search?q=Film&tab=films";
+  await page.goto(url);
+  const result = page.getByRole("link", { name: `${film.title} Poster`, exact: true });
+  await result.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: film.title })).toBeVisible();
+  if (useBrowserBack) await page.goBack();
+  else await page.getByRole("main").getByRole("link", { name: source === "catalog" ? "Films" : "Search", exact: true }).click();
+  await expect(page).toHaveURL(url);
+  await expect(result).toBeFocused();
+  await expect(result).toBeInViewport();
+});
+
+test("returning from a film restores an expanded global-search review result", async ({ page }) => {
+  const reviews = Array.from({ length: 4 }, (_, index) => ({
+    id: 920_000 + index, movieId: catalogMovie.id, movieTitle: catalogMovie.title, moviePhotoUrl: null,
+    userId: 31, username: "reviewer", userAvatarUrl: null, content: `Review ${index + 1}`,
+    rating: 4, createdAt: "2026-01-02T00:00:00Z",
+  }));
+  await page.route("**/api/search/global?**", route => route.fulfill({ json: {
+    ...emptyGlobalResults, reviews: { content: reviews, totalElements: reviews.length },
+  } }));
+  await page.route(`**/api/movies/${catalogMovie.id}/details`, route => route.fulfill({ json: {
+    ...catalogMovie, genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: [],
+  } }));
+  await page.route(`**/api/movies/${catalogMovie.id}/reviews?**`, route => route.fulfill({ json: emptyMoviePage }));
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/en/search?q=Film");
+  const review = page.locator("#reviews article").filter({ hasText: "Review 4" });
+  await expect(review).toBeHidden();
+  await page.getByRole("button", { name: /Show more/ }).click();
+  const poster = review.getByRole("link", { name: `Poster ${catalogMovie.title}`, exact: true });
+  await poster.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: catalogMovie.title })).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "Search", exact: true }).click();
+  await expect(page).toHaveURL("/en/search?q=Film");
+  await expect(poster).toBeFocused();
+  await expect(poster).toBeInViewport();
+});
+
+test("a delayed return to global search respects focus moved while loading", async ({ page }) => {
+  let releaseResults!: () => void;
+  const pendingResults = new Promise<void>(resolve => { releaseResults = resolve; });
+  let returning = false;
+  await page.route("**/api/search/global?**", async route => {
+    if (returning) await pendingResults;
+    return route.fulfill({ json: {
+      ...emptyGlobalResults, films: { ...emptyMoviePage, content: [catalogMovie], totalElements: 1 },
+    } });
+  });
+  await page.route(`**/api/movies/${catalogMovie.id}/details`, route => route.fulfill({ json: {
+    ...catalogMovie, genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: [],
+  } }));
+  await page.route(`**/api/movies/${catalogMovie.id}/reviews?**`, route => route.fulfill({ json: emptyMoviePage }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/search?q=Film&tab=films");
+  const poster = page.getByRole("link", { name: `${catalogMovie.title} Poster`, exact: true });
+  await poster.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: catalogMovie.title })).toBeVisible();
+  returning = true;
+  const query = page.locator("#global-search-query");
+  try {
+    await page.goBack();
+    await query.focus();
+    await expect(query).toBeFocused();
+  } finally {
+    releaseResults();
+  }
+  await expect(poster).toBeVisible();
+  await expect(query).toBeFocused();
+});
+
 test("the mobile film detail back button restores catalog filters and the result page", async ({ page }) => {
   await mockFilmCatalog(page);
   const secondMovie = { ...catalogMovie, id: catalogMovie.id + 1, title: "Similar Film" };
@@ -618,7 +708,8 @@ test("the mobile film detail back button restores catalog filters and the result
   }
   await page.getByRole("main").getByRole("link", { name: "Films", exact: true }).click();
   await expect(page).toHaveURL(catalog);
-  await expect(poster).toBeVisible();
+  await expect(poster).toBeFocused();
+  await expect(poster).toBeInViewport();
 });
 
 for (const tab of ["films", "people"] as const) {
