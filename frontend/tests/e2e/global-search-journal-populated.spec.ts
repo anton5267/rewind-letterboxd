@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { appApiPath } from "./fixtures/hosted-auth";
 
 const articles = [{
   id: 983100,
@@ -37,8 +38,8 @@ for (const scenario of [
   test(`populated Journal search stays readable and links to the article at ${scenario.width}px (${scenario.lang})`, async ({ page }) => {
     const pageErrors: string[] = [];
     page.on("pageerror", error => pageErrors.push(error.message));
-    await page.route(url => new URL(url).pathname.startsWith("/api/"), route => {
-      const { pathname } = new URL(route.request().url());
+    await page.route(url => Boolean(appApiPath(url.pathname)), route => {
+      const pathname = appApiPath(new URL(route.request().url()).pathname);
       if (pathname === "/api/users/me") return route.fulfill({ json: null });
       if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "journal-search-csrf" } });
       if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
