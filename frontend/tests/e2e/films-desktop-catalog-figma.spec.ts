@@ -21,7 +21,7 @@ const movies = figmaFilmTitles.map((title, index) => ({
   photoUrl: `${appOrigin}/__fixtures/films-catalog-figma/poster-${String(index + 1).padStart(2, "0")}.png`,
 }));
 
-test("desktop All Films exposes only the three catalogue filters shown in Figma", async ({ page }) => {
+test("collapsed desktop All Films retains the three primary filters and poster layout", async ({ page }) => {
   await page.route("**/__fixtures/films-catalog-figma/**", async route => {
     const filename = new URL(route.request().url()).pathname.split("/").pop() ?? "";
     if (!/^poster-\d{2}\.png$/.test(filename)) return route.abort();
@@ -58,7 +58,9 @@ test("desktop All Films exposes only the three catalogue filters shown in Figma"
   await expect(page.locator("main [data-search-results-focus] article h2")).toHaveText(figmaFilmTitles);
   const figmaPosters = page.locator("main [data-search-results-focus] article img");
   await expect(figmaPosters).toHaveCount(36);
+  await figmaPosters.last().scrollIntoViewIfNeeded();
   await expect.poll(() => figmaPosters.evaluateAll(images => images.every(image => image.complete && image.naturalWidth === 174))).toBe(true);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   const contrast = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
   expect(contrast.violations).toEqual([]);
 
