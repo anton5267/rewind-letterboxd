@@ -1,6 +1,13 @@
 # REWIND — release evidence
 
-Reviewed 1 December 2026. This page summarizes recorded production state and acceptance boundaries. Detailed results retain their dates in the [archive](../archive/README.md).
+This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
+
+## Catalogue return and Admin Movies layout — 4 December 2026
+
+- On the primary Cloudflare site, opening a film from the second page and returning via browser Back or the film's back link preserved the page parameter, scroll position, and focus on the original card. Chromium checked English and WebKit checked Ukrainian at both 393px and 1440px with live catalogue data. [PR #114](https://github.com/anton5267/rewind-letterboxd/pull/114)
+- The Admin Movies form and catalogue no longer overlap when adding a film. On the primary site, Chromium and WebKit exercised opening, typing, resizing, closing, and cancelling an existing film edit at widths from 320px to 1920px. Those browser checks used intercepted Admin API responses and a test session. Separately, 38 local admin browser tests, 16 local movie-action tests and the production build passed. [PR #115](https://github.com/anton5267/rewind-letterboxd/pull/115)
+- Chromium also ran the Ukrainian admin flow on a disposable Supabase stack with all 80 migrations. A confirmed local admin signed in, created a draft at 393px, published and unpublished it, edited the title and release date, reloaded, and deleted it. The guest endpoint returned 404 for the draft, 200 after publication, and 404 after unpublication. PostgreSQL confirmed the edited values and that the deleted record was gone.
+- All 236 Edge tests passed. The local Edge verifier also passed its type check and exercised catalogue reads and database role policies against a disposable PostgreSQL 17 instance. Deno's summary reports the handler test count directly.
 
 ## Supabase film review and rating journey — 2 December 2026
 
