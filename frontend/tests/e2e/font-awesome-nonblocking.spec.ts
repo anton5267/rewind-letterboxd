@@ -23,7 +23,7 @@ test("mobile catalogue and lists render their controls without downloading the f
     for (const [icon, glyph] of icons) {
       const visibleIcon = page.locator(`.fa-${icon}:visible`).first();
       await expect(visibleIcon).toBeVisible();
-      await expect(visibleIcon).toHaveCSS("font-family", '"Rewind Startup Icons", "Font Awesome 6 Free"');
+      await expect(visibleIcon).toHaveCSS("font-family", '"Rewind Startup Icons"');
       expect(await visibleIcon.evaluate(element => getComputedStyle(element, "::before").content)).toBe(`"${glyph}"`);
       await expect.poll(() => page.evaluate(() => performance.getEntriesByName(new URL("/fontawesome/webfonts/rewind-startup-icons.woff2", location.origin).href).length)).toBe(1);
     }

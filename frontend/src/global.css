@@ -38,14 +38,16 @@
   font-display: swap;
 }
 
-.fa-solid:is(.fa-chevron-left, .fa-clock-rotate-left, .fa-sliders) {
-  font-family: "Rewind Startup Icons", "Font Awesome 6 Free";
+.fa-solid:is(.fa-bars, .fa-chevron-left, .fa-clock-rotate-left, .fa-magnifying-glass, .fa-sliders) {
+  font-family: "Rewind Startup Icons";
   font-style: normal;
   font-weight: 900;
 }
 
+.fa-solid.fa-bars::before { content: "\f0c9"; }
 .fa-solid.fa-chevron-left::before { content: "\f053"; }
 .fa-solid.fa-clock-rotate-left::before { content: "\f1da"; }
+.fa-solid.fa-magnifying-glass::before { content: "\f002"; }
 .fa-solid.fa-sliders::before { content: "\f1de"; }
 
 *, *::before, *::after { box-sizing: border-box; }
