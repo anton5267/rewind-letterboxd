@@ -105,7 +105,7 @@ test("Admin Movies TMDB quality Retry returns focus after repeated failure and r
   await page.setViewportSize({ width: 393, height: 900 });
   await page.goto("/uk/admin?view=movies");
   const region = page.getByRole("region", { name: /база фільмів/i });
-  await region.getByText(/додати фільм/i).click();
+  await region.locator("summary").filter({ hasText: /^Імпорт фільмів із TMDB$/ }).press("Enter");
   const retry = region.getByRole("button", { name: /retry|try again|спробувати/i });
   await expect(retry).toBeVisible();
   await retry.focus();
@@ -115,7 +115,7 @@ test("Admin Movies TMDB quality Retry returns focus after repeated failure and r
   await expect(retryAgain).toBeFocused();
   await retryAgain.press("Enter");
   await expect.poll(() => attempts).toBe(3);
-  const heading = region.getByRole("heading", { name: /імпорт фільмів із tmdb/i });
+  const heading = region.getByRole("heading", { name: "Якість каталогу TMDB", exact: true });
   await expect(heading).toBeFocused();
   await expect(heading).toHaveCSS("outline-style", "solid");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);

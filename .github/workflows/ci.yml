@@ -241,6 +241,7 @@ jobs:
           tests/e2e/home-hero-image-delivery.spec.ts
           tests/e2e/sse-reconnect.spec.ts
           tests/e2e/admin-movie-controls.spec.ts
+          tests/e2e/admin-load-retry-focus.spec.ts
           tests/e2e/admin-all-sections.spec.ts
           tests/e2e/admin-movie-credits-search.spec.ts
           tests/e2e/community-follow.spec.ts
