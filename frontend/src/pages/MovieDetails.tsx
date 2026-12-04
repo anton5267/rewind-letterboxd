@@ -960,7 +960,8 @@ export default function MovieDetails() {
     ...movie.directors.slice(0, 2).map(item => ({ id: `director-${item.id}`, personId: item.id, name: editorialText(item.name, t("unknownPerson")), photoUrl: item.photoUrl, type: "director" as const, role: t("personDirectorRole") })),
     ...movie.actors.slice(0, 7).map(item => ({ id: `actor-${item.id}`, personId: item.id, name: editorialText(item.name, t("unknownPerson")), photoUrl: item.photoUrl, type: "actor" as const, role: editorialText(item.characterName, t("actors")) })),
     ...(movie.writers ?? []).slice(0, 2).map(item => ({ id: `writer-${item.tmdbId}`, personId: item.tmdbId, name: editorialText(item.name, t("unknownPerson")), photoUrl: item.photoUrl, type: "writer" as const, role: t("writers") })),
-  ].slice(0, 9) : [];
+    ...movie.producers.slice(0, 2).map(item => ({ id: `producer-${item.id}`, personId: item.id, name: editorialText(item.name, t("unknownPerson")), photoUrl: item.photoUrl, type: "producer" as const, role: t("personProducerRole") })),
+  ] : [];
   const movieTitle = movie ? editorialText(movie.title, t("untitledFilm")) : t("untitledFilm");
   const storylineGenre = movie?.genres[0]?.name.trim();
   const discoveryGenreId = movie?.genres.find(({ tmdbId }) => tmdbId != null && Number.isSafeInteger(tmdbId) && tmdbId > 0)?.tmdbId;

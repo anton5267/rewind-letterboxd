@@ -6,6 +6,12 @@ const plot = `${"A supplied plot remains readable in full after its compact hero
 const actors = Array.from({ length: 7 }, (_, index) => ({
   id: index + 1, name: `Cast member ${index + 1}`, characterName: `Character ${index + 1}`, photoUrl: null,
 }));
+const directors = [
+  { id: 21, name: "First director", photoUrl: null },
+  { id: 22, name: "Second director", photoUrl: null },
+];
+const producer = { id: 31, name: "Film producer", photoUrl: null };
+const writer = { tmdbId: 41, name: "Film writer", photoUrl: null };
 const similarMovies = Array.from({ length: 6 }, (_, index) => ({
   id: movieId + index + 1,
   title: `Similar film ${index + 1} ${"with-a-long-title".repeat(5)}`,
@@ -26,7 +32,8 @@ async function fixture(page: Page, empty = false) {
     if (pathname === `/api/movies/${movieId}/details`) return route.fulfill({ json: {
       id: movieId, title, shortPlot: empty ? null : plot, photoUrl: null, backdropUrl: null,
       releaseDate: "2001-01-01", durationMinutes: 120, ageRating: "12+", rating: 4,
-      trailerUrl: null, genres: [], actors: empty ? [] : actors, directors: [], producers: [], externalRatings: [],
+      trailerUrl: null, genres: [], actors: empty ? [] : actors, directors: empty ? [] : directors,
+      producers: empty ? [] : [producer], writers: empty ? [] : [writer], externalRatings: [],
       similarMovies: empty ? [] : similarMovies, myFlags: null,
     } });
     if (pathname === `/api/movies/${movieId}/reviews`) return route.fulfill({ json: { content: [], number: 0, size: 10, totalElements: 0, totalPages: 0, first: true, last: true } });
@@ -84,7 +91,11 @@ for (const { width, lang } of [{ width: 320, lang: "en" }, { width: 393, lang: "
     const order = await page.locator('main section[aria-labelledby]').evaluateAll(elements => elements.map(element => element.getAttribute("aria-labelledby")));
     expect(order.slice(order.indexOf("reviews-title"), order.indexOf("reviews-title") + 3)).toEqual(["reviews-title", "similar-title", "storyline-title"]);
 
-    for (const [sectionTitle, count] of [["mobile-crew-title", actors.length], ["similar-title", similarMovies.length]] as const) {
+    const crew = page.locator('section[aria-labelledby="mobile-crew-title"]');
+    await expect(crew.getByRole("link", { name: /Film producer/ })).toHaveAttribute("href", `/${lang}/people/producer/${producer.id}`);
+    await expect(crew.getByRole("link", { name: /Film writer/ })).toHaveAttribute("href", `/${lang}/people/writer/${writer.tmdbId}`);
+
+    for (const [sectionTitle, count] of [["mobile-crew-title", directors.length + actors.length + 2], ["similar-title", similarMovies.length]] as const) {
       const links = page.locator(`section[aria-labelledby="${sectionTitle}"]`).getByRole("link");
       await expect(links).toHaveCount(count);
       const rail = links.first().locator("..");
