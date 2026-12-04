@@ -6,6 +6,7 @@ import ResilientImage from "../components/ResilientImage";
 import RetryNotice from "../components/RetryNotice";
 import { editorialText, formatMovieCount, formatMovieYear, formatReviewDate, localizeJournalCategory, useLocale } from "../i18n";
 import { useRovingTabs } from "../hooks/useRovingTabs";
+import { useFilmResultReturn } from "../hooks/useFilmResultReturn";
 import { getUserHandle, getUserInitial, getUserName } from "../utils/userIdentity";
 import { useSiteConfig } from "../context/SiteConfigContext";
 import { useAuth } from "../context/AuthContext";
@@ -67,8 +68,9 @@ export default function GlobalSearch() {
   const categoryOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const resultsPanelRef = useRef<HTMLDivElement>(null);
   const retryFocus = useRef<{ query: string; lang: string; origin: Element | null } | null>(null);
-  const expandedResults = expandedQuery === query;
   const searchRequestKey = JSON.stringify([query, lang, retry]);
+  const { result: returnedFilm, resultLink } = useFilmResultReturn(!loading && !error && resultsRequestKey === searchRequestKey);
+  const expandedResults = expandedQuery === query || returnedFilm?.expanded === true;
 
   useLayoutEffect(() => {
     setWatchlistActions(current => current.size ? new Map() : current);
@@ -392,12 +394,14 @@ export default function GlobalSearch() {
             if (event.target instanceof HTMLElement) event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
           }}>{results.films.content.map(movie => {
             const movieTitle = editorialText(movie.title, t("untitledFilm"));
+            const anchor = `film-result-film-${movie.id}`;
+            const returnLink = resultLink({ anchor, expanded: expandedResults }, searchReturn);
             const watchlistAction = watchlistActions.get(movie.id);
             const watchlistAdded = watchlistAction === "added";
             const watchlistBusy = watchlistAction === "pending";
             return <article className={`${styles.filmCard} rewindMotionSurface`} key={movie.id}>
               <div className={styles.posterFrame}>
-                <Link to={path(`/films/${movie.id}`)} state={searchReturn} className={styles.posterLink} aria-label={`${movieTitle} ${t("poster")}`} aria-describedby={`global-search-film-meta-${movie.id}`} title={movieTitle}>
+                <Link id={anchor} to={path(`/films/${movie.id}`)} {...returnLink} className={styles.posterLink} aria-label={`${movieTitle} ${t("poster")}`} aria-describedby={`global-search-film-meta-${movie.id}`} title={movieTitle}>
                   <Poster src={movie.photoUrl} alt={movieTitle} fallback={movieTitle} />
                 </Link>
                 <button className={`${styles.quickWatchlist} ${watchlistAdded ? styles.quickWatchlistAdded : ""}`} type="button"
@@ -409,7 +413,7 @@ export default function GlobalSearch() {
                 {watchlistAction === "failed" && <span className={styles.quickWatchlistStatus} role="alert">{t("watchlistQuickAddError")}</span>}
                 {watchlistAdded && <span className={styles.visuallyHidden} role="status">{t("filmAddedToWatchlist").replace("{title}", movieTitle)}</span>}
               </div>
-              <h3><Link to={path(`/films/${movie.id}`)} state={searchReturn}>{movieTitle}</Link></h3>
+              <h3><Link to={path(`/films/${movie.id}`)} {...returnLink}>{movieTitle}</Link></h3>
               <p id={`global-search-film-meta-${movie.id}`}>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.rating != null ? ` · ★ ${movie.rating}` : ""}</p>
             </article>;
           })}</div>
@@ -419,14 +423,16 @@ export default function GlobalSearch() {
           <div className={styles.sectionHeading}><div><p className={styles.sectionKicker}>06 / {t("searchReviews")}</p><h2 id="global-search-reviews-heading">{t("searchReviews")}</h2></div><span>{results.reviews.totalElements}</span></div>
           <div className={styles.reviewGrid}>{results.reviews.content.map(review => {
             const movieTitle = editorialText(review.movieTitle, t("untitledFilm"));
+            const anchor = `film-result-review-${review.id}`;
+            const returnLink = resultLink({ anchor, expanded: expandedResults }, searchReturn);
             return <article className={styles.reviewCard} key={review.id}>
-              <Link className={styles.reviewPoster} to={path(`/films/${review.movieId}`)} state={searchReturn} aria-label={`${t("poster")} ${movieTitle}`}>
+              <Link id={anchor} className={styles.reviewPoster} to={path(`/films/${review.movieId}`)} {...returnLink} aria-label={`${t("poster")} ${movieTitle}`}>
                 <ResilientImage src={review.moviePhotoUrl} alt="" fallback={<span aria-hidden="true">{movieTitle.slice(0, 1)}</span>} />
               </Link>
               <div className={styles.reviewBody}>
                 <div className={styles.reviewMeta}>
                   <div className={styles.reviewTitleRow}>
-                    <Link className={styles.reviewMovie} to={path(`/films/${review.movieId}`)} state={searchReturn}>{movieTitle}</Link>
+                    <Link className={styles.reviewMovie} to={path(`/films/${review.movieId}`)} {...returnLink}>{movieTitle}</Link>
                     {review.rating != null && <span className={styles.reviewRating}>· ★ {review.rating}</span>}
                   </div>
                   <div className={styles.reviewAuthorRow}>

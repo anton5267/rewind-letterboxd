@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { useFilmResultReturn } from "../hooks/useFilmResultReturn";
 import { getGenres, searchMovies, type Genre, type MoviePage, type MovieSearchParams } from "../api/search.api";
 import { discoverTmdbMovies, searchTmdbMovies, type TmdbMovieCandidate } from "../api/movies.api";
 import { useAuth } from "../context/AuthContext";
@@ -71,6 +72,7 @@ export default function Search() {
   const pageSizeRef = useRef(pageSize);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const { resultLink } = useFilmResultReturn(!loading && !error && results !== null);
   const [retry, setRetry] = useState(0);
   const [tmdbResults, setTmdbResults] = useState<TmdbMovieCandidate[]>([]);
   const [tmdbLoading, setTmdbLoading] = useState(false);
@@ -494,8 +496,10 @@ export default function Search() {
           <div className={styles.grid}>
           {results.content.map(movie => {
             const movieTitle = editorialText(movie.title, t("untitledFilm"));
+            const anchor = `film-result-film-${movie.id}`;
+            const returnLink = resultLink({ anchor }, catalogReturn);
             return <article className={styles.card} key={movie.id}>
-              <Link className={styles.posterLink} to={path(`/films/${movie.id}`)} state={catalogReturn} aria-label={`${movieTitle} ${t("poster")}`}>
+              <Link id={anchor} className={styles.posterLink} to={path(`/films/${movie.id}`)} {...returnLink} aria-label={`${movieTitle} ${t("poster")}`}>
                 <ResilientImage className={styles.poster} src={movie.photoUrl} alt={movieTitle} loading="lazy" decoding="async" responsiveTmdbPoster sizes="(min-width: 1400px) 174px, (min-width: 768px) 21vw, 79px" fallback={<span className={styles.posterFallback}>{movieTitle}</span>} />
                 <span className={styles.posterHoverOverlay} data-poster-hover-overlay aria-hidden="true">
                   <span className={styles.posterActionTray} data-poster-action-tray>
@@ -505,7 +509,7 @@ export default function Search() {
                   </span>
                 </span>
               </Link>
-              <h2><Link to={path(`/films/${movie.id}`)} state={catalogReturn}>{movieTitle}</Link></h2>
+              <h2><Link to={path(`/films/${movie.id}`)} {...returnLink}>{movieTitle}</Link></h2>
               <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.rating != null ? ` · ★ ${movie.rating}` : ""}</p>
             </article>;
           })}

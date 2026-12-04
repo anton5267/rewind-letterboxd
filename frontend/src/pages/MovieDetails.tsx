@@ -18,6 +18,7 @@ import { useAuth } from "../context/AuthContext";
 import { editorialText, formatMovieYear, localizeGenreName, useLocale } from "../i18n";
 import Pagination from "../components/Pagination";
 import { safeHttpUrl } from "../utils/externalUrl";
+import { readFilmResultOrigin } from "../hooks/useFilmResultReturn";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { getUserName } from "../utils/userIdentity";
 import { quotaText } from "../utils/quotaText";
@@ -126,6 +127,7 @@ export default function MovieDetails() {
   }, [navigate]);
   const catalogSearch = typeof state?.catalogSearch === "string" ? new URLSearchParams(state.catalogSearch).toString() : "";
   const globalSearch = typeof state?.globalSearch === "string" ? new URLSearchParams(state.globalSearch).toString() : "";
+  const filmResultOrigin = readFilmResultOrigin(state?.filmResultOrigin);
   const filmography = state?.filmography;
   const fromFilmography = typeof filmography?.type === "string" && /^(actor|director|producer|writer)$/.test(filmography.type)
     && Number.isSafeInteger(filmography.id) && filmography.id > 0;
@@ -138,7 +140,7 @@ export default function MovieDetails() {
   const publicListSource = state?.publicListSource;
   const publicListId = publicListSource?.id;
   const fromPublicList = Number.isSafeInteger(publicListId) && publicListId > 0;
-  const filmSource = { catalogSearch, globalSearch, filmography, similarFilmSource, publicListSource };
+  const filmSource = { catalogSearch, globalSearch, filmography, similarFilmSource, publicListSource, filmResultOrigin };
   const personSource = { personFromFilmId: movieId, personFromFilmSearch: search, personFromFilmHash: hash, ...filmSource };
   const validMovieId = Number.isSafeInteger(movieId) && movieId > 0;
   const { isAuth, user } = useAuth();
@@ -158,9 +160,10 @@ export default function MovieDetails() {
       hash: typeof publicListSource.hash === "string" ? publicListSource.hash : "",
     }
     : globalSearch ? `${path("/search")}?${globalSearch}` : `${path("/films")}${catalogSearch ? `?${catalogSearch}` : ""}`;
-  const backState = fromSimilarFilm ? similarFilmSource.state : fromFilmography ? filmography.source : fromPublicList ? publicListSource.state : undefined;
+  const backState = fromSimilarFilm ? similarFilmSource.state : fromFilmography ? filmography.source : fromPublicList ? publicListSource.state
+    : filmResultOrigin ? { restoreFilmResult: filmResultOrigin } : undefined;
   const backLabel = fromSimilarFilm ? "backToMovie" : fromFilmography ? "back" : fromPublicList ? "backToPublicList" : globalSearch ? "search" : "films";
-  const hasContextualBack = backLabel !== "films" || Boolean(catalogSearch);
+  const hasContextualBack = backLabel !== "films" || Boolean(catalogSearch || filmResultOrigin);
   const [movie, setMovie] = useState<MovieDetailsResponse | null>(null);
   const [reviews, setReviews] = useState<MovieReview[]>([]);
   const [reviewsTotalPages, setReviewsTotalPages] = useState(0);
