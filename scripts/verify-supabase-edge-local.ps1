@@ -295,7 +295,6 @@ ROLLBACK;
         throw "PostgreSQL director search returned unexpected result: $($directorSearch | ConvertTo-Json -Depth 5 -Compress)"
     }
 
-    Write-Output 'Edge Function handler tests: 83/83 passed.'
     Write-Output 'Edge Function type check: passed.'
     Write-Output 'PostgreSQL catalogue migrations/seeds: 50 movies, 17 genres, 153 genre links, 383 actors, 400 cast links, 52 directors, 54 director links, 50 ratings, 300 similar links.'
 Write-Output 'PostgreSQL RLS: enabled on all 18 fixture tables; catalog reader is SELECT-only; private user rows are owner-scoped; anon/authenticated have no schema access.'
