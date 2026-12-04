@@ -265,6 +265,15 @@ test("community guards guests, the current user and blocked interactions", async
   await page.reload();
   await waitForPageContent(page);
   await expectControls(page, "Interaction blocked: Ada Finch", 3, true);
+  const directoryRow = page.locator('[data-community-section="directory"] [data-network-member-id="700010"]');
+  const profileLink = directoryRow.getByRole("link", { name: /Ada Finch/ });
+  const notice = directoryRow.getByText("Interaction blocked", { exact: true });
+  await expect(profileLink).toBeVisible();
+  await expect(notice).toBeVisible();
+  const linkBox = (await profileLink.boundingBox())!;
+  const noticeBox = (await notice.boundingBox())!;
+  expect(linkBox.width).toBeGreaterThan(44);
+  expect(noticeBox.y).toBeGreaterThanOrEqual(linkBox.y + linkBox.height);
   await expect(page.getByRole("button", { name: /: Current User$/ })).toHaveCount(0);
   expect(state.statusCalls.filter(call => call.targetId === actor.id)).toHaveLength(0);
   expect(state.mutations).toHaveLength(0);

@@ -226,6 +226,8 @@
 
 @media (min-width: 768px) {
   .reviewerRow { min-height: 112px; flex-wrap: nowrap; gap: 24px; padding: 16px 69px 16px 73px; }
+  .reviewerRow:has(> :is(.error, .feedback)) { flex-wrap: wrap; }
+  .profileNetwork.reviewerRow:has(> :is(.error, .feedback)) { height: auto; }
   .reviewerRow .userLink { flex: 1 1 auto; gap: 49px; }
   .reviewerRow .avatar,
   .reviewerRow .avatarFallback { width: 80px; height: 80px; flex-basis: 80px; }
@@ -266,6 +268,7 @@
   .row:not(.reviewerRow) .glyph { width: 22px; height: 22px; }
 }
 
+.reviewerRow:has(> .error) { flex-wrap: wrap; }
 .communityShowcase { width: 194px; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 14px; }
 .communityShowcase .userLink { width: 100%; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 18px; }
 .communityShowcase .avatar, .communityShowcase .avatarFallback { width: 100%; height: auto; max-width: 194px; aspect-ratio: 1; }
