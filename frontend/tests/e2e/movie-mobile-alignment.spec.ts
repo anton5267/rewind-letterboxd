@@ -3,6 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 const movieId = 975001;
 const title = `A long film title ${"without-a-convenient-word-boundary".repeat(5)}`;
 const plot = `${"A supplied plot remains readable in full after its compact hero preview. ".repeat(50)}The final sentence must remain available.`;
+const actors = Array.from({ length: 7 }, (_, index) => ({
+  id: index + 1, name: `Cast member ${index + 1}`, characterName: `Character ${index + 1}`, photoUrl: null,
+}));
 const similarMovies = Array.from({ length: 6 }, (_, index) => ({
   id: movieId + index + 1,
   title: `Similar film ${index + 1} ${"with-a-long-title".repeat(5)}`,
@@ -23,7 +26,7 @@ async function fixture(page: Page, empty = false) {
     if (pathname === `/api/movies/${movieId}/details`) return route.fulfill({ json: {
       id: movieId, title, shortPlot: empty ? null : plot, photoUrl: null, backdropUrl: null,
       releaseDate: "2001-01-01", durationMinutes: 120, ageRating: "12+", rating: 4,
-      trailerUrl: null, genres: [], actors: [], directors: [], producers: [], externalRatings: [],
+      trailerUrl: null, genres: [], actors: empty ? [] : actors, directors: [], producers: [], externalRatings: [],
       similarMovies: empty ? [] : similarMovies, myFlags: null,
     } });
     if (pathname === `/api/movies/${movieId}/reviews`) return route.fulfill({ json: { content: [], number: 0, size: 10, totalElements: 0, totalPages: 0, first: true, last: true } });
@@ -44,8 +47,9 @@ async function noPageOverflow(page: Page) {
 }
 
 for (const { width, lang } of [{ width: 320, lang: "en" }, { width: 393, lang: "uk" }] as const) {
-  test(`mobile movie ${width}px keeps complete plot, reading order and every horizontal recommendation keyboard-accessible`, async ({ page }) => {
+  test(`mobile movie ${width}px keeps the full plot, reading order, and focused cast and recommendation cards visible`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
     const state = await fixture(page);
     await ready(page, lang);
     const hero = page.locator('section[aria-labelledby="movie-title"]');
@@ -80,21 +84,27 @@ for (const { width, lang } of [{ width: 320, lang: "en" }, { width: 393, lang: "
     const order = await page.locator('main section[aria-labelledby]').evaluateAll(elements => elements.map(element => element.getAttribute("aria-labelledby")));
     expect(order.slice(order.indexOf("reviews-title"), order.indexOf("reviews-title") + 3)).toEqual(["reviews-title", "similar-title", "storyline-title"]);
 
-    const similar = page.locator('section[aria-labelledby="similar-title"]');
-    const links = similar.getByRole("link");
-    await expect(links).toHaveCount(similarMovies.length);
-    const rail = links.first().locator("..");
-    expect(await rail.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
-    await links.first().focus();
-    for (let index = 1; index < similarMovies.length; index++) {
-      await page.keyboard.press("Tab");
-      await expect(links.nth(index)).toBeFocused();
+    for (const [sectionTitle, count] of [["mobile-crew-title", actors.length], ["similar-title", similarMovies.length]] as const) {
+      const links = page.locator(`section[aria-labelledby="${sectionTitle}"]`).getByRole("link");
+      await expect(links).toHaveCount(count);
+      const rail = links.first().locator("..");
+      expect(await rail.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+      await links.first().focus();
+
+      const forward = Array.from({ length: count }, (_, index) => index);
+      const backward = forward.slice(0, -1).reverse();
+      for (const [step, index] of [...forward, ...backward].entries()) {
+        const link = links.nth(index);
+        if (step > 0) await page.keyboard.press(step < count ? "Tab" : "Shift+Tab");
+        await expect(link).toBeFocused();
+        await expect.poll(() => link.evaluate(element => {
+          const item = element.getBoundingClientRect();
+          const viewport = element.parentElement!.getBoundingClientRect();
+          return Math.max(viewport.left - item.left, item.right - viewport.right);
+        }), { message: `${sectionTitle}, card ${index + 1} is clipped while focused` }).toBeLessThanOrEqual(1);
+      }
+      expect(await links.first().evaluate(element => getComputedStyle(element).outlineStyle)).toBe("solid");
     }
-    await expect.poll(() => rail.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
-    const railBox = await rail.boundingBox(), lastBox = await links.last().boundingBox();
-    expect(lastBox!.x).toBeGreaterThanOrEqual(railBox!.x);
-    expect(lastBox!.x + lastBox!.width).toBeLessThanOrEqual(railBox!.x + railBox!.width + 1);
-    expect(await links.last().evaluate(element => getComputedStyle(element).outlineStyle)).toBe("solid");
     await noPageOverflow(page);
     expect(state.writes).toEqual([]);
     expect(state.pageErrors).toEqual([]);
@@ -130,7 +140,8 @@ test("missing API plot does not create a storyline or invented recommendation co
   await ready(page, "en");
   await expect(page.locator('section[aria-labelledby="storyline-title"]').getByText("A storyline is not available yet.", { exact: true })).toBeVisible();
   const similar = page.locator('section[aria-labelledby="similar-title"]');
-  await expect(similar.getByRole("link")).toHaveCount(0);
+  await expect(similar.getByRole("link")).toHaveCount(1);
+  await expect(similar.getByRole("link", { name: "Explore TMDB films", exact: true })).toHaveAttribute("href", "/en/films#tmdb-discovery-panel");
   await expect(similar.getByText("No similar films found yet.", { exact: true })).toBeVisible();
   await noPageOverflow(page);
   expect(state.writes).toEqual([]);
