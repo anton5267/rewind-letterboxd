@@ -26,6 +26,12 @@ This page records production checks and what each check covered. Detailed histor
 
 - The READY source at 1440px and the local fixture share the upper panel and field anchors. The source shows a short cast and a standalone centered Delete button. For longer records the updated panel grows with the credits. The lower anchors can move vertically by up to 24px in the compact fixture, and Delete appears in the action row to keep it clear of the expanded fields. Chromium and WebKit verified a 60-person cast on the exact candidate preview. [READY film editor](https://www.figma.com/design/BDO9GO1oscOeUTcu4VXVKA/REWIND?node-id=1260-4840) · [Credits preview](https://78f821b9.rewind-site-preview.pages.dev/)
 - At 1440px the original language caption extended 81px beyond the panel in Ukrainian and 86px in English. Shorter captions keep the two-letter example and fit at eight widths from 320 to 1907px. The Ukrainian add-film layout and both caption tests passed in Chromium and WebKit on the candidate preview. Both admin preview checks intercepted Auth and application responses. [Language preview](https://c864bd79.rewind-site-preview.pages.dev/)
+- The combined build passed type checking and all 37 focused browser scenarios. In a disposable Chromium profile on Windows, native tab zoom at 125% (1522 CSS pixels) and 200% (951 CSS pixels) kept the add form above the catalogue and the 60-person cast, language caption and Delete button within the editor. Requests used local browser fixtures. Native zoom was applied through the Chromium Tabs API in the isolated test profile.
+- Both hosts deployed the long-credits fix from `803d4559`. The add-film layout and long-credits regression passed on each host in Chromium and WebKit using fixture Auth and application responses. [Cloudflare deployment](https://a70b4075.rewind-site-preview.pages.dev/) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47406756849)
+
+## Public routes at native 400% browser zoom — 4 December 2026
+
+- On each published host, Chromium on Windows opened Home, Films, film 36, Lists Discovery, Journal, Community, sign-in and Help in a fresh tab at native 400% zoom (320 CSS pixels). Each page fit without horizontal overflow, Tab focused the visible skip link, and Enter moved focus to the main landmark. This covers browser keyboard navigation on those pages. The guest run used public reads and blocked writes.
 
 ## Sign-in return from comments — 4 December 2026
 
