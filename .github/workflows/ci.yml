@@ -299,7 +299,7 @@ jobs:
           VITE_API_PROXY_TARGET: http://127.0.0.1:8081
         run: >-
           npx playwright test tests/e2e/accessibility.spec.ts
-          --grep "public screens keep named controls and mobile layout|primary public routes have keyboard reachable controls|the first keyboard shortcut skips navigation|public routes expose complete landmarks and image alternatives|public routes pass the WCAG 2 A/AA axe audit|public mobile controls meet WCAG 2.2 minimum target size"
+          --grep "public screens keep named controls and mobile layout|primary public routes have keyboard reachable controls|guest home signup link stays above|the first keyboard shortcut skips navigation|public routes expose complete landmarks and image alternatives|public routes pass the WCAG 2 A/AA axe audit|public mobile controls meet WCAG 2.2 minimum target size"
           --reporter=line
       - name: Start local frontend for hosted Auth fixtures
         working-directory: frontend

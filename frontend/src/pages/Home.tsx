@@ -188,13 +188,18 @@ function HomeContent() {
     sectionLoading[section] || Boolean(sectionErrors[section]) || itemCount > 0;
 
   const keepGuestHeroVisibleOnFocus = (event: ReactFocusEvent<HTMLAnchorElement>) => {
-    if (!event.currentTarget.matches(":focus-visible")) return;
+    const action = event.currentTarget;
+    if (!action.matches(":focus-visible")) return;
     requestAnimationFrame(() => {
       const heading = document.getElementById("home-title");
-      if (!heading) return;
+      if (!heading || document.activeElement !== action) return;
       const headerBottom = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
-      const hiddenByHeader = heading.getBoundingClientRect().top - headerBottom - 12;
-      if (hiddenByHeader < 0) window.scrollBy({ top: hiddenByHeader, behavior: "instant" });
+      const bottomPadding = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
+      const headingOffset = heading.getBoundingClientRect().top - headerBottom - 12;
+      const actionOffset = action.getBoundingClientRect().bottom - (window.innerHeight - bottomPadding);
+      // Reveal the heading only as far as the focused link can stay above the dock.
+      const scrollOffset = Math.max(actionOffset, Math.min(0, headingOffset));
+      if (scrollOffset !== 0) window.scrollBy({ top: scrollOffset, behavior: "instant" });
     });
   };
 
