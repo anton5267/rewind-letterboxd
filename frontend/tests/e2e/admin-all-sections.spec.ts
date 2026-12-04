@@ -37,6 +37,10 @@ for (const { locale, width, from, to, menu, destination } of [
     await dialog.getByRole("link", { name: destination, exact: true }).press("Enter");
     await expect(page).toHaveURL(new RegExp(`[?&]view=${to}$`));
     await expect(dialog).toBeHidden();
+    await open.press("Enter");
+    await expect(dialog.getByRole("link", { name: destination, exact: true })).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("Escape");
+    await expect(open).toBeFocused();
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
   });
 }

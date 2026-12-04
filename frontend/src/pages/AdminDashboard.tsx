@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigationType, useSearchParams } from "react-router-dom";
 import { getAdminDashboard, getAdminSettings, updateAdminSetting, type AdminDashboard as Dashboard, type AdminSetting } from "../api/admin.api";
 import AdminAuditLogs from "../components/AdminAuditLogs";
 import AdminActivity from "../components/AdminActivity";
@@ -55,12 +55,13 @@ export default function AdminDashboard() {
   const [pendingArticleNavigation, setPendingArticleNavigation] = useState<{ view: typeof adminViews[number]; trigger: HTMLAnchorElement } | null>(null);
   const sectionsDialog = useRef<HTMLDialogElement>(null);
   const [sectionsOpen, setSectionsOpen] = useState(false);
+  const navigationType = useNavigationType();
   useEffect(() => {
     if (!articlesDirty || activeView !== "articles") setPendingArticleNavigation(null);
   }, [activeView, articlesDirty]);
-  useEffect(() => {
-    sectionsDialog.current?.close();
-  }, [activeView]);
+  useLayoutEffect(() => {
+    if (navigationType === "POP") sectionsDialog.current?.close();
+  }, [activeView, navigationType]);
 
   const guardArticleNavigation = (event: MouseEvent<HTMLAnchorElement>, view: typeof adminViews[number]) => {
     if (activeView !== "articles" || view === activeView || !articlesDirty) return;
