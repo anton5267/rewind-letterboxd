@@ -93,7 +93,7 @@ export default function Search() {
   const tmdbParamSignatureRef = useRef(tmdbDiscoveryKey);
   const titleQueryActiveRef = useRef(hasTitleQuery);
   const [tmdbYearFilter, setTmdbYearFilter] = useState(appliedTmdbYear);
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const filtersFormRef = useRef<HTMLFormElement>(null);
   const filterToggleRef = useRef<HTMLButtonElement>(null);
   const queryInputRef = useRef<HTMLInputElement>(null);
@@ -306,27 +306,27 @@ export default function Search() {
   };
 
   useEffect(() => {
-    if (mobileFiltersOpen && !filterWasOpen.current) {
+    if (filtersExpanded && !filterWasOpen.current) {
       window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
         const firstControl = queryInputRef.current ?? filtersFormRef.current?.querySelector<HTMLElement>("select:not(:disabled), input:not(:disabled), button:not(:disabled)");
         firstControl?.focus();
       }));
-    } else if (!mobileFiltersOpen && filterWasOpen.current) {
+    } else if (!filtersExpanded && filterWasOpen.current) {
       window.requestAnimationFrame(() => filterToggleRef.current?.focus());
     }
-    filterWasOpen.current = mobileFiltersOpen;
-  }, [mobileFiltersOpen]);
+    filterWasOpen.current = filtersExpanded;
+  }, [filtersExpanded]);
 
   useEffect(() => {
-    if (!mobileFiltersOpen) return;
+    if (!filtersExpanded) return;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
-      setMobileFiltersOpen(false);
+      setFiltersExpanded(false);
     };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [mobileFiltersOpen]);
+  }, [filtersExpanded]);
 
   const updateCatalogFilters = (filters: Record<(typeof catalogFilterKeys)[number], string>) => {
     const next = new URLSearchParams(searchKey);
@@ -399,7 +399,7 @@ export default function Search() {
 
   return <main className={styles.page} aria-labelledby="films-page-title" aria-busy={loading || genresLoading}>
     <div className={styles.shell}>
-      <section className={`${styles.hero} ${mobileFiltersOpen ? styles.heroFiltersOpen : ""}`}>
+      <section className={`${styles.hero} ${filtersExpanded ? styles.heroFiltersOpen : ""}`}>
         <div className={styles.heroBar}>
           <Link className={styles.mobileBack} to={path("/home")} aria-label={t("home")}>←</Link>
           <div className={styles.heroTitle}>
@@ -411,11 +411,12 @@ export default function Search() {
             className={styles.filterToggle}
             type="button"
             aria-controls="film-filter-controls"
-            aria-expanded={mobileFiltersOpen}
-            aria-label={mobileFiltersOpen ? t("close") : t("filters")}
-            onClick={() => setMobileFiltersOpen(open => !open)}
+            aria-expanded={filtersExpanded}
+            aria-label={filtersExpanded ? t("close") : t("filters")}
+            onClick={() => setFiltersExpanded(open => !open)}
           >
             <span className={styles.filterIcon} aria-hidden="true"><i className="fa-solid fa-sliders" /></span>
+            <span className={styles.desktopFilterLabel}>{filtersExpanded ? t("close") : t("filters")}</span>
           </button>
           <div className={styles.filterSummary} aria-hidden="true">
             <span>{t("year")}</span><span className={styles.filterSummaryArrow}>⌄</span>
@@ -426,10 +427,10 @@ export default function Search() {
         <p className={styles.heroIntro}>{t("searchIntro")}</p>
         <form className={styles.searchForm} onSubmit={applyFilters} aria-busy={loading}>
           <label className={styles.queryField} htmlFor="film-search-query">{t("searchFilms")}
-            <input ref={queryInputRef} id="film-search-query" aria-label={t("searchFilms")} placeholder={results ? `${t("resultsCount")}: ${results.totalElements}` : t("searchFilms")} value={query} onChange={event => setQuery(event.target.value)} />
+            <input ref={queryInputRef} id="film-search-query" aria-label={t("searchFilms")} placeholder={t("searchFilmPlaceholder")} value={query} onChange={event => setQuery(event.target.value)} />
           </label>
           <button className={styles.submit} type="submit" aria-label={t("search")} aria-busy={loading}><i className="fa-solid fa-magnifying-glass" aria-hidden="true" /><span className={styles.submitLabel}>{t("search")}</span></button>
-          {results && <p className={styles.catalogCount} role="status">{lang === "uk" ? "У каталозі" : "There are"} {formatMovieCount(results.totalElements, lang)}.</p>}
+          {results && <p className={styles.catalogCount} role="status">{lang === "uk" ? "У каталозі" : results.totalElements === 1 ? "There is" : "There are"} {formatMovieCount(results.totalElements, lang)}.</p>}
         </form>
         {!hasTitleQuery && <button
           id="tmdb-discovery-toggle"
@@ -447,7 +448,7 @@ export default function Search() {
         >{tmdbDiscoveryOpen ? t("tmdbDiscoverClose") : t("tmdbDiscoverOpen")}</button>}
       </section>
 
-      <form ref={filtersFormRef} id="film-filter-controls" className={`${styles.filters} ${mobileFiltersOpen ? styles.filtersOpen : ""}`} onSubmit={applyFilters} onChange={applyDesktopFilterChange} aria-label={t("filters")} aria-busy={genresLoading || loading}>
+      <form ref={filtersFormRef} id="film-filter-controls" className={`${styles.filters} ${filtersExpanded ? styles.filtersOpen : ""}`} onSubmit={applyFilters} onChange={applyDesktopFilterChange} aria-label={t("filters")} aria-busy={genresLoading || loading}>
         <label htmlFor="film-search-year">{t("year")}
           <input id="film-search-year" type="number" min="1888" max="2100" placeholder={t("year")} value={year} onChange={event => setYear(event.target.value)} />
         </label>
@@ -463,7 +464,7 @@ export default function Search() {
             {genres.map(genre => <option key={genre.id} value={genre.id}>{localizeGenreName(genre.name, lang)}</option>)}
           </select>
         </label>
-        <label htmlFor="film-search-sort">{t("sortBy")}
+        <label className={styles.sortField} htmlFor="film-search-sort">{t("sortBy")}
           <select id="film-search-sort" value={sort} onChange={event => setSort(event.target.value)}>
             <option value="newest">{t("sortNewest")}</option>
             <option value="oldest">{t("sortOldest")}</option>

@@ -519,6 +519,36 @@ for (const width of [393, 1440]) {
   });
 }
 
+for (const width of [1440, 1920]) {
+  test(`wide catalog search and sort can be edited at ${width}px`, async ({ page }) => {
+    await mockFilmCatalog(page);
+    await page.route("**/api/tmdb/movies/search**", route => route.fulfill({ json: tmdbSearchPage }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/en/films?q=Send+Help&year=2026&minRating=3&sort=rating_desc");
+
+    const trigger = page.locator('button[aria-controls="film-filter-controls"]');
+    await expect(trigger).toHaveAccessibleName("Filters");
+    await trigger.press("Enter");
+    const query = page.getByRole("textbox", { name: "Search films", exact: true });
+    const sort = page.getByRole("combobox", { name: "Sort by", exact: true });
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(query).toBeFocused();
+    await expect(query).toHaveValue("Send Help");
+    await expect(sort).toHaveValue("rating_desc");
+
+    await query.fill("Arrival");
+    await query.press("Enter");
+    await expect(page).toHaveURL("/en/films?q=Arrival&year=2026&minRating=3&sort=rating_desc");
+    await sort.selectOption("title_asc");
+    await expect(page).toHaveURL("/en/films?q=Arrival&year=2026&minRating=3&sort=title_asc");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await expect(query).toBeHidden();
+    await expect(sort).toBeHidden();
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
+  });
+}
+
 test("mobile film filters return focus to the trigger after Escape", async ({ page }) => {
   await page.route("**/api/genres", route => route.fulfill({ json: [{ id: 18, name: "Drama" }] }));
   await page.route("**/api/movies/search**", route => route.fulfill({ json: {
