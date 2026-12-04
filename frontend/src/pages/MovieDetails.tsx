@@ -708,6 +708,7 @@ export default function MovieDetails() {
   };
 
   const chosenReviewRating = reviewRating || (ratingLoading || ratingLoadError ? 0 : rating);
+  const reviewSaving = mutationBusy === "review";
 
   const createReview = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -827,10 +828,15 @@ export default function MovieDetails() {
   const closeMobileActions = useCallback(() => setMobileActionOpen(false), []);
 
   const focusReview = () => {
+    const actorId = currentActorId.current;
+    const origin = document.activeElement;
     closeMobileActions();
     setReviewComposerOpen(true);
     // Run after the sheet's focus-return cleanup so the destination keeps focus.
     window.requestAnimationFrame(() => {
+      if (currentMovieId.current !== movieId || currentActorId.current !== actorId) return;
+      const active = document.activeElement;
+      if (active !== document.body && active !== origin && active !== mobileActionsButtonRef.current) return;
       const composer = document.getElementById("review-content");
       const destination = composer instanceof HTMLTextAreaElement && !composer.disabled
         ? composer : document.getElementById("reviews-title");
@@ -1120,8 +1126,16 @@ export default function MovieDetails() {
               <option value="" disabled>{t("reviewChooseRating")}</option>
               {[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value}/5</option>)}
             </select>
-            {reviewError && <p className={styles.inlineError} role="alert">{reviewError}</p>}
-            <div className={styles.reviewFormActions}><button className={styles.primaryButton} type="submit" disabled={mutationBusy !== null || !reviewText.trim() || !chosenReviewRating} aria-busy={mutationBusy === "review"}>{mutationBusy === "review" ? t("saving") : t(editingReview ? "saveReview" : "publishReview")}</button>
+            {reviewError && <p id="review-submit-error" className={styles.inlineError} role="alert">{reviewError}</p>}
+            <div className={styles.reviewFormActions}>
+              <button
+                className={styles.primaryButton}
+                type="submit"
+                disabled={(mutationBusy !== null && !reviewSaving) || !reviewText.trim() || !chosenReviewRating}
+                aria-disabled={reviewSaving || undefined}
+                aria-busy={reviewSaving}
+                aria-describedby={reviewError ? "review-submit-error" : undefined}
+              >{t(reviewSaving ? "saving" : editingReview ? "saveReview" : "publishReview")}</button>
               <button type="button" disabled={mutationBusy !== null} onClick={cancelReview}>{t("cancel")}</button></div>
           </form>}
           {reviewSignInLink && !signInInReviewHeading && <p className={styles.signIn}>{reviewSignInLink}</p>}
