@@ -38,17 +38,36 @@
   font-display: swap;
 }
 
-.fa-solid:is(.fa-bars, .fa-chevron-left, .fa-clock-rotate-left, .fa-magnifying-glass, .fa-sliders) {
+@font-face {
+  font-family: "Rewind Startup Icons";
+  src: url("/fontawesome/webfonts/rewind-startup-icons-regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+.fa-solid:is(.fa-bars, .fa-chevron-left, .fa-clock-rotate-left, .fa-ellipsis, .fa-heart, .fa-magnifying-glass, .fa-sliders, .fa-xmark) {
   font-family: "Rewind Startup Icons";
   font-style: normal;
   font-weight: 900;
 }
 
+.fa-regular:is(.fa-eye, .fa-heart) {
+  font-family: "Rewind Startup Icons";
+  font-style: normal;
+  font-weight: 400;
+}
+
 .fa-solid.fa-bars::before { content: "\f0c9"; }
 .fa-solid.fa-chevron-left::before { content: "\f053"; }
 .fa-solid.fa-clock-rotate-left::before { content: "\f1da"; }
+.fa-solid.fa-ellipsis::before { content: "\f141"; }
+.fa-solid.fa-heart::before,
+.fa-regular.fa-heart::before { content: "\f004"; }
 .fa-solid.fa-magnifying-glass::before { content: "\f002"; }
 .fa-solid.fa-sliders::before { content: "\f1de"; }
+.fa-solid.fa-xmark::before { content: "\f00d"; }
+.fa-regular.fa-eye::before { content: "\f06e"; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { margin: 0; min-width: 0; width: 100%; }
