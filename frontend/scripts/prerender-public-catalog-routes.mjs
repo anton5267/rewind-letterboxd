@@ -45,10 +45,10 @@ function escapeXml(value) {
   })[character]);
 }
 
-async function fetchAllPages(resource, type) {
+async function fetchAllPages(resource, type, size = 50) {
   const separator = resource.includes("?") ? "&" : "?";
   const sort = type === "movies" ? "&sort=newest" : "";
-  const pageUrl = page => `${resource}${separator}page=${page}&size=50${sort}`;
+  const pageUrl = page => `${resource}${separator}page=${page}&size=${size}${sort}`;
   const first = await fetchPublicCatalog(apiBaseUrl, pageUrl(0), publishableKey);
   if (!Array.isArray(first.content) || !Number.isSafeInteger(first.totalPages) || first.totalPages < 0 || first.totalPages > 101) {
     throw new Error(`Unexpected paginated response for ${resource}.`);
@@ -171,30 +171,54 @@ for (const route of appShellRoutes) {
   }
 }
 
-let publicMemberIds = [];
-try {
-  const members = await fetchAllPages("/users/directory", "public profiles");
-  const ids = members.map(member => member?.id);
-  if (ids.some(id => !Number.isSafeInteger(id) || id <= 0)) {
-    throw new Error("Public directory returned an invalid member ID.");
-  }
-  publicMemberIds = ids;
-} catch (error) {
-  console.warn(`Skipping optional public profile shells: ${error.message}`);
-}
+const publicShellSources = [
+  { resource: "/users/directory", path: "users", uk: ["Профіль учасника", "Публічний профіль учасника спільноти REWIND."], en: ["Member profile", "A public profile in the REWIND community."] },
+  { resource: "/lists/public", path: "lists/public", uk: ["Публічний список", "Список фільмів від спільноти REWIND."], en: ["Public list", "A film list from the REWIND community."] },
+  { resource: "/reviews/recent", path: "reviews", size: 20, uk: ["Огляд фільму", "Огляд фільму від спільноти REWIND."], en: ["Film review", "A film review from the REWIND community."] },
+  // The journal feed already includes published articles with a fallback language for each slug.
+  { resource: "/journal/articles?language=uk", path: "journal", uk: ["Стаття журналу", "Публікація в журналі REWIND."], en: ["Journal article", "A published article in the REWIND journal."] },
+];
+const journalSlug = /^[\p{L}\p{N}\p{M}_-][\p{L}\p{N}\p{M}_. -]*$/u;
+// Reuse the SPA fallback for slugs that collide with the index or are not portable file names.
+const reservedJournalSlug = /(?:[. ]$|^index\.html$|^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$))/i;
 
-for (const id of publicMemberIds) {
-  for (const language of ["uk", "en"]) {
-    await writeRoute({
-      route: `${language}/users/${id}`,
-      language,
-      title: language === "uk" ? "Профіль учасника" : "Member profile",
-      description: language === "uk"
-        ? "Публічний профіль учасника спільноти REWIND."
-        : "A public profile in the REWIND community.",
-      noindex: true,
-    }, { includeInSitemap: false });
-    appShellRouteCount += 1;
+for (const source of publicShellSources) {
+  let entries;
+  try {
+    entries = await fetchAllPages(source.resource, source.path, source.size);
+  } catch (error) {
+    console.warn(`Skipping optional ${source.path} shells: ${error.message}`);
+    continue;
+  }
+
+  const keys = new Map();
+  for (const entry of entries) {
+    if (source.path === "journal") {
+      const slug = entry?.slug;
+      if (typeof slug === "string" && journalSlug.test(slug) && !reservedJournalSlug.test(slug)) {
+        const key = slug.toLowerCase();
+        if (!keys.has(key)) keys.set(key, slug);
+      }
+    } else if (Number.isSafeInteger(entry?.id) && entry.id > 0) {
+      keys.set(entry.id, entry.id);
+    }
+  }
+  if (entries.length !== keys.size) {
+    console.warn(`Skipping ${entries.length - keys.size} ${source.path} entries without a distinct static route.`);
+  }
+
+  for (const key of keys.values()) {
+    for (const language of ["uk", "en"]) {
+      const [title, description] = source[language];
+      await writeRoute({
+        route: `${language}/${source.path}/${key}`,
+        language,
+        title,
+        description,
+        noindex: true,
+      }, { includeInSitemap: false });
+      appShellRouteCount += 1;
+    }
   }
 }
 

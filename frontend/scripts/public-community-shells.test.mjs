@@ -7,7 +7,7 @@ import test from "node:test";
 import { pathToFileURL } from "node:url";
 
 async function generateFixture(t, { directoryUnavailable = false } = {}) {
-  const root = await mkdtemp(path.join(tmpdir(), "rewind-profile-shells-"));
+  const root = await mkdtemp(path.join(tmpdir(), "rewind-community-shells-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const scripts = path.join(root, "scripts");
   const dist = path.join(root, "dist");
@@ -32,6 +32,20 @@ async function generateFixture(t, { directoryUnavailable = false } = {}) {
           totalElements: 2,
           totalPages: 2,
         });
+      }
+      if (pathname.endsWith("/lists/public")) {
+        return Response.json({ content: [{ id: 17, name: "Do Not Copy Me" }], totalElements: 1, totalPages: 1 });
+      }
+      if (pathname.endsWith("/reviews/recent")) {
+        if (searchParams.get("size") !== "20") return new Response(null, { status: 400 });
+        return Response.json({ content: [{ id: 42, content: "Do Not Copy Me" }], totalElements: 1, totalPages: 1 });
+      }
+      if (pathname.endsWith("/journal/articles")) {
+        return Response.json({ content: [
+          { id: 15, slug: "класика-кіно", title: "Do Not Copy Me" },
+          { id: 16, slug: "../rewind-fixture-outside-journal", title: "Do Not Copy Me" },
+          { id: 17, slug: "index.html", title: "Do Not Copy Me" },
+        ], totalElements: 3, totalPages: 1 });
       }
       return Response.json({ content: [], totalElements: 0, totalPages: 0 });
     };
@@ -69,4 +83,22 @@ test("a directory failure still produces the public catalogue shells", async t =
   const dist = await generateFixture(t, { directoryUnavailable: true });
   assert.match(await readFile(path.join(dist, "en", "community", "index.html"), "utf8"), /Community/);
   await assert.rejects(readFile(path.join(dist, "en", "users", "27", "index.html")), { code: "ENOENT" });
+});
+
+test("generates generic, localized shells for published content alongside profiles", async t => {
+  const dist = await generateFixture(t, { directoryUnavailable: true });
+  const sitemap = await readFile(path.join(dist, "sitemap.xml"), "utf8");
+  for (const language of ["uk", "en"]) {
+    for (const parts of [["lists", "public", "17"], ["reviews", "42"], ["journal", "класика-кіно"]]) {
+      const html = await readFile(path.join(dist, language, ...parts, "index.html"), "utf8");
+      const url = `https://example.invalid/rewind-letterboxd/${language}/${parts.map(encodeURIComponent).join("/")}/`;
+      assert(html.includes(`<html lang="${language}">`));
+      assert(html.includes(`<link rel="canonical" href="${url}" />`));
+      assert(html.includes('<meta name="robots" content="noindex,nofollow" />'));
+      assert.doesNotMatch(html, /Do Not Copy Me/);
+      assert(!sitemap.includes(url));
+    }
+    await assert.rejects(readFile(path.join(dist, language, "rewind-fixture-outside-journal", "index.html")), { code: "ENOENT" });
+    await assert.rejects(readFile(path.join(dist, language, "lists", "public", "99", "index.html")), { code: "ENOENT" });
+  }
 });
