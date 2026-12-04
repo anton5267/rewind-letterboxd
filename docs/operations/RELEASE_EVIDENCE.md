@@ -2,6 +2,13 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Two-address email confirmation in local Supabase — 4 December 2026
+
+- Chromium submitted the email change from the REWIND profile at 393px in Ukrainian and at 1440px in English. A disposable Supabase stack ran all 80 migrations, the REWIND Edge handler used the scoped database role, and Mailpit captured the messages to the old and new addresses with the repository templates.
+- The Ukrainian run opened the new-address message first. The English run opened the old-address message first. Both rendered messages used the requested language and contained the intended localized callback path and one-time token fragment. The browser exercised those paths through the isolated loopback app.
+- After the first confirmation, the profile still showed the old address, old-address sign-in worked, and new-address sign-in was rejected. After the second confirmation, new-address sign-in worked with the same Supabase identity, old-address sign-in was rejected, and the original profile updated when the user checked confirmation. Reusing the first link showed the expired-link screen.
+- This was a real local Auth, Edge API and PostgreSQL test. Delivery through the hosted SMTP provider to two real inboxes remains open.
+
 ## Navigation after reload — 4 December 2026
 
 - Both public hosts preserved the address of **Dune: Part Two** through reloads of login, registration and password recovery. A controlled sign-in returned to the exact TMDB card. The catalogue data was live and the sign-in used intercepted Auth responses. [Account forms release](https://github.com/anton5267/rewind-letterboxd/pull/160)
