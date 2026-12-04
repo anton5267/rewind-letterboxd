@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { fetchPublicCatalog } from "./public-catalog-fetch.mjs";
 import { publicImageUrl, toWriterRoutePages } from "./public-writer-routes.mjs";
 
 const frontendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -44,26 +45,17 @@ function escapeXml(value) {
   })[character]);
 }
 
-async function requestCatalog(resource) {
-  const response = await fetch(`${apiBaseUrl}${resource}`, {
-    headers: { apikey: publishableKey },
-    signal: AbortSignal.timeout(20000),
-  });
-  if (!response.ok) throw new Error(`Public catalog build request failed (${response.status}): ${resource}`);
-  return response.json();
-}
-
 async function fetchAllPages(resource, type) {
   const separator = resource.includes("?") ? "&" : "?";
   const sort = type === "movies" ? "&sort=newest" : "";
   const pageUrl = page => `${resource}${separator}page=${page}&size=50${sort}`;
-  const first = await requestCatalog(pageUrl(0));
+  const first = await fetchPublicCatalog(apiBaseUrl, pageUrl(0), publishableKey);
   if (!Array.isArray(first.content) || !Number.isSafeInteger(first.totalPages) || first.totalPages < 0 || first.totalPages > 101) {
     throw new Error(`Unexpected paginated response for ${resource}.`);
   }
   const content = [...first.content];
   for (let page = 1; page < first.totalPages; page += 1) {
-    const result = await requestCatalog(pageUrl(page));
+    const result = await fetchPublicCatalog(apiBaseUrl, pageUrl(page), publishableKey);
     if (!Array.isArray(result.content)) throw new Error(`Missing page content for ${resource} page ${page}.`);
     content.push(...result.content);
   }
