@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigationType, useSearchParams } from "react-router-dom";
 import { getAdminDashboard, getAdminSettings, updateAdminSetting, type AdminDashboard as Dashboard, type AdminSetting } from "../api/admin.api";
 import AdminAuditLogs from "../components/AdminAuditLogs";
 import AdminActivity from "../components/AdminActivity";
@@ -53,9 +53,15 @@ export default function AdminDashboard() {
   const activeView = adminViews.find(view => view === requestedView) ?? "dashboard";
   const [articlesDirty, setArticlesDirty] = useState(false);
   const [pendingArticleNavigation, setPendingArticleNavigation] = useState<{ view: typeof adminViews[number]; trigger: HTMLAnchorElement } | null>(null);
+  const sectionsDialog = useRef<HTMLDialogElement>(null);
+  const [sectionsOpen, setSectionsOpen] = useState(false);
+  const navigationType = useNavigationType();
   useEffect(() => {
     if (!articlesDirty || activeView !== "articles") setPendingArticleNavigation(null);
   }, [activeView, articlesDirty]);
+  useLayoutEffect(() => {
+    if (navigationType === "POP") sectionsDialog.current?.close();
+  }, [activeView, navigationType]);
 
   const guardArticleNavigation = (event: MouseEvent<HTMLAnchorElement>, view: typeof adminViews[number]) => {
     if (activeView !== "articles" || view === activeView || !articlesDirty) return;
@@ -81,6 +87,23 @@ export default function AdminDashboard() {
     { id: "logs", label: activeView === "settings" ? t("adminAuditLogNav") : t("adminActivityNav"), icon: "fa-solid fa-clock-rotate-left" },
     { id: "settings", label: t("adminSettings"), icon: "fa-solid fa-gear" },
   ] as const;
+  const currentNavigationId = ({
+    "list-detail": "lists",
+    "reported-comment": "comments",
+    "reported-comments": "comments",
+    "reported-review": "reviews",
+    "reported-reviews": "reviews",
+    "review-detail": "reviews",
+    "more-users": "logs",
+    "user-profile": moreUsersContext ? "logs" : "users",
+    queue: "moderation",
+    "moderator-logs": "moderation",
+  } as Partial<Record<typeof adminViews[number], typeof navigation[number]["id"]>>)[activeView] ?? activeView;
+  const navigationLinks = navigation.map(item => ({
+    ...item,
+    href: `${path("/admin")}${item.id === "dashboard" ? "" : `?view=${activeView === "moderator-logs" && item.id === "moderation" ? "moderator-logs" : item.id}`}`,
+    current: currentNavigationId === item.id ? "page" as const : undefined,
+  }));
   const heroName = user ? user.displayName?.trim() || user.username : "";
   const navAssets: Record<string, string> = Object.fromEntries(["dashboard", "users", "movies", "reviews", "comments", "lists", "moderation", "settings"].map(id => [id, `/images/admin-nav-${id}.svg`]));
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
@@ -441,17 +464,39 @@ export default function AdminDashboard() {
       <p>{localizeUserRole(user.role, t)}</p>
       </div>
       </div>
+      <button type="button" className={styles.sectionsLauncher} aria-haspopup="dialog" aria-controls="admin-sections-dialog" aria-label={t("adminAllSections")} onClick={event => {
+        event.currentTarget.focus();
+        sectionsDialog.current?.showModal();
+        setSectionsOpen(true);
+      }}>
+        <img src="/images/admin-nav-lists.svg" alt="" width={20} height={20} />
+        <span>{t("adminAllSections")}</span>
+      </button>
       <nav className={styles.adminNav} ref={adminNavigation} aria-label={t("adminDashboard")} onFocusCapture={event => {
         const link = (event.target as HTMLElement).closest("a");
         if (link) revealNavigationLink(event.currentTarget, link);
       }}>
-        {navigation.map(item => <Link key={item.id} to={`${path("/admin")}${item.id === "dashboard" ? "" : `?view=${activeView === "moderator-logs" && item.id === "moderation" ? "moderator-logs" : item.id}`}`} aria-label={item.label} aria-current={activeView === item.id || (activeView === "list-detail" && item.id === "lists") || (activeView === "reported-comment" && item.id === "comments") || (activeView === "reported-comments" && item.id === "comments") || ((activeView === "reported-review" || activeView === "reported-reviews" || activeView === "review-detail") && item.id === "reviews") || (activeView === "more-users" && item.id === "logs") || (activeView === "user-profile" && item.id === (moreUsersContext ? "logs" : "users")) || (activeView === "queue" && item.id === "moderation") || (activeView === "moderator-logs" && item.id === "moderation") ? "page" : undefined} title={item.label} onClick={event => guardArticleNavigation(event, item.id)}>
+        {navigationLinks.map(item => <Link key={item.id} to={item.href} aria-label={item.label} aria-current={item.current} title={item.label} onClick={event => guardArticleNavigation(event, item.id)}>
           {activeView === "moderator-logs" && item.id === "moderation" ? <i className="fa-solid fa-clock-rotate-left" aria-hidden="true" /> : navAssets[item.id] ? <img src={navAssets[item.id]} alt="" /> : <i className={item.icon} aria-hidden="true" />}
           <span className={styles.navLabel} aria-hidden="true">{item.label}</span>
           {activeView === "moderator-logs" && item.id === "moderation" && <span className={styles.mobileNavLabel} aria-hidden="true">{t("adminAuditLogNav")}</span>}
         </Link>)}
       </nav>
     </header>
+    <dialog ref={sectionsDialog} id="admin-sections-dialog" className={styles.sectionsDialog} aria-labelledby="admin-sections-title" onClose={event => {
+      if (!event.currentTarget.open) setSectionsOpen(false);
+    }}>
+      <div className={styles.sectionsDialogHeader}>
+        <h2 id="admin-sections-title">{t("adminAllSections")}</h2>
+        <button type="button" onClick={() => sectionsDialog.current?.close()}>{t("close")}</button>
+      </div>
+      {sectionsOpen && <nav aria-labelledby="admin-sections-title">
+        {navigationLinks.map(item => <Link key={item.id} to={item.href} aria-current={item.current} onClick={event => {
+          guardArticleNavigation(event, item.id);
+          if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey) sectionsDialog.current?.close();
+        }}>{item.label}</Link>)}
+      </nav>}
+    </dialog>
     {activeView === "dashboard" && <h2 className={styles.workspaceTitle}>{t("adminWorkspace")}</h2>}
     {activeView === "dashboard" && <>
     <AdminPersonalMetrics key={user.id} userId={user.id} className={styles.dashboardMetrics} />
@@ -515,6 +560,7 @@ export default function AdminDashboard() {
         if (!pendingArticleNavigation) return;
         const { view } = pendingArticleNavigation;
         setPendingArticleNavigation(null);
+        sectionsDialog.current?.close();
         setSearchParams(view === "dashboard" ? {} : { view });
       }}
     />

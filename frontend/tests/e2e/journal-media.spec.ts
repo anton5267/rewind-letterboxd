@@ -152,9 +152,17 @@ test("Journal Admin warns before leaving a dirty editor through navigation or re
   await warning.dismiss();
   await expect(title).toHaveValue("Keep this draft");
 
-  await lists.click();
+  await page.getByRole("button", { name: "All admin sections", exact: true }).press("Enter");
+  const sections = page.getByRole("dialog", { name: "All admin sections", exact: true });
+  const menuLists = sections.getByRole("link", { name: "Lists", exact: true });
+  await menuLists.press("Enter");
+  await expect(confirmation).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menuLists).toBeFocused();
+  await menuLists.press("Enter");
   await confirmation.getByRole("button", { name: "Discard changes", exact: true }).click();
   await expect(page).toHaveURL(/view=lists$/);
+  await expect(sections).toBeHidden();
   await page.locator('a[href$="/admin?view=articles"]').click();
   await expect(title).toHaveValue("");
   await lists.click();
