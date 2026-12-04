@@ -526,6 +526,7 @@ test("journal article keeps its cover and content in the editorial frame", async
   await expect(page.locator('[class*="articleContent"] h2')).toHaveCount(6);
   await expect(page.locator('[class*="articleContent"] ul li')).toHaveCount(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await page.evaluate(async () => { await document.fonts.ready; });
   const articleGeometry = await page.evaluate(() => {
     const box = (element: Element | null) => {
       if (!element) return null;

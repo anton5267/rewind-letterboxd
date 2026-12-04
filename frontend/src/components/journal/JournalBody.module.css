@@ -88,6 +88,13 @@
   font-size: 14px;
 }
 
+@media (min-width: 768px) {
+  .body > :is(p, ul) {
+    /* Match the optical size of the 20px reading text across browser engines. */
+    font-variation-settings: "opsz" 20;
+  }
+}
+
 @media (max-width: 767px) {
   .body > h2, .body > h3 {
     margin: 44px 0 20px;
