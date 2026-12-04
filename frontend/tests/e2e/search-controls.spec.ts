@@ -563,6 +563,26 @@ for (const width of [1440, 1920]) {
   });
 }
 
+test("sorting keeps the fractional rating from a catalog link", async ({ page }) => {
+  await mockFilmCatalog(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/uk/films?minRating=7.5");
+  await page.locator('button[aria-controls="film-filter-controls"]').click();
+
+  const rating = page.locator("#film-search-rating");
+  await expect(rating).toHaveValue("7.5");
+  await expect(rating.locator("option:checked")).toHaveText("7,5+");
+  const sortedRequest = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return url.pathname === "/api/movies/search" && url.searchParams.get("sort") === "rating_desc";
+  });
+  await page.locator("#film-search-sort").selectOption("rating_desc");
+  expect(new URL((await sortedRequest).url()).searchParams.get("minRating")).toBe("7.5");
+  await expect(page).toHaveURL("/uk/films?minRating=7.5&sort=rating_desc");
+  await page.reload();
+  await expect(rating).toHaveValue("7.5");
+});
+
 test("mobile film filters return focus to the trigger after Escape", async ({ page }) => {
   await page.route("**/api/genres", route => route.fulfill({ json: [{ id: 18, name: "Drama" }] }));
   await page.route("**/api/movies/search**", route => route.fulfill({ json: {

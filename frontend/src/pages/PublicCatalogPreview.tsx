@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { getMovieDetails, type MovieDetails } from "../api/movies.api";
 import { searchPeople, type PersonSearchPage } from "../api/people.api";
 import { getGenres, searchMovies, type Genre, type MovieCard, type MoviePage } from "../api/search.api";
+import CatalogRatingOptions from "../components/CatalogRatingOptions";
 import Login from "../auth/Login";
 import Register from "../auth/Register";
 import ForgotPassword from "../auth/ForgotPassword";
@@ -209,7 +210,7 @@ function CatalogPage({ lang }: { lang: Language }) {
         <label className={styles.srOnly} htmlFor="catalog-min-rating">{copy.minRating}</label>
         <select id="catalog-min-rating" value={minRating} onChange={event => setFilter({ minRating: event.target.value })}>
           <option value="">{copy.anyRating}</option>
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(value => <option key={value} value={value}>{value}+</option>)}
+            <CatalogRatingOptions value={minRating} lang={lang} />
         </select>
         <label className={styles.srOnly} htmlFor="catalog-sort">{copy.newest}</label>
         <select id="catalog-sort" value={sort} onChange={event => setFilter({ sort: event.target.value })}>
