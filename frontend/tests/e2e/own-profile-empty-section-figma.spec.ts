@@ -30,12 +30,12 @@ test("visible Figma Profile empty section matches its 361×92 mobile state", asy
     const box = element.getBoundingClientRect();
     const heading = element.querySelector("h2")!.getBoundingClientRect();
     const message = element.querySelector("p")!.getBoundingClientRect();
-    return { x: box.x, width: box.width, height: box.height, headingY: heading.y, messageY: message.y };
+    return { x: box.x, width: box.width, height: box.height, headingBottom: heading.bottom, messageTop: message.top };
   });
   expect(geometry.x).toBe(16);
   expect(geometry.width).toBe(361);
   expect(geometry.height).toBe(92);
-  expect(geometry.messageY).toBeGreaterThan(geometry.headingY);
+  expect(geometry.messageTop - geometry.headingBottom).toBeGreaterThanOrEqual(9);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   await section.evaluate(element => window.scrollTo({ top: element.getBoundingClientRect().top + window.scrollY - 180, behavior: "instant" }));
   const unobscured = await page.evaluate(() => {
@@ -49,7 +49,11 @@ test("visible Figma Profile empty section matches its 361×92 mobile state", asy
   await page.goto("/uk/profile");
   const ukrainianSection = page.locator("#profile-activity");
   await expect(ukrainianSection).toHaveAttribute("aria-busy", "false");
-  await expect(ukrainianSection.getByRole("heading", { name: "Остання активність" })).toBeVisible();
-  await expect(ukrainianSection.getByText("Активності поки немає.", { exact: true })).toBeVisible();
+  const ukrainianHeading = ukrainianSection.getByRole("heading", { name: "Остання активність" });
+  const ukrainianMessage = ukrainianSection.getByText("Активності поки немає.", { exact: true });
+  await expect(ukrainianHeading).toBeVisible();
+  await expect(ukrainianMessage).toBeVisible();
+  const [headingBounds, messageBounds] = await Promise.all([ukrainianHeading.boundingBox(), ukrainianMessage.boundingBox()]);
+  expect(messageBounds!.y - headingBounds!.y - headingBounds!.height).toBeGreaterThanOrEqual(9);
   expect(await ukrainianSection.evaluate(element => element.getBoundingClientRect().height)).toBe(92);
 });

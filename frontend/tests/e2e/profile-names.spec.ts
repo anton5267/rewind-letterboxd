@@ -58,7 +58,7 @@ for (const lang of ["uk", "en"] as const) {
     await expect(family).toHaveAttribute("maxlength", "80");
     await given.fill("  Zoë  "); await family.fill("O’Neill");
     const save = lang === "uk" ? page.locator('button[form="settings-form-profile"]')
-      : page.locator("#settings-form-profile").getByRole("button", { name: "Save", exact: true });
+      : page.locator("#settings-form-profile").getByRole("button", { name: "Save changes", exact: true });
     await save.click();
     await expect(page.getByRole("alert")).toBeVisible();
     await expect(given).toHaveValue("  Zoë  "); await expect(family).toHaveValue("O’Neill");
@@ -84,7 +84,7 @@ test("a profile-name save from the previous account cannot replace the current a
     await login(page, "en");
     const given = page.getByLabel("Given name", { exact: true });
     await given.fill("Previous account");
-    await page.locator("#settings-form-profile").getByRole("button", { name: "Save", exact: true }).click();
+    await page.locator("#settings-form-profile").getByRole("button", { name: "Save changes", exact: true }).click();
     await expect.poll(() => state.writes.length).toBe(1);
     const other = await context.newPage();
     await other.goto("/en/email-action/#rewind_action=signup&type=email&token_hash=fixture-next-account");

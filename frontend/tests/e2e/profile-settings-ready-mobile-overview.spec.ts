@@ -60,7 +60,9 @@ for (const locale of ["uk", "en"] as const) test(`${locale} mobile settings over
   const instagramCard = section.locator('[data-social-connection-card="instagram"]');
   await expect(connectionsHeading).toBeVisible();
   await expect(connectionsHeading).toHaveText(locale === "uk" ? "Підключення" : "Connections");
-  await expect(section.locator("nav[aria-label]").nth(1)).toBeHidden();
+  const accountLinks = section.getByRole("navigation", { name: locale === "uk" ? "Дії профілю" : "Profile actions" });
+  await expect(accountLinks.getByRole("link", { name: locale === "uk" ? "Змінити пароль" : "Change password" })).toHaveAttribute("href", `/${locale}/profile?settings=authentication`);
+  await expect(accountLinks.getByRole("link", { name: locale === "uk" ? "Видалення акаунта" : "Delete account" })).toHaveAttribute("href", `/${locale}/profile#profile-delete-form-title`);
   await expect(xCard).toContainText("X");
   await expect(instagramCard).toContainText("Instagram");
   await expect(xCard.getByRole("button", { name: locale === "uk" ? /змінити посилання/i : /edit link/i })).toBeVisible();

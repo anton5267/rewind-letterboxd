@@ -248,6 +248,7 @@ jobs:
           tests/e2e/network-action-sheet-block-status-retry-focus.spec.ts
           tests/e2e/profile-alignment.spec.ts
           tests/e2e/own-profile-reviews-list-figma.spec.ts
+          tests/e2e/own-profile-empty-section-figma.spec.ts
           tests/e2e/profile-social-links-retry-focus.spec.ts
           tests/e2e/newsletter-retry-focus.spec.ts
           tests/e2e/movie-lists-retry-focus.spec.ts
