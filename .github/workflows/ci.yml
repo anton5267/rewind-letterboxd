@@ -191,6 +191,10 @@ jobs:
         run: npm run verify:tmdb-crosswalk
       - name: Frontend build and type check
         working-directory: frontend
+        env:
+          VITE_BASE_PATH: /rewind-letterboxd/
+          VITE_API_BASE_URL: /api
+          VITE_SUPABASE_AUTH_ENABLED: "false"
         run: |
           npm ci
           npx tsc --noEmit
@@ -198,6 +202,22 @@ jobs:
       - name: Install Chrome for focused browser regressions
         working-directory: frontend
         run: npx playwright install --with-deps chrome
+      - name: Verify return links in the GitHub Pages build
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:5175/rewind-letterboxd/
+          VITE_BASE_PATH: /rewind-letterboxd/
+          VITE_API_BASE_URL: /api
+          VITE_SUPABASE_AUTH_ENABLED: "false"
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 5175 --strictPort > /tmp/rewind-pages-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          if ! curl --fail --silent --retry 20 --retry-connrefused "$E2E_BASE_URL" > /dev/null; then
+            cat /tmp/rewind-pages-preview.log
+            exit 1
+          fi
+          npx playwright test tests/e2e/pages-canonical-return.spec.ts --reporter=line
       - name: Start local frontend for mocked browser regressions
         working-directory: frontend
         run: |
