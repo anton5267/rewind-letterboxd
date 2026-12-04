@@ -82,6 +82,8 @@
 .emptyPreview > p:not(.eyebrow) { max-width: 520px; margin: 10px auto 0; color: #aaa6a1; line-height: 1.5; }
 .previewTags { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-top: 18px; }
 .previewTags span { max-width: 100%; padding: 6px 10px; border: 1px solid rgba(72, 190, 199, .45); border-radius: 999px; color: #b9eceb; font-size: 12px; overflow-wrap: anywhere; }
+.previewFilms { box-sizing: border-box; max-width: 520px; margin: 20px auto 0; padding-inline-start: 24px; text-align: start; line-height: 1.5; overflow-wrap: anywhere; }
+.previewFilms li + li { margin-top: 6px; }
 .selectedSection { background: linear-gradient(135deg, #292929, #232323); }
 .selectedEmpty { margin-top: 22px; }
 .stateCard { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 22px; padding: 18px; border: 1px solid rgba(72, 190, 199, .3); background: #1f1f1f; color: #d9e4e2; }
