@@ -2473,4 +2473,5 @@ The current frontend also passed `npm run verify:build` (TypeScript check and Vi
 ## Published film share fallback — 4 December 2026
 
 - Both scenarios in [the film share browser test](../../frontend/tests/e2e/movie-share-fallback.spec.ts) passed on Cloudflare and GitHub Pages at 393px. A simulated native share rejection triggered URL copying and a visible confirmation. A second press during a pending native share preserved the clipboard, and cancelling allowed a new attempt.
+- Chromium also exercised its own clipboard at 393px with Web Share disabled. On Cloudflare in Ukrainian and GitHub Pages in English, Enter activated Share in the film actions sheet, the confirmation appeared, and the clipboard held the complete URL including its query. A fresh guest context opened that URL and loaded film 35 from the live catalogue. The signed-in sheet used a test account response, and the clipboard write used the browser's default permission.
 - Auth, film details and the browser share/clipboard APIs were supplied by the test. The system share sheet on a physical phone remains unverified.
