@@ -156,7 +156,7 @@ test("Dune phone composition grows with plot and storyline content", async ({ pa
         await expect(storylineCard.locator("h4[class*='storylineMobileCategory']")).toHaveText("Бойовик");
         await expect(storylineCard.locator("h4[class*='storylineMobileCategory']")).toBeVisible();
         await expect(storylineCard.locator("h4[class*='storylineDesktopCategory']")).toBeHidden();
-        expect(metrics.title.y).toBeCloseTo(96, 0);
+        expect(metrics.title.y).toBeCloseTo(152, 0);
         expect(metrics.hero.height).toBeCloseTo(691, 0);
         expect(metrics.poster.y).toBeCloseTo(471, 0);
         expect(metrics.ratings.y).toBeCloseTo(724, 0);

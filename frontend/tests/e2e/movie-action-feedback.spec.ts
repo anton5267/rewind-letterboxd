@@ -92,6 +92,37 @@ test("a film without catalogue recommendations opens TMDB discovery for its genr
   expect(discoveries).toEqual(["99"]);
 });
 
+test("the mobile trailer can be tapped without activating search", async ({ page, context }) => {
+  await installFixture(page);
+  await page.route(url => appApiPath(url.pathname) === "/api/users/me", route => route.fulfill({ status: 401, json: {} }));
+  const trailerUrl = "https://www.youtube.com/watch?v=eWHy2SY0i-M";
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/details", route => route.fulfill({ json: {
+    ...film, title: "Miraculous World: Tokyo, Stellar Force", ageRating: "12+", trailerUrl,
+  } }));
+  await context.route(trailerUrl, route => route.fulfill({ body: "Trailer", contentType: "text/plain" }));
+  for (const width of [320, 393]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/uk/films/35");
+    const main = page.getByRole("main");
+    const search = main.getByRole("link", { name: "Глобальний пошук", exact: true });
+    const trailer = main.getByRole("link", { name: "Переглянути трейлер", exact: true });
+    const heading = main.getByRole("heading", { level: 1, name: "Miraculous World: Tokyo, Stellar Force", exact: true });
+    await expect(trailer).toBeVisible();
+    const [trailerBox, searchBox, headingBox] = await Promise.all([trailer.boundingBox(), search.boundingBox(), heading.boundingBox()]);
+    expect(trailerBox!.height).toBeGreaterThanOrEqual(44);
+    expect(trailerBox!.y).toBeGreaterThanOrEqual(searchBox!.y + searchBox!.height);
+    expect(trailerBox!.y + trailerBox!.height).toBeLessThanOrEqual(headingBox!.y);
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
+    const [popup] = await Promise.all([
+      page.waitForEvent("popup"),
+      trailer.click({ position: { x: trailerBox!.width - 7, y: 8 } }),
+    ]);
+    await expect(popup).toHaveURL(trailerUrl);
+    await popup.close();
+    await expect(page).toHaveURL(/\/uk\/films\/35\/?$/);
+  }
+});
+
 test("film links to its IMDb ratings page only when the IMDb identifier is valid", async ({ page }) => {
   await installFixture(page);
   let imdbId: string | null = "tt1160419";
