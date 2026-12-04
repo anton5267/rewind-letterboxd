@@ -230,6 +230,7 @@ export default function MovieDetails() {
   const [reviewsAttempt, setReviewsAttempt] = useState(0);
   const [mutationBusy, setMutationBusy] = useState<string | null>(null);
   const [pendingReviewDeletion, setPendingReviewDeletion] = useState<PendingReviewDeletion | null>(null);
+  const [reviewDeletionResult, setReviewDeletionResult] = useState<{ deleted: boolean; target: PendingReviewDeletion } | null>(null);
   const [message, setMessage] = useState("");
   const [mobileActionOpen, setMobileActionOpen] = useState(false);
   const [desktopListPickerOpen, setDesktopListPickerOpen] = useState(false);
@@ -270,6 +271,19 @@ export default function MovieDetails() {
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: "center", behavior: "instant" });
   }, [editingReview, reviewComposerOpen]);
+
+  useLayoutEffect(() => {
+    if (!reviewDeletionResult) return;
+    const { deleted, target } = reviewDeletionResult;
+    if (target.movieId !== currentMovieId.current || target.actorId !== currentActorId.current) return;
+    const active = document.activeElement;
+    if (active !== document.body && active !== target.trigger) return;
+    const heading = document.getElementById("reviews-title");
+    const focusTarget = deleted ? heading : target.trigger;
+    focusTarget?.focus({ preventScroll: true });
+    const feedback = deleted ? heading : document.getElementById("review-delete-error");
+    feedback?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [reviewDeletionResult]);
 
   useEffect(() => {
     if ((hash !== "#reviews-title" && hash !== "#similar-title") || loading || movie?.id !== movieId) return;
@@ -441,6 +455,7 @@ export default function MovieDetails() {
     setMessage("");
     setMutationBusy(null);
     setPendingReviewDeletion(null);
+    setReviewDeletionResult(null);
     setMobileActionOpen(false);
   }, [movieId]);
 
@@ -450,6 +465,7 @@ export default function MovieDetails() {
     setSelectedList("");
     setListFeedback(null);
     setPendingReviewDeletion(null);
+    setReviewDeletionResult(null);
     setError("");
     setMessage("");
     setMobileActionOpen(false);
@@ -661,6 +677,7 @@ export default function MovieDetails() {
     setError("");
     setMessage("");
     setListFeedback(null);
+    setReviewDeletionResult(null);
     setMutationBusy(kind);
     return requestId;
   };
@@ -788,12 +805,12 @@ export default function MovieDetails() {
       setReviewText("");
       setReviewReplyPreference(null);
       setReviewRating(0);
-      setMessage(t("reviewDeleted"));
+      setReviewDeletionResult({ deleted: true, target });
       setError("");
       await load();
       if (!isCurrentMutation(requestId)) return;
     } catch {
-      if (isCurrentMutation(requestId)) setError(t("deleteReviewError"));
+      if (isCurrentMutation(requestId)) setReviewDeletionResult({ deleted: false, target });
     } finally {
       if (isCurrentMutation(requestId)) setMutationBusy(null);
     }
@@ -1094,6 +1111,7 @@ export default function MovieDetails() {
             <div><p className={styles.eyebrow}>{t("reviews")}</p><h2 id="reviews-title" tabIndex={-1}><span className={styles.desktopReviewTitle}>{t("reviews")}</span><span className={styles.mobileReviewTitle}>{t("recentReviews")}</span></h2></div>
             {signInInReviewHeading && reviewSignInLink}
           </div>
+          {reviewDeletionResult?.deleted && <p className={styles.status} role="status">{t("reviewDeleted")}</p>}
           {reviewsLoading && <><p className="srOnly" role="status">{t("loading")}</p>{[0, 1].map(item => <div className={`${styles.review} ${styles.skeletonReview}`} aria-hidden="true" key={item}><div className={styles.skeletonLine} /><div className={styles.skeletonLine} /><div className={styles.skeletonLine} /></div>)}</>}
           {reviewsLoadError && <RetryNotice className={styles.alert} message={t("loadReviewsError")} retryLabel={t("retry")} onRetry={retryMovieReviews} />}
           {isAuth && myReview && <article className={`${styles.review} ${styles.myReview}`}>
@@ -1107,10 +1125,17 @@ export default function MovieDetails() {
                 setEditingReview(true);
                 focusReview();
               }}>{t("editReview")}</button>
-                <button type="button" disabled={mutationBusy !== null} onClick={event => {
-                  if (user?.id == null) return;
-                  setPendingReviewDeletion({ reviewId: myReview.id, movieId, actorId: user.id, trigger: event.currentTarget });
-                }}>{mutationBusy === "delete-review" ? t("deleting") : t("deleteReview")}</button></div>
+                <button
+                  type="button"
+                  disabled={mutationBusy !== null && mutationBusy !== "delete-review"}
+                  aria-disabled={mutationBusy === "delete-review" || undefined}
+                  aria-describedby={reviewDeletionResult?.deleted === false ? "review-delete-error" : undefined}
+                  onClick={event => {
+                    if (user?.id == null || mutationBusy !== null) return;
+                    setPendingReviewDeletion({ reviewId: myReview.id, movieId, actorId: user.id, trigger: event.currentTarget });
+                  }}
+                >{t(mutationBusy === "delete-review" ? "deleting" : "deleteReview")}</button></div>
+              {reviewDeletionResult?.deleted === false && <p id="review-delete-error" className={styles.inlineError} role="alert">{t("deleteReviewError")}</p>}
               <ReviewLikeButton reviewId={myReview.id} />
               <Comments reviewId={myReview.id} />
             </>}

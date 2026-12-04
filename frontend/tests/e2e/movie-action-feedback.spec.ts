@@ -431,6 +431,7 @@ test("confirmed review changes survive failed refreshes", async ({ page }) => {
   await page.route(url => appApiPath(url.pathname) === "/api/reviews/80", route => {
     const method = route.request().method();
     writes.push(method);
+    if (method === "DELETE" && writes.filter(write => write === "DELETE").length === 1) return route.fulfill({ status: 503 });
     return method === "PATCH"
       ? route.fulfill({ json: { ...submittedReview, content: editedContent } })
       : route.fulfill({ status: 204 });
@@ -458,14 +459,35 @@ test("confirmed review changes survive failed refreshes", async ({ page }) => {
   await expect(main.getByRole("link", { name: editedContent })).toBeVisible();
   await expect(savedReview).toBeFocused();
 
-  await main.getByRole("button", { name: "Delete review", exact: true }).click();
-  await page.getByRole("alertdialog", { name: "Delete review" }).getByRole("button", { name: "Delete review" }).click();
-  await expect(main.getByRole("status").filter({ hasText: "Review deleted." })).toBeVisible();
+  await page.setViewportSize({ width: 393, height: 852 });
+  const remove = main.getByRole("button", { name: "Delete review", exact: true });
+  const dialog = page.getByRole("alertdialog", { name: "Delete review" });
+  const confirm = dialog.getByRole("button", { name: "Delete review" });
+  const reviews = main.locator('section[aria-labelledby="reviews-title"]');
+  await remove.press("Enter");
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(remove).toBeFocused();
+  expect(writes).toEqual(["POST", "PATCH"]);
+  await page.keyboard.press("Enter");
+  await confirm.press("Enter");
+  const deleteError = reviews.getByRole("alert").filter({ hasText: "Could not delete the review." });
+  await expect(deleteError).toBeVisible();
+  await expect(remove).toBeFocused();
+  await expect(remove).toHaveAccessibleDescription("Could not delete the review.");
+  await expect(deleteError).toBeInViewport({ ratio: 1 });
+  await expect(main.getByRole("link", { name: editedContent })).toBeVisible();
+
+  await page.keyboard.press("Enter");
+  await confirm.press("Enter");
+  await expect(reviews.getByRole("status").filter({ hasText: "Review deleted." })).toBeInViewport();
+  await expect(reviews.getByRole("heading", { name: "Recent reviews", exact: true })).toBeFocused();
   await expect(main.getByRole("link", { name: editedContent })).toHaveCount(0);
   await expect(heading).toBeVisible();
-  await expect(main.getByRole("button", { name: "Rate as 4", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(main.getByText(existingReview.content, { exact: true })).toBeVisible();
-  expect(writes).toEqual(["POST", "PATCH", "DELETE"]);
+  await main.getByRole("button", { name: "My actions", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Rate as 4", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(writes).toEqual(["POST", "PATCH", "DELETE", "DELETE"]);
 });
 
 test("a failed review publication keeps the draft ready for keyboard retry", async ({ page }) => {

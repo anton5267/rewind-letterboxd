@@ -702,6 +702,7 @@
 .primaryButton:disabled,
 .listPicker button[aria-disabled="true"],
 .reviewActions button:disabled,
+.reviewActions button[aria-disabled="true"],
 .reviewFormActions button:disabled,
 .reviewFormActions button[aria-disabled="true"] {
   cursor: not-allowed;
