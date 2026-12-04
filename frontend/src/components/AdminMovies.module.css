@@ -79,7 +79,7 @@
   flex: 0 0 auto;
 }
 
-.editor > summary,
+:is(.editor, .tmdbDisclosure) > summary,
 .movieActions > summary {
   display: flex;
   min-height: 44px;
@@ -94,7 +94,7 @@
   list-style: none;
 }
 
-.editor > summary::-webkit-details-marker,
+:is(.editor, .tmdbDisclosure) > summary::-webkit-details-marker,
 .movieActions > summary::-webkit-details-marker {
   display: none;
 }
@@ -107,12 +107,12 @@
   line-height: 1;
 }
 
-.editor > summary:hover,
+:is(.editor, .tmdbDisclosure) > summary:hover,
 .movieActions > summary:hover {
   border-color: var(--rewind-gold);
 }
 
-.editor > summary:focus-visible,
+:is(.editor, .tmdbDisclosure) > summary:focus-visible,
 .movieActions > summary:focus-visible {
   outline: 2px solid var(--rewind-gold);
   outline-offset: 3px;
@@ -267,11 +267,25 @@
 .deleteDialogActions .deleteDialogConfirm { border-color: #c9686d; background: #653034; }
 .deleteDialogActions .deleteDialogConfirm:hover:not(:disabled) { border-color: #f09095; background: #7a383d; }
 
+.tmdbDisclosure { width: 100%; min-width: 0; }
+.tmdbDisclosure > summary { width: fit-content; max-width: 100%; gap: 10px; margin-inline-start: auto; overflow-wrap: anywhere; }
+.tmdbDisclosure > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border: solid var(--rewind-gold);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.tmdbDisclosure[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+.tmdbDisclosure:not([open]) > .tmdbPanel { display: none; }
+
 .tmdbPanel {
   display: grid;
   gap: 12px;
   max-width: 700px;
-  margin-bottom: 16px;
+  margin-top: 16px;
   padding: 16px;
   border: 1px solid var(--rewind-line);
   border-radius: var(--rewind-radius-lg);
@@ -621,6 +635,10 @@
   :global(main[data-admin-movie-page=true]) .section:not(.editing) .editor[open] > summary {
     margin-inline: auto 0;
   }
+  :global(main[data-admin-movie-page=true]) .sectionHeader > .tmdbDisclosure { grid-area: 1 / 1; }
+  :global(main[data-admin-movie-page=true]) .sectionHeader > .tmdbDisclosure[open] { grid-area: 2 / 1 / auto / -1; }
+  :global(main[data-admin-movie-page=true]) .sectionHeader > .editor[open] + .tmdbDisclosure[open] { grid-row: 3; }
+  :global(main[data-admin-movie-page=true]) .tmdbDisclosure > summary { margin-inline: 0 auto; }
   :global(main[data-admin-movie-page=true]) .catalogSearch { position: relative; left: -9px; width: min(402px, 100%); flex-wrap: nowrap; align-items: center; gap: 0; margin: 0 auto 85px; }
   :global(main[data-admin-movie-page=true]) .catalogSearchField { display: block; min-width: 0; flex: 1 1 auto; }
   :global(main[data-admin-movie-page=true]) .catalogSearchField input { height: 41px; min-height: 41px; border-radius: 21px 0 0 21px; }
@@ -772,10 +790,15 @@
 }
 
 @media (min-width: 768px) and (max-width: 1199px) {
-  .section:not(.editing) .sectionHeader:has(> .editor[open]) {
+  .section:not(.editing) .sectionHeader {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
     min-height: 0;
   }
+
+  .section:not(.editing) .sectionHeader > :is(.title, details[open]) { grid-column: 1 / -1; }
+  .section:not(.editing) .sectionHeader > details > summary { margin-inline: auto; }
+  .section:not(.editing) .sectionHeader > details[open] > summary { margin-inline: auto 0; }
 
   .section:not(.editing) .movieForm {
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);

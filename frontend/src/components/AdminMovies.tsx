@@ -836,42 +836,45 @@ export default function AdminMovies({ onTotalChange }: Props) {
               </div></details>
             </fieldset></form>}
             {editingMovieId !== null && (editorLoading || editorDetailsFailed) && <div className={styles.actions}><button type="button" onClick={cancelMovieEditor}>{t("cancel")}</button></div>}
-            {editingMovieId === null && <div className={styles.tmdbPanel}>
-              <h3 className={styles.tmdbTitle} ref={qualityHeading} tabIndex={-1}>{t("tmdbImportTitle")}</h3>
-              {qualityLoading && !tmdbQuality && <p className={styles.feedback} role="status">{t("loading")}</p>}
-              {qualityError && <div ref={qualitySection} className={styles.qualityRetryFocus}><RetryNotice className={styles.error} message={t("tmdbQualityError")} retryLabel={t("retry")} disabled={qualityLoading} busy={qualityLoading} onRetry={retryQuality} /></div>}
-              {tmdbQuality && <div className={styles.quality}><strong>{t("tmdbQualityTitle")}</strong><p>{t("tmdbQualitySummary")}: {tmdbQuality.tmdbLinkedMovies}/{tmdbQuality.totalMovies} · {t("tmdbCoverage")}: {tmdbQuality.linkedCoveragePercent.toFixed(1)}% · {t("tmdbCompleteness")}: {tmdbQuality.metadataCompletenessPercent.toFixed(1)}%</p><ul className={styles.qualityList}><li>{t("tmdbMissingPoster")}: {tmdbQuality.missingPoster}</li><li>{t("tmdbMissingBackdrop")}: {tmdbQuality.missingBackdrop}</li><li>{t("tmdbMissingPlot")}: {tmdbQuality.missingPlot}</li><li>{t("tmdbMissingRuntime")}: {tmdbQuality.missingRuntime}</li><li>{t("tmdbMissingTrailer")}: {tmdbQuality.missingTrailer}</li><li>{t("tmdbMissingRating")}: {tmdbQuality.missingTmdbRating}</li><li>{t("tmdbMissingOriginalLanguage")}: {tmdbQuality.missingOriginalLanguage}</li></ul></div>}
-              <form className={styles.batchSyncForm} aria-label={t("tmdbBatchSyncTitle")} onSubmit={prepareTmdbSync} aria-busy={tmdbSyncBatchBusy}>
-                <h4>{t("tmdbBatchSyncTitle")}</h4>
-                <p>{t("tmdbBatchSyncHint")}</p>
-                <div className={styles.batchSyncActions}>
-                  <button type="button" disabled={tmdbSyncPairLoadBusy || tmdbSyncBatchBusy || tmdbSyncPairs.trim().length > 0} onClick={loadVerifiedTmdbPairs}>{tmdbSyncPairLoadBusy ? t("loading") : t("tmdbBatchSyncLoadCsv")}</button>
-                  <a className={styles.batchSyncDownload} href={verifiedTmdbCrosswalkUrl} target="_blank" rel="noreferrer">{t("tmdbBatchSyncCsv")}</a>
-                </div>
-                <label className={styles.batchSyncField}>{t("tmdbBatchSyncPairs")}<textarea aria-label={t("tmdbBatchSyncPairs")} placeholder={t("tmdbBatchSyncPlaceholder")} rows={6} value={tmdbSyncPairs} disabled={tmdbSyncPairLoadBusy} onChange={event => { setTmdbSyncPairs(event.target.value); setTmdbSyncPairPreview(null); }} /></label>
-                {tmdbSyncPairPreview && <div className={styles.batchSyncPreview}>
-                  <h5>{t("tmdbBatchSyncPreview")}</h5>
-                  <div className={styles.batchSyncPreviewScroll}>
-                    <table aria-label={t("tmdbBatchSyncPreview")}>
-                      <thead><tr><th scope="col">{t("tmdbBatchSyncRewindMovie")}</th><th scope="col">{t("tmdbId")}</th></tr></thead>
-                      <tbody>{tmdbSyncPairPreview.map(pair => <tr key={`${pair.movieId}-${pair.tmdbId}`}>
-                        <td>{pair.movie ? `${editorialText(pair.movie.title, t("untitledFilm"))}${pair.movie.releaseDate ? ` (${pair.movie.releaseDate.slice(0, 4)})` : ""}` : `${t("tmdbBatchSyncMovieMissing")} (${pair.movieId})`}</td>
-                        <td><a href={`https://www.themoviedb.org/movie/${pair.tmdbId}`} target="_blank" rel="noreferrer">{pair.tmdbId}</a></td>
-                      </tr>)}</tbody>
-                    </table>
-                  </div>
-                </div>}
-                <button type="submit" disabled={tmdbSyncBatchBusy || tmdbImportBusy || mutationBusy || syncingMovieId !== null}>{tmdbSyncBatchBusy ? t("loading") : t("tmdbBatchSyncButton")}</button>
-                {tmdbSyncBatchMessage && <p className={tmdbSyncBatchError ? styles.error : styles.status} role={tmdbSyncBatchError ? "alert" : "status"}>{tmdbSyncBatchMessage}</p>}
-                {tmdbSyncBatchFailures.length > 0 && <ul className={styles.batchSyncFailures}>{tmdbSyncBatchFailures.map(item => <li key={`${item.movieId}-${item.tmdbId}`}>{item.movieId ?? "—"} → {item.tmdbId}</li>)}</ul>}
-                {tmdbSyncBatchUnconfirmed.length > 0 && <div className={styles.batchSyncUnconfirmed}><strong>{t("tmdbBatchSyncUnconfirmed")}</strong><ul>{tmdbSyncBatchUnconfirmed.map(pair => <li key={`${pair.movieId}-${pair.tmdbId}`}>{pair.movieId} → {pair.tmdbId}</li>)}</ul></div>}
-              </form>
-              <form className={styles.importForm} onSubmit={importTmdbIds}><label className={styles.inlineField}>{t("tmdbIds")}<input aria-label={t("tmdbIds")} placeholder={t("tmdbIdsHint")} value={tmdbImportIds} onChange={event => setTmdbImportIds(event.target.value)} /></label><button type="submit" disabled={tmdbImportBusy}>{tmdbImportBusy ? t("loading") : t("tmdbImport")}</button></form>
-              <form className={`${styles.importForm} ${styles.discoveryForm}`} onSubmit={discoverAndImportTmdb}><label className={styles.inlineField}>{t("page")}<input type="number" min="1" max="500" value={tmdbDiscoveryDraft.page} onChange={event => setTmdbDiscoveryDraft({ ...tmdbDiscoveryDraft, page: event.target.value })} /></label><label className={styles.inlineField}>{t("year")}<input type="number" min="1888" max="2100" value={tmdbDiscoveryDraft.year} onChange={event => setTmdbDiscoveryDraft({ ...tmdbDiscoveryDraft, year: event.target.value })} /></label><label className={styles.inlineField}>{t("genre")}<input type="number" min="1" value={tmdbDiscoveryDraft.genreId} onChange={event => setTmdbDiscoveryDraft({ ...tmdbDiscoveryDraft, genreId: event.target.value })} /></label><label className={styles.inlineField}>{t("minRating")}<input type="number" min="0" max="10" step="0.1" value={tmdbDiscoveryDraft.minRating} onChange={event => setTmdbDiscoveryDraft({ ...tmdbDiscoveryDraft, minRating: event.target.value })} /></label><label className={styles.inlineField}>{t("limit")}<input type="number" min="1" max="20" value={tmdbDiscoveryDraft.limit} onChange={event => setTmdbDiscoveryDraft({ ...tmdbDiscoveryDraft, limit: event.target.value })} /></label><button type="submit" disabled={tmdbImportBusy}>{tmdbImportBusy ? t("loading") : t("tmdbDiscoveryImport")}</button></form>
-              {tmdbImportMessage && <p className={tmdbImportError ? styles.error : styles.status} role={tmdbImportError ? "alert" : "status"}>{tmdbImportMessage}</p>}
-            </div>}
           </div>
         </details>
+        {editingMovieId === null && <details className={styles.tmdbDisclosure}>
+          <summary>{t("tmdbImportTitle")}</summary>
+          <div className={styles.tmdbPanel}>
+            <h3 className={styles.tmdbTitle} ref={qualityHeading} tabIndex={-1}>{t("tmdbQualityTitle")}</h3>
+            {qualityLoading && !tmdbQuality && <p className={styles.feedback} role="status">{t("loading")}</p>}
+            {qualityError && <div ref={qualitySection} className={styles.qualityRetryFocus}><RetryNotice className={styles.error} message={t("tmdbQualityError")} retryLabel={t("retry")} disabled={qualityLoading} busy={qualityLoading} onRetry={retryQuality} /></div>}
+            {tmdbQuality && <div className={styles.quality}><p>{t("tmdbQualitySummary")}: {tmdbQuality.tmdbLinkedMovies}/{tmdbQuality.totalMovies} · {t("tmdbCoverage")}: {tmdbQuality.linkedCoveragePercent.toFixed(1)}% · {t("tmdbCompleteness")}: {tmdbQuality.metadataCompletenessPercent.toFixed(1)}%</p><ul className={styles.qualityList}><li>{t("tmdbMissingPoster")}: {tmdbQuality.missingPoster}</li><li>{t("tmdbMissingBackdrop")}: {tmdbQuality.missingBackdrop}</li><li>{t("tmdbMissingPlot")}: {tmdbQuality.missingPlot}</li><li>{t("tmdbMissingRuntime")}: {tmdbQuality.missingRuntime}</li><li>{t("tmdbMissingTrailer")}: {tmdbQuality.missingTrailer}</li><li>{t("tmdbMissingRating")}: {tmdbQuality.missingTmdbRating}</li><li>{t("tmdbMissingOriginalLanguage")}: {tmdbQuality.missingOriginalLanguage}</li></ul></div>}
+            <form className={styles.batchSyncForm} aria-label={t("tmdbBatchSyncTitle")} onSubmit={prepareTmdbSync} aria-busy={tmdbSyncBatchBusy}>
+              <h4>{t("tmdbBatchSyncTitle")}</h4>
+              <p>{t("tmdbBatchSyncHint")}</p>
+              <div className={styles.batchSyncActions}>
+                <button type="button" disabled={tmdbSyncPairLoadBusy || tmdbSyncBatchBusy || tmdbSyncPairs.trim().length > 0} onClick={loadVerifiedTmdbPairs}>{tmdbSyncPairLoadBusy ? t("loading") : t("tmdbBatchSyncLoadCsv")}</button>
+                <a className={styles.batchSyncDownload} href={verifiedTmdbCrosswalkUrl} target="_blank" rel="noreferrer">{t("tmdbBatchSyncCsv")}</a>
+              </div>
+              <label className={styles.batchSyncField}>{t("tmdbBatchSyncPairs")}<textarea aria-label={t("tmdbBatchSyncPairs")} placeholder={t("tmdbBatchSyncPlaceholder")} rows={6} value={tmdbSyncPairs} disabled={tmdbSyncPairLoadBusy} onChange={event => { setTmdbSyncPairs(event.target.value); setTmdbSyncPairPreview(null); }} /></label>
+              {tmdbSyncPairPreview && <div className={styles.batchSyncPreview}>
+                <h5>{t("tmdbBatchSyncPreview")}</h5>
+                <div className={styles.batchSyncPreviewScroll}>
+                  <table aria-label={t("tmdbBatchSyncPreview")}>
+                    <thead><tr><th scope="col">{t("tmdbBatchSyncRewindMovie")}</th><th scope="col">{t("tmdbId")}</th></tr></thead>
+                    <tbody>{tmdbSyncPairPreview.map(pair => <tr key={`${pair.movieId}-${pair.tmdbId}`}>
+                      <td>{pair.movie ? `${editorialText(pair.movie.title, t("untitledFilm"))}${pair.movie.releaseDate ? ` (${pair.movie.releaseDate.slice(0, 4)})` : ""}` : `${t("tmdbBatchSyncMovieMissing")} (${pair.movieId})`}</td>
+                      <td><a href={`https://www.themoviedb.org/movie/${pair.tmdbId}`} target="_blank" rel="noreferrer">{pair.tmdbId}</a></td>
+                    </tr>)}</tbody>
+                  </table>
+                </div>
+              </div>}
+              <button type="submit" disabled={tmdbSyncBatchBusy || tmdbImportBusy || mutationBusy || syncingMovieId !== null}>{tmdbSyncBatchBusy ? t("loading") : t("tmdbBatchSyncButton")}</button>
+              {tmdbSyncBatchMessage && <p className={tmdbSyncBatchError ? styles.error : styles.status} role={tmdbSyncBatchError ? "alert" : "status"}>{tmdbSyncBatchMessage}</p>}
+              {tmdbSyncBatchFailures.length > 0 && <ul className={styles.batchSyncFailures}>{tmdbSyncBatchFailures.map(item => <li key={`${item.movieId}-${item.tmdbId}`}>{item.movieId ?? "—"} → {item.tmdbId}</li>)}</ul>}
+              {tmdbSyncBatchUnconfirmed.length > 0 && <div className={styles.batchSyncUnconfirmed}><strong>{t("tmdbBatchSyncUnconfirmed")}</strong><ul>{tmdbSyncBatchUnconfirmed.map(pair => <li key={`${pair.movieId}-${pair.tmdbId}`}>{pair.movieId} → {pair.tmdbId}</li>)}</ul></div>}
+            </form>
+            <form className={styles.importForm} onSubmit={importTmdbIds}><label className={styles.inlineField}>{t("tmdbIds")}<input aria-label={t("tmdbIds")} placeholder={t("tmdbIdsHint")} value={tmdbImportIds} onChange={event => setTmdbImportIds(event.target.value)} /></label><button type="submit" disabled={tmdbImportBusy}>{tmdbImportBusy ? t("loading") : t("tmdbImport")}</button></form>
+            <form className={`${styles.importForm} ${styles.discoveryForm}`} onSubmit={discoverAndImportTmdb}><label className={styles.inlineField}>{t("page")}<input type="number" min="1" max="500" value={tmdbDiscoveryDraft.page} onChange={event => setTmdbDiscoveryDraft({ ...tmdbDiscoveryDraft, page: event.target.value })} /></label><label className={styles.inlineField}>{t("year")}<input type="number" min="1888" max="2100" value={tmdbDiscoveryDraft.year} onChange={event => setTmdbDiscoveryDraft({ ...tmdbDiscoveryDraft, year: event.target.value })} /></label><label className={styles.inlineField}>{t("genre")}<input type="number" min="1" value={tmdbDiscoveryDraft.genreId} onChange={event => setTmdbDiscoveryDraft({ ...tmdbDiscoveryDraft, genreId: event.target.value })} /></label><label className={styles.inlineField}>{t("minRating")}<input type="number" min="0" max="10" step="0.1" value={tmdbDiscoveryDraft.minRating} onChange={event => setTmdbDiscoveryDraft({ ...tmdbDiscoveryDraft, minRating: event.target.value })} /></label><label className={styles.inlineField}>{t("limit")}<input type="number" min="1" max="20" value={tmdbDiscoveryDraft.limit} onChange={event => setTmdbDiscoveryDraft({ ...tmdbDiscoveryDraft, limit: event.target.value })} /></label><button type="submit" disabled={tmdbImportBusy}>{tmdbImportBusy ? t("loading") : t("tmdbDiscoveryImport")}</button></form>
+            {tmdbImportMessage && <p className={tmdbImportError ? styles.error : styles.status} role={tmdbImportError ? "alert" : "status"}>{tmdbImportMessage}</p>}
+          </div>
+        </details>}
       </div>
       {editingMovieId === null && <form className={styles.catalogSearch} role="search" aria-label={t("adminMovieSearch")} onSubmit={submitCatalogSearch}>
         <label className={styles.catalogSearchField}><span className="srOnly">{t("adminMovieSearch")}</span><input maxLength={120} placeholder={t("adminMovieSearch")} value={searchDraft} onChange={event => setSearchDraft(event.target.value)} /></label>

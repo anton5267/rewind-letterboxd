@@ -44,8 +44,10 @@ test("the Ukrainian add-film editor fits the catalog at desktop zoom", async ({ 
   const { movies, writes } = await adminMovieFixture(page, { hostedBaseURL, lang: "uk" });
   const heading = movies.getByRole("heading", { name: "База фільмів", exact: true });
   const add = movies.locator("summary").filter({ hasText: "Додати фільм" });
+  const importTmdb = movies.locator("summary").filter({ hasText: /^Імпорт фільмів із TMDB$/ });
   const panel = add.locator("..").locator(":scope > div");
   const title = panel.getByLabel("Назва фільму", { exact: true });
+  const tmdbIds = movies.getByRole("textbox", { name: "TMDB ID", exact: true });
   const search = movies.getByRole("search");
   const cards = movies.getByRole("list", { name: "Фільми каталогу" });
 
@@ -55,6 +57,7 @@ test("the Ukrainian add-film editor fits the catalog at desktop zoom", async ({ 
 
   await add.press("Enter");
   await title.fill("Тестова назва");
+  await expect(tmdbIds).toBeHidden();
   for (const width of [1536, 393]) {
     await page.setViewportSize({ width, height: 768 });
     await expect.poll(async () => {
@@ -68,8 +71,25 @@ test("the Ukrainian add-film editor fits the catalog at desktop zoom", async ({ 
   await expect(title).toBeHidden();
   await expect(add).toBeFocused();
   await expect(search).toBeVisible();
+  await importTmdb.press("Enter");
+  await expect(tmdbIds).toBeVisible();
+  await expect(title).toBeHidden();
+  const importPanel = importTmdb.locator("..").locator(":scope > div");
   await add.press("Enter");
   await expect(title).toHaveValue("");
+  for (const width of [320, 393, 768, 1199, 1200, 1536]) {
+    await page.setViewportSize({ width, height: 768 });
+    const [manualBox, importBox, searchBox] = await Promise.all([panel, importPanel, search].map(element => element.boundingBox()));
+    expect(manualBox!.y + manualBox!.height).toBeLessThan(importBox!.y);
+    expect(importBox!.y + importBox!.height).toBeLessThan(searchBox!.y);
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
+  }
+  await tmdbIds.fill("550");
+  await importTmdb.press("Enter");
+  await expect(tmdbIds).toBeHidden();
+  await expect(title).toBeVisible();
+  await importTmdb.press("Enter");
+  await expect(tmdbIds).toHaveValue("550");
   expect(writes).toEqual([]);
 });
 
@@ -93,9 +113,10 @@ test("Admin can replace the genre selection when editing a film", async ({ page 
 
 test("Admin can edit actor, director, and producer credits", async ({ page }) => {
   const { movie, movies, writes } = await adminMovieFixture(page);
-  await movies.locator("summary").filter({ hasText: "Add film" }).click();
+  const importTmdb = movies.locator("summary").filter({ hasText: "Import films from TMDB" });
+  await importTmdb.click();
   await expect(movies.getByText("Missing original language: 1")).toBeVisible();
-  await movies.locator("summary").filter({ hasText: "Add film" }).click();
+  await importTmdb.click();
   const row = movies.getByRole("listitem").filter({ hasText: movie.title });
   await row.getByRole("button", { name: "Edit Film", exact: true }).click();
   const language = movies.getByLabel("Original language (ISO code, for example en)");
@@ -211,7 +232,7 @@ test("TMDB candidate search explains when the server integration is not configur
 
 test("batch TMDB import rejects the whole invalid input and deduplicates valid IDs", async ({ page }) => {
   const { movies, writes } = await adminMovieFixture(page);
-  await movies.locator("summary").filter({ hasText: "Add film" }).click();
+  await movies.locator("summary").filter({ hasText: "Import films from TMDB" }).click();
   const field = movies.getByRole("textbox", { name: "TMDB IDs", exact: true });
   const submit = movies.getByRole("button", { name: "Import IDs", exact: true });
   for (const invalid of ["550abc 603", "550,1.5", "550 9007199254740992", "550,0", "550,-1", "550,1e3", "", Array.from({ length: 21 }, (_, index) => index + 1).join(",")]) {
@@ -228,7 +249,7 @@ test("batch TMDB import rejects the whole invalid input and deduplicates valid I
 
 test("bulk TMDB sync validates unique ID pairs and submits them through the sync route", async ({ page }) => {
   const { movies, writes } = await adminMovieFixture(page);
-  await movies.locator("summary").filter({ hasText: "Add film" }).click();
+  await movies.locator("summary").filter({ hasText: "Import films from TMDB" }).click();
   const form = movies.getByRole("form", { name: "Bulk catalog sync" });
   const field = form.getByRole("textbox", { name: "Film ID pairs" });
   const submit = form.getByRole("button", { name: "Sync pairs" });
@@ -262,7 +283,7 @@ test("bulk TMDB sync validates unique ID pairs and submits them through the sync
 
 test("verified TMDB crosswalk loads into the form without submitting a mutation", async ({ page }) => {
   const { movies, writes } = await adminMovieFixture(page);
-  await movies.locator("summary").filter({ hasText: "Add film" }).click();
+  await movies.locator("summary").filter({ hasText: "Import films from TMDB" }).click();
   const form = movies.getByRole("form", { name: "Bulk catalog sync" });
   const csvUrl = "https://raw.githubusercontent.com/anton5267/rewind-letterboxd/master/docs/project/TMDB_VERIFIED_CROSSWALK.csv";
   const field = form.getByRole("textbox", { name: "Film ID pairs" });
@@ -290,7 +311,7 @@ test("verified TMDB crosswalk loads into the form without submitting a mutation"
 
 test("failed verified crosswalk load leaves the form unchanged", async ({ page }) => {
   const { movies, writes } = await adminMovieFixture(page);
-  await movies.locator("summary").filter({ hasText: "Add film" }).click();
+  await movies.locator("summary").filter({ hasText: "Import films from TMDB" }).click();
   const form = movies.getByRole("form", { name: "Bulk catalog sync" });
   await page.route("https://raw.githubusercontent.com/anton5267/rewind-letterboxd/master/docs/project/TMDB_VERIFIED_CROSSWALK.csv", route => route.fulfill({ status: 503, body: "unavailable" }));
   await form.getByRole("button", { name: "Load verified pairs", exact: true }).click();
@@ -302,7 +323,7 @@ test("failed verified crosswalk load leaves the form unchanged", async ({ page }
 test("bulk TMDB sync chunks requests and reports unknown outcomes without auto-retrying", async ({ page }) => {
   const { movies, writes, failBatchSyncRequest } = await adminMovieFixture(page);
   failBatchSyncRequest(2);
-  await movies.locator("summary").filter({ hasText: "Add film" }).click();
+  await movies.locator("summary").filter({ hasText: "Import films from TMDB" }).click();
   const form = movies.getByRole("form", { name: "Bulk catalog sync" });
   const pairs = Array.from({ length: 21 }, (_, index) => `${index + 1},${index + 1000}`).join("\n");
   await form.getByRole("textbox", { name: "Film ID pairs" }).fill(pairs);
