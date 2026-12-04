@@ -61,6 +61,41 @@ test("desktop film details return to the filtered catalogue from success and err
   await expect(page).toHaveURL(filteredCatalogue);
 });
 
+test("long TMDB film names stay readable and tappable in both mobile catalog feeds", async ({ page }) => {
+  const titles = {
+    uk: "Людина-павук: Абсолютно новий день",
+    en: "The Hunger Games: Sunrise on the Reaping",
+  };
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (url.pathname === "/api/movies/search") return route.fulfill({ json: catalog });
+    if (url.pathname === "/api/tmdb/movies/discover" || url.pathname === "/api/tmdb/movies/search") {
+      const title = url.searchParams.get("language") === "uk" ? titles.uk : titles.en;
+      return route.fulfill({ json: { ...tmdbPage, content: [{ ...tmdbPage.content[0], title }] } });
+    }
+    return route.fulfill({ json: [] });
+  });
+
+  for (const [locale, width, query] of [["uk", 320, ""], ["en", 393, "?q=Sunrise"]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/${locale}/films${query}`);
+    const heading = page.getByRole("heading", { name: titles[locale], exact: true, level: 3 });
+    const target = heading.getByRole("link");
+    await expect(target).toBeVisible();
+    const size = await heading.evaluate(node => ({
+      width: node.clientWidth, height: node.clientHeight,
+      contentWidth: node.scrollWidth, contentHeight: node.scrollHeight,
+    }));
+    expect(size.contentWidth).toBeLessThanOrEqual(size.width);
+    expect(size.contentHeight).toBeLessThanOrEqual(size.height);
+    expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
+    await target.click();
+    await expect(page).toHaveURL(url => url.searchParams.get("tmdb") === "101");
+  }
+});
+
 test("TMDB discovery loads automatically and stays accessible, shareable, and within the Films layout", async ({ page }, testInfo) => {
   let discoveryRequests = 0;
   await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
