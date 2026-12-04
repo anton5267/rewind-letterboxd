@@ -8,6 +8,39 @@ const film = {
 };
 const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 12 };
 
+test("the mobile language link keeps the film and sign-in return in the selected language", async ({ context, page }) => {
+  await installHostedAuthFixture(context);
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (pathname === "/api/users/me") return request.headers().authorization
+      ? route.fulfill({ json: { id: 7, username: "test-reader", role: "USER" } })
+      : route.fulfill({ status: 401, json: {} });
+    if (pathname === "/api/movies/35/details") return route.fulfill({ json: film });
+    if (pathname === "/api/site/config") return route.fulfill({ json: { defaultLocale: "uk", journalEnabled: true } });
+    if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
+    return route.fulfill({ json: emptyPage });
+  });
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto("/uk/home");
+  await expect(page.getByRole("link", { name: "English", exact: true })).toBeVisible();
+  await page.goto("/uk/films/35?reviewView=all#reviews-title");
+  const english = page.getByRole("link", { name: "English", exact: true });
+  await expect(english).toHaveAttribute("href", "/en/films/35?reviewView=all#reviews-title");
+  expect((await english.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await english.click();
+  await expect(page).toHaveURL("/en/films/35?reviewView=all#reviews-title");
+  await page.getByRole("link", { name: /^Log in to rate or write a review/i }).click();
+  await expect(page).toHaveURL("/en/login");
+  await page.getByRole("link", { name: "Українська", exact: true }).click();
+  await expect(page).toHaveURL("/uk/login");
+  await page.getByLabel("Електронна пошта", { exact: true }).fill("fixture@example.invalid");
+  await page.getByLabel("Пароль", { exact: true }).fill("fixture-password-only");
+  await page.getByRole("button", { name: "Увійти", exact: true }).click();
+  await expect(page).toHaveURL("/uk/films/35?reviewView=all#reviews-title");
+  await expect(page.locator("#reviews-title")).toBeFocused();
+});
+
 test("returning from a film review restores the review page and expanded cards", async ({ page }) => {
   let reviewUnavailable = false;
   const reviews = [70, 71, 72].map(id => ({

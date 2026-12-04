@@ -2,6 +2,7 @@ import { useLayoutEffect, type MouseEvent, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import LanguageSwitchLink from "../components/LanguageSwitchLink";
 import { useLocale } from "../i18n";
 import RouteDocumentTitle from "./RouteDocumentTitle";
 import { isVisibleRouteMain } from "./isVisibleRouteMain";
@@ -48,6 +49,7 @@ export default function Layout({
       <span className="skipContentTarget" id={mainContentId} aria-hidden="true" />
       {children}
       <Footer />
+      <div className="mobileLanguage"><LanguageSwitchLink /></div>
     </>
   );
 }

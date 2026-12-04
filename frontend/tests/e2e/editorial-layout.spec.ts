@@ -62,7 +62,7 @@ for (const authenticated of [false, true]) {
   });
 }
 
-test("journal keeps articles usable when the archive fails and resets filtered pages", async ({ page }) => {
+test("journal keeps its page when switching language and resets it when filtering", async ({ page }) => {
   await mockSession(page, false);
   const listRequests: URL[] = [];
   let archiveRequests = 0;
@@ -94,16 +94,14 @@ test("journal keeps articles usable when the archive fails and resets filtered p
   await expect(page.getByRole("heading", { name: "Editorial story" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveText(/Could not load the archive/);
   await expect(archiveButton).toHaveCount(0);
-  await expect(page.getByRole("status")).toHaveText("Page 1 of 2");
-  expect(listRequests.slice(beforeLanguageChange).map(url => url.searchParams.get("page"))).toEqual(["0"]);
+  await expect(page.getByRole("status")).toHaveText("Page 2 of 2");
+  expect(listRequests.slice(beforeLanguageChange).map(url => url.searchParams.get("page"))).toEqual(["1"]);
   const beforeArchiveRetry = listRequests.length;
   await page.getByRole("alert").getByRole("button").click();
   await expect(archiveButton).toBeVisible();
   expect(listRequests).toHaveLength(beforeArchiveRetry);
   expect(archiveRequests).toBe(3);
 
-  await page.getByRole("navigation", { name: "Journal pages" }).getByRole("button", { name: "Next" }).click();
-  await expect(page.getByRole("status")).toHaveText("Page 2 of 2");
   const beforeFilter = listRequests.length;
   await page.getByRole("combobox", { name: "Section" }).selectOption("News");
   await expect(page.getByRole("status")).toHaveText("Page 1 of 2");

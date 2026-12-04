@@ -6,7 +6,7 @@ import { useLocale } from "../i18n";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { getUnreadMessageCount } from "../api/messages.api";
 import { getUnreadNotificationCount } from "../api/notifications.api";
-import { getAuthReturnTo } from "../auth/authReturnTo";
+import LanguageSwitchLink from "./LanguageSwitchLink";
 import { UNREAD_COUNTS_CHANGED_EVENT } from "../utils/unreadEvents";
 import { isDocumentVisible } from "../utils/documentVisibility";
 import { toTagSlug } from "../utils/tagSlug";
@@ -21,13 +21,7 @@ function HeaderContent() {
   const { isAuth, user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const { lang, path, t, otherLanguagePath } = useLocale();
-  const otherLanguage = lang === "uk" ? "en" : "uk";
-  const authReturn = getAuthReturnTo(location.state, path);
-  const otherLanguageState = !location.state?.returnTo ? location.state : {
-    ...location.state,
-    returnTo: authReturn ? `/${otherLanguage}${authReturn.slice(3)}` : undefined,
-  };
+  const { path, t } = useLocale();
   const { config, loaded: siteConfigLoaded } = useSiteConfig();
   const journalEnabled = !siteConfigLoaded || config?.journalEnabled !== false;
   const [logoutError, setLogoutError] = useState(false);
@@ -278,7 +272,7 @@ function HeaderContent() {
               <Link to={path("/login")}>{t("login")}</Link>
               <Link to={path("/register")}>{t("register")}</Link>
             </>}
-            <Link to={otherLanguagePath} state={otherLanguageState} lang={otherLanguage}>{lang === "uk" ? "EN" : "УКР"}</Link>
+            <LanguageSwitchLink compact />
           </div>}
         </div>
       </nav>
@@ -311,7 +305,7 @@ function HeaderContent() {
             <Link to={path("/login")}>{t("login")}</Link>
             <Link to={path("/register")}>{t("register")}</Link>
           </>}
-          <Link to={otherLanguagePath} state={otherLanguageState} lang={otherLanguage}>{lang === "uk" ? "EN" : "УКР"}</Link>
+          <LanguageSwitchLink compact />
         </nav>
       </>}
 
