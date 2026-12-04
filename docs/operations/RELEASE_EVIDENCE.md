@@ -2,6 +2,12 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Catalogue ratings and mobile list ratings — 4 December 2026
+
+- Both production sites now filter and sort on the same public ten-point score they display. An explicit catalogue rating takes precedence. Films without one use the TMDB rating when votes are recorded, and the interface attributes that score to TMDB. Edge v87 returned ten films at the 8+ threshold during the rollout. Both production origins preserved CORS and pagination. The endpoint accepted 10 and rejected 10.1. [Catalogue release](https://github.com/anton5267/rewind-letterboxd/pull/175)
+- Chromium and WebKit selected the 8+ threshold, showed **The Avengers** with its live TMDB rating, and retained the threshold after reload on both sites. Coverage included Ukrainian at 393px and English at 1440px. [Cloudflare deployment](https://4d636070.rewind-site-preview.pages.dev/) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47349613432)
+- In the mobile list editor at 320px, the published draft displayed the catalogue score and the saved list displayed the personal rating using buttons at least 24 × 24px. Chromium and WebKit ran those browser checks on both sites with intercepted account responses. In disposable Supabase, two real local accounts separately verified that the owner's 4/5 survived reload and the private list was inaccessible to the second account and a guest. [Draft score](https://github.com/anton5267/rewind-letterboxd/pull/173) · [Personal rating controls](https://github.com/anton5267/rewind-letterboxd/pull/174)
+
 ## Two-address email confirmation in local Supabase — 4 December 2026
 
 - Chromium submitted the email change from the REWIND profile at 393px in Ukrainian and at 1440px in English. A disposable Supabase stack ran all 80 migrations, the REWIND Edge handler used the scoped database role, and Mailpit captured the messages to the old and new addresses with the repository templates.

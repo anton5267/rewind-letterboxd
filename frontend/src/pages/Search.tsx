@@ -5,6 +5,7 @@ import { getGenres, searchMovies, type Genre, type MoviePage, type MovieSearchPa
 import { discoverTmdbMovies, searchTmdbMovies, type TmdbMovieCandidate } from "../api/movies.api";
 import { useAuth } from "../context/AuthContext";
 import { useTmdbWatchlistImport } from "../hooks/useTmdbWatchlistImport";
+import CatalogRatingOptions from "../components/CatalogRatingOptions";
 import ResilientImage from "../components/ResilientImage";
 import RetryNotice from "../components/RetryNotice";
 import { editorialText, formatMovieCount, formatMovieYear, localizeGenreName, useLocale } from "../i18n";
@@ -456,7 +457,7 @@ export default function Search() {
         <label htmlFor="film-search-rating">{t("minRating")}
           <select id="film-search-rating" value={minRating} onChange={event => setMinRating(event.target.value)}>
           <option value="">{t("rating")}</option>
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(value => <option key={value} value={value}>{value}+</option>)}
+            <CatalogRatingOptions value={minRating} lang={lang} />
           </select>
         </label>
         <label htmlFor="film-search-genre">{t("genre")}
