@@ -19,6 +19,7 @@ test("the open add-film form stays above catalog search and cards", async ({ pag
   const search = movies.getByRole("search");
   const cards = movies.getByRole("list", { name: "Catalog films" });
 
+  await expect(add.locator("..")).toHaveCSS("position", "static");
   await add.click();
   for (const width of [1440, 1920, 1200, 1199, 1024, 768, 767, 393, 320]) {
     await page.setViewportSize({ width, height: 900 });
@@ -32,6 +33,40 @@ test("the open add-film form stays above catalog search and cards", async ({ pag
   }
   await add.click();
   await expect(panel).toBeHidden();
+  await expect(search).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
+test("the Ukrainian add-film editor fits the catalog at desktop zoom", async ({ page }) => {
+  // A 1920px screen at 125% zoom leaves about 1536 CSS pixels.
+  await page.setViewportSize({ width: 1536, height: 768 });
+  const { writes } = await adminMovieFixture(page);
+  await page.goto("/uk/admin?view=movies");
+  const movies = page.getByRole("region", { name: "База фільмів", exact: true });
+  const heading = movies.getByRole("heading", { name: "База фільмів", exact: true });
+  const add = movies.locator("summary").filter({ hasText: "Додати фільм" });
+  const panel = add.locator("..").locator(":scope > div");
+  const title = panel.getByLabel("Назва фільму", { exact: true });
+  const search = movies.getByRole("search");
+  const cards = movies.getByRole("list", { name: "Фільми каталогу" });
+
+  await expect(cards).toBeVisible();
+  const [closedHeading, closedAdd] = await Promise.all([heading.boundingBox(), add.boundingBox()]);
+  expect(closedHeading!.x + closedHeading!.width).toBeLessThan(closedAdd!.x);
+
+  await add.press("Enter");
+  await title.fill("Тестова назва");
+  for (const width of [1536, 393]) {
+    await page.setViewportSize({ width, height: 768 });
+    await expect.poll(async () => {
+      const [panelBox, searchBox, cardsBox] = await Promise.all([panel, search, cards].map(element => element.boundingBox()));
+      return searchBox!.y - panelBox!.y - panelBox!.height > 0 && cardsBox!.y - searchBox!.y - searchBox!.height > 0;
+    }, { message: `The add-film panel, search, and cards must stay in order at ${width}px` }).toBe(true);
+    await expect(title).toHaveValue("Тестова назва");
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
+  }
+  await add.click();
+  await expect(title).toBeHidden();
   await expect(search).toBeVisible();
   expect(writes).toEqual([]);
 });
