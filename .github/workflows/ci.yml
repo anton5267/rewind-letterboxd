@@ -62,6 +62,7 @@ jobs:
             exit 1
           fi
           npx playwright test --config playwright.lighthouse.config.ts tests/lighthouse/public-routes.spec.ts --reporter=line --output=lighthouse-route-test-results
+          npx playwright test tests/e2e/stale-asset-recovery.spec.ts --reporter=line --output=lighthouse-route-test-results/stale-asset-recovery
           npx --yes @lhci/cli@0.16.1 autorun
       - name: Upload public-route browser diagnostics
         if: ${{ failure() }}
