@@ -2438,3 +2438,13 @@ The current frontend also passed `npm run verify:build` (TypeScript check and Vi
 
 - PR #99 replaced the browser confirmation for catalogue pairs with the shared REWIND dialog. All 18 focused admin tests passed. The deployed preview confirmed both locales in Chromium and WebKit with controlled responses, including Escape, focus restoration and exactly one batch request with `syncSimilar: false`. Cloudflare and GitHub Pages deployed the change from `7dcc224c`. [PR](https://github.com/anton5267/rewind-letterboxd/pull/99) · [CI](https://github.com/anton5267/rewind-letterboxd/actions/runs/47187004552) · [GitHub Pages deploy](https://github.com/anton5267/rewind-letterboxd/actions/runs/47189613754)
 - After owner approval, the production admin form submitted only `36,1147411` and reported 1/1 completed. The public API returned TMDB ID `1147411` for the expected film and the same six related film IDs in the same order. The public card rendered in both locales in Chromium and WebKit. [Film card](https://rewind-site-preview.pages.dev/uk/films/36/)
+
+## Journal editor lifecycle — 4 December 2026
+
+- Chromium used local Supabase Auth, the Deno Edge API and disposable PostgreSQL. The editor used the admin form to save a draft with a byline and linked contributor, publish it, reload the editor and unpublish it. The regular member received HTTP 403 from the editor endpoint.
+- Guests opened the published story from the English feed at 1440px and the Ukrainian feed at 393px. Both layouts showed the article body and byline, and the browser returned to the feed. The API returned the selected contributor. Before publication and after unpublishing, the article was absent from the feed and direct public requests returned HTTP 404. The temporary article and both test accounts were removed and their absence was verified in the local database.
+
+## Published film share fallback — 4 December 2026
+
+- Both scenarios in [the film share browser test](../../frontend/tests/e2e/movie-share-fallback.spec.ts) passed on Cloudflare and GitHub Pages at 393px. A simulated native share rejection triggered URL copying and a visible confirmation. A second press during a pending native share preserved the clipboard, and cancelling allowed a new attempt.
+- Auth, film details and the browser share/clipboard APIs were supplied by the test. The system share sheet on a physical phone remains unverified.
