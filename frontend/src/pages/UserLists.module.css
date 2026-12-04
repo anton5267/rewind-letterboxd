@@ -312,7 +312,7 @@
   .phoneCustomSection .itemInfo { display: flex; align-content: center; row-gap: 5px; transform: translateY(7px); }
   .entryRating { display: flex; flex-basis: 100%; flex-wrap: wrap; align-self: flex-start; align-items: center; gap: 4px; margin-top: 1px; }
   .entryRatingStars { display: flex; align-items: center; gap: 1px; }
-  .entryRatingStars button { display: grid; width: 20px; min-width: 20px; height: 24px; min-height: 24px; place-items: center; border: 0; border-radius: 2px; padding: 0; background: transparent; color: #555; font-size: 12px; line-height: 1; cursor: pointer; }
+  .entryRatingStars button { display: grid; width: 24px; min-width: 24px; height: 24px; min-height: 24px; place-items: center; border: 0; border-radius: 2px; padding: 0; background: transparent; color: #555; font-size: 12px; line-height: 1; cursor: pointer; }
   .entryRatingStars button[aria-pressed="true"] { color: #f3c969; }
   .entryRatingStars button:hover:not(:disabled), .entryRatingStars button:focus-visible { color: #ffe09a; }
   .entryRatingStars button:focus-visible { outline: 2px solid var(--rewind-cyan); outline-offset: 1px; }
@@ -355,6 +355,15 @@
 @media (max-width: 380px) {
   .listButtons { gap: 6px; }
   .stateCard { padding: 14px; }
+}
+
+@media (max-width: 363px) {
+  .phoneCustomSection .itemRow { grid-template-columns: 79px minmax(0, 1fr); align-content: center; row-gap: 8px; }
+  .phoneCustomSection .itemPosterLink { grid-row: 1 / span 2; }
+  .phoneCustomSection .itemInfo { align-self: end; transform: none; }
+  .phoneCustomSection .itemTitle { max-width: 100%; }
+  .phoneCustomSection .itemActions { grid-column: 2; grid-row: 2; align-self: start; justify-self: start; }
+  .phoneCustomSection .entryRatingStars { flex-wrap: wrap; }
 }
 
 /* READY 1480:9542 is a standalone create page. API-backed drafts stay local until Save. */
