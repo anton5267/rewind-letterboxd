@@ -9,12 +9,13 @@ const filmAnchorPattern = /^(?:film-result-(?:film|review)|film-credit-(?:actor|
 const publicListAnchorPattern = /^public-list-(?:film-\d+|card-(?:recent|popular|recently-liked|team|featured)-(?:poster|title))-\d+$/;
 const tmdbFeaturedAnchorPattern = /^tmdb-featured-(?:poster|title|preview)-\d+$/;
 const tmdbCatalogAnchorPattern = /^tmdb-catalog-(?:search|discovery)-(?:poster|title)-\d+$/;
+const communityDirectoryAnchorPattern = /^community-directory-member-[1-9]\d*$/;
 
 export function readFilmResultOrigin(value: unknown): FilmResultOrigin | undefined {
   if (!value || typeof value !== "object" || !("anchor" in value)) return;
   const { anchor } = value;
   if (typeof anchor !== "string"
-    || ![filmAnchorPattern, publicListAnchorPattern, tmdbFeaturedAnchorPattern, tmdbCatalogAnchorPattern].some(pattern => pattern.test(anchor))) return;
+    || ![filmAnchorPattern, publicListAnchorPattern, tmdbFeaturedAnchorPattern, tmdbCatalogAnchorPattern, communityDirectoryAnchorPattern].some(pattern => pattern.test(anchor))) return;
   return { anchor, expanded: "expanded" in value && value.expanded === true };
 }
 

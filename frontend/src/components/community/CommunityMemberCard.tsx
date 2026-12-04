@@ -1,4 +1,4 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, type LinkProps } from "react-router-dom";
 import type { CommunityUser } from "../../api/social.api";
 import { useLocale } from "../../i18n";
 import { getUserIdentity } from "../../utils/userIdentity";
@@ -7,12 +7,12 @@ import UserFollowRow from "../UserFollowRow";
 import styles from "./CommunityMemberCard.module.css";
 
 export default function CommunityMemberCard(
-  { user, showcase = false }: { user: CommunityUser; showcase?: boolean },
+  { user, showcase = false, profileLink }: { user: CommunityUser; showcase?: boolean; profileLink?: Pick<LinkProps, "id" | "onClick"> },
 ) {
   const { lang, path, t } = useLocale();
   const { search } = useLocation();
   const href = path(`/users/${user.id}`);
-  const linkState = { communitySearch: search };
+  const linkState = { communitySearch: search, communityProfileOrigin: profileLink?.id ? { anchor: profileLink.id } : undefined };
   const number = new Intl.NumberFormat(lang);
   const filmsAndReviews =
     user.watchedCount !== undefined && user.reviewCount !== undefined
@@ -41,6 +41,7 @@ export default function CommunityMemberCard(
       user={user}
       href={href}
       linkState={linkState}
+      profileLink={profileLink}
       presentation={showcase ? "communityShowcase" : "communityDirectory"}
       subtitle={showcase ? "" : network}
       meta={showcase ? filmsAndReviews : undefined}

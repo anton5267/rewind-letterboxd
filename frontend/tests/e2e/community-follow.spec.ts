@@ -30,6 +30,33 @@ test("community member link accessible names include all visible text", async ({
   expect(audit.violations).toEqual([]);
 });
 
+for (const [lang, width, useProfileBack] of [["en", 1440, false], ["uk", 393, true]] as const) {
+  test(`Community restores the filtered member link when returning from a profile in ${lang}`, async ({ page }) => {
+    const state = await communityFixture(page);
+    state.actor = null;
+    await page.route(`**/api/users/${ada.id}/profile`, route => route.fulfill({ json: {
+      ...ada, hq: false, stats: { ratings: 0, reviews: 0, watched: 0, watchlist: 0, favorites: 0 },
+      ratingDistribution: [], socialLinks: [], lists: [], recentReviews: [],
+    } }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/${lang}/community?q=Ada`);
+    const memberLink = page.locator('[data-community-section="directory"]').getByRole("link", { name: "Ada Finch @ada", exact: true });
+
+    if (useProfileBack) await memberLink.click();
+    else await memberLink.press("Enter");
+    await expect(page.getByRole("heading", { name: ada.displayName, level: 1 })).toBeVisible();
+    if (useProfileBack) {
+      await page.getByRole("main").getByRole("link", { name: "Спільнота", exact: true }).click();
+    } else {
+      await page.goBack();
+    }
+
+    await expect(page).toHaveURL(new RegExp(`/${lang}/community/?\\?q=Ada$`));
+    await expect(memberLink).toBeFocused();
+    expect(state.mutations).toEqual([]);
+  });
+}
+
 /** All root /api requests are controlled; these checks never write real follow/account data. */
 async function communityFixture(page: Page) {
   const state = {
