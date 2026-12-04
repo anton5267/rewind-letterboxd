@@ -2,6 +2,49 @@ import { expect, test } from "@playwright/test";
 
 const fontAwesomeCss = "/fontawesome/css/all.min.css";
 
+test("mobile catalogue and lists render their icons without downloading the full fonts", async ({ page }) => {
+  const fullFontRequests: string[] = [];
+  page.on("request", request => {
+    if (/\/(fa-solid-900|fa-regular-400)\.woff2$/.test(new URL(request.url()).pathname)) fullFontRequests.push(request.url());
+  });
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (path === "/api/genres" || path.startsWith("/api/tags")) return route.fulfill({ json: [] });
+    if (path === "/api/movies/search") return route.fulfill({ json: {
+      content: [{ id: 1, title: "Poster icon fixture", photoUrl: null, releaseDate: "2025-01-01", rating: 4 }],
+      number: 0, size: 24, totalPages: 1, totalElements: 1,
+    } });
+    return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0 } });
+  });
+
+  for (const [route, icons] of [
+    ["/uk/films/", [["sliders", "\uf1de"]]],
+    ["/uk/lists/discover/", [["chevron-left", "\uf053"], ["clock-rotate-left", "\uf1da"]]],
+  ] as const) {
+    await page.goto(route);
+    if (route.includes("/films/")) {
+      const poster = page.getByRole("link", { name: /Poster icon fixture.+/ }).first();
+      await poster.focus();
+      await expect(poster.locator("[data-poster-hover-overlay]")).toHaveCSS("opacity", "1");
+      const tray = poster.locator("[data-poster-action-tray]");
+      await expect(tray.locator(".fa-eye")).toHaveCSS("font-family", '"Rewind Startup Icons"');
+      await expect(tray.locator(".fa-heart")).toHaveCSS("font-family", '"Rewind Startup Icons"');
+      await expect(tray.locator(".fa-ellipsis")).toHaveCSS("font-family", '"Rewind Startup Icons"');
+      await expect.poll(() => page.evaluate(() => performance.getEntriesByName(new URL("/fontawesome/webfonts/rewind-startup-icons-regular.woff2", location.origin).href).length)).toBe(1);
+    }
+    for (const [icon, glyph] of icons) {
+      const visibleIcon = page.locator(`.fa-${icon}:visible`).first();
+      await expect(visibleIcon).toBeVisible();
+      await expect(visibleIcon).toHaveCSS("font-family", '"Rewind Startup Icons"');
+      expect(await visibleIcon.evaluate(element => getComputedStyle(element, "::before").content)).toBe(`"${glyph}"`);
+      await expect.poll(() => page.evaluate(() => performance.getEntriesByName(new URL("/fontawesome/webfonts/rewind-startup-icons.woff2", location.origin).href).length)).toBe(1);
+    }
+  }
+  expect(fullFontRequests).toEqual([]);
+});
+
 test("Font Awesome does not block DOMContentLoaded while its stylesheet downloads", async ({ page }) => {
   let releaseStylesheet!: () => void;
   const stylesheetGate = new Promise<void>(resolve => { releaseStylesheet = resolve; });
