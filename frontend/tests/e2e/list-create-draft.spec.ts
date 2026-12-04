@@ -239,6 +239,7 @@ test("Create List mobile film selection matches READY posters and row geometry",
   await query.evaluate(element => (element as HTMLElement).blur());
   const rows = page.locator('[class*="mobileDraftFilms"] > li');
   await expect(rows).toHaveCount(4);
+  await expect(rows.getByRole("img", { name: "There are no ratings yet.", exact: true })).toHaveCount(4);
   await expect(rows.nth(0)).toContainText("Babylon");
   await expect(rows.nth(0)).toContainText("2022");
   await expect(rows.nth(1)).toContainText("The Holiday");
@@ -397,6 +398,12 @@ test("Create List keeps the form and film draft after Save fails on a phone view
   await activate(page.locator('ul[class*="mobileFilmResults"] button').filter({ hasText: "Arrival" }), testInfo.project.name);
   await expect(page.locator('ul[class*="mobileDraftFilms"] li')).toHaveCount(1);
   await expect(page.locator('ul[class*="mobileDraftFilms"]')).toContainText("Arrival");
+  const score = page.getByRole("img", { name: "Оцінка в каталозі: 7,9/10", exact: true });
+  await expect(score).toContainText("7,9/10");
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect(score).toBeVisible();
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
+  await page.setViewportSize({ width: 393, height: 844 });
   expect(mutations).toEqual([]);
   await captureDraft(page, "phone-film-picker-393", testInfo.project.name);
   await activate(page.locator('main[data-film-picker="true"] header button'), testInfo.project.name);

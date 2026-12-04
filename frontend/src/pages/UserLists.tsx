@@ -1,7 +1,7 @@
 import { usesHostedSupabaseAuth } from "../api/supabaseClient";
 import { getMyContentUsage, type MyContentUsage, type ProfileReplyPreference } from "../api/profile.api";
 import ReplyPreferenceField from "../components/ReplyPreferenceField";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { addMovieToList, createList, deleteList, getListItems, getUserLists, getUserListsPage, removeMovieFromList, reorderListItems, updateList, type UserList, type UserListItem } from "../api/lists.api";
 import { getSitePolicyErrorKey } from "../api/site-policy-errors";
@@ -20,6 +20,17 @@ import { editorialText, formatMovieYear, useLocale } from "../i18n";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { quotaText } from "../utils/quotaText";
 import styles from "./UserLists.module.css";
+
+function DraftFilmRating({ rating }: { rating: number | null }) {
+  const { lang, t } = useLocale();
+  const score = rating == null ? null : `${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(rating)}/10`;
+  const fill = Math.max(0, Math.min(10, rating ?? 0)) * 10;
+
+  return <span className={styles.mobileDraftRating} role="img" aria-label={score === null ? t("noRatings") : `${t("catalogFilmRating")}: ${score}`}>
+    <span className={styles.mobileDraftRatingStars} aria-hidden="true" style={{ "--draft-rating-fill": `${fill}%` } as CSSProperties}>★★★★★</span>
+    {score !== null && <span aria-hidden="true">{score}</span>}
+  </span>;
+}
 
 function MobileListEntryRating({ movieId, movieTitle }: { movieId: number; movieTitle: string }) {
   const { t } = useLocale();
@@ -808,7 +819,7 @@ export default function UserLists() {
       {!filmSearchLoading && filmResults.length > 0 && <ul className={styles.mobileFilmResults}>{filmResults.map(film => <li key={film.id}><button type="button" disabled={draftFilms.some(item => item.id === film.id)} onClick={() => setDraftFilms(current => current.some(item => item.id === film.id) ? current : [...current, film])}>{film.photoUrl && <ResilientImage className={styles.mobileResultPoster} src={film.photoUrl} alt="" fallback={<span className={styles.mobileResultPoster} aria-hidden="true" />} />}{editorialText(film.title, t("untitledFilm"))}<span>{formatMovieYear(film.releaseDate, t("unknownYear"))}</span></button></li>)}</ul>}
       <ul className={styles.mobileDraftFilms}>{draftFilms.map((film, index) => <li key={film.id} draggable onDragStart={event => event.dataTransfer.setData("text/plain", String(film.id))} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); moveDraftFilm(Number(event.dataTransfer.getData("text/plain")), film.id); }}>
         {film.photoUrl ? <ResilientImage className={styles.mobileDraftPoster} src={film.photoUrl} alt="" fallback={<span className={styles.mobileDraftPosterFallback} aria-hidden="true" />} /> : <span className={styles.mobileDraftPosterFallback} aria-hidden="true" />}
-        <span className={styles.mobileDraftInfo}><strong>{editorialText(film.title, t("untitledFilm"))}</strong><small>{formatMovieYear(film.releaseDate, t("unknownYear"))}</small><span className={styles.mobileDraftRating} aria-label={t("rating")}>★★★★★</span></span>
+        <span className={styles.mobileDraftInfo}><strong>{editorialText(film.title, t("untitledFilm"))}</strong><small>{formatMovieYear(film.releaseDate, t("unknownYear"))}</small><DraftFilmRating rating={film.rating} /></span>
         <span className={styles.mobileDraftActions}><button type="button" aria-label={`${t("remove")} ${editorialText(film.title, t("untitledFilm"))}`} onClick={() => setDraftFilms(current => current.filter(item => item.id !== film.id))}>−</button><button type="button" aria-label={`${t("reorderItem")} ${editorialText(film.title, t("untitledFilm"))}`} onClick={() => moveDraftFilm(film.id, draftFilms[(index + 1) % draftFilms.length]?.id ?? film.id)}>✣</button></span>
       </li>)}</ul>
       <button className={styles.mobileFilmDone} type="button" onClick={closeDraftFilmSearch}>{t("done")}</button>
