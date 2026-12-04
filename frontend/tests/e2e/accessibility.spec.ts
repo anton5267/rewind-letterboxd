@@ -89,6 +89,30 @@ test("primary public routes have keyboard reachable controls", async ({ page }) 
   }
 });
 
+test("the guest home signup link stays above the mobile dock when reached by keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("uk/home/");
+  await waitForPageContent(page);
+  const start = page.getByRole("link", { name: "Почати", exact: true });
+  const dock = page.getByRole("navigation", { name: "Головна навігація", exact: true });
+  await expect(start).toHaveAttribute("tabindex", "0");
+  await expect(dock).toBeVisible();
+  await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
+  for (let step = 0; step < 16; step++) {
+    if (await start.evaluate(element => element === document.activeElement)) break;
+    await page.keyboard.press("Tab");
+  }
+  await expect(start).toBeFocused();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect.poll(async () => {
+    const [linkBox, dockBox] = await Promise.all([start.boundingBox(), dock.boundingBox()]);
+    return dockBox!.y - (linkBox!.y + linkBox!.height);
+  }).toBeGreaterThanOrEqual(4);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/uk\/register\/?$/);
+});
+
 test("the first keyboard shortcut skips navigation and leaves the current URL intact", async ({ page }) => {
   for (const { route, width, label } of [
     { route: "uk/home", width: 393, label: "Перейти до основного вмісту" },
