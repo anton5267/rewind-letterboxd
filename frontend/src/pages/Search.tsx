@@ -455,7 +455,7 @@ export default function Search() {
         <label htmlFor="film-search-rating">{t("minRating")}
           <select id="film-search-rating" value={minRating} onChange={event => setMinRating(event.target.value)}>
           <option value="">{t("rating")}</option>
-            {[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value}+</option>)}
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(value => <option key={value} value={value}>{value}+</option>)}
           </select>
         </label>
         <label htmlFor="film-search-genre">{t("genre")}

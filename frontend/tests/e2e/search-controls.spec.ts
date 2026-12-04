@@ -541,6 +541,16 @@ for (const width of [1440, 1920]) {
     await expect(page).toHaveURL("/en/films?q=Arrival&year=2026&minRating=3&sort=rating_desc");
     await sort.selectOption("title_asc");
     await expect(page).toHaveURL("/en/films?q=Arrival&year=2026&minRating=3&sort=title_asc");
+    const rating = page.locator("#film-search-rating");
+    await expect(rating.locator('option[value="8"]')).toHaveText("8+");
+    const highRatingRequest = page.waitForRequest(request => {
+      const url = new URL(request.url());
+      return url.pathname === "/api/movies/search" && url.searchParams.get("minRating") === "8";
+    });
+    await rating.selectOption("8");
+    expect(new URL((await highRatingRequest).url()).searchParams.get("q")).toBe("Arrival");
+    await expect(rating).toHaveValue("8");
+    await expect(page).toHaveURL("/en/films?q=Arrival&year=2026&minRating=8&sort=title_asc");
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
     await expect(query).toBeHidden();

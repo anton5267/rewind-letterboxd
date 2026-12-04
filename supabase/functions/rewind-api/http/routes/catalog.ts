@@ -43,7 +43,7 @@ export async function handleCatalogRoutes(context: HttpRouteContext): Promise<Re
     if ((query.has("genreId") && genreId === null) || (query.has("year") && year === null)
       || (query.has("minRating") && minRating === null)
       || (year !== null && (year < 1888 || year > 2100))
-      || (minRating !== null && (minRating < 0 || minRating > 5))) {
+      || (minRating !== null && (minRating < 0 || minRating > 10))) {
       return json({ message: "Invalid search parameters" }, 400, corsHeaders);
     }
     if (q && q.length > 100) return json({ message: "Search query is too long" }, 400, corsHeaders);
