@@ -27,7 +27,7 @@ async function fixture(context: BrowserContext, options: { holdCommentWrite?: bo
     const method = request.method();
     const actor = request.headers().authorization?.endsWith("6") ? 6 : 7;
     if (method === "OPTIONS") return route.fulfill({ status: 204 });
-    if (path === "/api/users/me") return route.fulfill(authenticated
+    if (path === "/api/users/me") return route.fulfill(authenticated || request.headers().authorization?.startsWith("Bearer fixture-access-")
       ? { json: { id: actor, username: `list-${actor}`, displayName: "List fixture", role: "USER", avatarUrl: null } }
       : { status: 401, json: {} });
     if (path === "/api/profile/me") return route.fulfill({ json: { id: actor, username: `list-${actor}`, displayName: "List fixture", email: "fixture@example.invalid", role: "USER", avatarUrl: null, supabaseLinked: true, stats: { watched: 0, watchlist: 0, favorites: 0, reviews: 0, ratings: 0 }, lists: [], recentRatings: [], recentReviews: [] } });
@@ -178,16 +178,33 @@ test("public list comments preserve a denied draft and support retry, edit and d
   expect(state.writes.map(w => w.method)).toEqual(["POST", "POST", "PATCH", "DELETE", "POST"]);
 });
 
-test("guest can open comments on an empty public list", async ({ context, page }) => {
-  await fixture(context, { authenticated: false, emptyComments: true });
-  await page.setViewportSize({ width: 393, height: 852 });
-  await page.goto("/en/lists/public/8");
-  const comments = page.getByRole("region", { name: "Comments", exact: true });
-  await comments.getByRole("button", { name: "Show comments" }).click();
-  await expect(comments.getByText("No comments yet.")).toBeVisible();
-  await expect(comments.getByText("Log in to leave a comment.")).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);
-});
+for (const lang of ["uk", "en"] as const) {
+  test(`guest can open comments on an empty public list and return after sign-in (${lang})`, async ({ context, page }) => {
+    const state = await fixture(context, { authenticated: false, emptyComments: true });
+    const uk = lang === "uk";
+    const width = uk ? 320 : 393;
+    const destination = `/${lang}/lists/public/8?source=fixture`;
+    await page.setViewportSize({ width, height: 852 });
+    await page.goto(destination);
+    const comments = page.getByRole("region", { name: uk ? "Коментарі" : "Comments", exact: true });
+    await comments.getByRole("button", { name: uk ? "Показати коментарі" : "Show comments" }).click();
+    await expect(comments.getByText(uk ? "Коментарів поки немає." : "No comments yet.")).toBeVisible();
+    const signIn = comments.getByRole("link", { name: uk ? "Увійдіть, щоб залишити коментар." : "Log in to leave a comment.", exact: true });
+    await expect(signIn).toBeVisible();
+    expect((await signIn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await signIn.press("Enter");
+    await expect(page).toHaveURL(`/${lang}/login`);
+    await page.reload();
+    await page.getByLabel(uk ? "Електронна пошта" : "Email", { exact: true }).fill("fixture@example.invalid");
+    await page.getByLabel(uk ? "Пароль" : "Password", { exact: true }).fill("fixture-password-only");
+    await page.getByRole("button", { name: uk ? "Увійти" : "Log in", exact: true }).click();
+    await expect(page).toHaveURL(`${destination}#list-comments-8`);
+    await expect(comments.getByLabel(uk ? "Ваш коментар" : "Your comment")).toBeEnabled();
+    await expect(comments.locator("[data-comments-panel]")).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect(state.writes).toEqual([]);
+  });
+}
 
 test("public list comment restriction error matches the mobile Figma state (uk)", async ({ context, page }) => {
   await fixture(context);
