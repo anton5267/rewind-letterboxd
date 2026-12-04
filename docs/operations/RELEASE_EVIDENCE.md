@@ -2,6 +2,17 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Navigation after reload — 4 December 2026
+
+- Both public hosts preserved the address of **Dune: Part Two** through reloads of login, registration and password recovery. A controlled sign-in returned to the exact TMDB card. The catalogue data was live and the sign-in used intercepted Auth responses. [Account forms release](https://github.com/anton5267/rewind-letterboxd/pull/160)
+- Chromium and WebKit opened the actor, director, producer and writer from **From the Ashes: The Pit** on both public hosts. After reloading a film or filmography, the contextual back link remained available and focused the original credit or poster when used. The English and Ukrainian runs covered widths of 393px and 1440px with live catalogue data. [Filmography release](https://github.com/anton5267/rewind-letterboxd/pull/162)
+- Both hosts also returned from the reloaded film to the exact selected poster in the same public list. This scenario paired live film data with an intercepted list response because the public list feeds were empty.
+
+## Public accessibility on both Pages hosts — 4 December 2026
+
+- Chromium checked 18 Ukrainian and English public routes on both hosts. Visible controls had names, and the pages stayed within the viewport at 320px, 768px and 1280px. The test corpus also passed the automated WCAG 2 A/AA axe rules and the WCAG 2.2 touch-target rule at 393px. Separate keyboard checks exercised Tab order and the skip-to-content link.
+- Cloudflare also passed the configured browser security-header check. On GitHub Pages, the touch-target test now retains the repository path prefix. A fresh run passed all 18 routes after the preceding browser connection reset.
+
 ## Production filmography, assets and recovery — 4 December 2026
 
 - On Cloudflare and GitHub Pages, the **Hexed** credits opened live filmographies for Hailee Steinfeld, Jared Bush, Fawn Veerasunthorn and Dan Scanlon. In four Chromium/WebKit sessions across Ukrainian and English at 393px, the actor and producer filmographies sorted oldest first and narrowed to the expected films by genre. Returning from the chosen film kept its filters and restored keyboard focus to its poster. The director and writer pages rendered their **Hexed** credit. [Cloudflare](https://rewind-site-preview.pages.dev/uk/films/70/) · [GitHub Pages](https://anton5267.github.io/rewind-letterboxd/en/films/70/)
