@@ -118,6 +118,27 @@ test("mobile list entries load and save the owner's personal film rating", async
   const rating = page.getByRole("group", { name: "Rate film Babylon" });
   const threeStars = rating.getByRole("button", { name: "Rate as 3" });
   await expect(threeStars).toHaveAttribute("aria-pressed", "true");
+  for (const width of [393, 364, 363, 320]) {
+    await page.setViewportSize({ width, height: 852 });
+    const title = page.getByRole("link", { name: "Babylon", exact: true });
+    await expect.poll(() => title.evaluate(element => element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight))).toBeCloseTo(1, 0);
+    const starBoxes = await rating.getByRole("button", { name: /^Rate as / }).evaluateAll(buttons =>
+      buttons.map(button => button.getBoundingClientRect().toJSON()),
+    );
+    const actionBoxes = await page.getByRole("button", { name: /^(Remove|Reorder:) Babylon$/ }).evaluateAll(buttons =>
+      buttons.map(button => button.getBoundingClientRect().toJSON()),
+    );
+    expect(starBoxes).toHaveLength(5);
+    expect(actionBoxes).toHaveLength(2);
+    for (const star of starBoxes) {
+      expect.soft(star.width, `rating target width at ${width}px`).toBeGreaterThanOrEqual(24);
+      expect.soft(star.height, `rating target height at ${width}px`).toBeGreaterThanOrEqual(24);
+      const overlapsAction = actionBoxes.some(action => star.right > action.left && star.left < action.right
+        && star.bottom > action.top && star.top < action.bottom);
+      expect.soft(overlapsAction, `rating overlaps another action at ${width}px`).toBe(false);
+    }
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
+  }
   await rating.getByRole("button", { name: "Rate as 5" }).click();
   await expect(rating.getByRole("button", { name: "Rate as 5" })).toHaveAttribute("aria-pressed", "true");
   expect(savedRatings).toEqual([{ movieId: 98101, rating: 5 }]);

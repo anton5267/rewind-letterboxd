@@ -312,6 +312,7 @@ jobs:
           tests/e2e/notification-background-updates.spec.ts
           tests/e2e/notification-mark-focus.spec.ts
           tests/e2e/list-create-draft.spec.ts
+          tests/e2e/own-list-edit-entries-figma.spec.ts
           tests/e2e/list-comments.spec.ts
           tests/e2e/user-lists-retry-focus.spec.ts
           tests/e2e/own-list-edit-desktop-ready-figma.spec.ts
