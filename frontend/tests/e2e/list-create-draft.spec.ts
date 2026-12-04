@@ -22,7 +22,7 @@ async function captureDraft(page: Page, testName: string, projectName: string) {
   await page.screenshot({ path: path.join(output, `${testName}-${platform}.png`), fullPage: true });
 }
 
-async function mockListDraft(page: Page, failCreate = false, useReadyFilms = false) {
+async function mockListDraft(page: Page, failFirstCreate = false, useReadyFilms = false) {
   await installHostedAuthFixture(page.context());
   await seedHostedAuthSession(page.context());
   const mutations: string[] = [];
@@ -55,7 +55,7 @@ async function mockListDraft(page: Page, failCreate = false, useReadyFilms = fal
     if (pathname === "/api/notifications/unread-count") return route.fulfill({ json: { count: 0 } });
     if (pathname === "/api/lists" && request.method() === "POST") {
       mutations.push("create");
-      if (failCreate) return route.fulfill({ status: 503, json: { message: "Temporary failure" } });
+      if (failFirstCreate && mutations.length === 1) return route.fulfill({ status: 503, json: { message: "Temporary failure" } });
       const body = request.postDataJSON() as Record<string, unknown>;
       if (Array.isArray(body.movieIds) && body.movieIds.includes(film.id)) {
         items.push({ id: 98031, position: 1, movie: film });
@@ -377,7 +377,10 @@ test("Create List keeps the form and film draft after Save fails on a phone view
   await captureDraft(page, "phone-uk-393", testInfo.project.name);
 
   await activate(page.getByRole("button", { name: "Зберегти", exact: true }), testInfo.project.name);
-  await expect(page.getByRole("alert")).toContainText("Не вдалося створити список.");
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("Не вдалося створити список.");
+  await expect(alert).toBeFocused();
+  await expect(alert).toBeInViewport({ ratio: 1 });
   await expect(page.locator('main[data-list-editor="create"]')).toBeVisible();
   await expect(page.locator("#new-list-name")).toHaveValue("Список на потім");
   await expect(page.locator("#new-list-description")).toHaveValue("Чернетка збережеться після помилки.");
@@ -392,4 +395,9 @@ test("Create List keeps the form and film draft after Save fails on a phone view
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `document width at ${width}px`).toBeLessThanOrEqual(width);
   }
   expect(mutations).toEqual(["create"]);
+  await activate(page.getByRole("button", { name: "Зберегти", exact: true }), testInfo.project.name);
+  await expect(page).toHaveURL(/\/uk\/lists\/?\?list=98021&mode=view$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Список на потім" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Arrival", exact: true })).toBeVisible();
+  expect(mutations).toEqual(["create", "create"]);
 });
