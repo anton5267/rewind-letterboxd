@@ -1,7 +1,7 @@
 import { usesHostedSupabaseAuth } from "../api/supabaseClient";
 import type { ProfileReplyPreference } from "../api/profile.api";
 import ReplyPreferenceField from "./ReplyPreferenceField";
-import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import type { UserListItem } from "../api/lists.api";
 import { editorialText, useLocale } from "../i18n";
@@ -20,6 +20,8 @@ interface Props {
   items: UserListItem[];
   busy: boolean;
   saving: boolean;
+  saveFeedback?: ReactNode;
+  saveErrorId?: string;
   itemsReady: boolean;
   nameRef: RefObject<HTMLInputElement>;
   entriesRef: RefObject<HTMLButtonElement>;
@@ -84,7 +86,8 @@ export default function MobileListSettings(props: Props) {
     </div>
     <div className={styles.actions}>
       <button type="button" disabled={props.busy} onClick={props.onCancel}>{t("cancel")}</button>
-      <button type="submit" aria-busy={props.saving} aria-disabled={props.saving} disabled={!props.name.trim() || (props.busy && !props.saving)}>{props.saving ? t("saving") : t("save")}</button>
+      <button type="submit" aria-busy={props.saving} aria-disabled={props.saving} aria-describedby={props.saveErrorId} disabled={!props.name.trim() || (props.busy && !props.saving)}>{props.saving ? t("saving") : t("save")}</button>
+      {props.saveFeedback}
     </div>
     {usesHostedSupabaseAuth && <details className={styles.replySettings}>
       <summary>{t("moreProfileSettings")}</summary>

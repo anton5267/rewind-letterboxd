@@ -295,13 +295,15 @@ for (const lang of ["uk", "en"] as const) {
     const name = page.locator('input[data-list-field="name"]');
     await name.fill("Updated collection");
     const save = page.getByRole("button", { name: lang === "uk" ? "Зберегти" : "Save", exact: true });
-    await save.click();
+    await save.press("Enter");
     const error = page.getByRole("alert");
     await expect(error).toContainText(lang === "uk" ? "Не вдалося оновити список" : "Could not update the list");
-    await expect(error).toBeFocused();
     await expect(error).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeFocused();
+    await expect(save).toBeInViewport({ ratio: 1 });
+    await expect(save).toHaveAccessibleDescription(lang === "uk" ? "Не вдалося оновити список." : "Could not update the list.");
     await expect(name).toHaveValue("Updated collection");
-    await save.click();
+    await page.keyboard.press("Enter");
     await expect(page.getByRole("status")).toContainText(lang === "uk" ? "Збережено" : "Saved");
     await page.reload();
     await expect(name).toHaveValue("Updated collection");
