@@ -1,0 +1,59 @@
+import { expect, test } from "@playwright/test";
+import { appApiPath, installHostedAuthFixture } from "./fixtures/hosted-auth";
+
+const film = { id: 19, title: "Test Film", releaseDate: "2020-06-01", photoUrl: null, rating: null };
+const actor = { id: 552, name: "Test Actor", characterName: "Lead Role", photoUrl: null };
+
+for (const language of ["uk", "en"] as const) {
+  test(`reloading a deployed film or filmography preserves the ${language} return link and focus`, async ({ page }) => {
+    const filmPath = `/${language}/films/19/`;
+    const personPath = `/${language}/people/actor/552/`;
+    const initialFilm = `${filmPath}?audit=credits#credits`;
+
+    await installHostedAuthFixture(page.context());
+    await page.route(url => Boolean(appApiPath(url.pathname)), route => {
+      expect(route.request().method()).toBe("GET");
+      const path = appApiPath(new URL(route.request().url()).pathname);
+      if (path === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+      if (path === "/api/movies/19/details") return route.fulfill({ json: {
+        ...film, actors: [actor], directors: [], producers: [], genres: [], externalRatings: [], similarMovies: [],
+      } });
+      if (path === "/api/movies/19/reviews") return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0 } });
+      if (path === "/api/actors/552") return route.fulfill({ json: {
+        ...actor, type: "ACTOR", films: [{ ...film, characterName: actor.characterName }],
+      } });
+      return route.fulfill({ json: [] });
+    });
+
+    // Both Pages hosts redirect document requests for these statically generated routes.
+    await page.route(url => /\/(?:uk|en)\/(?:films\/19|people\/actor\/552)$/.test(url.pathname), route => {
+      const url = new URL(route.request().url());
+      url.pathname += "/";
+      return route.fulfill({ status: 308, headers: { location: url.href } });
+    });
+    await page.setViewportSize({ width: language === "uk" ? 393 : 1440, height: 900 });
+    await page.goto(initialFilm.slice(1));
+
+    const credit = page.getByRole("link", { name: /Test Actor/ }).filter({ visible: true }).first();
+    await credit.click();
+    await expect(page.getByRole("heading", { name: actor.name, exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: actor.name, exact: true })).toBeVisible();
+    const toSourceFilm = page.locator('main a[href$="?audit=credits#credits"]').filter({ visible: true }).first();
+    await expect(toSourceFilm).toBeVisible();
+    await toSourceFilm.click();
+    await expect(page).toHaveURL(url => url.href.endsWith(initialFilm));
+    await expect(credit).toBeFocused();
+
+    await credit.click();
+    const poster = page.locator('section[aria-labelledby="filmography-title"]').getByRole("link", { name: /Test Film/ });
+    await poster.click();
+    await expect(page.getByRole("heading", { name: film.title, exact: true, level: 1 })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: film.title, exact: true, level: 1 })).toBeVisible();
+    const toFilmography = page.getByRole("link", { name: /^(Назад|Back)$/ }).and(page.locator(`a[href$="${personPath}"]`)).first();
+    await toFilmography.click();
+    await expect(page).toHaveURL(url => url.pathname.endsWith(personPath));
+    await expect(poster).toBeFocused();
+  });
+}
