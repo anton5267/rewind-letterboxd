@@ -1,3 +1,5 @@
+param([switch]$MeasureCatalogLoad)
+
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -293,6 +295,12 @@ ROLLBACK;
     if ($directorSearch.totalElements -ne 1 -or $directorSearch.content[0].id -ne 44 `
         -or $directorSearch.content[0].filmCount -ne 1) {
         throw "PostgreSQL director search returned unexpected result: $($directorSearch | ConvertTo-Json -Depth 5 -Compress)"
+    }
+
+    if ($MeasureCatalogLoad) {
+        $catalogApi = $functionUrl -replace '/genres$', ''
+        node (Join-Path $PSScriptRoot 'verify-edge-catalog-load.mjs') $catalogApi
+        if ($LASTEXITCODE -ne 0) { throw 'Local Edge catalogue load verification failed.' }
     }
 
     Write-Output 'Edge Function type check: passed.'
