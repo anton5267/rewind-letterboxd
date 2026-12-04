@@ -292,12 +292,19 @@ for (const lang of ["uk", "en"] as const) {
       await dialog.getByRole("button", { name: "Налаштування", exact: true }).click();
     };
     await choose("ANYONE");
+    const name = page.locator('input[data-list-field="name"]');
+    await name.fill("Updated collection");
     const save = page.getByRole("button", { name: lang === "uk" ? "Зберегти" : "Save", exact: true });
     await save.click();
-    await expect(page.getByRole("alert")).toContainText(lang === "uk" ? "Не вдалося оновити список" : "Could not update the list");
+    const error = page.getByRole("alert");
+    await expect(error).toContainText(lang === "uk" ? "Не вдалося оновити список" : "Could not update the list");
+    await expect(error).toBeFocused();
+    await expect(error).toBeInViewport({ ratio: 1 });
+    await expect(name).toHaveValue("Updated collection");
     await save.click();
     await expect(page.getByRole("status")).toContainText(lang === "uk" ? "Збережено" : "Saved");
     await page.reload();
+    await expect(name).toHaveValue("Updated collection");
     if (lang === "en") { await openReplySetting(); await expect(page.getByRole("combobox", { name: label, exact: true })).toHaveValue("ANYONE"); }
     else { await openReplySetting(); await expect(page.getByRole("button", { name: label, exact: true })).toContainText("Усі"); }
     await choose(""); await save.click();

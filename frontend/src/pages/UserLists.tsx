@@ -166,7 +166,7 @@ export default function UserLists() {
   const [editTags, setEditTags] = useState("");
   const [error, setError] = useState("");
   const actionErrorRef = useRef<HTMLParagraphElement>(null);
-  const pendingErrorFocus = useRef<{ ownerId: number | null; listId: number | null; requestId: number; origin: Element | null } | null>(null);
+  const pendingErrorFocus = useRef<{ kind: "list" | "item"; ownerId: number | null; listId: number | null; requestId: number; origin: Element | null } | null>(null);
   const [status, setStatus] = useState("");
   const [createBusy, setCreateBusy] = useState(false);
   const [contentUsage, setContentUsage] = useState<MyContentUsage | null>(null);
@@ -212,12 +212,12 @@ export default function UserLists() {
 
   useLayoutEffect(() => {
     const pending = pendingErrorFocus.current;
-    if (!pending || !error || createBusy || itemsBusy) return;
+    if (!pending || !error || createBusy || saveBusy || itemsBusy) return;
     pendingErrorFocus.current = null;
-    const latestRequest = pending.listId === null ? listMutation.current : itemMutation.current;
+    const latestRequest = pending.kind === "list" ? listMutation.current : itemMutation.current;
     if (pending.ownerId !== activeUserId.current || pending.listId !== selectedRef.current || pending.listId !== requestedListRef.current || pending.requestId !== latestRequest) return;
     if (document.activeElement === document.body || document.activeElement === pending.origin) actionErrorRef.current?.focus();
-  }, [error, createBusy, itemsBusy]);
+  }, [error, createBusy, saveBusy, itemsBusy]);
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
@@ -485,7 +485,7 @@ export default function UserLists() {
       navigate(path(`/lists?list=${createdListId}&mode=view`), { state: { listCreated: createdListId } });
     } catch (cause) {
       if (isCurrentRequest()) {
-        pendingErrorFocus.current = { ownerId: requestUserId, listId: null, requestId, origin };
+        pendingErrorFocus.current = { kind: "list", ownerId: requestUserId, listId: null, requestId, origin };
         setError(t(getSitePolicyErrorKey(cause) ?? "createListError"));
       }
     }
@@ -559,7 +559,7 @@ export default function UserLists() {
       return true;
     } catch {
       if (isCurrentRequest()) {
-        pendingErrorFocus.current = { ownerId, listId, requestId, origin };
+        pendingErrorFocus.current = { kind: "item", ownerId, listId, requestId, origin };
         setError(t("addFilmError"));
       }
       return false;
@@ -631,6 +631,7 @@ export default function UserLists() {
   const saveList = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedList || selectedList.listType !== "CUSTOM" || !editName.trim() || listControlsBusy) return;
+    const origin = document.activeElement;
     const requestId = ++listMutation.current;
     const requestUserId = activeUserId.current;
     const listId = selectedList.id;
@@ -656,7 +657,12 @@ export default function UserLists() {
       setEditTags(data.tags.join(", "));
       setError("");
       setStatus(t("saved"));
-    } catch (cause) { if (isCurrentRequest()) setError(t(getSitePolicyErrorKey(cause) ?? "updateListError")); }
+    } catch (cause) {
+      if (isCurrentRequest()) {
+        pendingErrorFocus.current = { kind: "list", ownerId: requestUserId, listId, requestId, origin };
+        setError(t(getSitePolicyErrorKey(cause) ?? "updateListError"));
+      }
+    }
     finally { if (isCurrentMutation()) setSaveBusy(false); }
   };
 
