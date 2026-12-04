@@ -554,10 +554,13 @@ test("the watched-date editor keeps its controls usable in a small viewport", as
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto(new URL("en/films/35/", `${baseURL!.replace(/\/$/, "")}/`).href);
   const openActions = page.getByRole("button", { name: "My actions", exact: true });
-  await openActions.click();
+  await openActions.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Dune" });
-  await dialog.getByRole("button", { name: /^Change watched date:/ }).click();
+  await dialog.getByRole("button", { name: /^Change watched date:/ }).press("Enter");
+  await expect(dialog.getByRole("heading", { name: "Dune", exact: true })).toBeFocused();
   const date = dialog.getByLabel("Date", { exact: true });
+  await page.keyboard.press("Tab");
+  await expect(date).toBeFocused();
   const rating = dialog.getByRole("button", { name: "Rate as 5" });
   const like = dialog.getByRole("button", { name: "Like Dune", exact: true });
   const save = dialog.getByRole("button", { name: "Save", exact: true });
