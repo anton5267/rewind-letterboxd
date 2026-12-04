@@ -32,6 +32,11 @@
   background: var(--surface-raised, #181818);
 }
 
+.panel:focus-visible {
+  outline: 2px solid var(--rewind-cyan);
+  outline-offset: 3px;
+}
+
 .reason {
   display: grid;
   gap: 0.35rem;
