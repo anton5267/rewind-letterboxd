@@ -5,7 +5,7 @@ import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted
 
 const plot = "It begins.\n\nA mythic and emotionally charged hero's journey, Dune follows Paul Atreides, a brilliant and gifted young man born into a great destiny beyond his understanding, who must travel to the most dangerous planet in the universe to ensure the future of his family and his people.";
 const details = {
-  id: 35, title: "Dune", imdbId: null, shortPlot: plot, photoUrl: "https://dune-movie-fixture.invalid/poster.png", backdropUrl: "https://dune-movie-fixture.invalid/backdrop.png",
+  id: 435, tmdbId: 438631, title: "Dune", imdbId: null, shortPlot: plot, photoUrl: "https://dune-movie-fixture.invalid/poster.png", backdropUrl: "https://dune-movie-fixture.invalid/backdrop.png",
   releaseDate: "2021-10-22", durationMinutes: 155, ageRating: "12+", rating: 3.9,
   trailerUrl: "https://example.invalid/dune-trailer", genres: [{ id: 1, name: "Action" }],
   actors: [
@@ -55,8 +55,8 @@ test("Dune phone composition grows with plot and storyline content", async ({ pa
   } }));
   await page.route("**/api/auth/csrf", route => route.fulfill({ json: { token: "dune-layout-fixture" } }));
   await page.route("**/api/auth/refresh", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
-  await page.route("**/api/movies/35/details", route => route.fulfill({ json: details }));
-  await page.route("**/api/movies/35/reviews**", route => route.fulfill({ json: reviewPage }));
+  await page.route("**/api/movies/435/details", route => route.fulfill({ json: details }));
+  await page.route("**/api/movies/435/reviews**", route => route.fulfill({ json: reviewPage }));
   await page.route("**/api/reviews/610/likes", route => route.fulfill({ json: 12 }));
   await page.route("**/api/reviews/611/likes", route => route.fulfill({ json: 3 }));
 
@@ -66,7 +66,7 @@ test("Dune phone composition grows with plot and storyline content", async ({ pa
     for (const width of [320, 393, 600, 720, 768, 1024, 1440]) {
       const height = locale === "uk" && width === 393 ? 2245 : 900;
       await page.setViewportSize({ width, height });
-      await page.goto(`/${locale}/films/35`);
+      await page.goto(`/${locale}/films/435`);
       await expect(page.getByRole("heading", { level: 1, name: "Dune" })).toBeVisible();
       await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
       await expect.poll(() => page.evaluate(() => ["header", "main", "footer"].map(selector => {
@@ -153,7 +153,7 @@ test("Dune phone composition grows with plot and storyline content", async ({ pa
       }
       if (locale === "uk" && width === 393) {
         const storylineCard = page.locator("div[class*='storylineCard']");
-        await expect(storylineCard.locator("h4[class*='storylineMobileCategory']")).toHaveText("ACTION EPIC");
+        await expect(storylineCard.locator("h4[class*='storylineMobileCategory']")).toHaveText("Бойовик");
         await expect(storylineCard.locator("h4[class*='storylineMobileCategory']")).toBeVisible();
         await expect(storylineCard.locator("h4[class*='storylineDesktopCategory']")).toBeHidden();
         expect(metrics.title.y).toBeCloseTo(96, 0);
@@ -175,7 +175,8 @@ test("Dune phone composition grows with plot and storyline content", async ({ pa
         expect(metrics.storylineHeading.y).toBeGreaterThanOrEqual(1834);
         expect(metrics.storylineHeading.y).toBeLessThanOrEqual(1842);
         expect(metrics.storylineTitleRow?.y).toBeCloseTo(1889.695, 0);
-        expect(metrics.storylineMobileCategory?.x).toBeCloseTo(287, 0);
+        const category = metrics.storylineMobileCategory!;
+        expect(category.x + category.width).toBeCloseTo(357, 0);
         expect(metrics.storylineMobileCategory?.y).toBeCloseTo(1891.195, 0);
         expect(metrics.storyline?.y).toBeCloseTo(1921.695, 0);
       }
@@ -248,16 +249,16 @@ test("Dune desktop Figma composition includes member actions when signed in", as
   await page.route(/^https?:\/\/[^/]+\/api\//, async route => {
     const { pathname } = new URL(route.request().url());
     if (pathname === "/api/users/me") return route.fulfill({ json: { id: 99035, username: "dune-member", role: "USER" } });
-    if (pathname === "/api/movies/35/details") return route.fulfill({ json: { ...details, myFlags: { watched: false, favorites: false, watchlist: false } } });
-    if (pathname === "/api/movies/35/reviews") return route.fulfill({ json: reviewPage });
-    if (pathname === "/api/movies/35/rating/me") return route.fulfill({ json: { rating: 0 } });
+    if (pathname === "/api/movies/435/details") return route.fulfill({ json: { ...details, myFlags: { watched: false, favorites: false, watchlist: false } } });
+    if (pathname === "/api/movies/435/reviews") return route.fulfill({ json: reviewPage });
+    if (pathname === "/api/movies/435/rating/me") return route.fulfill({ json: { rating: 0 } });
     if (pathname === "/api/lists/my") return route.fulfill({ json: [] });
     if (pathname.includes("/likes")) return route.fulfill({ json: 0 });
     return route.fulfill({ status: 204 });
   });
   await signInHostedFixture(page, "en");
   await page.setViewportSize({ width: 1440, height: 3506 });
-  await page.goto("/en/films/35");
+  await page.goto("/en/films/435");
 
   const actions = page.getByRole("region", { name: "My actions" });
   await expect(page.getByRole("heading", { level: 1, name: "Dune" })).toBeVisible();

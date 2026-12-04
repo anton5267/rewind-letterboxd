@@ -50,6 +50,26 @@ async function installFixture(page: Page, watched = false) {
   return { flagWrites, dateWrites, dateReads: () => dateReads };
 }
 
+test("the film synopsis shows the localized catalog genre for film 35", async ({ page }) => {
+  await installFixture(page);
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/details", route => route.fulfill({ json: {
+    ...film,
+    title: "Return to Silent Hill",
+    tmdbId: 680493,
+    shortPlot: "A man returns to a town haunted by his past.",
+    genres: [{ id: 10, name: "Horror" }, { id: 12, name: "Mystery" }],
+  } }));
+
+  for (const [locale, genre, width] of [["uk", "Жахи", 320], ["en", "Horror", 393]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/${locale}/films/35`);
+    const storyline = page.locator('section[aria-labelledby="storyline-title"]');
+    await expect(storyline.getByRole("heading", { name: genre, exact: true })).toBeVisible();
+    await expect(storyline.getByText("ACTION EPIC", { exact: true })).toHaveCount(0);
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
+  }
+});
+
 test("film links to its IMDb ratings page only when the IMDb identifier is valid", async ({ page }) => {
   await installFixture(page);
   let imdbId: string | null = "tt1160419";
