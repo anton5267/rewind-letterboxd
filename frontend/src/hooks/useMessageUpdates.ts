@@ -55,6 +55,7 @@ export function useMessageUpdates(options: Options) {
     if (options.userId === null || options.paused) return;
     let current = true;
     let pending = false;
+    let refreshAfterPending = false;
     const isCurrent = () =>
       current && !latest.current.paused && isDocumentVisible() &&
       latest.current.userId === options.userId &&
@@ -69,8 +70,12 @@ export function useMessageUpdates(options: Options) {
         ...patch,
       }));
     };
-    const refresh = async () => {
-      if (pending || !isCurrent()) return;
+    const refresh = async (afterPending = false) => {
+      if (!isCurrent()) return;
+      if (pending) {
+        refreshAfterPending ||= afterPending;
+        return;
+      }
       pending = true;
       updateState({ refreshing: true });
       try {
@@ -126,7 +131,10 @@ export function useMessageUpdates(options: Options) {
         if (isCurrent()) updateState({ error: failed });
       } finally {
         pending = false;
-        if (current) updateState({ refreshing: false });
+        const resume = refreshAfterPending;
+        refreshAfterPending = false;
+        if (resume && isCurrent()) void refresh();
+        else if (current) updateState({ refreshing: false });
       }
     };
     refreshAction.current = () => {
@@ -136,7 +144,7 @@ export function useMessageUpdates(options: Options) {
       void refresh();
     }, 15000);
     const resume = () => {
-      void refresh();
+      void refresh(true);
     };
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("online", resume);

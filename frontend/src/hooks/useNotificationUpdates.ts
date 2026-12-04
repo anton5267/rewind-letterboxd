@@ -35,6 +35,7 @@ export function useNotificationUpdates(options: Options) {
     }
     let current = true;
     let pending = false;
+    let refreshAfterPending = false;
     const isCurrent = () =>
       current && !latest.current.paused && isDocumentVisible() &&
       latest.current.userId === options.userId &&
@@ -47,8 +48,12 @@ export function useNotificationUpdates(options: Options) {
         ...patch,
       }));
     };
-    const refresh = async () => {
-      if (pending || !isCurrent()) return;
+    const refresh = async (afterPending = false) => {
+      if (!isCurrent()) return;
+      if (pending) {
+        refreshAfterPending ||= afterPending;
+        return;
+      }
       pending = true;
       updateState({ refreshing: true });
       try {
@@ -71,16 +76,19 @@ export function useNotificationUpdates(options: Options) {
         });
       } finally {
         pending = false;
-        if (current) updateState({ refreshing: false });
+        const resume = refreshAfterPending;
+        refreshAfterPending = false;
+        if (resume && isCurrent()) void refresh();
+        else if (current) updateState({ refreshing: false });
       }
     };
     refreshAction.current = () => {
       void refresh();
     };
     const resume = () => {
-      void refresh();
+      void refresh(true);
     };
-    const timer = window.setInterval(resume, 15000);
+    const timer = window.setInterval(() => { void refresh(); }, 15000);
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("online", resume);
     return () => {
@@ -102,18 +110,23 @@ export function useNotificationUpdates(options: Options) {
     let source: EventSource | null = null;
     let retry: number | undefined;
     let stopped = false;
-    const connect = () => {
+    const connect = (reconnected = false) => {
       if (stopped) return;
-      source = new EventSource("/api/notifications/stream");
-      source.addEventListener("notification", () => {
-        if (stopped || latest.current.userId !== options.userId) return;
+      const connection = new EventSource("/api/notifications/stream");
+      source = connection;
+      const refreshFeed = () => {
+        if (stopped || source !== connection || latest.current.userId !== options.userId) return;
         notifyUnreadCountsChanged("notifications");
         latest.current.onLocalNotification();
-      });
-      source.onerror = () => {
-        source?.close();
-        if (retry) window.clearTimeout(retry);
-        if (!stopped) retry = window.setTimeout(connect, 3000);
+      };
+      connection.addEventListener("notification", refreshFeed);
+      // The Spring stream emits new events only, so refresh after a disconnect.
+      if (reconnected) connection.addEventListener("open", refreshFeed, { once: true });
+      connection.onerror = () => {
+        if (stopped || source !== connection) return;
+        connection.close();
+        source = null;
+        retry = window.setTimeout(() => connect(true), 3000);
       };
     };
     connect();
