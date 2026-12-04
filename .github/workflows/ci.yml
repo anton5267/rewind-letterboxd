@@ -199,9 +199,9 @@ jobs:
           npm ci
           npx tsc --noEmit
           npm run build
-      - name: Install Chrome for focused browser regressions
+      - name: Install browsers for focused regressions
         working-directory: frontend
-        run: npx playwright install --with-deps chrome
+        run: npx playwright install --with-deps chrome webkit
       - name: Verify return links in the GitHub Pages build
         working-directory: frontend
         env:
@@ -230,6 +230,17 @@ jobs:
           done
           cat /tmp/rewind-vite.log
           exit 1
+      - name: Verify that WebKit users can begin with the skip link
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:5173
+          E2E_BROWSER: webkit
+          VITE_SUPABASE_AUTH_ENABLED: "false"
+          VITE_API_PROXY_TARGET: http://127.0.0.1:8081
+        run: >-
+          npx playwright test tests/e2e/accessibility.spec.ts
+          --grep "the first keyboard shortcut skips navigation"
+          --reporter=line
       - name: Run focused user-flow and mobile browser regressions
         working-directory: frontend
         env:

@@ -44,7 +44,8 @@ export default function Layout({
   return (
     <>
       <RouteDocumentTitle />
-      <a className="skipToContent" href={`#${mainContentId}`} onClick={skipToContent}>{t("skipToMainContent")}</a>
+      {/* Keep the skip link in WebKit's keyboard order even when regular links are skipped. */}
+      <a className="skipToContent" href={`#${mainContentId}`} tabIndex={0} onClick={skipToContent}>{t("skipToMainContent")}</a>
       <Header />
       <span className="skipContentTarget" id={mainContentId} aria-hidden="true" />
       {children}
