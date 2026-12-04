@@ -74,6 +74,9 @@ test("long TMDB film names stay readable and tappable in both mobile catalog fee
       const title = url.searchParams.get("language") === "uk" ? titles.uk : titles.en;
       return route.fulfill({ json: { ...tmdbPage, content: [{ ...tmdbPage.content[0], title }] } });
     }
+    if (url.pathname === "/api/tmdb/movies/101") return route.fulfill({ json: {
+      tmdbId: 101, title: titles.en, genres: [], cast: [], directors: [], producers: [],
+    } });
     return route.fulfill({ json: [] });
   });
 
@@ -93,6 +96,13 @@ test("long TMDB film names stay readable and tappable in both mobile catalog fee
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
     await target.click();
     await expect(page).toHaveURL(url => url.searchParams.get("tmdb") === "101");
+    if (locale === "en") {
+      await expect(page.locator("#tmdb-preview-title")).toHaveText(titles.en);
+      await page.getByRole("link", { name: /back to film catalog/i }).press("Enter");
+      await expect(page).toHaveURL("/en/films?q=Sunrise");
+      await expect(target).toBeFocused();
+      await expect(target).toBeInViewport();
+    }
   }
 });
 

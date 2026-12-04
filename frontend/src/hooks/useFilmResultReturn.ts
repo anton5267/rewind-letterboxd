@@ -8,12 +8,13 @@ const openedResults = new Map<string, FilmResultOrigin>();
 const filmAnchorPattern = /^(?:film-result-(?:film|review)|film-credit-(?:actor|director|producer|writer)|filmography-result-(?:person-films|person-(?:actor|director|producer)-\d+-grid))-\d+$/;
 const publicListAnchorPattern = /^public-list-(?:film-\d+|card-(?:recent|popular|recently-liked|team|featured)-(?:poster|title))-\d+$/;
 const tmdbFeaturedAnchorPattern = /^tmdb-featured-(?:poster|title|preview)-\d+$/;
+const tmdbCatalogAnchorPattern = /^tmdb-catalog-(?:search|discovery)-(?:poster|title)-\d+$/;
 
 export function readFilmResultOrigin(value: unknown): FilmResultOrigin | undefined {
   if (!value || typeof value !== "object" || !("anchor" in value)) return;
   const { anchor } = value;
   if (typeof anchor !== "string"
-    || ![filmAnchorPattern, publicListAnchorPattern, tmdbFeaturedAnchorPattern].some(pattern => pattern.test(anchor))) return;
+    || ![filmAnchorPattern, publicListAnchorPattern, tmdbFeaturedAnchorPattern, tmdbCatalogAnchorPattern].some(pattern => pattern.test(anchor))) return;
   return { anchor, expanded: "expanded" in value && value.expanded === true };
 }
 
@@ -28,8 +29,9 @@ export function useFilmResultReturn(ready: boolean, anchorPrefix?: string) {
   useEffect(() => {
     if (!ready || !anchor || restoredEntry.current === key) return;
     if (anchorPrefix && !anchor.startsWith(anchorPrefix)) return;
+    const returningToTmdbDiscovery = hash === "#tmdb-discovery-panel" && anchor.startsWith("tmdb-catalog-discovery-");
     if (hash && !anchor.startsWith("film-credit-") && !anchor.startsWith("filmography-result-")
-      && !anchor.startsWith("public-list-") && !anchor.startsWith("tmdb-featured-")) return;
+      && !anchor.startsWith("public-list-") && !anchor.startsWith("tmdb-featured-") && !returningToTmdbDiscovery) return;
     const frame = window.requestAnimationFrame(() => {
       const target = document.getElementById(anchor)
         ?? [...document.querySelectorAll<HTMLAnchorElement>("a[data-return-anchor]")]
@@ -53,7 +55,7 @@ export function useFilmResultReturn(ready: boolean, anchorPrefix?: string) {
       if (!oldest.done) openedResults.delete(oldest.value);
     }
   };
-  const resultLink = (origin: FilmResultOrigin, source: object, stateKey: "filmResultOrigin" | "personFromFilmCredit" = "filmResultOrigin") => ({
+  const resultLink = (origin: FilmResultOrigin, source: object = {}, stateKey: "filmResultOrigin" | "personFromFilmCredit" = "filmResultOrigin") => ({
     state: { ...source, [stateKey]: origin },
     onClick: rememberResult(origin),
   });

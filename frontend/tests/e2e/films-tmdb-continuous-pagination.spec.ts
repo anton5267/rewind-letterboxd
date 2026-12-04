@@ -31,11 +31,23 @@ test("TMDB discovery keeps REWIND page numbers shareable through the 1,250-page 
   await page.locator("#tmdb-discovery-panel nav button").filter({ hasText: "Next" }).click();
   await expect(page).toHaveURL(/tmdbPage=4/);
   await expect(page.getByRole("heading", { name: "TMDB page 4" })).toBeVisible();
-  await page.getByRole("link", { name: "TMDB page 4 · TMDB", exact: true }).click();
+  const poster = page.getByRole("link", { name: "TMDB page 4 · TMDB", exact: true });
+  await poster.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Discovery preview" })).toBeVisible();
+  await page.reload();
   await page.getByRole("link", { name: /back to film catalog/i }).click();
   await expect(page).toHaveURL("/en/films?tmdbYear=2020&tmdbPage=4");
-  await expect(page.getByRole("heading", { name: "TMDB page 4" })).toBeVisible();
+  await expect(poster).toBeFocused();
+  await expect(poster).toBeInViewport();
+
+  await page.goto("/en/films?tmdbYear=2020&tmdbPage=4#tmdb-discovery-panel");
+  const title = page.getByRole("heading", { name: "TMDB page 4", exact: true }).getByRole("link");
+  await title.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Discovery preview" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/en/films?tmdbYear=2020&tmdbPage=4#tmdb-discovery-panel");
+  await expect(title).toBeFocused();
+  await expect(title).toBeInViewport();
 
   await page.goto("/en/films?tmdbPage=1250");
   await expect(page.getByRole("heading", { name: "TMDB page 1250" })).toBeVisible();
