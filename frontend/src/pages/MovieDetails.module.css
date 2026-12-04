@@ -912,7 +912,7 @@
   .section { border-color: #36363a; background: #242426; color: #fff; box-shadow: none; }
   .similarSection,
   .reviewsSection { background: #1f1f1f; }
-  .page[data-movie-id="35"] .similarSection { margin-top: -3.6px; }
+  .page[data-film-layout="dune"] .similarSection { margin-top: -3.6px; }
   .section .sectionHeading { color: #fff; }
   .section .eyebrow { color: #c69cff; }
   .similarCard { color: #fff; }
@@ -1007,7 +1007,7 @@
   .storylineTitleRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .storylineCard h3 { margin: 0; font-size: 14px; line-height: 1.12; overflow-wrap: anywhere; }
   .storylineDesktopCategory { display: none; }
-  .storylineCard h4.storylineMobileCategory { display: block; flex: none; margin: 0; color: var(--rewind-muted); font-size: 11px; font-weight: 500; line-height: 13px; }
+  .storylineCard h4.storylineMobileCategory { display: block; flex: 0 1 auto; min-width: 0; max-width: 45%; margin: 0; color: var(--rewind-muted); font-size: 11px; font-weight: 500; line-height: 13px; overflow-wrap: anywhere; text-align: end; }
   .storylineCard .storylineTitleRow + p { margin-top: 16px; }
   .storylineCard p { margin: 0; color: var(--rewind-muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-line; }
   .actionSection,
@@ -1350,15 +1350,14 @@
   }
   /* READY Dune `61:244` retains its own two-column 590px/20px review grid;
      the newer Oppenheimer source `39:2` uses 584px cards with a 32px gap. */
-  .page[data-movie-id="35"] .reviewsSection { column-gap: 20px; margin-top: 97px; }
-  .page[data-movie-id="35"] .mobileDetailSection[aria-labelledby="mobile-crew-title"] .crewRail {
+  .page[data-film-layout="dune"] .reviewsSection { column-gap: 20px; margin-top: 66.3px; }
+  .page[data-film-layout="dune"] .mobileDetailSection[aria-labelledby="mobile-crew-title"] .crewRail {
     width: 1198px;
     max-width: 100%;
     grid-template-columns: repeat(7, 160px);
     margin-top: 54.6px;
   }
-  .page[data-movie-id="35"] .mobileDetailSection[aria-labelledby="mobile-crew-title"] .crewCard { height: 197px; }
-  .page[data-movie-id="35"] .reviewsSection { margin-top: 66.3px; }
+  .page[data-film-layout="dune"] .mobileDetailSection[aria-labelledby="mobile-crew-title"] .crewCard { height: 197px; }
   .reviewsSection > :not(.review) { grid-column: 1 / -1; }
   .reviewsSection > .sectionHeading { margin-bottom: 55px; }
   .reviewsSection .review {
@@ -1397,9 +1396,8 @@
   .storylineCard h4.storylineDesktopCategory { margin: 0 0 36px; color: var(--rewind-muted); font-size: 14px; font-weight: 500; line-height: 17px; }
   .storylineCard h4.storylineMobileCategory { display: none; }
   .storylineCard p { margin: 0; color: var(--rewind-muted); font-size: 16px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
-  .page[data-movie-id="35"] .storylineCard { min-height: 283px; padding: 32px 64px 32px 55px; }
-  .page[data-movie-id="35"] .storylineCard h3 { margin-bottom: 6px; }
-  .page[data-movie-id="35"] .storylineCard h4.storylineDesktopCategory { margin-bottom: 36px; }
+  .page[data-film-layout="dune"] .storylineCard { min-height: 283px; padding: 32px 64px 32px 55px; }
+  .page[data-film-layout="dune"] .storylineCard h3 { margin-bottom: 6px; }
   .similarCard { color: #fff; }
   .similarMeta { color: #aaa6ad; }
   .similarPoster,

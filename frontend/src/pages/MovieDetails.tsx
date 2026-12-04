@@ -882,6 +882,8 @@ export default function MovieDetails() {
   const heroImage = movie?.backdropUrl || movie?.photoUrl;
   const trailerUrl = safeHttpUrl(movie?.trailerUrl);
   const imdbId = movie?.imdbId?.trim();
+  // The Dune reference layout follows the film across catalogue imports.
+  const isDune = movie?.tmdbId === 438631 || (!movie?.tmdbId && imdbId === "tt1160419");
   const imdbRatingsLink = imdbId && /^tt\d{7,}$/.test(imdbId) ? (
     <a className={`${styles.textLink} ${styles.imdbRatingsLink}`} href={`https://www.imdb.com/title/${imdbId}/ratings/`} target="_blank" rel="noopener noreferrer">
       {t("ratingsOnImdb")} <span aria-hidden="true">↗</span>
@@ -893,12 +895,13 @@ export default function MovieDetails() {
     ...(movie.writers ?? []).slice(0, 2).map(item => ({ id: `writer-${item.tmdbId}`, personId: item.tmdbId, name: editorialText(item.name, t("unknownPerson")), photoUrl: item.photoUrl, type: "writer" as const, role: t("writers") })),
   ].slice(0, 9) : [];
   const movieTitle = movie ? editorialText(movie.title, t("untitledFilm")) : t("untitledFilm");
+  const storylineGenre = movie?.genres[0]?.name.trim();
   const movieYear = formatMovieYear(movie?.releaseDate, "");
   const documentTitle = movieYear ? `${movieTitle} (${movieYear})` : movieTitle;
   const pageBusy = loading || reviewsLoading || listsLoading || ratingLoading || (isAuth && !myReviewReady) || mutationBusy !== null;
 
   if (!validMovieId) return <main className={styles.state} aria-labelledby="movie-state-title" aria-busy={false}><h1 id="movie-state-title" className="srOnly">{t("films")}</h1><p role="alert">{t("invalidMovieId")}</p></main>;
-  return <main ref={movieStateRef} className={styles.page} data-movie-id={movie?.id} aria-labelledby={movie ? "movie-title" : "movie-state-title"} aria-busy={pageBusy}>
+  return <main ref={movieStateRef} className={styles.page} data-movie-id={movie?.id} data-film-layout={isDune ? "dune" : undefined} aria-labelledby={movie ? "movie-title" : "movie-state-title"} aria-busy={pageBusy}>
     <div className={styles.shell}>
       {!movie && <h1 id="movie-state-title" className="srOnly">{t("films")}</h1>}
       {(loadError || (!mobileActionOpen && (error || message))) && <div className={styles.pageFeedback}>
@@ -1107,7 +1110,14 @@ export default function MovieDetails() {
         </section>
         <section className={`${styles.section} ${styles.storylineSection}`} aria-labelledby="storyline-title">
           <div className={styles.sectionHeading}><h2 id="storyline-title">{t("storyline")}</h2></div>
-          <div className={styles.storylineCard}><div className={styles.storylineTitleRow}><h3>{movieTitle}</h3>{movie.id === 35 && <><h4 className={styles.storylineDesktopCategory}>{t("overview")}</h4><h4 className={styles.storylineMobileCategory}>{t("actionEpic")}</h4></>}</div><p className={movie.shortPlot ? undefined : styles.empty}>{movie.shortPlot || t("movieStorylineUnavailable")}</p></div>
+          <div className={styles.storylineCard}>
+            <div className={styles.storylineTitleRow}>
+              <h3>{movieTitle}</h3>
+              {isDune && <h4 className={styles.storylineDesktopCategory}>{t("overview")}</h4>}
+              {storylineGenre && <h4 className={styles.storylineMobileCategory}>{localizeGenreName(storylineGenre, lang)}</h4>}
+            </div>
+            <p className={movie.shortPlot ? undefined : styles.empty}>{movie.shortPlot || t("movieStorylineUnavailable")}</p>
+          </div>
         </section>
       </>}
       <ConfirmDialog open={activeReviewDeletion !== null} title={t("deleteReview")} description={t("deleteReviewConfirm")} cancelLabel={t("cancel")} confirmLabel={t("deleteReview")} trigger={activeReviewDeletion?.trigger ?? null} onCancel={() => setPendingReviewDeletion(null)} onConfirm={() => {
