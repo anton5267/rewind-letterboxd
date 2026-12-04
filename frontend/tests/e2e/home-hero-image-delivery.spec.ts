@@ -61,6 +61,23 @@ test("Films search preloads the matching desktop and mobile hero image", async (
   expect((await phoneHero.body()).byteLength).toBeLessThan(120_000);
 });
 
+test("direct global search preloads its responsive hero before the app starts", async ({ page }) => {
+  await page.route(/\/(?:src\/main\.tsx|assets\/index-[^/]+\.js)$/, route => route.abort());
+  const preload = page.locator('head link[rel="preload"][as="image"]');
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/uk/search/?q=Dune&tab=films");
+  await expect(preload).toHaveAttribute("href", /search-hero-phone\.webp$/);
+  await expect(preload).toHaveAttribute("media", "(max-width: 767px)");
+  await expect(preload).toHaveAttribute("fetchpriority", "high");
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/search?q=Dune");
+  await expect(preload).toHaveAttribute("href", /search-hero-desktop\.webp$/);
+  await expect(preload).not.toHaveAttribute("media", /.+/);
+  await expect(preload).toHaveAttribute("fetchpriority", "high");
+});
+
 test("TMDB detail routes do not preload the catalogue hero", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   const cspErrors: string[] = [];
