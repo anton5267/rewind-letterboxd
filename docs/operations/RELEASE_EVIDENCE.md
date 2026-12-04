@@ -5,6 +5,7 @@ This page records production checks and what each check covered. Detailed histor
 ## Self-service account deletion in local Supabase — 4 December 2026
 
 - The mobile Profile settings now expose the existing account deletion form through a link with a 44px minimum target. The six account-deletion and settings toolbar browser regressions passed, including a mobile test that reaches the form from settings.
+- Mobile Profile settings also expose the password form. In both languages the browser could open it, use the three password visibility controls without submitting, and return to Profile settings with the unsaved display name intact. The email change, password, toolbar and deletion browser suites passed with isolated responses.
 - In a disposable Supabase stack with all 80 migrations, Ukrainian Chromium at 393px opened deletion from Profile settings. English WebKit at 1440px opened it from the site's account-deletion guide. Cancelling preserved the account and returned focus to the form button. An incorrect password returned HTTP 400 and the account and list remained accessible. A correct password returned HTTP 204 and the browser returned home.
 - The old session could no longer read the signed-in profile. The public profile, list and review endpoints returned HTTP 404. PostgreSQL confirmed zero matching Auth identities, sessions, REWIND profiles or pending identity-deletion entries. WebKit permitted the isolated Auth/API origin for that test context. The disposable project was stopped after verification.
 

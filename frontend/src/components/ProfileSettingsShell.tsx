@@ -36,6 +36,7 @@ export default function ProfileSettingsShell({ activeTab, children, loading, loa
   const { path, t, lang } = useLocale();
   const navigationType = useNavigationType();
   const location = useLocation();
+  const returnToProfileSettings = activeTab === "authentication" && location.state?.fromProfileSettings === true;
   const mainRef = useRef<HTMLElement>(null);
   const pendingAnchor = useRef<{ key: string; id: string; origin: HTMLElement | null; placeholder: HTMLElement | null } | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -126,9 +127,9 @@ export default function ProfileSettingsShell({ activeTab, children, loading, loa
       <h1 ref={titleRef} id="account-settings-title" tabIndex={-1} className={styles.retryFocusHeading}>{t("accountSettings")}</h1>
       <p>{t("accountSettingsIntro")}</p>
       <div className={styles.mobileToolbar}>
-        <Link to={path("/profile")} aria-label={t("cancel")} onClick={event => {
-          if (event.button === 0 && !event.defaultPrevented && !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey) onCancel();
-        }}>{activeTab === "authentication" ? <><span aria-hidden="true">‹</span><span>{lang === "uk" ? "Назад" : "Back"}</span></> : t("cancel")}</Link>
+        <Link to={path(returnToProfileSettings ? "/profile?settings=profile" : "/profile")} aria-label={t(activeTab === "authentication" ? "back" : "cancel")} onClick={event => {
+          if (!returnToProfileSettings && event.button === 0 && !event.defaultPrevented && !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey) onCancel();
+        }}>{activeTab === "authentication" ? <><span aria-hidden="true">‹</span><span>{t("back")}</span></> : t("cancel")}</Link>
         <h2 ref={mobileTitleRef} id="account-settings-mobile-title" tabIndex={-1} className={styles.retryFocusHeading}>{activeTab === "authentication" ? "Settings" : t("settings")}</h2>
         {activeTab === "authentication" ? <span aria-hidden="true" /> : usesHostedSupabaseAuth && activeTab === "avatar" ? <Link to={path("/profile")}>{t("done")}</Link> : <button type="submit" form={saveFormId} disabled={busy || loading || loadError || saveDisabled}>{busy ? t("saving") : t("save")}</button>}
       </div>
@@ -150,7 +151,12 @@ export default function ProfileSettingsShell({ activeTab, children, loading, loa
         {!loading && !loadError && children}
       </section>
       <nav className={styles.accountLinks} aria-label={t("profileActions")}>
-        {tabs.filter(tab => tab.id !== activeTab).map(tab => <Link className={styles.mobileSettingLink} key={tab.id} to={`${path("/profile")}?settings=${tab.id}`}>{tab.label} <span aria-hidden="true">→</span></Link>)}
+        {tabs.filter(tab => tab.id !== activeTab).map(tab => <Link
+          className={`${styles.mobileSettingLink} ${tab.id === "authentication" ? styles.passwordSettingsLink : ""}`}
+          key={tab.id}
+          to={`${path("/profile")}?settings=${tab.id}`}
+          state={tab.id === "authentication" ? { fromProfileSettings: true } : undefined}
+        >{tab.id === "authentication" ? t("changePassword") : tab.label} <span aria-hidden="true">→</span></Link>)}
         <Link to={`${path("/profile")}#newsletter-settings`}>{t("newsletter")}</Link>
         <Link className={styles.deletionLink} to={`${path("/profile")}#profile-delete-form-title`}>{t("deleteAccount")}</Link>
       </nav>
