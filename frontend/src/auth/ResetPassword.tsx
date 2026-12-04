@@ -104,6 +104,7 @@ function ResetPasswordForm({ token, authSessionReady }: { token: string; authSes
       if (!mounted.current || focusIntent.current !== intent) return;
       focusIntent.current = null;
       if (document.activeElement !== document.body && document.activeElement !== intent.origin) return;
+      if (done) window.scrollTo({ top: 0, behavior: "instant" });
       (done ? successMessage.current : errorMessage.current)?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
