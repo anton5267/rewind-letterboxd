@@ -2,6 +2,14 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Profile images with local Supabase Storage — 4 December 2026
+
+- Chromium exercised the Ukrainian 393px and English 1440px settings pages using confirmed disposable accounts, real local Auth and Storage, and PostgreSQL with all 80 migrations. The app sent its normal Auth and Storage requests through a loopback proxy.
+- Uploaded, replaced, and removed both avatar and banner. The images decoded at their saved URLs and survived reload. A separate guest browser context displayed the same current images on the public profile. The bytes retrieved from Storage matched those sent by the browser after it processed the images.
+- Keyboard removal restored focus to each upload control. The guest profile returned empty image URLs after removal. PostgreSQL confirmed that both old and removed objects, as well as their media cleanup rows, were gone from the tested profiles.
+- In a separate Ukrainian mobile run, stopping only the disposable Storage service caused the replacement upload to return 503. The saved avatar and its profile URL stayed intact. After Storage restarted, keyboard Retry uploaded the selected file successfully. The final removal again cleared the public URLs and Storage objects.
+- Hosted read-only checks confirmed a public `rewind-profile-media` bucket limited to 2 MiB PNG/JPEG objects and a five-minute cleanup schedule. The last three scheduler entries succeeded and there were no pending or failed cleanup rows at the time of inspection. Hosted uploads were outside this test.
+
 ## Catalogue concurrency and TMDB refresh — 4 December 2026
 
 - The opt-in [local verifier](RUN_LOCAL.md#перевірки) exercised the deployed source's catalogue search, filtered search, film detail, genres, and actor filmography against a disposable PostgreSQL 17 fixture with 50 films. It checked the response bodies for all 960 measured requests. No request failed.
@@ -15,7 +23,7 @@ This page records production checks and what each check covered. Detailed histor
 
 - The local Edge process used its standard single-connection pool. Increasing concurrency mainly increased latency. Hosted connection capacity, sustained traffic, authenticated writes, CDN effects, and provider calls were outside this measurement.
 - The live TMDB job was active at 03:00 UTC. Its last five scheduler entries through 3 December succeeded. All 70 published films had a linked TMDB ID, 50 had a successful refresh in the prior seven days, and 20 had no refresh attempt recorded. Scheduler success confirms the HTTP request was queued. The per-film refresh table records actual outcomes.
-- REWIND film 19, **From the Ashes: The Pit**, returned HTTP 200. TMDB search still returned its linked ID `1608982`, while the TMDB-backed detail endpoint returned 404 in Ukrainian and English. The latest refresh attempt recorded `TMDB_NOT_FOUND`. A fallback from that TMDB result to the existing public REWIND card remains open.
+- REWIND film 19, **From the Ashes: The Pit**, returned HTTP 200. TMDB search still returned its linked ID `1608982`, while the TMDB-backed detail endpoint returned 404 in Ukrainian and English. The latest refresh attempt recorded `TMDB_NOT_FOUND`. The published fallback now links to film 19 in both languages on the primary and reserve sites. [PR #118](https://github.com/anton5267/rewind-letterboxd/pull/118)
 
 ## Catalogue return and Admin Movies layout — 4 December 2026
 
