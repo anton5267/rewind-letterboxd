@@ -832,6 +832,7 @@ for (const tab of ["films", "people"] as const) {
     await back.click();
     await expect(page).toHaveURL(searchPath);
     await expect(result).toBeVisible();
+    await expect(result).toBeFocused();
   });
 }
 
@@ -912,8 +913,8 @@ for (const width of [393, 1440]) test(`public lists and profiles return to their
     await back.click();
     await expect(page).toHaveURL(destination);
     await expect(result).toBeVisible();
+    await expect(result).toBeFocused();
     if (tab === "users") {
-      await expect(result).toBeFocused();
       await result.press("Enter");
       await expect(main.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
       await page.goBack();

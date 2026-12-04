@@ -469,7 +469,9 @@ export default function GlobalSearch() {
           <div className={styles.sectionHeading}><div><p className={styles.sectionKicker}>05 / {t("searchPeople")}</p><h2 id="global-search-people-heading" tabIndex={-1}>{t("searchPeople")}</h2></div><span>{results.people.length}</span></div>
           <div className={styles.peopleGrid}>{results.people.map(person => {
             const personName = editorialText(person.name, t("unknownPerson"));
-            return <Link className={styles.personCard} to={path(`/people/${person.type.toLowerCase()}/${person.id}`)} state={searchReturn} key={`${person.type}-${person.id}`}>
+            const personType = person.type.toLowerCase();
+            const anchor = `global-search-person-${personType}-${person.id}`;
+            return <Link id={anchor} className={styles.personCard} to={path(`/people/${personType}/${person.id}`)} {...resultLink({ anchor, expanded: expandedResults }, searchReturn)} key={anchor}>
               <ResilientImage src={person.photoUrl} alt="" fallback={<span className={styles.personFallback}>{personName.slice(0, 1).toUpperCase()}</span>} />
               <span><strong>{personName}</strong><small>{person.type === "ACTOR" ? t("actors") : person.type === "PRODUCER" ? t("producers") : t("directors")}</small></span>
             </Link>;
@@ -487,7 +489,8 @@ export default function GlobalSearch() {
           <div className={styles.sectionHeading}><div><p className={styles.sectionKicker}>03 / {t("lists")}</p><h2 id="global-search-lists-heading" tabIndex={-1}>{t("searchLists")}</h2></div><span>{results.lists.totalElements}</span></div>
           <div className={styles.listGrid}>{results.lists.content.map(list => {
             const listName = editorialText(list.name, t("lists"));
-            return <Link className={`${styles.listCard} rewindMotionSurface`} to={path(`/lists/public/${list.id}`)} state={searchReturn} title={listName} key={list.id}>
+            const anchor = `global-search-list-${list.id}`;
+            return <Link id={anchor} className={`${styles.listCard} rewindMotionSurface`} to={path(`/lists/public/${list.id}`)} {...resultLink({ anchor, expanded: expandedResults }, searchReturn)} title={listName} key={list.id}>
               <div className={styles.listSummary}><h3>{listName}</h3><p><span className={styles.listOwner}>{getUserName({ username: list.ownerUsername }, t("someone"))}</span><span className={styles.listSeparator}> · </span><span className={styles.listCount}>{formatMovieCount(list.itemCount ?? 0, lang)}</span></p>{list.description && <small className={styles.listDescription}>{list.description}</small>}</div>
               <div className={styles.listPreview} aria-hidden="true">{list.previewMovies.slice(0, 5).map(movie => {
                 const movieTitle = editorialText(movie.title, t("untitledFilm"));
