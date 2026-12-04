@@ -20,6 +20,7 @@ for (const [locale, route, frameHeight, footerY] of frames) {
     await mkdir(captureDir, { recursive: true });
     await page.goto(`/${locale}/${route}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `${locale}/${route} horizontal overflow`).toBeLessThanOrEqual(393);
     if (route === "hq-accounts") {
       const expectedHeadingY = locale === "uk" ? [552, 714, 876, 1061, 1223] : [536, 699, 840, 1003, 1166];
