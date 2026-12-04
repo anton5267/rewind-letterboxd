@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 const empty = { content: [], number: 0, totalPages: 0, totalElements: 0 };
-async function fixture(context: BrowserContext, options: { holdCommentWrite?: boolean; failCommentLoad?: boolean; holdCommentLoad?: boolean; commentFailure?: number | null; commentFailureMessage?: string; authenticated?: boolean; emptyComments?: boolean; manualPublication?: boolean } = {}) {
+async function fixture(context: BrowserContext, options: { holdCommentWrite?: boolean; holdFirstListPatch?: Promise<void>; failCommentLoad?: boolean; holdCommentLoad?: boolean; commentFailure?: number | null; commentFailureMessage?: string; authenticated?: boolean; emptyComments?: boolean; manualPublication?: boolean } = {}) {
   const { holdCommentWrite = false, holdCommentLoad = false, authenticated = true, emptyComments = false } = options;
   let failCommentLoad = options.failCommentLoad ?? false;
   let rejectCommentReads = false;
@@ -41,7 +41,11 @@ async function fixture(context: BrowserContext, options: { holdCommentWrite?: bo
     if (path.endsWith("like-status")) return route.fulfill({ json: { liked: false, likes: 0 } });
     if (path === "/api/lists/8" && method === "PATCH") {
       const body = request.postDataJSON(); writes.push({ path, method, body });
-      if (rejectFirstListPatch) { rejectFirstListPatch = false; return route.fulfill({ status: 503, json: {} }); }
+      if (rejectFirstListPatch) {
+        rejectFirstListPatch = false;
+        if (options.holdFirstListPatch) await options.holdFirstListPatch;
+        return route.fulfill({ status: 503, json: {} });
+      }
       list = { ...list, ...body }; return route.fulfill({ json: list });
     }
     if (path === "/api/lists/public/8/comments") {
@@ -268,8 +272,10 @@ for (const lang of ["uk", "en"] as const) {
 
 for (const lang of ["uk", "en"] as const) {
   test(`list reply override saves, reloads, resets and preserves failed drafts in ${lang}`, async ({ context, page }) => {
-    const state = await fixture(context);
-    await page.setViewportSize({ width: lang === "uk" ? 393 : 1440, height: 852 });
+    let release!: () => void;
+    const responseGate = new Promise<void>(resolve => { release = resolve; });
+    const state = await fixture(context, { holdFirstListPatch: lang === "uk" ? responseGate : undefined });
+    await page.setViewportSize(lang === "uk" ? { width: 393, height: 600 } : { width: 1440, height: 852 });
     await login(page, lang);
     await page.goto(`/${lang}/lists?list=8&mode=edit`);
     const label = lang === "uk" ? "Хто може відповідати" : "Allow replies from";
@@ -295,7 +301,21 @@ for (const lang of ["uk", "en"] as const) {
     const name = page.locator('input[data-list-field="name"]');
     await name.fill("Updated collection");
     const save = page.getByRole("button", { name: lang === "uk" ? "Зберегти" : "Save", exact: true });
-    await save.press("Enter");
+    if (lang === "uk") {
+      try {
+        await save.press("Enter");
+        const submitting = page.getByRole("button", { name: "Збереження…", exact: true });
+        await expect(submitting).toHaveAttribute("aria-busy", "true");
+        await submitting.evaluate(button => {
+          window.scrollBy({ top: button.getBoundingClientRect().bottom + 100, behavior: "instant" });
+        });
+        await expect(submitting).not.toBeInViewport();
+      } finally {
+        release();
+      }
+    } else {
+      await save.press("Enter");
+    }
     const error = page.getByRole("alert");
     await expect(error).toContainText(lang === "uk" ? "Не вдалося оновити список" : "Could not update the list");
     await expect(error).toBeInViewport({ ratio: 1 });
