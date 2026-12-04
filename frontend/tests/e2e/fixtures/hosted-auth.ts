@@ -7,9 +7,13 @@ export function appApiPath(pathname: string) {
   return edgeIndex < 0 ? "" : pathname.slice(edgeIndex + edgePrefix.length);
 }
 
-export async function seedHostedAuthSession(context: BrowserContext, accessToken = "fixture-access-admin") {
+export function hostedAuthStorageKey() {
   const supabaseUrl = process.env.VITE_SUPABASE_URL ?? "https://cuirmicbzspomijgkkwo.supabase.co";
-  const storageKey = `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`;
+  return `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`;
+}
+
+export async function seedHostedAuthSession(context: BrowserContext, accessToken = "fixture-access-admin") {
+  const storageKey = hostedAuthStorageKey();
   await context.addInitScript(({ sessionAccessToken, storageKey }) => {
     localStorage.setItem(storageKey, JSON.stringify({
       access_token: sessionAccessToken, refresh_token: `fixture-refresh-${sessionAccessToken}`,

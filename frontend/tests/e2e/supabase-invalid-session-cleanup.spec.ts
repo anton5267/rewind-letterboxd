@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { appApiPath, hostedAuthStorageKey } from "./fixtures/hosted-auth";
 
-const storageKey = "sb-cuirmicbzspomijgkkwo-auth-token";
+const storageKey = hostedAuthStorageKey();
 
 async function installRejectedProfileSession(page: import("@playwright/test").Page) {
   await page.addInitScript(({ key }) => {
@@ -29,7 +30,7 @@ test("clears a rejected hosted-auth session when token refresh is permanently re
 
   let profileRequests = 0;
   let refreshRequests = 0;
-  await page.route("**/functions/v1/rewind-api/api/users/me", async route => {
+  await page.route(url => appApiPath(url.pathname) === "/api/users/me", async route => {
     profileRequests += 1;
     await route.fulfill({ status: 401, json: { message: "Authentication required" } });
   });
@@ -50,15 +51,23 @@ test("clears a rejected hosted-auth session when token refresh is permanently re
 });
 
 test("preserves the local session when token refresh fails temporarily", async ({ page }) => {
+  const start = new Date();
+  await page.clock.install({ time: start });
   await installRejectedProfileSession(page);
-  await page.route("**/functions/v1/rewind-api/api/users/me", route =>
+  let refreshRequests = 0;
+  await page.route(url => appApiPath(url.pathname) === "/api/users/me", route =>
     route.fulfill({ status: 401, json: { message: "Authentication required" } }));
   await page.route("**/auth/v1/token**", async route => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("grant_type") !== "refresh_token") return route.continue();
+    refreshRequests += 1;
+    // Let the SDK finish this attempt without waiting through its refresh retry window.
+    await page.clock.setSystemTime(new Date(start.getTime() + 60_000));
     await route.abort("failed");
   });
 
-  await page.goto("/uk/home");
+  await page.goto("/uk/profile");
+  await expect(page).toHaveURL(/\/uk\/login\/?$/);
+  expect(refreshRequests).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(key => localStorage.getItem(key), storageKey)).toContain("fixture-revoked-refresh-token");
 });
