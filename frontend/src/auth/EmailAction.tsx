@@ -90,6 +90,7 @@ export default function EmailAction() {
   let button = t("emailConfirmAction");
   let returnTarget = path("/register");
   let returnLabel = t("emailActionRegisterAgain");
+  const profileSettings = `${path("/profile")}?settings=profile`;
   if (action === "recovery") {
     title = t("emailRecoveryTitle");
     description = t("emailRecoveryBody");
@@ -101,7 +102,7 @@ export default function EmailAction() {
     title = t("emailChangeConfirmTitle");
     description = t("emailChangeConfirmBody");
     button = t("emailConfirmAction");
-    returnTarget = isAuth ? `${path("/profile")}?settings=profile` : path("/login");
+    returnTarget = isAuth ? profileSettings : path("/login");
     returnLabel = isAuth ? t("settings") : t("login");
   }
   if (emailChangeStatus) {
@@ -112,12 +113,16 @@ export default function EmailAction() {
     title = t(profileError ? "emailActionProfileTitle" : "emailActionExpiredTitle");
     description = t(profileError ? "emailActionProfileError" : "emailActionExpiredBody");
     if (profileError) { returnTarget = path("/login"); returnLabel = t("login"); }
-    else returnLabel = t("emailActionRequestReset");
+    else if (action === "email_change") {
+      description = t("emailChangeExpiredBody");
+      returnLabel = t(isAuth ? "profileSettings" : "emailChangeLoginToRetry");
+    } else returnLabel = t("emailActionRequestReset");
   }
 
   const backTarget = action === "recovery" ? path("/forgot-password")
     : action === "signup" ? path("/register")
-      : action === "email_change" && isAuth ? `${path("/profile")}?settings=profile` : path("/login");
+    : action === "email_change" && isAuth ? profileSettings : path("/login");
+  const returnState = action === "email_change" && error && !profileError && !isAuth ? { returnTo: profileSettings } : undefined;
   const emailActionState = profileError ? "profile-error" : error ? "expired" : emailChangeStatus ?? (loading ? "loading" : "ready");
   return <main className={`${styles.page} ${styles.recoveryPage}`} data-rewind-auth-page data-auth-language={lang} data-email-action={action ?? "invalid"} data-email-state={emailActionState} aria-labelledby="email-action-title" aria-busy={loading}>
     <section className={`${styles.card} ${styles.recoveryCard}`}>
@@ -133,7 +138,7 @@ export default function EmailAction() {
       <p className={styles.description} role={error ? "alert" : emailChangeStatus ? "status" : undefined}>
         {description}
       </p>
-      {error || emailChangeStatus ? <Link className={styles.button} to={returnTarget}>
+      {error || emailChangeStatus ? <Link className={styles.button} to={returnTarget} state={returnState}>
         {returnLabel}
       </Link> : <button className={styles.button} type="button" disabled={!tokenHash || loading} onClick={confirm}>
         {loading ? t("loading") : button}

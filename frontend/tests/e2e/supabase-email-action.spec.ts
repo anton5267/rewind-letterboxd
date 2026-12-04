@@ -1,6 +1,26 @@
 import { expect, test, type Page } from "@playwright/test";
+import { appApiPath, installHostedAuthFixture } from "./fixtures/hosted-auth";
 
 const tokenHash = "one-time-fixture-token-hash";
+
+for (const language of ["uk", "en"] as const) {
+  test(`${language} expired email change returns to profile settings after sign-in`, async ({ page }) => {
+    await installHostedAuthFixture(page.context());
+    await page.route("**/auth/v1/verify**", route => route.fulfill({ status: 403, json: { code: "otp_expired", msg: "Email link is invalid or has expired" } }));
+    await page.route(url => appApiPath(url.pathname) === "/api/users/me", route => route.fulfill({ json: { id: 7, username: "fixture-member", role: "USER" } }));
+
+    await page.goto(`${language}/email-action/#rewind_action=email_change&token_hash=${tokenHash}&type=email_change`);
+    await page.getByRole("button", { name: language === "uk" ? "Підтвердити пошту" : "Confirm email" }).click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await page.getByRole("link", { name: language === "uk" ? "Увійти, щоб запросити нове посилання" : "Log in to request a new link", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/${language}/login/?$`));
+
+    await page.getByLabel(language === "uk" ? "Електронна пошта" : "Email", { exact: true }).fill("fixture@example.invalid");
+    await page.getByLabel(language === "uk" ? "Пароль" : "Password", { exact: true }).fill("fixture-only-password");
+    await page.getByRole("button", { name: language === "uk" ? "Увійти" : "Log in", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/${language}/profile/?\\?settings=profile$`));
+  });
+}
 
 for (const language of ["uk", "en"] as const) {
   for (const complete of [false, true]) {
