@@ -395,8 +395,12 @@ for (const lang of ["uk", "en"] as const) {
     expect(Math.abs(mismatchSubmit!.y - (lang === "uk" ? 604 : 542))).toBeLessThanOrEqual(4);
     await page.screenshot({ path: resolve(evidenceDir, `rewind-reset-password-${lang}-mobile-mismatch-393.png`), fullPage: true });
     await page.locator("#reset-password-confirm").fill("Valid-password-123!");
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await page.getByRole("button", { name: lang === "uk" ? "Змінити пароль" : "Change password" }).click();
     await expect(page.getByRole("status")).toContainText(lang === "uk" ? "Пароль змінено." : "Password changed.");
+    await expect(page.getByRole("status")).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
     const success = await page.getByRole("status").boundingBox();
     const successText = await page.getByRole("status").locator("span").boundingBox();
     const successLogin = await page.getByRole("status").getByRole("link").boundingBox();
