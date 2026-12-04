@@ -96,9 +96,11 @@ for (const { entry, destination, linkName, width } of [
   { entry: "/en/reviews/72", destination: "/en/reviews/72", linkName: /^Sign in to like/i, width: 1440 },
   { entry: "/en/reviews/72", destination: "/en/reviews/72", linkName: /^Sign in to like/i, width: 393 },
   { entry: "/en/reviews/72?from=reviews&sort=recent&page=2", destination: "/en/reviews/72?from=reviews&sort=recent&page=2", linkName: /^Sign in to like/i, width: 393 },
+  { entry: "/en/reviews/72?from=reviews&sort=recent&page=2", destination: "/en/reviews/72?from=reviews&sort=recent&page=2#review-comments-72", linkName: /^Log in to leave a comment/i, width: 393 },
   { entry: "/en/reviews/72?from=notifications&page=2", destination: "/en/reviews/72?from=notifications&page=2", linkName: /^Sign in to like/i, width: 393 },
 ]) {
-  test(`signing in from ${entry} returns to the same content at ${width}px`, async ({ context, page }) => {
+  const fromComments = destination.includes("#review-comments-");
+  test(`signing in from ${entry}${fromComments ? " comments" : ""} returns to the same content at ${width}px`, async ({ context, page }) => {
     await page.setViewportSize({ width, height: 900 });
     await installHostedAuthFixture(context);
     await page.route(url => url.pathname.startsWith("/api/"), route => {
@@ -121,6 +123,7 @@ for (const { entry, destination, linkName, width } of [
     });
 
     await page.goto(entry);
+    if (fromComments) await page.getByRole("button", { name: "Show comments", exact: true }).click();
     await page.getByRole("main").getByRole("link", { name: linkName }).click();
     await expect(page).toHaveURL("/en/login");
     await page.getByLabel("Email", { exact: true }).fill("fixture@example.invalid");
@@ -131,7 +134,11 @@ for (const { entry, destination, linkName, width } of [
     if (entry.includes("from=reviews")) await expect(page.getByRole("link", { name: "Back to reviews" })).toHaveAttribute("href", "/en/reviews?sort=recent&page=2");
     if (entry.includes("from=notifications")) await expect(page.getByRole("link", { name: "Back to notifications" })).toHaveAttribute("href", "/en/notifications?page=2");
     if (destination.endsWith("#reviews-title")) await expect(page.locator("#reviews-title")).toBeFocused();
-    else if (width < 768) {
+    else if (fromComments) {
+      const thread = page.getByRole("region", { name: "Comments", exact: true });
+      await expect(thread.getByLabel("Your comment")).toBeEnabled();
+      await expect(thread.locator("[data-comments-panel]")).toBeFocused();
+    } else if (width < 768) {
       await page.getByRole("button", { name: "More options", exact: true }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
     } else await expect(page.getByRole("button", { name: /^Like\b/i })).toBeVisible();

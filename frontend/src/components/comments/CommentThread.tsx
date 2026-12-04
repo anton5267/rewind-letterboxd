@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
+import { Link, useLocation } from "react-router-dom";
 import { addComment, addListComment, commentPageSize, deleteComment, getComments, getListComments, updateComment, type Comment } from "../../api/comments.api";
 import { getSitePolicyErrorKey } from "../../api/site-policy-errors";
 import Pagination from "../Pagination";
@@ -37,7 +38,9 @@ function CommentThreadContent(props: ThreadTarget) {
   const targetId = props.listId ?? props.reviewId;
   const isList = props.listId !== undefined;
   const { isAuth, user } = useAuth();
-  const { lang, t } = useLocale();
+  const { lang, path, t } = useLocale();
+  const { pathname, search, hash } = useLocation();
+  const threadAnchor = `${isList ? "list" : "review"}-comments-${targetId}`;
   const [expanded, setExpanded] = useState(false);
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState("");
@@ -127,7 +130,7 @@ function CommentThreadContent(props: ThreadTarget) {
     void load(failedPage);
   };
 
-  const load = async (requestedPage = page) => {
+  const load = useCallback(async (requestedPage: number) => {
     const currentRequest = ++requestId.current;
     setLoading(true);
     setFailedPage(null);
@@ -142,7 +145,14 @@ function CommentThreadContent(props: ThreadTarget) {
     } finally {
       if (currentRequest === requestId.current && currentReviewId.current === targetId) setLoading(false);
     }
-  };
+  }, [isList, targetId]);
+
+  useEffect(() => {
+    if (hash !== `#${threadAnchor}`) return;
+    setExpanded(true);
+    pendingLoadFocus.current = { targetId, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null };
+    void load(0);
+  }, [hash, load, targetId, threadAnchor]);
 
   const toggle = () => {
     const next = !expanded;
@@ -203,7 +213,7 @@ function CommentThreadContent(props: ThreadTarget) {
         }));
         clearEditDraft(commentId);
       }
-      if (commentId !== null || !saved?.publicationPending) await load();
+      if (commentId !== null || !saved?.publicationPending) await load(page);
     } catch (error) {
       if (!isCurrentMutation(currentMutation)) return;
       setPendingAction({ type: "save", commentId, text: value });
@@ -266,7 +276,7 @@ function CommentThreadContent(props: ThreadTarget) {
 
   const editingVisibleComment = comments.some(comment => comment.id === editing);
 
-  return <section className={`${styles.section} ${isList && props.presentation === "public-list" ? styles.publicList : ""}`} aria-label={t("commentsSection")} aria-busy={loading || mutationBusy !== null}>
+  return <section id={threadAnchor} className={`${styles.section} ${isList && props.presentation === "public-list" ? styles.publicList : ""}`} aria-label={t("commentsSection")} aria-busy={loading || mutationBusy !== null}>
     <button type="button" onClick={toggle} aria-expanded={expanded}>{expanded ? t("hideComments") : t("showComments")}</button>
     {expanded && <div className={styles.panel} ref={panelRef} tabIndex={-1} data-comments-panel>
       {loading && <p className={styles.loading} role="status">{t("loading")}</p>}
@@ -304,13 +314,15 @@ function CommentThreadContent(props: ThreadTarget) {
       {isAuth ? <form className={styles.form} onSubmit={event => submit(event, newComment, null)}>
         <label className={styles.field}>{t("yourComment")}<textarea className={styles.textarea} required maxLength={2000} value={newComment} disabled={editingVisibleComment || mutationBusy !== null} onChange={event => { setNewComment(event.target.value); clearPendingSave(); }} /></label>
         {!editingVisibleComment && <button type="submit" aria-busy={mutationBusy === "save"} disabled={mutationBusy !== null || !newComment.trim()}>{mutationBusy === "save" ? t("saving") : t("sendComment")}</button>}
-      </form> : isList && props.presentation === "public-list" ? <>
-        <form className={styles.form} onSubmit={event => event.preventDefault()}>
+      </form> : <>
+        {isList && props.presentation === "public-list" && <form className={styles.form} onSubmit={event => event.preventDefault()}>
           <label className={styles.field}>{t("yourComment")}<textarea className={styles.textarea} disabled aria-label={t("yourComment")} /></label>
           <button type="button" disabled>{t("sendComment")}</button>
-        </form>
-        <p>{t("loginToComment")}</p>
-      </> : <p>{t("loginToComment")}</p>}
+        </form>}
+        <Link className={styles.signIn} to={path("/login")} state={{ returnTo: `${pathname}${search}#${threadAnchor}` }}>
+          {t("loginToComment")}
+        </Link>
+      </>}
     </div>}
     <ConfirmDialog open={pendingDelete !== null} title={t("deleteComment")} description={t("deleteCommentConfirm")} cancelLabel={t("cancel")} confirmLabel={t("deleteComment")} trigger={pendingDelete?.trigger ?? null} onCancel={() => setPendingDelete(null)} onConfirm={() => { const id = pendingDelete?.id; setPendingDelete(null); if (id !== undefined) void deleteCommentAction(id); }} />
   </section>;

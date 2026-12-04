@@ -103,6 +103,21 @@
   scroll-margin-block: 120px;
 }
 
+.signIn {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  align-items: center;
+  color: var(--rewind-gold);
+  text-decoration: underline;
+}
+
+.signIn:focus-visible {
+  outline: 2px solid var(--rewind-cyan);
+  outline-offset: 4px;
+}
+
 .list {
   display: grid;
   gap: 10px;
