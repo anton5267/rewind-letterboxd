@@ -178,6 +178,7 @@ export default function MovieDetails() {
   const editReviewButtonRef = useRef<HTMLButtonElement>(null);
   const openReviewButtonRef = useRef<HTMLButtonElement>(null);
   const mobileActionsButtonRef = useRef<HTMLButtonElement>(null);
+  const shareInProgress = useRef(false);
   const [reviewRating, setReviewRating] = useState(0);
   const [lists, setLists] = useState<UserList[]>([]);
   const [listsLoading, setListsLoading] = useState(false);
@@ -829,11 +830,13 @@ export default function MovieDetails() {
   };
 
   const shareMovie = useCallback(async () => {
-    if (!movie) return;
+    if (!movie || shareInProgress.current) return;
+    shareInProgress.current = true;
+    const url = window.location.href;
     const copyLink = async () => {
       try {
         if (!navigator.clipboard) throw new Error("Clipboard is unavailable");
-        await navigator.clipboard.writeText(window.location.href);
+        await navigator.clipboard.writeText(url);
         setMessage(t("linkCopied"));
       } catch {
         setMessage(t("shareFailed"));
@@ -841,13 +844,15 @@ export default function MovieDetails() {
     };
     try {
       if (typeof navigator.share === "function") {
-        await navigator.share({ title: editorialText(movie.title, t("untitledFilm")), url: window.location.href });
+        await navigator.share({ title: editorialText(movie.title, t("untitledFilm")), url });
       } else {
         await copyLink();
       }
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") return;
       await copyLink();
+    } finally {
+      shareInProgress.current = false;
     }
   }, [movie, t]);
 
