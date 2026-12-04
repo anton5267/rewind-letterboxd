@@ -2,6 +2,21 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Catalogue concurrency and TMDB refresh — 4 December 2026
+
+- The opt-in [local verifier](RUN_LOCAL.md#перевірки) exercised the deployed source's catalogue search, filtered search, film detail, genres, and actor filmography against a disposable PostgreSQL 17 fixture with 50 films. It checked the response bodies for all 960 measured requests. No request failed.
+
+| Concurrent requests | Requests checked | Requests per second | p50 | p95 |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 240 | 8 | 89 ms | 360 ms |
+| 8 | 240 | 9 | 1,020 ms | 1,072 ms |
+| 24 | 240 | 9 | 2,806 ms | 2,895 ms |
+| 48 | 240 | 9 | 5,443 ms | 5,709 ms |
+
+- The local Edge process used its standard single-connection pool. Increasing concurrency mainly increased latency. Hosted connection capacity, sustained traffic, authenticated writes, CDN effects, and provider calls were outside this measurement.
+- The live TMDB job was active at 03:00 UTC. Its last five scheduler entries through 3 December succeeded. All 70 published films had a linked TMDB ID, 50 had a successful refresh in the prior seven days, and 20 had no refresh attempt recorded. Scheduler success confirms the HTTP request was queued. The per-film refresh table records actual outcomes.
+- REWIND film 19, **From the Ashes: The Pit**, returned HTTP 200. TMDB search still returned its linked ID `1608982`, while the TMDB-backed detail endpoint returned 404 in Ukrainian and English. The latest refresh attempt recorded `TMDB_NOT_FOUND`. A fallback from that TMDB result to the existing public REWIND card remains open.
+
 ## Catalogue return and Admin Movies layout — 4 December 2026
 
 - On the primary Cloudflare site, opening a film from the second page and returning via browser Back or the film's back link preserved the page parameter, scroll position, and focus on the original card. Chromium checked English and WebKit checked Ukrainian at both 393px and 1440px with live catalogue data. [PR #114](https://github.com/anton5267/rewind-letterboxd/pull/114)
