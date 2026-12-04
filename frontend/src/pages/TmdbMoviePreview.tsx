@@ -5,6 +5,7 @@ import { getTmdbMoviePreview, type TmdbMoviePreview as TmdbMoviePreviewData } fr
 import ResilientImage from "../components/ResilientImage";
 import RetryButton from "../components/RetryButton";
 import { useAuth } from "../context/AuthContext";
+import { readFilmResultOrigin } from "../hooks/useFilmResultReturn";
 import { useTmdbWatchlistImport } from "../hooks/useTmdbWatchlistImport";
 import { formatMovieDuration, formatMovieYear, localizeGenreName, useLocale } from "../i18n";
 import { safeHttpUrl } from "../utils/externalUrl";
@@ -30,8 +31,11 @@ export default function TmdbMoviePreview() {
     search: new URLSearchParams(state.publicListsSearch).toString(),
     hash: typeof state.publicListsHash === "string" ? state.publicListsHash : "",
   } : catalogPath;
-  const backState = fromDiscovery && typeof state.publicListsSearchOrigin === "string" && state.publicListsSearchOrigin
-    ? { globalSearch: state.publicListsSearchOrigin }
+  const backState = fromDiscovery
+    ? {
+      globalSearch: typeof state.publicListsSearchOrigin === "string" ? state.publicListsSearchOrigin : undefined,
+      restoreFilmResult: readFilmResultOrigin(state.filmResultOrigin),
+    }
     : undefined;
   const backLabel = t(fromDiscovery ? "discoverLists" : "backToFilms");
   const [movie, setMovie] = useState<TmdbMoviePreviewData | null>(null);

@@ -44,12 +44,15 @@ test("featured lists shows the localized TMDB fallback when no featured lists ex
   }
 });
 
-test("TMDB fallback opens a shareable film detail URL and returns to Featured Lists", async ({ page }) => {
+test("TMDB fallback opens a shareable film URL and returns focus to the selected card", async ({ page }) => {
   await installCommonResponses(page, emptyPage);
   await page.route("**/api/site/config", route => route.fulfill({ json: { defaultLocale: "en", journalEnabled: true, maintenanceMode: false, siteName: "REWIND" } }));
   await page.route("**/api/tmdb/movies/discover**", route => route.fulfill({ json: {
-    content: [{ tmdbId: 101, title: "TMDB fixture", releaseDate: "2025-01-01", posterUrl: null, overview: "A film from TMDB." }],
-    page: 1, totalPages: 1, totalResults: 1,
+    content: [
+      { tmdbId: 100, title: "First suggested film", releaseDate: "2025-01-01", posterUrl: null, overview: "" },
+      { tmdbId: 101, title: "TMDB fixture", releaseDate: "2025-01-01", posterUrl: null, overview: "A film from TMDB." },
+    ],
+    page: 1, totalPages: 1, totalResults: 2,
   } }));
   let unavailable = false;
   await page.route("**/api/tmdb/movies/101?**", route => unavailable ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: {
@@ -72,6 +75,13 @@ test("TMDB fallback opens a shareable film detail URL and returns to Featured Li
   await expect(backToCollections).toHaveAttribute("href", featured);
   await backToCollections.click();
   await expect(page).toHaveURL(featured);
+  await expect(filmLink).toBeFocused();
+
+  const filmTitle = page.getByRole("heading", { name: "TMDB fixture", exact: true }).getByRole("link");
+  await filmTitle.press("Enter");
+  await expect(main.getByRole("heading", { level: 1, name: "TMDB fixture", exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(filmTitle).toBeFocused();
 
   unavailable = true;
   await filmLink.click();
@@ -79,6 +89,7 @@ test("TMDB fallback opens a shareable film detail URL and returns to Featured Li
   await expect(error.getByRole("link")).toHaveAttribute("href", featured);
   await error.getByRole("link").click();
   await expect(page).toHaveURL(featured);
+  await expect(filmLink).toBeFocused();
 
   unavailable = false;
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -96,6 +107,7 @@ test("TMDB fallback opens a shareable film detail URL and returns to Featured Li
   await expect(localizedBack).toHaveAttribute("href", "/uk/lists/discover?feed=featured");
   await localizedBack.click();
   await expect(page).toHaveURL("/uk/lists/discover?feed=featured");
+  await expect(filmLink).toBeFocused();
 
   await page.goto(preview);
   await expect(main.getByRole("link", { name: /back to film catalog/i })).toHaveAttribute("href", "/en/films");
