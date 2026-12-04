@@ -4,6 +4,7 @@ import { loadEnv } from "vite";
 const localHosts = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 const isLocalHost = (host: string) => localHosts.has(host) || host.endsWith(".localhost");
 const e2eBaseURL = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
+const useWebKit = process.env.E2E_BROWSER === "webkit";
 const localEnv = loadEnv("development", process.cwd(), "VITE_");
 const configuredApiTarget = process.env.VITE_API_PROXY_TARGET
   ?? localEnv.VITE_API_PROXY_TARGET
@@ -40,9 +41,7 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "off",
-    ...devices["Desktop Chrome"],
-    launchOptions: {
-      channel: process.env.E2E_BROWSER_CHANNEL ?? "chrome",
-    },
+    ...devices[useWebKit ? "Desktop Safari" : "Desktop Chrome"],
+    launchOptions: useWebKit ? {} : { channel: process.env.E2E_BROWSER_CHANNEL ?? "chrome" },
   },
 });
