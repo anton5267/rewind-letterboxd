@@ -33,6 +33,8 @@
 
 У `rewind-api` v88 кожен користувач може зняти власне блокування. Якщо блокування іншого користувача діє, підписка й повідомлення залишаються недоступними. Сценарій пройшов із двома локальними акаунтами та на опублікованому інтерфейсі з тестовими відповідями. [Докази](docs/operations/RELEASE_EVIDENCE.md#block-ownership--4-december-2026).
 
+На Cloudflare та GitHub Pages пройшли перевірки фільмів із TMDB, фільмографій із живим каталогом і макета статті журналу з тестовим матеріалом. Фільмографія зберігає жанр і десятиліття при швидкому виборі, а Escape закриває мобільну панель. [Докази](docs/operations/RELEASE_EVIDENCE.md#filmography-filters-journal-layout-and-guest-catalogue--4-december-2026).
+
 ## Фінальне приймання PR #97 — 03.12.2026
 
 - PR #97 злито в `master` комітом `8b9db741`. Cloudflare Pages і резервний GitHub Pages опубліковані. Після merge пройшли CI, Lighthouse й ізольований replay міграцій. На обох сайтах перевірені каталог і пошук із живими даними, картка TMDB, мобільне меню та форми входу українською й англійською в Chromium і WebKit. [Докази релізу](docs/operations/RELEASE_EVIDENCE.md#pr-97-production-release--3-december-2026).
