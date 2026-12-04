@@ -176,7 +176,7 @@ test("public mobile controls meet WCAG 2.2 minimum target size", async ({ page }
   await page.setViewportSize({ width: 393, height: 852 });
 
   for (const route of publicRoutes) {
-    await page.goto(route);
+    await page.goto(route.replace(/^\/+/, ""));
     await waitForPageContent(page);
     await expect(page.locator('main[aria-busy="true"], main [aria-busy="true"]'), route).toHaveCount(0, { timeout: 15_000 });
 
