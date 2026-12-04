@@ -93,6 +93,50 @@ test("the Ukrainian add-film editor fits the catalog at desktop zoom", async ({ 
   expect(writes).toEqual([]);
 });
 
+test("long film credits grow without covering the editor actions", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const people = Array.from({ length: 60 }, (_, index) => ({
+    id: 100 + index,
+    name: `Cast member with a long name ${index + 1}`,
+    characterName: null,
+    castOrder: index,
+  }));
+  const { movies, writes } = await adminMovieFixture(page, {
+    hostedBaseURL: baseURL?.startsWith("https://") ? `${baseURL.replace(/\/$/, "")}/` : undefined,
+    details: { actors: people, directors: people.slice(0, 12) },
+  });
+  await movies.getByRole("button", { name: "Edit Film", exact: true }).click();
+  const editCredits = movies.locator("summary").filter({ hasText: "Change Actors / Director" });
+  const actorList = movies.getByText(people.map(person => person.name).join(" · "), { exact: true });
+  const actorRow = actorList.locator("..");
+  const directorList = movies.getByText(people.slice(0, 12).map(person => person.name).join(" · "), { exact: true });
+  const save = movies.getByRole("button", { name: "Save", exact: true });
+  const remove = movies.getByRole("button", { name: "Delete", exact: true });
+  const additional = movies.locator("summary").filter({ hasText: "Additional film data" });
+
+  for (const width of [1907, 1440, 1200, 393]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [names, row, directors, saveButton, removeButton, extraFields] = await Promise.all(
+      [actorList, actorRow, directorList, save, remove, additional].map(element => element.boundingBox()),
+    );
+    expect(directors!.y + directors!.height, `Director credits at ${width}px`).toBeLessThan(row!.y);
+    expect(names!.y, `Actor credits at ${width}px`).toBeGreaterThan(row!.y);
+    expect(names!.y + names!.height, `Actor credits at ${width}px`).toBeLessThan(row!.y + row!.height);
+    expect(row!.y + row!.height).toBeLessThan(Math.min(saveButton!.y, removeButton!.y));
+    expect(Math.max(saveButton!.y + saveButton!.height, removeButton!.y + removeButton!.height)).toBeLessThanOrEqual(extraFields!.y);
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await editCredits.click();
+  await expect(movies.getByRole("group", { name: "Cast", exact: true })).toBeVisible();
+  await additional.click();
+  await movies.getByRole("textbox", { name: "IMDb ID", exact: true }).fill("tt1234567");
+  await save.click({ trial: true });
+  await remove.click({ trial: true });
+  expect(writes).toEqual([]);
+});
+
 test("Admin can replace the genre selection when editing a film", async ({ page }) => {
   const { movie, movies, writes } = await adminMovieFixture(page);
   const row = movies.getByRole("listitem").filter({ hasText: movie.title });
