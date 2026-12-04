@@ -150,6 +150,7 @@
 }
 
 .hero {
+  position: relative;
   box-sizing: border-box;
   min-height: 390px;
   padding: 140px 24px 44px;
@@ -171,6 +172,64 @@
 .navLabel { font-size: 13px; line-height: 1.4; font-weight: 500; }
 .mobileNavLabel { display: none; }
 .adminNav a[aria-current="page"] .navLabel { font-weight: 600; }
+
+.page .hero .sectionsLauncher {
+  position: absolute;
+  inset-block-start: 112px;
+  inset-inline-end: max(24px, calc((100% - 1200px) / 2));
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.sectionsLauncher img { flex: 0 0 20px; }
+.sectionsLauncher:focus-visible,
+.sectionsDialog :is(button, a):focus-visible {
+  outline: 2px solid var(--rewind-cyan);
+  outline-offset: 3px;
+}
+
+.sectionsDialog {
+  width: min(560px, calc(100% - 32px));
+  max-height: min(760px, calc(100dvh - 32px));
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: clamp(16px, 4vw, 24px);
+  border: 1px solid var(--rewind-line);
+  border-radius: 20px;
+  background: var(--rewind-surface-raised);
+  color: var(--rewind-paper);
+}
+
+.sectionsDialog::backdrop { background: rgb(0 0 0 / 70%); }
+.sectionsDialog[open] { display: flex; flex-direction: column; }
+.sectionsDialogHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.sectionsDialogHeader h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.sectionsDialog nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.sectionsDialog nav a:focus-visible { outline-offset: -3px; }
+.sectionsDialog nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--rewind-line);
+  border-radius: 10px;
+  color: inherit;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.sectionsDialog nav a:hover { border-color: var(--rewind-gold); }
+.sectionsDialog nav a[aria-current="page"] { background: rgb(123 190 204 / 15%); }
 .workspaceTitle { width: min(1200px, calc(100% - 48px)); margin: 0 auto; color: #fff; font-size: 32px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 .platformTitle { margin: 40px 24px 0; font-size: 24px; text-align: center; }
 .platformTitle:focus { outline: 3px solid var(--rewind-cyan); outline-offset: 4px; }
@@ -395,7 +454,15 @@
   }
 
   .hero { min-height: 0; padding: 88px 16px 28px; }
-  .profileHeader { gap: 16px; min-height: 88px; }
+  .profileHeader { gap: 16px; min-height: 88px; padding-inline-end: 52px; box-sizing: border-box; }
+  .page .hero .sectionsLauncher {
+    inset-block-start: 88px;
+    inset-inline-end: 16px;
+    width: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .sectionsLauncher span { display: none; }
   .hero .title { font-size: 24px; }
   .avatar { flex-basis: 64px; width: 64px; height: 64px; }
   .adminNav { flex-wrap: nowrap; width: 100%; margin-top: 24px; padding: 4px; overflow-x: auto; box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #aaa transparent; }
