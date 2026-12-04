@@ -48,16 +48,17 @@ export default function Person() {
   const personId = Number(id);
   const validPersonId = Number.isSafeInteger(personId) && personId > 0;
   const validPersonType = type === "actor" || type === "director" || type === "producer" || type === "writer";
-  const filmState = {
+  const filmState = (anchor: string) => ({
     filmography: {
-      type, id: personId, search: location.search,
+      type, id: personId, search: location.search, hash: location.hash,
       source: {
         personFromFilmId: sourceFilmId, personFromFilmSearch: sourceFilmSearch, personFromFilmHash: sourceFilmHash,
         personFromFilmCredit: creditOrigin,
         ...filmSource,
+        restoreFilmResult: { anchor },
       },
     },
-  };
+  });
   const [person, setPerson] = useState<PersonFilmography | null>(null);
   const [backdropRequest, setBackdropRequest] = useState<{ personKey: string; movieId: number | null }>({ personKey: "", movieId: null });
   const [personBackdrop, setPersonBackdrop] = useState<{ personKey: string; url: string | null }>({ personKey: "", url: null });

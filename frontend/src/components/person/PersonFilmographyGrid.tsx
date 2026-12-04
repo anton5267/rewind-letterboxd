@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import type { PersonFilmography } from "../../api/people.api";
 import { editorialText, formatMovieYear, useLocale, type TranslationKey } from "../../i18n";
 import ResilientImage from "../ResilientImage";
+import { useFilmResultReturn } from "../../hooks/useFilmResultReturn";
 import styles from "../../pages/Person.module.css";
 
 const crewJobLabels = new Map<string, TranslationKey>([
@@ -18,17 +19,20 @@ interface Props {
   films: PersonFilmography["films"];
   expanded: boolean;
   filmPath(id: number): string;
-  filmState?: object;
+  filmState(anchor: string): object;
 }
 
 export default function PersonFilmographyGrid(
   { id, films, expanded, filmPath, filmState }: Props,
 ) {
   const { t, lang } = useLocale();
+  const anchorPrefix = `filmography-result-${id}-`;
+  const { rememberResult } = useFilmResultReturn(true, anchorPrefix);
   const visibleFilms = expanded ? films : films.slice(0, 12);
   return (
     <div id={id} className={styles.grid}>
       {visibleFilms.map((film) => {
+        const anchor = `${anchorPrefix}${film.id}`;
         const title = editorialText(film.title, t("untitledFilm"));
         const crewCredits = film.crewCredits?.map(({ job }) => {
           const label = lang === "uk" ? crewJobLabels.get(job.trim().toLowerCase()) : undefined;
@@ -40,8 +44,10 @@ export default function PersonFilmographyGrid(
         return (
           <article className={styles.filmCard} key={film.id}>
             <Link
+              id={anchor}
               to={filmPath(film.id)}
-              state={filmState}
+              state={filmState(anchor)}
+              onClick={rememberResult({ anchor })}
               aria-label={accessibleDetails ? `${title} — ${accessibleDetails}` : title}
             >
               <ResilientImage

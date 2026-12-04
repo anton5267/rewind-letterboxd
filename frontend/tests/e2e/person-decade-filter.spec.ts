@@ -194,6 +194,8 @@ for (const lang of ["uk", "en"] as const) {
       await back.click();
       await expect(page).toHaveURL(new RegExp(`/${lang}/people/actor/85\\?`));
       await expect(grid.locator("article")).toHaveCount(13);
+      await expect(recentFilm).toBeFocused();
+      await expect(recentFilm).toBeInViewport({ ratio: 1 });
       await filterButton.click();
       await expect(sort).toHaveValue("oldest");
       await expect(genre).toHaveValue("1");
