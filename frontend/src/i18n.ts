@@ -639,7 +639,7 @@ const typedMessages: Record<Language, Record<TranslationKey, string>> = {
 export type Translator = (key: TranslationKey) => string;
 
 // Use the Pages directory URL so a reload keeps React Router's return state.
-const staticReturnPath = /^\/(?:auth|login|forgot-password|register|messages|(?:films|users|lists\/public|reviews)\/[1-9]\d*|people\/(?:actor|director|producer|writer)\/[1-9]\d*|journal\/[^/?#]+)(?=[?#]|$)/;
+const staticReturnPath = /^\/(?:auth|login|forgot-password|register|messages|lists\/discover|(?:films|users|lists\/public|reviews)\/[1-9]\d*|people\/(?:actor|director|producer|writer)\/[1-9]\d*|journal\/[^/?#]+)(?=[?#]|$)/;
 
 export function useLocale() {
   const location = useLocation();
