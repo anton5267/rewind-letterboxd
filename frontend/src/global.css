@@ -167,6 +167,11 @@ select:focus-visible {
 }
 
 @media (max-width: 767px) {
+  html {
+    --rewind-mobile-dock-height: calc(58px + max(34px, env(safe-area-inset-bottom)));
+    scroll-padding-block-end: calc(var(--rewind-mobile-dock-height) + 8px);
+  }
+
   body:has(main[data-rewind-route*="/films/"]),
   body:has(main[data-rewind-route*="/films/"]) .footer.hqAccountsDesktopParity .nav,
   body:has(main[data-list-editor="create"]) .footer.hqAccountsDesktopParity .nav { font-family: var(--rewind-font-sans); }

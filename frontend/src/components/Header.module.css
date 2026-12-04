@@ -350,7 +350,7 @@
     z-index: 31;
     display: grid;
     box-sizing: border-box;
-    min-height: 92px;
+    min-height: var(--rewind-mobile-dock-height);
     grid-template-columns: repeat(5, minmax(0, 70px));
     align-items: start;
     justify-content: center;

@@ -43,3 +43,19 @@ test("Ukrainian Help links to the Watchlist on phones and tablets", async ({ pag
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
   }
 });
+
+test("tabbing through Help keeps the focused link above the mobile navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/en/help");
+  const links = page.getByRole("article").getByRole("link");
+  const dock = page.getByRole("navigation", { name: "Main navigation" });
+  const dockTop = (await dock.boundingBox())!.y;
+  await links.first().focus();
+  for (const [index, link] of (await links.all()).entries()) {
+    if (index > 0) await page.keyboard.press("Tab");
+    await expect(link).toBeFocused();
+    const box = (await link.boundingBox())!;
+    expect(box.y + box.height, await link.innerText()).toBeLessThanOrEqual(dockTop);
+  }
+});
