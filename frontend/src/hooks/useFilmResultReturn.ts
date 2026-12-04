@@ -9,11 +9,11 @@ const openedResults = new Map<string, FilmResultOrigin>();
 export function readFilmResultOrigin(value: unknown): FilmResultOrigin | undefined {
   if (!value || typeof value !== "object" || !("anchor" in value)) return;
   if (typeof value.anchor !== "string"
-    || !/^(?:film-result-(?:film|review)|film-credit-(?:actor|director|producer|writer))-\d+$/.test(value.anchor)) return;
+    || !/^(?:film-result-(?:film|review)|film-credit-(?:actor|director|producer|writer)|filmography-result-(?:person-films|person-(?:actor|director|producer)-\d+-grid))-\d+$/.test(value.anchor)) return;
   return { anchor: value.anchor, expanded: "expanded" in value && value.expanded === true };
 }
 
-export function useFilmResultReturn(ready: boolean) {
+export function useFilmResultReturn(ready: boolean, anchorPrefix?: string) {
   const { key, hash, state } = useLocation();
   const navigationType = useNavigationType();
   const restoredEntry = useRef<string | null>(null);
@@ -22,7 +22,9 @@ export function useFilmResultReturn(ready: boolean) {
   const anchor = result?.anchor;
 
   useEffect(() => {
-    if (!ready || !anchor || (hash && !anchor.startsWith("film-credit-")) || restoredEntry.current === key) return;
+    if (!ready || !anchor || restoredEntry.current === key) return;
+    if (anchorPrefix && !anchor.startsWith(anchorPrefix)) return;
+    if (hash && !anchor.startsWith("film-credit-") && !anchor.startsWith("filmography-result-")) return;
     const frame = window.requestAnimationFrame(() => {
       const target = document.getElementById(anchor)
         ?? [...document.querySelectorAll<HTMLAnchorElement>("a[data-return-anchor]")]
@@ -35,20 +37,21 @@ export function useFilmResultReturn(ready: boolean) {
       target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [ready, anchor, hash, key]);
+  }, [ready, anchor, anchorPrefix, hash, key]);
 
+  const rememberResult = (origin: FilmResultOrigin) => (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    openedResults.delete(key);
+    openedResults.set(key, origin);
+    if (openedResults.size > 40) {
+      const oldest = openedResults.keys().next();
+      if (!oldest.done) openedResults.delete(oldest.value);
+    }
+  };
   const resultLink = (origin: FilmResultOrigin, source: object, stateKey: "filmResultOrigin" | "personFromFilmCredit" = "filmResultOrigin") => ({
     state: { ...source, [stateKey]: origin },
-    onClick: (event: MouseEvent<HTMLAnchorElement>) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      openedResults.delete(key);
-      openedResults.set(key, origin);
-      if (openedResults.size > 40) {
-        const oldest = openedResults.keys().next();
-        if (!oldest.done) openedResults.delete(oldest.value);
-      }
-    },
+    onClick: rememberResult(origin),
   });
 
-  return { result, resultLink };
+  return { result, resultLink, rememberResult };
 }

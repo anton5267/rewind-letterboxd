@@ -168,7 +168,11 @@ export default function MovieDetails() {
   const similarFilmLinkState = { similarFilmSource: { id: movieId, search, state: filmSource } };
   const backPath = fromSimilarFilm
     ? { pathname: path(`/films/${similarFilmId}`), search: typeof similarFilmSource.search === "string" ? similarFilmSource.search : "", hash: "#similar-title" }
-    : fromFilmography ? `${path(`/people/${filmography.type}/${filmography.id}`)}${filmographySearch ? `?${filmographySearch}` : ""}`
+    : fromFilmography ? {
+      pathname: path(`/people/${filmography.type}/${filmography.id}`),
+      search: filmographySearch,
+      hash: typeof filmography.hash === "string" ? filmography.hash : "",
+    }
     : fromPublicList ? {
       pathname: path(`/lists/public/${publicListId}`),
       search: typeof publicListSource.search === "string" ? publicListSource.search : "",

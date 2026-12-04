@@ -23,7 +23,7 @@ interface Props {
   genresUnavailable: boolean;
   filtersOpen: boolean;
   filmPath(id: number): string;
-  filmState?: object;
+  filmState(anchor: string): object;
 }
 
 export default function RelatedPersonFilmography(props: Props) {
