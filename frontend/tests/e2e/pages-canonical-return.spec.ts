@@ -98,3 +98,46 @@ test("Pages restores the TMDB result after reloading the canonical preview URL",
   await expect(result).toBeFocused();
   await expect(result).toBeInViewport();
 });
+
+test("Pages returns to the film reviews after switching sign-in language", async ({ page, baseURL }) => {
+  test.skip(!baseURL || !new URL(baseURL).pathname.startsWith("/rewind-letterboxd"), "Requires the GitHub Pages build under its deployed base path.");
+  const root = new URL("/rewind-letterboxd/", baseURL);
+  const destination = `/en/films/${movie.id}/?reviewView=all#reviews-title`;
+  let loginRequests = 0;
+  await page.route(url => Boolean(appApiPath(url.pathname)), async route => {
+    const request = route.request();
+    const path = appApiPath(new URL(request.url()).pathname);
+    if (path === "/api/auth/login") {
+      expect(request.method()).toBe("POST");
+      loginRequests++;
+      return route.fulfill({ status: 204 });
+    }
+    if (path === "/api/auth/refresh" || path === "/api/users/me") {
+      if (!loginRequests) return route.fulfill({ status: 401, json: {} });
+      return route.fulfill({ json: { ...user, role: "USER" } });
+    }
+    expect(request.method()).toBe("GET");
+    if (path === "/api/auth/csrf") return route.fulfill({ json: { token: "fixture-csrf" } });
+    if (path === `/api/movies/${movie.id}/details`) return route.fulfill({ json: {
+      ...movie, genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: [],
+    } });
+    return route.fulfill({ json: emptyPage });
+  });
+
+  await page.setViewportSize({ width: 393, height: 900 });
+  await page.goto(new URL(`uk/films/${movie.id}/?reviewView=all#reviews-title`, root).href);
+  await page.getByRole("link", { name: "Увійти, щоб оцінити чи написати огляд", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "З поверненням", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "English", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Welcome back", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Forgot password?", exact: true }).click();
+  await page.getByRole("button", { name: "Return", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Welcome back", exact: true })).toBeVisible();
+  await page.getByLabel("Email", { exact: true }).fill("fixture@example.invalid");
+  await page.getByLabel("Password", { exact: true }).fill("fixture-password-only");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+
+  await expect(page).toHaveURL(new URL(destination.slice(1), root).href);
+  await expect(page.locator("#reviews-title")).toBeFocused();
+  expect(loginRequests).toBe(1);
+});
