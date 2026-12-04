@@ -319,14 +319,24 @@
 .externalRatings {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
-.externalRatings span {
+.externalRatings > span {
   padding: 8px 10px;
   border-radius: 3px;
   background: rgba(255, 255, 255, .1);
   color: #efe8f4;
+  font-size: 13px;
+}
+
+.imdbRatingsLink {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 5px;
   font-size: 13px;
 }
 
