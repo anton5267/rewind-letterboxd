@@ -14,6 +14,42 @@ for (const scenario of [
   { locale: "uk", emptyHeading: "За вашим запитом нічого не знайдено", tmdbAction: "Шукати фільми в TMDB" },
   { locale: "en", emptyHeading: "There were no matches for your search term", tmdbAction: "Search movies on TMDB" },
 ]) {
+  test(`mobile search keeps the query editable when results are empty (${scenario.locale})`, async ({ page }) => {
+    let releaseSearch!: () => void;
+    const pendingSearch = new Promise<void>(resolve => { releaseSearch = resolve; });
+    await page.route("**/api/search/global?**", async route => {
+      const { searchParams } = new URL(route.request().url());
+      if (searchParams.get("q") === "Dunex") {
+        await pendingSearch;
+        return route.fulfill({ json: emptyResponse });
+      }
+      return route.fulfill({ json: {
+        ...emptyResponse,
+        films: { ...emptyResponse.films, totalElements: 1, totalPages: 1, content: [{ id: 35, title: "Dune", photoUrl: null }] },
+      } });
+    });
+
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto(`/${scenario.locale}/search?q=Dunex`);
+    const main = page.getByRole("main");
+    const query = main.getByRole("textbox");
+    const results = main.getByRole("tabpanel");
+    await expect(main).toHaveAttribute("aria-busy", "true");
+    await query.focus();
+    await page.evaluate(() => document.fonts.ready);
+    const pendingTop = (await results.boundingBox())!.y;
+    releaseSearch();
+
+    await expect(main.getByRole("heading", { name: scenario.emptyHeading })).toBeVisible();
+    await expect(query).toBeFocused();
+    expect((await results.boundingBox())!.y).toBeCloseTo(pendingTop, 0);
+
+    await query.fill("Dune");
+    await query.press("Enter");
+    await expect(page).toHaveURL(/[?&]q=Dune$/);
+    await expect(main.getByRole("link", { name: "Dune" })).toBeVisible();
+  });
+
   test(`an empty global movie search finds TMDB films directly (${scenario.locale})`, async ({ page }) => {
     await page.route(url => new URL(url).pathname.startsWith("/api/"), route => {
       const { pathname } = new URL(route.request().url());
