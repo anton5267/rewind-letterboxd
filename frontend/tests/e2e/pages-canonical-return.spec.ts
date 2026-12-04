@@ -10,6 +10,7 @@ const list = { id: 17, name: "Published list fixture", description: null, listTy
 const review = { id: 42, content: "Published review fixture", rating: 4, createdAt: date, author: user, movie, likes: 0, likedBy: [] };
 const article = { id: 15, slug: "класика-кіно", category: "NEWS", title: "Published article fixture", excerpt: null, content: "Test publication body", coverUrl: null, publishedAt: date };
 const tag = { slug: "fixture-tag", name: "Fixture Tag" };
+const tmdbMovie = { tmdbId: 101, title: "TMDB fixture film", genres: [], cast: [], directors: [], producers: [] };
 
 const scenarios = [
   { tab: "users", route: `users/${user.id}`, result: user.displayName, content: user.displayName },
@@ -65,3 +66,35 @@ for (const scenario of scenarios) {
     await expect(result).toBeVisible();
   });
 }
+
+test("Pages restores the TMDB result after reloading the canonical preview URL", async ({ page, baseURL }) => {
+  test.skip(!baseURL || !new URL(baseURL).pathname.startsWith("/rewind-letterboxd"), "Requires the GitHub Pages build under its deployed base path.");
+  const root = new URL("/rewind-letterboxd/", baseURL);
+  await page.route(url => Boolean(appApiPath(url.pathname)), async route => {
+    const request = route.request();
+    const path = appApiPath(new URL(request.url()).pathname);
+    if (path === "/api/auth/refresh" || path === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    expect(request.method()).toBe("GET");
+    if (path === "/api/tmdb/movies/search") return route.fulfill({ json: populated(tmdbMovie) });
+    if (path === `/api/tmdb/movies/${tmdbMovie.tmdbId}`) return route.fulfill({ json: tmdbMovie });
+    return route.fulfill({ json: path === "/api/genres" ? [] : emptyPage });
+  });
+
+  const catalog = new URL("en/films/?q=fixture&year=2020", root);
+  const preview = new URL(catalog);
+  preview.searchParams.set("tmdb", String(tmdbMovie.tmdbId));
+  await page.setViewportSize({ width: 393, height: 900 });
+  await page.goto(catalog.href);
+  const result = page.getByRole("heading", { name: tmdbMovie.title, exact: true }).getByRole("link");
+  await expect(result).toHaveAttribute("href", preview.pathname + preview.search);
+  await result.press("Enter");
+  await expect(page).toHaveURL(preview.href);
+  await expect(page.locator("#tmdb-preview-title")).toHaveText(tmdbMovie.title);
+  const reload = await page.reload({ waitUntil: "domcontentloaded" });
+  expect(reload?.status()).toBe(200);
+  expect(reload?.request().redirectedFrom()).toBeNull();
+  await page.getByRole("link", { name: /back to film catalog/i }).press("Enter");
+  await expect(page).toHaveURL(catalog.href);
+  await expect(result).toBeFocused();
+  await expect(result).toBeInViewport();
+});
