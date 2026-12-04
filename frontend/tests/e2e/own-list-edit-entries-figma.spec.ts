@@ -131,8 +131,9 @@ test("mobile list entries load and save the owner's personal film rating", async
     expect(starBoxes).toHaveLength(5);
     expect(actionBoxes).toHaveLength(2);
     for (const star of starBoxes) {
-      expect.soft(star.width, `rating target width at ${width}px`).toBeGreaterThanOrEqual(24);
-      expect.soft(star.height, `rating target height at ${width}px`).toBeGreaterThanOrEqual(24);
+      // Fractional viewport positions can report a 24px border box as 23.9999847px.
+      expect.soft(star.width, `rating target width at ${width}px`).toBeGreaterThanOrEqual(24 - 0.001);
+      expect.soft(star.height, `rating target height at ${width}px`).toBeGreaterThanOrEqual(24 - 0.001);
       const overlapsAction = actionBoxes.some(action => star.right > action.left && star.left < action.right
         && star.bottom > action.top && star.top < action.bottom);
       expect.soft(overlapsAction, `rating overlaps another action at ${width}px`).toBe(false);

@@ -230,7 +230,7 @@ jobs:
           done
           cat /tmp/rewind-vite.log
           exit 1
-      - name: Verify WebKit keyboard navigation and Journal article layout
+      - name: Verify WebKit keyboard navigation and editorial layouts
         working-directory: frontend
         env:
           E2E_BASE_URL: http://127.0.0.1:5173
@@ -238,8 +238,8 @@ jobs:
           VITE_SUPABASE_AUTH_ENABLED: "false"
           VITE_API_PROXY_TARGET: http://127.0.0.1:8081
         run: >-
-          npx playwright test tests/e2e/accessibility.spec.ts tests/e2e/journal-design-flow.spec.ts
-          --grep "the first keyboard shortcut skips navigation|journal article keeps its cover|the mobile Journal article aligns"
+          npx playwright test tests/e2e/accessibility.spec.ts tests/e2e/journal-design-flow.spec.ts tests/e2e/service-pages-responsive.spec.ts
+          --grep "the first keyboard shortcut skips navigation|journal article keeps its cover|the mobile Journal article aligns|READY Rules of Use|READY Contact, Help and HQ Accounts"
           --reporter=line
       - name: Run focused user-flow and mobile browser regressions
         working-directory: frontend

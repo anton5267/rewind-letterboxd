@@ -191,6 +191,7 @@
   .content.editorialContent { margin-top: -105px; padding-top: 0; padding-bottom: 80px; }
   .content.editorialContent.rulesContent { padding-bottom: 0; }
   .rulesContent .editorialBody { line-height: 1.12; }
+  .rulesContent .editorialSection > :is(p, ol) { font-variation-settings: "opsz" 20; }
   .rulesContent .editorialSection { padding: 30px 0 38px; }
   .rulesContent .editorialSection:first-child { padding-top: 0; padding-bottom: 38.266px; background: none; }
   .rulesContent .editorialSection:nth-child(2),.rulesContent .editorialSection:nth-child(3) { padding-bottom: 60.656px; }
