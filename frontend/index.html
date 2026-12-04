@@ -7,7 +7,7 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-/iLKJwYpt4FK12FPjBubu5Bpfdfpdkd02I6tMv8aJbY='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' https: blob:; connect-src 'self' https://cuirmicbzspomijgkkwo.supabase.co wss://cuirmicbzspomijgkkwo.supabase.co https://raw.githubusercontent.com; upgrade-insecure-requests"
+      content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-ojsWl8N0us+EIoeMjuEmxsNZFHTMt5FwjTSTiaLp/yk='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' https: blob:; connect-src 'self' https://cuirmicbzspomijgkkwo.supabase.co wss://cuirmicbzspomijgkkwo.supabase.co https://raw.githubusercontent.com; upgrade-insecure-requests"
     />
     <title>Rewind</title>
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
@@ -58,6 +58,7 @@
             const style = document.createElement("link");
             style.rel = "preload";
             style.as = "style";
+            style.crossOrigin = "anonymous";
             style.href = new URL(file, base).href;
             document.head.append(style);
           }

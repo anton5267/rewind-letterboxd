@@ -8,7 +8,8 @@ const routes = [
 
 test("the built catalogue starts loading its route bundle before the app", async ({ page, baseURL }) => {
   const root = `${baseURL!.replace(/\/$/, "")}/`;
-  await page.route(/\/assets\/index-[^/]+\.js$/, route => route.abort());
+  const entryScript = /\/assets\/index-[^/]+\.js$/;
+  await page.route(entryScript, route => route.abort());
   const moduleHint = page.locator('head link[rel="modulepreload"][href*="/assets/Search-"]');
   const stylesheetHint = page.locator('head link[rel="preload"][as="style"][href*="/assets/Search-"]');
   const scriptResponse = page.waitForResponse(response => /\/assets\/Search-[^/]+\.js$/.test(response.url()), { timeout: 8000 });
@@ -24,6 +25,16 @@ test("the built catalogue starts loading its route bundle before the app", async
     await expect(moduleHint).toHaveCount(0);
     await expect(stylesheetHint).toHaveCount(0);
   }
+
+  await page.unroute(entryScript);
+  await page.route(/\/api\//, route => route.fulfill({ status: 401, json: {} }));
+  const stylesheetRequests: string[] = [];
+  page.on("request", request => {
+    if (/\/assets\/Search-[^/]+\.css$/.test(request.url())) stylesheetRequests.push(request.url());
+  });
+  await page.goto(new URL("uk/films/", root).href);
+  await expect(page.getByRole("main").getByRole("heading", { name: "Фільми", exact: true })).toBeVisible();
+  expect(stylesheetRequests).toHaveLength(1);
 });
 
 for (const route of routes) {
