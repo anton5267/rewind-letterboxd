@@ -46,7 +46,8 @@ async function installDeletionFixture(context: BrowserContext, logoutStatus = 20
 test("hosted account deletion asks for confirmation, preserves the session on rejection, then signs out", async ({ context, page }) => {
   const { sessionKey, deletionPasswords, releaseLogout } = await installDeletionFixture(context);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/uk/profile#profile-delete-form-title");
+  await page.goto("/uk/delete-account");
+  await page.getByRole("link", { name: /Відкрити форму видалення акаунта/ }).press("Enter");
   await expect(page.locator("main")).toHaveAttribute("aria-busy", "false", { timeout: 15_000 });
   const session = () => page.evaluate(key => localStorage.getItem(key), sessionKey);
   await expect.poll(session).not.toBeNull();
@@ -84,7 +85,27 @@ test("hosted account deletion asks for confirmation, preserves the session on re
   }
   await expect(page).toHaveURL(/\/uk\/home$/);
   await expect.poll(session).toBeNull();
+  const completed = page.getByRole("status").filter({ hasText: "Ваш акаунт видалено." });
+  await expect(completed).toBeInViewport();
+  await expect(completed).toBeFocused();
+  expect((await completed.boundingBox())!.y).toBeGreaterThanOrEqual((await page.getByRole("banner").boundingBox())!.height);
   expect(deletionPasswords).toEqual(["incorrect-password", "correct-password"]);
+});
+
+test("the account deletion confirmation is visible on mobile in English", async ({ context, page }) => {
+  const { releaseLogout } = await installDeletionFixture(context);
+  releaseLogout();
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/en/profile#profile-delete-form-title");
+  const form = page.locator('form[aria-labelledby="profile-delete-form-title"]');
+  await form.getByLabel("Current password").fill("correct-password");
+  await form.getByRole("button", { name: "Delete account", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete account", exact: true }).click();
+  await expect(page).toHaveURL(/\/en\/home$/);
+  const completed = page.getByRole("status").filter({ hasText: "Your account was deleted." });
+  await expect(completed).toBeInViewport();
+  await expect(completed).toBeFocused();
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 393);
 });
 
 test("switching accounts discards a pending deletion confirmation and password", async ({ context, page }) => {

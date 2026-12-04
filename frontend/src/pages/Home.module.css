@@ -687,6 +687,24 @@
   margin-bottom: 36px;
 }
 
+.accountDeletionNotice {
+  order: -1;
+  box-sizing: border-box;
+  width: min(100%, 1220px);
+  margin: 122px auto 16px;
+  padding: 14px 16px;
+  scroll-margin-top: 114px;
+  border: 1px solid #595959;
+  border-radius: 12px;
+  background: #282828;
+  color: #fff;
+}
+
+.accountDeletionNotice:focus-visible { outline: 2px solid var(--rewind-cyan); outline-offset: 3px; }
+@media (max-width: 767px) {
+  .accountDeletionNotice { margin-block-start: 72px; scroll-margin-top: 70px; }
+}
+
 .status button:not([class]),
 .sectionStatus button:not([class]) {
   margin-left: 8px;

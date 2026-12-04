@@ -177,7 +177,9 @@ export function useProfileAccount({ feedback, identity }: {
       setDeletePassword("");
       try {
         await logout();
-        navigate(path("/home"), { replace: true });
+        if (settingsMounted.current && (activeUserId.current === null || activeUserId.current === requestUserId)) {
+          navigate(path("/home"), { replace: true, state: { accountDeleted: true } });
+        }
       } catch {
         if (isCurrentRequest()) setError(t("accountDeletedLogoutError"));
       }
