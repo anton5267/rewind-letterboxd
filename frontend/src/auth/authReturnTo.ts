@@ -10,7 +10,7 @@ export function getAuthReturnTo(state: unknown, localizePath: (route: string) =>
   if (typeof returnTo !== "string" || returnTo.length > 2048 || /[\u0000-\u001f\u007f\\]/.test(returnTo)) return null;
 
   const pathname = returnTo.split(/[?#]/, 1)[0].replace(/\/$/, "");
-  if (returnRoutes.some(route => pathname === localizePath(route))) return returnTo;
+  if (returnRoutes.some(route => pathname === localizePath(route).replace(/\/$/, ""))) return returnTo;
 
   const recordRoutes = ["/users", "/films", "/films/tmdb", "/reviews", "/lists/public"] as const;
   return recordRoutes.some(route => {
