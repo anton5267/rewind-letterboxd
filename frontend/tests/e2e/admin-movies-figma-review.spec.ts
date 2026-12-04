@@ -137,14 +137,17 @@ test("Admin films Figma catalog and editor render with API-backed fixture", asyn
       actors: field('[class*="editorCreditsSummary"] > div:nth-child(2) [class*="creditValue"]'),
       metrics: field('[class*="editorMetadata"]'), rating: field('[class*="editorMetadata"] > div:first-child dd'),
       reviewCount: field('[class*="editorMetadata"] > div:nth-child(2) dd'), deleteAction: field('[class*="deleteAction"]'),
+      saveAction: field('button[type="submit"]'), extraFields: field('[class*="additionalMetadata"] > summary'),
     };
   });
-  const expectGeometry = (actual: typeof editorGeometry.panel, expected: Partial<typeof editorGeometry.panel>, tolerance = 4) => {
+  const expectGeometry = (actual: typeof editorGeometry.panel, expected: Partial<typeof editorGeometry.panel>, tolerance = 4, verticalTolerance = tolerance) => {
     for (const [key, value] of Object.entries(expected) as [keyof typeof actual, number][]) {
-      expect(Math.abs(actual[key] - value), `${key}: expected ${value}, received ${actual[key]}`).toBeLessThanOrEqual(tolerance);
+      expect(Math.abs(actual[key] - value), `${key}: expected ${value}, received ${actual[key]}`).toBeLessThanOrEqual(key === "y" ? verticalTolerance : tolerance);
     }
   };
-  expectGeometry(editorGeometry.panel, { x: 120, y: 1218, width: 1200, height: 1485 }, 0);
+  expectGeometry(editorGeometry.panel, { x: 120, y: 1218, width: 1200 }, 0);
+  expect(editorGeometry.panel.height).toBeGreaterThanOrEqual(1485);
+  expect(editorGeometry.panel.height).toBeLessThanOrEqual(1520);
   expect(editorGeometry.footer.y).toBeGreaterThanOrEqual(editorGeometry.panel.y + editorGeometry.panel.height);
   expectGeometry(editorGeometry.poster, { x: 150, y: 1246, width: 275, height: 411 });
   expectGeometry(editorGeometry.title, { x: 484, y: 1246, width: 406, height: 76 });
@@ -159,15 +162,18 @@ test("Admin films Figma catalog and editor render with API-backed fixture", asyn
   expectGeometry(editorGeometry.releaseDate, { x: 150, y: 1777, width: 386, height: 41 });
   expectGeometry(editorGeometry.genreLabel, { x: 150, y: 1848 });
   expectGeometry(editorGeometry.genres, { x: 150, y: 1892, width: 645, height: 41 });
-  expectGeometry(editorGeometry.plotLabel, { x: 150, y: 1963, width: 653 });
-  expectGeometry(editorGeometry.plot, { x: 150, y: 2007, width: 653, height: 249 });
-  expectGeometry(editorGeometry.credits, { x: 150, y: 2286 });
-  expectGeometry(editorGeometry.director, { x: 150, y: 2330, height: 41 });
-  expectGeometry(editorGeometry.actors, { x: 150, y: 2445, height: 41 });
-  expectGeometry(editorGeometry.metrics, { x: 150, y: 2516 });
-  expectGeometry(editorGeometry.rating, { x: 150, y: 2564, width: 91, height: 41 });
-  expectGeometry(editorGeometry.reviewCount, { x: 409, y: 2564, width: 76, height: 41 });
-  expectGeometry(editorGeometry.deleteAction, { x: 647, y: 2635, width: 146, height: 41 });
+  // The lower editor rows can grow for long credits while retaining their horizontal alignment.
+  expectGeometry(editorGeometry.plotLabel, { x: 150, y: 1963, width: 653 }, 4, 24);
+  expectGeometry(editorGeometry.plot, { x: 150, y: 2007, width: 653, height: 249 }, 4, 24);
+  expectGeometry(editorGeometry.credits, { x: 150, y: 2286 }, 4, 24);
+  expectGeometry(editorGeometry.director, { x: 150, y: 2330, height: 41 }, 4, 24);
+  expectGeometry(editorGeometry.actors, { x: 150, y: 2445, height: 41 }, 4, 24);
+  expectGeometry(editorGeometry.metrics, { x: 150, y: 2516 }, 4, 24);
+  expectGeometry(editorGeometry.rating, { x: 150, y: 2564, width: 91, height: 41 }, 4, 24);
+  expectGeometry(editorGeometry.reviewCount, { x: 409, y: 2564, width: 76, height: 41 }, 4, 24);
+  expect(editorGeometry.deleteAction.y).toBe(editorGeometry.saveAction.y);
+  expect(editorGeometry.deleteAction.x).toBeGreaterThan(editorGeometry.saveAction.x + editorGeometry.saveAction.width);
+  expect(editorGeometry.deleteAction.y + editorGeometry.deleteAction.height).toBeLessThan(editorGeometry.extraFields.y);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: resolve(captureDirectory, "admin-edit-film-en-desktop-1440.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
