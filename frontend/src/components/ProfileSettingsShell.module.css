@@ -154,6 +154,8 @@
   .accountLinks a { min-height: 44px; justify-content: space-between; gap: 16px; border-bottom: 1px solid #4d4d4d; text-decoration: none; }
   .accountLinks .mobileSettingLink { display: flex !important; }
   .page .accountLinks { display: none; }
+  .page[data-settings-tab="profile"] .accountLinks { display: grid; }
+  .page[data-settings-tab="profile"] .accountLinks > :not(.deletionLink) { display: none !important; }
 
   .page[data-settings-tab="authentication"] { min-height: 852px; padding-bottom: 0; }
   .page[data-settings-tab="authentication"] .hero { padding: 85px 0 0; }

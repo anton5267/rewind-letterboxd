@@ -2,6 +2,12 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Self-service account deletion in local Supabase — 4 December 2026
+
+- The mobile Profile settings now expose the existing account deletion form through a link with a 44px minimum target. The six account-deletion and settings toolbar browser regressions passed, including a mobile test that reaches the form from settings.
+- In a disposable Supabase stack with all 80 migrations, Ukrainian Chromium at 393px opened deletion from Profile settings. English WebKit at 1440px opened it from the site's account-deletion guide. Cancelling preserved the account and returned focus to the form button. An incorrect password returned HTTP 400 and the account and list remained accessible. A correct password returned HTTP 204 and the browser returned home.
+- The old session could no longer read the signed-in profile. The public profile, list and review endpoints returned HTTP 404. PostgreSQL confirmed zero matching Auth identities, sessions, REWIND profiles or pending identity-deletion entries. WebKit permitted the isolated Auth/API origin for that test context. The disposable project was stopped after verification.
+
 ## Block ownership — 4 December 2026
 
 - Edge v88 reports whether either person has blocked the interaction and whether the viewer owns a block. Removing the viewer's block keeps follow and messaging unavailable while the other person's block is active. The deployed 96-file bundle matched the tested source, and both production origins passed CORS, guest denial for block status, and public catalogue reads. [Release](https://github.com/anton5267/rewind-letterboxd/pull/184) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47369844315)

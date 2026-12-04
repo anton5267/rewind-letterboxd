@@ -152,7 +152,7 @@ export default function ProfileSettingsShell({ activeTab, children, loading, loa
       <nav className={styles.accountLinks} aria-label={t("profileActions")}>
         {tabs.filter(tab => tab.id !== activeTab).map(tab => <Link className={styles.mobileSettingLink} key={tab.id} to={`${path("/profile")}?settings=${tab.id}`}>{tab.label} <span aria-hidden="true">→</span></Link>)}
         <Link to={`${path("/profile")}#newsletter-settings`}>{t("newsletter")}</Link>
-        <Link to={`${path("/profile")}#profile-delete-form-title`}>{t("deleteAccount")}</Link>
+        <Link className={styles.deletionLink} to={`${path("/profile")}#profile-delete-form-title`}>{t("deleteAccount")}</Link>
       </nav>
     </div>
   </main>;
