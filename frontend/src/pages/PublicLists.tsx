@@ -494,7 +494,10 @@ export default function PublicLists() {
             rememberRetryFocus("lists-grid-heading", "feed");
             setAttempt(value => value + 1);
           }} />}
-          {!loading && !error && lists.length === 0 && <div className={styles.empty}><p>{tag && feed === "recent" ? t("noTaggedLists") : t("noPublicLists")}</p></div>}
+          {!loading && !error && lists.length === 0 && <div className={styles.empty}>
+            <p>{isTagged ? t("noTaggedLists") : t("noPublicLists")}</p>
+            {isTagged && <Link className={`${styles.heroSecondaryAction} ${styles.taggedEmptyClear}`} to={path("/lists/discover?feed=recent")}>{t("clearFilter")}</Link>}
+          </div>}
           {!loading && !error && lists.length > 0 && <div className={isTagged ? styles.taggedGrid : isCompactFeed ? styles.featuredGrid : styles.grid}>
             {lists.map(list => renderListCard(list, isTagged ? "tagged" : "feed"))}
           </div>}
