@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { discoverTmdbMovies, type TmdbMovieCandidate } from "../api/movies.api";
+import { useFilmResultReturn } from "../hooks/useFilmResultReturn";
 import ResilientImage from "./ResilientImage";
 import RetryNotice from "./RetryNotice";
 import { formatMovieYear, useLocale } from "../i18n";
@@ -37,6 +38,7 @@ export default function TmdbFeaturedFallback({ discoveryReturn }: {
   const isCurrentResponse = responseLanguage === lang;
   const isLoading = loading || !isCurrentResponse;
   const hasError = error && isCurrentResponse;
+  const { resultLink } = useFilmResultReturn(!isLoading && !hasError, "tmdb-featured-");
 
   useEffect(() => {
     if (isLoading || !retryFocusPending.current) return;
@@ -71,13 +73,17 @@ export default function TmdbFeaturedFallback({ discoveryReturn }: {
         const title = movie.title.trim() || t("untitledFilm");
         // Use the static catalogue URL so reloads preserve the collection return state.
         const previewHref = `${path("/films/")}?tmdb=${movie.tmdbId}`;
+        const detailLink = (control: "poster" | "title" | "preview") => {
+          const anchor = `tmdb-featured-${control}-${movie.tmdbId}`;
+          return { id: anchor, to: previewHref, ...resultLink({ anchor }, discoveryReturn) };
+        };
         return <li className={styles.movie} key={movie.tmdbId}>
-          <Link className={styles.posterLink} to={previewHref} state={discoveryReturn} aria-label={`${title} · TMDB`}>
+          <Link className={styles.posterLink} {...detailLink("poster")} aria-label={`${title} · TMDB`}>
             <ResilientImage className={styles.poster} src={movie.posterUrl} alt="" fallback={<span className={styles.posterFallback} aria-hidden="true">{title.slice(0, 1)}</span>} />
           </Link>
-          <h3><Link to={previewHref} state={discoveryReturn}>{title}</Link></h3>
+          <h3><Link {...detailLink("title")}>{title}</Link></h3>
           <p className={styles.meta}>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.voteAverage != null && movie.voteAverage > 0 ? ` · ★ ${movie.voteAverage.toFixed(1)}` : ""}</p>
-          <Link className={styles.searchLink} to={previewHref} state={discoveryReturn}>{t("tmdbFeaturedSearchFilm")}</Link>
+          <Link className={styles.searchLink} {...detailLink("preview")}>{t("tmdbFeaturedSearchFilm")}</Link>
         </li>;
       })}
     </ul>}
