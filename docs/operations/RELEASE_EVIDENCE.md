@@ -2,6 +2,12 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Movie details query — 4 December 2026
+
+- The detail reader loads the film header and seven sections in one SQL statement. CI passed all 237 Edge tests, the Deno type check, and the PostgreSQL integration. The integration created an unpublished film, confirmed that admin could open it and a guest received 404, then published it and confirmed guest access.
+- Both isolated PostgreSQL 17 runs exercised the same mix of five catalogue endpoints and checked all 960 responses. At 48 concurrent requests, p95 fell from 5,687 ms to 2,374 ms and throughput rose from 9 to 21 requests per second. Both runs had zero errors. The test measured local catalogue performance.
+- Supabase reported `rewind-api` ACTIVE v85. The deployed bundle matched the tested source, with one runtime file changed. All response fields matched the pre-deploy snapshots for films 5, 19, 33, 35, 36 and 70. Both origins passed CORS checks, and the guest API returned 404 for a missing film and 401 for a protected admin request. Chrome rendered four public detail pages in Ukrainian and English across Cloudflare and GitHub Pages. [PR #121](https://github.com/anton5267/rewind-letterboxd/pull/121)
+
 ## Messages and notifications after reconnect — 4 December 2026
 
 - The hosted frontend now retains a reconnect or visibility refresh that arrives while a background request is active. Two reconnect events during the same request produce one follow-up read. Regression tests reproduced missing messages and notifications before the fix, then passed without relying on the next 15-second poll.
@@ -36,6 +42,7 @@ This page records production checks and what each check covered. Detailed histor
 
 - On the primary Cloudflare site, opening a film from the second page and returning via browser Back or the film's back link preserved the page parameter, scroll position, and focus on the original card. Chromium checked English and WebKit checked Ukrainian at both 393px and 1440px with live catalogue data. [PR #114](https://github.com/anton5267/rewind-letterboxd/pull/114)
 - The Admin Movies form and catalogue no longer overlap when adding a film. On the primary site, Chromium and WebKit exercised opening, typing, resizing, closing, and cancelling an existing film edit at widths from 320px to 1920px. Those browser checks used intercepted Admin API responses and a test session. Separately, 38 local admin browser tests, 16 local movie-action tests and the production build passed. [PR #115](https://github.com/anton5267/rewind-letterboxd/pull/115)
+- The follow-up places the open form in its own row and adds Cancel at the bottom. Chrome checked the Ukrainian form at 1536px and 393px on both public hosts, using intercepted admin responses. Cancel closed the form, cleared its draft and returned keyboard focus to Add Film. [PR #122](https://github.com/anton5267/rewind-letterboxd/pull/122)
 - Chromium also ran the Ukrainian admin flow on a disposable Supabase stack with all 80 migrations. A confirmed local admin signed in, created a draft at 393px, published and unpublished it, edited the title and release date, reloaded, and deleted it. The guest endpoint returned 404 for the draft, 200 after publication, and 404 after unpublication. PostgreSQL confirmed the edited values and that the deleted record was gone.
 - All 236 Edge tests passed. The local Edge verifier also passed its type check and exercised catalogue reads and database role policies against a disposable PostgreSQL 17 instance. Deno's summary reports the handler test count directly.
 
