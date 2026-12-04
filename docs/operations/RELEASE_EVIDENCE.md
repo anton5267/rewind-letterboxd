@@ -6,7 +6,7 @@ This page records production checks and what each check covered. Detailed histor
 
 - The sign-in link on a public comment thread returns the reader to the same discussion and preserves the page query. The thread reopens and receives keyboard focus after loading. The PR passed 237 hosted Auth browser regressions. [PR](https://github.com/anton5267/rewind-letterboxd/pull/192) · [CI](https://github.com/anton5267/rewind-letterboxd/actions/runs/47387009451)
 - Chrome and WebKit verified the flow on Cloudflare preview from a public review, a public list, a list pinned to a profile, and a review in the film page's expanded review list. Browser tests used intercepted sign-in and API responses and submitted no catalogue or comment mutations. [Tested preview](https://a1c8c186.rewind-site-preview.pages.dev/)
-- The same four entry points passed in both browsers on GitHub Pages and the stable Cloudflare site after the release. The Cloudflare custom hostname served the same application bundle as the immutable deployment on the successful repeat. [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47391131540) · [Cloudflare deployment](https://d89d64d1.rewind-site-preview.pages.dev/)
+- The same four entry points passed in both browsers on GitHub Pages and the stable Cloudflare site after the release. The Cloudflare production hostname served the same application bundle as the immutable deployment on the successful repeat. [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47391131540) · [Cloudflare deployment](https://d89d64d1.rewind-site-preview.pages.dev/)
 
 ## Public navigation and browser access — 4 December 2026
 
