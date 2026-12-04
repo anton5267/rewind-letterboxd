@@ -13,6 +13,7 @@ export interface MovieCardResponse {
   title: string;
   releaseDate: string | null;
   rating: number | null;
+  ratingSource?: "TMDB";
   photoUrl: string | null;
 }
 

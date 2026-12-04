@@ -21,14 +21,14 @@ import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { quotaText } from "../utils/quotaText";
 import styles from "./UserLists.module.css";
 
-function DraftFilmRating({ rating }: { rating: number | null }) {
+function DraftFilmRating({ rating, ratingSource }: Pick<MovieCard, "rating" | "ratingSource">) {
   const { lang, t } = useLocale();
   const score = rating == null ? null : `${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(rating)}/10`;
   const fill = Math.max(0, Math.min(10, rating ?? 0)) * 10;
 
-  return <span className={styles.mobileDraftRating} role="img" aria-label={score === null ? t("noRatings") : `${t("catalogFilmRating")}: ${score}`}>
+  return <span className={styles.mobileDraftRating} role="img" aria-label={score === null ? t("noRatings") : `${ratingSource ?? t("catalogFilmRating")}: ${score}`}>
     <span className={styles.mobileDraftRatingStars} aria-hidden="true" style={{ "--draft-rating-fill": `${fill}%` } as CSSProperties}>★★★★★</span>
-    {score !== null && <span aria-hidden="true">{score}</span>}
+    {score !== null && <span aria-hidden="true">{score}{ratingSource && ` ${ratingSource}`}</span>}
   </span>;
 }
 
@@ -819,7 +819,7 @@ export default function UserLists() {
       {!filmSearchLoading && filmResults.length > 0 && <ul className={styles.mobileFilmResults}>{filmResults.map(film => <li key={film.id}><button type="button" disabled={draftFilms.some(item => item.id === film.id)} onClick={() => setDraftFilms(current => current.some(item => item.id === film.id) ? current : [...current, film])}>{film.photoUrl && <ResilientImage className={styles.mobileResultPoster} src={film.photoUrl} alt="" fallback={<span className={styles.mobileResultPoster} aria-hidden="true" />} />}{editorialText(film.title, t("untitledFilm"))}<span>{formatMovieYear(film.releaseDate, t("unknownYear"))}</span></button></li>)}</ul>}
       <ul className={styles.mobileDraftFilms}>{draftFilms.map((film, index) => <li key={film.id} draggable onDragStart={event => event.dataTransfer.setData("text/plain", String(film.id))} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); moveDraftFilm(Number(event.dataTransfer.getData("text/plain")), film.id); }}>
         {film.photoUrl ? <ResilientImage className={styles.mobileDraftPoster} src={film.photoUrl} alt="" fallback={<span className={styles.mobileDraftPosterFallback} aria-hidden="true" />} /> : <span className={styles.mobileDraftPosterFallback} aria-hidden="true" />}
-        <span className={styles.mobileDraftInfo}><strong>{editorialText(film.title, t("untitledFilm"))}</strong><small>{formatMovieYear(film.releaseDate, t("unknownYear"))}</small><DraftFilmRating rating={film.rating} /></span>
+        <span className={styles.mobileDraftInfo}><strong>{editorialText(film.title, t("untitledFilm"))}</strong><small>{formatMovieYear(film.releaseDate, t("unknownYear"))}</small><DraftFilmRating rating={film.rating} ratingSource={film.ratingSource} /></span>
         <span className={styles.mobileDraftActions}><button type="button" aria-label={`${t("remove")} ${editorialText(film.title, t("untitledFilm"))}`} onClick={() => setDraftFilms(current => current.filter(item => item.id !== film.id))}>−</button><button type="button" aria-label={`${t("reorderItem")} ${editorialText(film.title, t("untitledFilm"))}`} onClick={() => moveDraftFilm(film.id, draftFilms[(index + 1) % draftFilms.length]?.id ?? film.id)}>✣</button></span>
       </li>)}</ul>
       <button className={styles.mobileFilmDone} type="button" onClick={closeDraftFilmSearch}>{t("done")}</button>
@@ -858,7 +858,7 @@ export default function UserLists() {
         </div>
         {draftFilms.length === 0 ? <div className={styles.draftEmpty}><strong>{t("listNoFilmsTitle")}</strong><p>{t("listNoFilmsHint")}</p></div> : <ul className={styles.draftSelection}>{draftFilms.map((film, index) => <li key={film.id} draggable onDragStart={event => event.dataTransfer.setData("text/plain", String(film.id))} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); moveDraftFilm(Number(event.dataTransfer.getData("text/plain")), film.id); }}>
           <span className={styles.draftFilmPoster}>{film.photoUrl ? <ResilientImage src={film.photoUrl} alt="" fallback={<span aria-hidden="true" />} /> : <span aria-hidden="true" />}</span>
-          <span className={styles.draftFilmDetails}>{isRanked && <span data-list-rank="true">{index + 1}</span>}<strong>{editorialText(film.title, t("untitledFilm"))}</strong><span>{film.rating == null ? "☆☆☆☆☆" : `★ ${film.rating.toFixed(1)}`}</span></span>
+          <span className={styles.draftFilmDetails}>{isRanked && <span data-list-rank="true">{index + 1}</span>}<strong>{editorialText(film.title, t("untitledFilm"))}</strong><span>{film.rating == null ? "☆☆☆☆☆" : <>★ {film.rating.toFixed(1)}{film.ratingSource && ` ${film.ratingSource}`}</>}</span></span>
           <button type="button" disabled={createBusy} aria-label={`${t("remove")} ${editorialText(film.title, t("untitledFilm"))}`} onClick={() => setDraftFilms(current => current.filter(item => item.id !== film.id))}><img src="/images/list-create-film-remove.svg" alt="" width="18" height="18" /></button>
           <button type="button" disabled={createBusy} aria-label={`${t("reorderItem")} ${editorialText(film.title, t("untitledFilm"))}`} onClick={() => moveDraftFilm(film.id, draftFilms[(index + 1) % draftFilms.length]?.id ?? film.id)}><img src="/images/list-create-film-drag.svg" alt="" width="18" height="18" /></button>
         </li>)}</ul>}

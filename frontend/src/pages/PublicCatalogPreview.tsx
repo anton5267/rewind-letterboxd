@@ -103,7 +103,7 @@ function MovieTile({ movie, lang }: { movie: MovieCard; lang: Language }) {
   return <Link className={styles.movie} to={`/${lang}/films/${movie.id}/`}>
     {movie.photoUrl ? <img className={styles.poster} src={movie.photoUrl} alt="" loading="lazy" /> : <div className={styles.posterFallback}>{movie.title}</div>}
     <span className={styles.movieTitle}>{movie.title}</span>
-    <span className={styles.meta}>{movie.releaseDate?.slice(0, 4) ?? "—"}{movie.rating != null ? ` · ★ ${movie.rating}` : ""}</span>
+    <span className={styles.meta}>{movie.releaseDate?.slice(0, 4) ?? "—"}{movie.rating != null && <> · ★ {movie.rating}{movie.ratingSource && ` ${movie.ratingSource}`}</>}</span>
     <span className="srOnly">{copy.release}</span>
   </Link>;
 }
@@ -209,7 +209,7 @@ function CatalogPage({ lang }: { lang: Language }) {
         <label className={styles.srOnly} htmlFor="catalog-min-rating">{copy.minRating}</label>
         <select id="catalog-min-rating" value={minRating} onChange={event => setFilter({ minRating: event.target.value })}>
           <option value="">{copy.anyRating}</option>
-          {[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value}+</option>)}
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(value => <option key={value} value={value}>{value}+</option>)}
         </select>
         <label className={styles.srOnly} htmlFor="catalog-sort">{copy.newest}</label>
         <select id="catalog-sort" value={sort} onChange={event => setFilter({ sort: event.target.value })}>

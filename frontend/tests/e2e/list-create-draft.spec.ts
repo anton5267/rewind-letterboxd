@@ -380,6 +380,9 @@ test("Create List populated desktop state matches the READY poster rows", async 
 
 test("Create List keeps the form and film draft after Save fails on a phone viewport", async ({ page }, testInfo) => {
   const { mutations } = await mockListDraft(page, true);
+  await page.route("**/api/movies/search?**", route => route.fulfill({ json: {
+    content: [{ ...film, ratingSource: "TMDB" }], totalPages: 1, totalElements: 1, number: 0,
+  } }));
   await page.setViewportSize({ width: 393, height: 844 });
   await page.goto("/uk/lists");
   await expect(page.locator('main[data-list-editor="create"]')).toHaveAttribute("aria-busy", "false");
@@ -398,8 +401,8 @@ test("Create List keeps the form and film draft after Save fails on a phone view
   await activate(page.locator('ul[class*="mobileFilmResults"] button').filter({ hasText: "Arrival" }), testInfo.project.name);
   await expect(page.locator('ul[class*="mobileDraftFilms"] li')).toHaveCount(1);
   await expect(page.locator('ul[class*="mobileDraftFilms"]')).toContainText("Arrival");
-  const score = page.getByRole("img", { name: "Оцінка в каталозі: 7,9/10", exact: true });
-  await expect(score).toContainText("7,9/10");
+  const score = page.getByRole("img", { name: "TMDB: 7,9/10", exact: true });
+  await expect(score).toContainText("7,9/10 TMDB");
   await page.setViewportSize({ width: 320, height: 844 });
   await expect(score).toBeVisible();
   await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);

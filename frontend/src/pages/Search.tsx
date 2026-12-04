@@ -51,6 +51,7 @@ export default function Search() {
   const catalogReturn = { catalogSearch: searchKey };
   const catalogFilterKey = selectSearchParams(searchParams, catalogFilterKeys);
   const catalogPage = searchParams.get("page");
+  const showResultRatings = searchParams.has("minRating") || /^rating_(asc|desc)$/.test(searchParams.get("sort") ?? "");
   const tmdbDiscoveryKey = selectSearchParams(searchParams, tmdbDiscoveryKeys);
   const tmdbQuery = searchParams.get("q")?.trim() ?? "";
   const hasTitleQuery = tmdbQuery.length >= 2;
@@ -455,7 +456,7 @@ export default function Search() {
         <label htmlFor="film-search-rating">{t("minRating")}
           <select id="film-search-rating" value={minRating} onChange={event => setMinRating(event.target.value)}>
           <option value="">{t("rating")}</option>
-            {[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value}+</option>)}
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(value => <option key={value} value={value}>{value}+</option>)}
           </select>
         </label>
         <label htmlFor="film-search-genre">{t("genre")}
@@ -511,7 +512,9 @@ export default function Search() {
                 </span>
               </Link>
               <h2><Link to={path(`/films/${movie.id}`)} {...returnLink}>{movieTitle}</Link></h2>
-              <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.rating != null ? ` · ★ ${movie.rating}` : ""}</p>
+              <p className={showResultRatings ? styles.ratingMeta : undefined}>
+                {formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.rating != null && <> · ★ {movie.rating}{movie.ratingSource && ` ${movie.ratingSource}`}</>}
+              </p>
             </article>;
           })}
           </div>

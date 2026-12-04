@@ -60,6 +60,10 @@ export const catalogueRepository: Pick<RewindApiRepository,
   },
 
   async searchMovies(params: MovieSearchParams): Promise<MovieSearchResult> {
+    const publicRating = "COALESCE(m.rating, tmdb.rating)";
+    const movieSource = `FROM rewind.movies m
+      LEFT JOIN rewind.external_ratings tmdb
+        ON tmdb.movie_id = m.id AND tmdb.source = 'TMDB' AND tmdb.votes_count > 0`;
     const filters = ["m.is_published = TRUE", "NULLIF(BTRIM(m.title), '') IS NOT NULL"];
     const args: unknown[] = [];
     const bind = (value: unknown): string => {
@@ -71,13 +75,13 @@ export const catalogueRepository: Pick<RewindApiRepository,
       filters.push(`EXISTS (SELECT 1 FROM rewind.movie_genres mg WHERE mg.movie_id = m.id AND mg.genre_id = ${bind(params.genreId)})`);
     }
     if (params.year !== null) filters.push(`EXTRACT(YEAR FROM m.release_date) = ${bind(params.year)}`);
-    if (params.minRating !== null) filters.push(`m.rating >= ${bind(params.minRating)}`);
+    if (params.minRating !== null) filters.push(`${publicRating} >= ${bind(params.minRating)}`);
 
     const orderBy: Record<string, string> = {
       newest: "m.release_date DESC NULLS LAST",
       oldest: "m.release_date ASC NULLS LAST",
-      rating_desc: "m.rating DESC NULLS LAST",
-      rating_asc: "m.rating ASC NULLS LAST",
+      rating_desc: `${publicRating} DESC NULLS LAST`,
+      rating_asc: `${publicRating} ASC NULLS LAST`,
       title_asc: "m.title ASC",
     };
     const ordering = orderBy[params.sort] ?? orderBy.newest;
@@ -91,7 +95,7 @@ export const catalogueRepository: Pick<RewindApiRepository,
       await connection.queryObject("SET ROLE rewind_edge_reader");
       const [countResult, rowsResult] = await Promise.all([
         connection.queryObject<{ total: string }>({
-          text: `SELECT COUNT(*)::text AS total FROM rewind.movies m WHERE ${where}`,
+          text: `SELECT COUNT(*)::text AS total ${movieSource} WHERE ${where}`,
           args: countArgs,
         }),
         connection.queryObject<{
@@ -99,11 +103,13 @@ export const catalogueRepository: Pick<RewindApiRepository,
           title: string;
           release_date: string | null;
           rating: string | null;
+          rating_source: "TMDB" | null;
           photo_url: string | null;
         }>({
           text: `SELECT m.id::text AS id, m.title, m.release_date::text AS release_date,
-                        m.rating::text AS rating, m.photo_url
-                 FROM rewind.movies m WHERE ${where}
+                        ${publicRating}::text AS rating, m.photo_url,
+                        CASE WHEN m.rating IS NULL AND tmdb.rating IS NOT NULL THEN 'TMDB' END AS rating_source
+                 ${movieSource} WHERE ${where}
                  ORDER BY ${ordering}, m.id DESC
                  LIMIT $${pageSizeArg} OFFSET $${offsetArg}`,
           args: pageArgs,
@@ -118,6 +124,7 @@ export const catalogueRepository: Pick<RewindApiRepository,
           title: row.title,
           releaseDate: row.release_date,
           rating: row.rating === null ? null : Number(row.rating),
+          ...(row.rating_source ? { ratingSource: row.rating_source } : {}),
           photoUrl: row.photo_url,
         };
       });

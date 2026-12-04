@@ -522,6 +522,8 @@ for (const width of [393, 1440]) {
 for (const width of [1440, 1920]) {
   test(`wide catalog search and sort can be edited at ${width}px`, async ({ page }) => {
     await mockFilmCatalog(page);
+    await page.route(url => url.pathname === "/api/movies/search" && url.searchParams.get("minRating") === "8", route =>
+      route.fulfill({ json: { ...emptyMoviePage, totalElements: 1, totalPages: 1, content: [{ ...catalogMovie, rating: 8.5, ratingSource: "TMDB" }] } }));
     await page.route("**/api/tmdb/movies/search**", route => route.fulfill({ json: tmdbSearchPage }));
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/en/films?q=Send+Help&year=2026&minRating=3&sort=rating_desc");
@@ -541,6 +543,18 @@ for (const width of [1440, 1920]) {
     await expect(page).toHaveURL("/en/films?q=Arrival&year=2026&minRating=3&sort=rating_desc");
     await sort.selectOption("title_asc");
     await expect(page).toHaveURL("/en/films?q=Arrival&year=2026&minRating=3&sort=title_asc");
+    const rating = page.locator("#film-search-rating");
+    await expect(rating.locator('option[value="8"]')).toHaveText("8+");
+    const highRatingRequest = page.waitForRequest(request => {
+      const url = new URL(request.url());
+      return url.pathname === "/api/movies/search" && url.searchParams.get("minRating") === "8";
+    });
+    await rating.selectOption("8");
+    expect(new URL((await highRatingRequest).url()).searchParams.get("q")).toBe("Arrival");
+    await expect(rating).toHaveValue("8");
+    await expect(page).toHaveURL("/en/films?q=Arrival&year=2026&minRating=8&sort=title_asc");
+    const film = page.locator("article").filter({ has: page.getByRole("link", { name: `${catalogMovie.title} Poster`, exact: true }) });
+    await expect(film.getByText("8.5 TMDB", { exact: false })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
     await expect(query).toBeHidden();

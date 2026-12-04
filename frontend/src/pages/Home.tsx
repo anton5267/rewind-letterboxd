@@ -57,7 +57,7 @@ function MovieRow({ movies }: { movies: MovieCard[] }) {
           <ResilientImage src={movie.photoUrl} alt="" responsiveTmdbPoster sizes="(min-width: 1400px) 174px, (min-width: 768px) 21vw, 79px" fallback={<div className={styles.posterFallback} aria-hidden="true"><span>{movieTitle}</span></div>} />
           <h3>{movieTitle}</h3>
         </Link>
-        <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.rating !== null ? ` · ★ ${movie.rating}` : ""}</p>
+        <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.rating !== null && <> · ★ {movie.rating}{movie.ratingSource && ` ${movie.ratingSource}`}</>}</p>
       </article>;
     })}
   </div>;

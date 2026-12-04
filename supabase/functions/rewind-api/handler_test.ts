@@ -1096,9 +1096,11 @@ Deno.test("catalogue backend failures stay uncached", async () => {
 });
 
 Deno.test("movie search keeps the paginated API response and clamps page size", async () => {
+  const receivedRatings: (number | null)[] = [];
   const handler = handlerWith({
     async searchMovies(params) {
       if (params.q !== "Example" || params.size !== 50) throw new Error("Unexpected search filters");
+      receivedRatings.push(params.minRating);
       return {
         content: [{ id: 12, title: params.q ?? "Example", releaseDate: "2024-01-01", rating: 4.5, photoUrl: null }],
         totalPages: 1,
@@ -1107,12 +1109,15 @@ Deno.test("movie search keeps the paginated API response and clamps page size", 
       };
     },
   });
-  const response = await handler(new Request("https://project.supabase.co/functions/v1/rewind-api/api/movies/search?q=Example&page=2&size=500"));
-  if (response.status !== 200) throw new Error(`Expected 200, got ${response.status}`);
-  const body = await response.json();
-  if (body.content[0].title !== "Example" || body.number !== 2 || body.totalElements !== 1) {
-    throw new Error(`Unexpected page response: ${JSON.stringify(body)}`);
+  for (const minRating of [0, 5, 7.5, 10]) {
+    const response = await handler(new Request(`https://project.supabase.co/functions/v1/rewind-api/api/movies/search?q=Example&page=2&size=500&minRating=${minRating}`));
+    if (response.status !== 200) throw new Error(`Expected 200 for minRating=${minRating}, got ${response.status}`);
+    const body = await response.json();
+    if (body.content[0].title !== "Example" || body.number !== 2 || body.totalElements !== 1) {
+      throw new Error(`Unexpected page response: ${JSON.stringify(body)}`);
+    }
   }
+  if (receivedRatings.join(",") !== "0,5,7.5,10") throw new Error("The repository must receive the original rating thresholds");
 });
 
 Deno.test("global search preserves all result groups, language and size cap", async () => {
@@ -1157,7 +1162,7 @@ Deno.test("movie search rejects malformed numeric filters", async () => {
     "https://project.supabase.co/api/movies/search?genreId=abc",
     "https://project.supabase.co/api/movies/search?year=1800",
     "https://project.supabase.co/api/movies/search?year=2200",
-    "https://project.supabase.co/api/movies/search?minRating=6",
+    "https://project.supabase.co/api/movies/search?minRating=10.1",
     "https://project.supabase.co/api/movies/search?minRating=-1",
   ]) {
     const response = await handler(new Request(url));
