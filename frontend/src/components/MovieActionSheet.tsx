@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MovieDetails } from "../api/movies.api";
 import type { UserList } from "../api/lists.api";
 import { getWatchedDate, setWatchedDate } from "../api/ratings.api";
@@ -66,6 +66,7 @@ export default function MovieActionSheet({
 }: MovieActionSheetProps) {
   const { lang, t } = useLocale();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const dateEditorHeadingRef = useRef<HTMLHeadingElement>(null);
   const sheetRef = useDialogFocusTrap<HTMLElement>(open, onClose, { initialFocusRef: closeButtonRef });
   const [listPickerOpen, setListPickerOpen] = useState(false);
   const [watchedOn, setWatchedOn] = useState<string | null>(null);
@@ -76,6 +77,10 @@ export default function MovieActionSheet({
   const [watchedDateSaving, setWatchedDateSaving] = useState(false);
   const [dateEditorOpen, setDateEditorOpen] = useState(false);
   const [watchedDateAttempt, setWatchedDateAttempt] = useState(0);
+
+  useLayoutEffect(() => {
+    if (open && dateEditorOpen) dateEditorHeadingRef.current?.focus({ preventScroll: true });
+  }, [open, dateEditorOpen]);
 
   useEffect(() => {
     if (!open) {
@@ -141,7 +146,10 @@ export default function MovieActionSheet({
   return <div className={styles.backdrop} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section id="movie-action-sheet" ref={sheetRef} className={`${styles.sheet} ${dateEditorOpen ? styles.dateEditor : ""}`} role="dialog" aria-modal="true" aria-labelledby="movie-action-title">
       {dateEditorOpen ? <>
-      <div className={styles.dateEditorHeading}><h2 id="movie-action-title">{movieTitle}</h2><p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}</p></div>
+      <div className={styles.dateEditorHeading}>
+        <h2 id="movie-action-title" ref={dateEditorHeadingRef} tabIndex={-1}>{movieTitle}</h2>
+        <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}</p>
+      </div>
       <div className={styles.dateEditorContent}>
         <label className={styles.dateRow}><span>{t("watchedDateLabel")}</span><span className={styles.dateRowValue}>{displayWatchedDate(watchedOnDraft || null)}</span><input type="date" aria-label={t("watchedDateLabel")} value={watchedOnDraft} max={localToday} disabled={watchedDateLoading || watchedDateSaving} onChange={event => setWatchedOnDraft(event.target.value)} /></label>
         {feedback}

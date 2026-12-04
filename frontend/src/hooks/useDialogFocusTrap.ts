@@ -87,7 +87,10 @@ export function useDialogFocusTrap<T extends HTMLElement>(
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       const active = document.activeElement;
-      if (event.shiftKey ? active === first || !dialog.contains(active) : active === last || !dialog.contains(active)) {
+      const boundary = event.shiftKey ? first : last;
+      const direction = event.shiftKey ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING;
+      // Programmatic focus can land on a heading before the first tabbable control.
+      if (!active || !dialog.contains(active) || active === boundary || (active.compareDocumentPosition(boundary) & direction)) {
         event.preventDefault();
         (event.shiftKey ? last : first).focus();
       }
