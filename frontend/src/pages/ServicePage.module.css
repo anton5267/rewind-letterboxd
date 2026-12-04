@@ -241,7 +241,7 @@
   .termsContent .editorialSection:nth-of-type(5) > p { min-height: 44px; }
   .termsContent .editorialSection:last-of-type { padding-bottom: 3px; }
   .page.hqAccountsPage { min-height: 0; padding-bottom: 17px; }
-  .content.helpContent { padding-bottom: 83px; }
+  .content.helpContent { padding-bottom: 27px; }
   .page.privacyPage { padding-bottom: 0; }
   .page.faqPage { padding-bottom: 0; }
   .content.editorialContent.privacyContent { padding-bottom: 357px; }
