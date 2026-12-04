@@ -547,6 +547,40 @@ test("a failed review publication keeps the draft ready for keyboard retry", asy
   } finally { release(); }
 });
 
+test("the watched-date editor keeps its controls usable in a small viewport", async ({ page, baseURL }) => {
+  const api = await installFixture(page, true);
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/watched-date", route =>
+    route.request().method() === "GET" ? route.fulfill({ json: { watchedOn: "2021-10-22" } }) : route.fallback());
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(new URL("en/films/35/", `${baseURL!.replace(/\/$/, "")}/`).href);
+  const openActions = page.getByRole("button", { name: "My actions", exact: true });
+  await openActions.click();
+  const dialog = page.getByRole("dialog", { name: "Dune" });
+  await dialog.getByRole("button", { name: /^Change watched date:/ }).click();
+  const date = dialog.getByLabel("Date", { exact: true });
+  const rating = dialog.getByRole("button", { name: "Rate as 5" });
+  const like = dialog.getByRole("button", { name: "Like Dune", exact: true });
+  const save = dialog.getByRole("button", { name: "Save", exact: true });
+  await expect(date).toHaveValue("2021-10-22");
+
+  for (const height of [568, 242]) {
+    await page.setViewportSize({ width: 320, height });
+    const horizontalOverflow = await dialog.locator('[class*="dateEditorContent"]').evaluate(element =>
+      element.scrollWidth - element.clientWidth);
+    expect.soft(horizontalOverflow, `Date editor content at 320×${height}`).toBeLessThanOrEqual(1);
+    for (const control of [rating, like, date, save]) {
+      await control.scrollIntoViewIfNeeded();
+      await expect(control, `Control at 320×${height}`).toBeInViewport({ ratio: 1 });
+      await control.click({ trial: true, timeout: 5000 });
+    }
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(openActions).toBeFocused();
+  expect(api.dateWrites).toEqual([]);
+});
+
 test("watched date retry resubmits an unsaved date instead of reloading it", async ({ page }) => {
   const api = await installFixture(page, true);
   await page.setViewportSize({ width: 393, height: 900 });
