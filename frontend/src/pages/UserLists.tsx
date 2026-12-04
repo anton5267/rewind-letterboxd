@@ -204,7 +204,7 @@ export default function UserLists() {
   useLayoutEffect(() => {
     if (!settingsSaveError || saveBusy) return;
     if (document.activeElement === document.body || document.activeElement === settingsSaveError.origin) {
-      settingsSaveErrorRef.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+      settingsSaveErrorRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
     }
   }, [settingsSaveError, saveBusy]);
 
