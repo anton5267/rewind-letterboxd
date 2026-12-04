@@ -5,7 +5,9 @@ This page records production checks and what each check covered. Detailed histor
 ## Film catalogue controls and return navigation — 4 December 2026
 
 - The admin catalogue gives manual creation and TMDB import separate actions. Chrome and WebKit verified the Ukrainian preview across widths from 320 to 1536px. Both panels stayed in document flow above search when opened together. With the same fixture, the manual panel was about 1,227px tall at 393px and 1,119px tall at 1536px, down from about 2,623px and 2,124px. The test only opened and closed panels. [Admin controls](https://github.com/anton5267/rewind-letterboxd/pull/195)
+- The same Ukrainian layout test passed in Chrome and WebKit on both published frontends after deployment. Cancelling manual creation cleared its draft, and reopening the TMDB panel preserved its own ID input. Browser tests intercepted the admin session and API responses and made no catalogue writes. [Cloudflare deployment](https://2e3fd20a.rewind-site-preview.pages.dev/) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47396903621)
 - On both published sites, the existing TMDB back link restored discovery page 2 and its 2020 and 6+ filters, but left focus at the top. On the candidate preview, Chrome at 393px in Ukrainian and WebKit at 1440px in English returned focus to the selected Onward poster and scrolled it into view. The preview replayed public catalogue responses fetched separately. No catalogue mutation was submitted. [Return focus](https://github.com/anton5267/rewind-letterboxd/pull/196)
+- A preview check exposed a reload redirect from a noncanonical Films URL that discarded the selected result's history state. The updated production build uses the directory URL for Films. The six local GitHub Pages return tests passed, including returning to the exact TMDB title after reloading the preview URL without a redirect.
 
 ## Sign-in return from comments — 4 December 2026
 
