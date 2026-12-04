@@ -64,6 +64,9 @@ async function mockSearch(page: Page, sourceDesktop = false, sourceMobile = fals
   await page.route(/^https?:\/\/[^/]+\/api\//, route => {
     const request = route.request();
     const url = new URL(request.url());
+    if (url.pathname === "/api/auth/refresh" && request.method() === "POST") {
+      return route.fulfill({ status: 401, json: {} });
+    }
     if (request.method() !== "GET") {
       mutations.push(`${request.method()} ${url.pathname}`);
       return route.abort();
@@ -71,6 +74,7 @@ async function mockSearch(page: Page, sourceDesktop = false, sourceMobile = fals
     if (url.pathname === "/api/users/me") return route.fulfill(authenticated
       ? { json: { id: 987900, username: "fixture-reader", role: "USER" } }
       : { status: 401, json: {} });
+    if (url.pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "fixture-csrf" } });
     if (url.pathname === "/api/search/global") {
       const query = url.searchParams.get("q");
       const locale = url.searchParams.get("language") === "uk" ? "uk" : "en";
@@ -409,7 +413,12 @@ test("READY mobile expanded Dune search renders source artwork", async ({ page }
   expectSizeNear("#lists [class*=listCard]", 361, 189);
   expectTopNear("#journal [class*=articleCard]", 1918);
   expectSizeNear("#journal [class*=articleCard]", 361, 236);
-  expect(Math.abs(await page.evaluate(() => document.documentElement.scrollHeight) - 2801)).toBeLessThanOrEqual(2);
+  const languageSwitch = page.locator(".mobileLanguage");
+  await expect(languageSwitch.getByRole("link", { name: "Українська" })).toHaveAttribute("href", "/uk/search?q=dune");
+  // The READY frame predates the shared mobile language switch.
+  const readyFrameHeight = await languageSwitch.evaluate(element =>
+    document.documentElement.scrollHeight - element.getBoundingClientRect().height);
+  expect(Math.abs(readyFrameHeight - 2801)).toBeLessThanOrEqual(2);
   await expectNoPageOverflow(page);
   await expect(artwork[1].evaluateAll(images => images.map(image => new URL((image as HTMLImageElement).src).pathname))).resolves.toEqual(["/review-dune-2021.png", "/review-dune-2021.png", "/review-dune-part-two.png", "/review-dune-part-two.png"]);
   await expect(main.locator("#reviews article").evaluateAll(cards => cards.map(card => card.querySelector('[class*=reviewMovie]')?.textContent?.trim()))).resolves.toEqual(["Dune (2021)", "Dune (2021)", "Dune: Part Two (2024)", "Dune: Part Two (2024)"]);

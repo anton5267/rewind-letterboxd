@@ -244,6 +244,7 @@ jobs:
           tests/e2e/public-lists-featured-empty-state.spec.ts
           tests/e2e/public-lists-landing-ready.spec.ts
           tests/e2e/global-search-empty-tmdb-action.spec.ts
+          tests/e2e/global-search-responsive.spec.ts
           tests/e2e/search-controls.spec.ts
           tests/e2e/journal-retry.spec.ts
           tests/e2e/editorial-accessibility.spec.ts
