@@ -216,7 +216,11 @@ export default function UserLists() {
     pendingErrorFocus.current = null;
     const latestRequest = pending.kind === "list" ? listMutation.current : itemMutation.current;
     if (pending.ownerId !== activeUserId.current || pending.listId !== selectedRef.current || pending.listId !== requestedListRef.current || pending.requestId !== latestRequest) return;
-    if (document.activeElement === document.body || document.activeElement === pending.origin) actionErrorRef.current?.focus();
+    const alert = actionErrorRef.current;
+    if (alert && (document.activeElement === document.body || document.activeElement === pending.origin)) {
+      alert.focus({ preventScroll: true });
+      alert.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    }
   }, [error, createBusy, saveBusy, itemsBusy]);
 
   useEffect(() => {
