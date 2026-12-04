@@ -559,6 +559,7 @@ test("the watched-date editor keeps its controls usable in a small viewport", as
   await dialog.getByRole("button", { name: /^Change watched date:/ }).press("Enter");
   await expect(dialog.getByRole("heading", { name: "Dune", exact: true })).toBeFocused();
   const date = dialog.getByLabel("Date", { exact: true });
+  await expect(date).toBeEnabled();
   await page.keyboard.press("Tab");
   await expect(date).toBeFocused();
   const rating = dialog.getByRole("button", { name: "Rate as 5" });
