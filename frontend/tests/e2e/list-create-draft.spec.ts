@@ -268,7 +268,7 @@ test("Create List mobile film selection matches READY posters and row geometry",
   await page.screenshot({ path: path.join(captureDir, "rewind-create-list-film-selection-en-mobile-393x852.png"), fullPage: true });
 });
 
-test("Create List empty desktop layout matches the READY form and View list opens a draft preview", async ({ page }, testInfo) => {
+test("Create List empty desktop layout matches the READY form and View list opens a draft preview", async ({ page }) => {
   const { mutations } = await mockListDraft(page);
   await page.setViewportSize({ width: 1440, height: 2033 });
   await page.goto("/en/lists");
@@ -299,20 +299,37 @@ test("Create List empty desktop layout matches the READY form and View list open
   expect(emptyBox?.height).toBeCloseTo(195, 0);
   const previewButton = page.getByRole("button", { name: "View list", exact: true });
   await expect(previewButton).toBeVisible();
-  await activate(previewButton, testInfo.project.name);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const preview = page.locator("#list-draft-preview");
+  await preview.evaluate(element => {
+    const scrollIntoView = element.scrollIntoView.bind(element);
+    element.scrollIntoView = (options?: boolean | ScrollIntoViewOptions) => {
+      if (typeof options === "object") element.setAttribute("data-test-scroll-behavior", options.behavior ?? "");
+      scrollIntoView(options);
+    };
+  });
+  await previewButton.press("Enter");
   await expect(preview).toBeVisible();
+  await expect(preview).toBeFocused();
+  await expect(preview).toHaveAttribute("data-test-scroll-behavior", "instant");
+  await expect(previewButton).toHaveAttribute("aria-expanded", "true");
   await expect(preview).toContainText("My Top");
   expect(mutations).toEqual([]);
-  await activate(preview.getByRole("button", { name: "Done" }), testInfo.project.name);
+  await preview.press("Escape");
   await expect(preview).toBeHidden();
+  await expect(previewButton).toBeFocused();
+  await expect(previewButton).toHaveAttribute("aria-expanded", "false");
+  await previewButton.press("Enter");
+  await preview.getByRole("button", { name: "Done" }).press("Enter");
+  await expect(preview).toBeHidden();
+  await expect(previewButton).toBeFocused();
   const captureDir = path.resolve(process.cwd(), "../artifacts/visual-audit-20261124/create-list-desktop");
   mkdirSync(captureDir, { recursive: true });
   await page.screenshot({ path: path.join(captureDir, "rewind-create-list-empty-en-desktop-1440x2033.png"), fullPage: true });
 });
 
 test("Create List populated desktop state matches the READY poster rows", async ({ page }, testInfo) => {
-  await mockListDraft(page, false, true);
+  const { mutations } = await mockListDraft(page, false, true);
   await page.setViewportSize({ width: 1440, height: 3856 });
   await page.goto("/en/lists");
   await expect(page.locator('main[data-list-editor="create"]')).toHaveAttribute("aria-busy", "false");
@@ -345,6 +362,19 @@ test("Create List populated desktop state matches the READY poster rows", async 
   const captureDir = path.resolve(process.cwd(), "../artifacts/visual-audit-20261124/create-list-desktop");
   mkdirSync(captureDir, { recursive: true });
   await page.screenshot({ path: path.join(captureDir, "rewind-create-list-populated-en-desktop-1440x3856.png"), fullPage: true });
+  await page.locator("#new-list-description").fill("");
+  await page.getByRole("button", { name: "View list", exact: true }).press("Enter");
+  const preview = page.locator("#list-draft-preview");
+  await expect(preview.getByRole("listitem")).toHaveText(readyFilms.map(film => film.title));
+  await expect(preview).not.toContainText("This list is empty");
+  await preview.press("Escape");
+  await page.getByRole("checkbox", { name: "Ranked list", exact: true }).check();
+  await rows.first().getByRole("button", { name: "Reorder: Babylon", exact: true }).click();
+  await page.getByRole("button", { name: "View list", exact: true }).press("Enter");
+  await expect(preview.locator("ol > li")).toHaveText(
+    [readyFilms[1], readyFilms[0], ...readyFilms.slice(2)].map(film => film.title),
+  );
+  expect(mutations).toEqual([]);
 });
 
 test("Create List keeps the form and film draft after Save fails on a phone viewport", async ({ page }, testInfo) => {

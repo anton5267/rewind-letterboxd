@@ -179,6 +179,8 @@ export default function UserLists() {
   const [filmSearchError, setFilmSearchError] = useState(false);
   const [filmSearchRetry, setFilmSearchRetry] = useState(0);
   const [draftPreviewOpen, setDraftPreviewOpen] = useState(false);
+  const draftPreviewRef = useRef<HTMLElement>(null);
+  const draftPreviewButtonRef = useRef<HTMLButtonElement>(null);
   const filmQueryRef = useRef<HTMLInputElement>(null);
   const mobileFilmQueryRef = useRef<HTMLInputElement>(null);
   const draftAddFilmsRef = useRef<HTMLButtonElement>(null);
@@ -193,6 +195,14 @@ export default function UserLists() {
   activeUserId.current = user?.id ?? null;
 
   useLayoutEffect(() => { setPendingListDelete(null); }, [location.key, selected, isAuth, user?.id]);
+
+  useLayoutEffect(() => {
+    const preview = draftPreviewRef.current;
+    if (!draftPreviewOpen || !preview) return;
+    preview.focus({ preventScroll: true });
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    preview.scrollIntoView({ block: "center", behavior: reduceMotion ? "instant" : "smooth" });
+  }, [draftPreviewOpen]);
 
   useEffect(() => {
     let current = true;
@@ -272,6 +282,7 @@ export default function UserLists() {
     setSelectedListSnapshot(null);
     setItems([]);
     setDraftFilms([]);
+    setDraftPreviewOpen(false);
     setFilmSearchOpen(false);
     setFilmQuery("");
     setName("");
@@ -481,6 +492,7 @@ export default function UserLists() {
       setIsRanked(false);
       setTags("");
       setDraftFilms([]);
+      setDraftPreviewOpen(false);
       setFilmSearchOpen(false);
       setFilmQuery("");
       setError("");
@@ -521,6 +533,7 @@ export default function UserLists() {
     ?? (selectedListSnapshot?.id === selected ? selectedListSnapshot : null);
   const listControlsBusy = listsLoading || itemsBusy || createBusy || saveBusy || deleting;
   const phoneCustomEditor = phoneLayout && !detailMode && selectedList?.listType === "CUSTOM";
+  const DraftPreviewFilmList = isRanked ? "ol" : "ul";
   const openMobileEntries = () => {
     navigate({ pathname: location.pathname, search: location.search, hash: "#add-films" }, {
       state: { ...location.state, listEntriesFromSettings: true },
@@ -580,6 +593,13 @@ export default function UserLists() {
       if (next && window.matchMedia("(max-width: 767px)").matches) window.requestAnimationFrame(() => mobileFilmQueryRef.current?.focus());
       return next;
     });
+  };
+  const closeDraftPreview = () => {
+    setDraftPreviewOpen(false);
+    const button = draftPreviewButtonRef.current;
+    const target = button?.getClientRects().length ? button : editorNameRef.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "nearest", behavior: "instant" });
   };
   const closeDraftFilmSearch = () => {
     if (retryFocus.current?.kind === "films") retryFocus.current = null;
@@ -812,17 +832,25 @@ export default function UserLists() {
         </li>)}</ul>}
         <div className={styles.createActions}>
           <Link className={styles.createCancel} to={path("/profile?view=lists")} aria-disabled={createBusy || undefined} onClick={event => { if (createBusy) event.preventDefault(); }}>{t("cancel")}</Link>
-          <button className={styles.createPreview} type="button" aria-controls="list-draft-preview" aria-pressed={draftPreviewOpen} onClick={() => { setDraftPreviewOpen(true); window.requestAnimationFrame(() => document.getElementById("list-draft-preview")?.scrollIntoView({ block: "center", behavior: "smooth" })); }}>{t("viewList")}</button>
+          <button ref={draftPreviewButtonRef} className={styles.createPreview} type="button" aria-controls="list-draft-preview" aria-expanded={draftPreviewOpen} onClick={() => draftPreviewOpen ? closeDraftPreview() : setDraftPreviewOpen(true)}>{t("viewList")}</button>
           <button type="submit" aria-busy={createBusy} disabled={createBusy || !name.trim() || draftFilms.length === 0}>{createBusy ? t("saving") : t("save")}</button>
         </div>
       </section>
     </form>}
-    {!selectedList && <aside id="list-draft-preview" className={styles.emptyPreview} aria-label={t("previewLabel")}>
+    {!selectedList && <aside ref={draftPreviewRef} id="list-draft-preview" className={styles.emptyPreview} aria-label={t("previewLabel")} tabIndex={-1} onKeyDown={event => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeDraftPreview();
+      }
+    }}>
       <p className={styles.eyebrow}>{t("previewLabel")}</p>
-      <button className={styles.previewClose} type="button" onClick={() => setDraftPreviewOpen(false)}>{t("done")}</button>
+      <button className={styles.previewClose} type="button" onClick={closeDraftPreview}>{t("done")}</button>
       <strong>{name.trim() || t("newList")}</strong>
-      <p>{description.trim() || t("emptyList")}</p>
+      {description.trim() && <p>{description.trim()}</p>}
       {tags.trim() && <div className={styles.previewTags}>{tags.split(",").map(tag => tag.trim()).filter(Boolean).map(tag => <span key={tag}>#{tag}</span>)}</div>}
+      {draftPreviewOpen && (draftFilms.length === 0 ? <p>{t("emptyList")}</p> : <DraftPreviewFilmList className={styles.previewFilms}>
+        {draftFilms.map(film => <li key={film.id}>{editorialText(film.title, t("untitledFilm"))}</li>)}
+      </DraftPreviewFilmList>)}
     </aside>}
       {selectedList && <section data-selected-list={selectedList.id} className={`${styles.section} ${styles.selectedSection} ${selectedList.listType === "CUSTOM" ? styles.customEditor : ""} ${phoneCustomEditor ? styles.phoneCustomSection : ""}`} aria-labelledby={phoneCustomEditor ? undefined : "selected-list-heading"} aria-label={phoneCustomEditor ? selectedList.name : undefined} aria-busy={itemsLoading || itemsBusy || saveBusy || deleting}>
       {!phoneCustomEditor && !detailMode && selectedList.listType === "CUSTOM" && <div className={styles.desktopEditorHeader} data-figma-list-editor-header>
