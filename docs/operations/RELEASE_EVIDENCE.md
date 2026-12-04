@@ -80,6 +80,18 @@ This page records production checks and what each check covered. Detailed histor
 - Chromium also ran the Ukrainian admin flow on a disposable Supabase stack with all 80 migrations. A confirmed local admin signed in, created a draft at 393px, published and unpublished it, edited the title and release date, reloaded, and deleted it. The guest endpoint returned 404 for the draft, 200 after publication, and 404 after unpublication. PostgreSQL confirmed the edited values and that the deleted record was gone.
 - All 236 Edge tests passed. The local Edge verifier also passed its type check and exercised catalogue reads and database role policies against a disposable PostgreSQL 17 instance. Deno's summary reports the handler test count directly.
 
+## Authenticated reports and moderation in local Supabase — 4 December 2026
+
+- On the local stack with all 80 migrations, a Ukrainian reader at 393px signed in through Supabase Auth and reported another account's review, comment and public list. The review action was in the options dialog and the list action was in the mobile information sheet. Reopening each report after a page reload showed that it had already been submitted.
+- An English administrator in a separate Chromium session at 1440px opened each reported-only view, verified the reason and dismissed the report. Each dismissal survived an Admin reload. PostgreSQL recorded `DISMISSED`, the administrator's ID and a resolution timestamp for all three reports. The reader's API status then showed no open report, and the original review, comment and list remained public.
+- The local API rejected guest status requests, attempts by the owner to report their own content and a non-admin request for the review queue. Hosted report submission and resolution remain open.
+
+## List reply permissions and privacy in local Supabase — 4 December 2026
+
+- In separate Chromium sessions, a Ukrainian reader at 393px and an English list owner at 1440px signed in through the isolated Supabase Auth service. With the list set to `FOLLOWED`, the mobile browser showed the existing restriction message and retained the draft. The reader following the owner was insufficient. Once the owner followed the reader through the public profile, the reader retried the same draft successfully. The comment survived reload and was readable as a guest.
+- The owner blocked and unblocked the reader through the profile. Blocking denied the comment, and unblocking did not reinstate the follow or reply access. Changing the list to `ANYONE` via the local API let the reader comment again.
+- The owner changed the list to private via the local API. The list and comments then returned 404 to the reader and guests, a subsequent reader comment was rejected, and the public browser route stopped displaying the list. PostgreSQL retained exactly the two accepted comments. The hosted environment was outside this test.
+
 ## Supabase film review and rating journey — 2 December 2026
 
 - Used Chromium with a disposable confirmed account against local Supabase Auth, the Edge API and a fresh PostgreSQL instance with all 80 migrations. Opened an unrated film at 393px, wrote a review, chose 4/5 in the form and published. Both the owner's rating and the public review could be read from the API.
