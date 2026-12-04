@@ -464,6 +464,60 @@ test("confirmed review changes survive failed refreshes", async ({ page }) => {
   expect(writes).toEqual(["POST", "PATCH", "DELETE"]);
 });
 
+test("a failed review publication keeps the draft ready for keyboard retry", async ({ page }) => {
+  await installFixture(page);
+  const draft = "A review worth retrying.";
+  const submissions: unknown[] = [];
+  let release!: () => void;
+  const firstResponse = new Promise<void>(resolve => { release = resolve; });
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/reviews", async route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: emptyPage });
+    submissions.push(route.request().postDataJSON());
+    if (submissions.length === 1) {
+      await firstResponse;
+      return route.fulfill({ status: 503, json: {} });
+    }
+    return route.fulfill({ json: {
+      id: 80, userId: 7, username: "film-reader", createdAt: "2026-10-25T00:00:00Z", rating: 4, content: draft,
+    } });
+  });
+
+  try {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto("/en/films/35");
+    await page.getByRole("button", { name: "My actions", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Review", exact: true }).click();
+    const composer = page.locator("#review-content");
+    const rating = page.getByRole("combobox", { name: "Your rating" });
+    const publish = page.getByRole("button", { name: "Publish review", exact: true });
+    await composer.fill(draft);
+    await rating.selectOption("4");
+    await publish.press("Enter");
+    await expect.poll(() => submissions.length).toBe(1);
+    const saving = page.getByRole("button", { name: "Saving…", exact: true });
+    await expect(saving).toHaveAttribute("aria-disabled", "true");
+    await expect(saving).toBeFocused();
+    await page.keyboard.press("Enter");
+    release();
+
+    const error = page.getByRole("alert").filter({ hasText: "Could not publish the review. Try again." });
+    await expect(error).toBeVisible();
+    await expect(composer).toHaveValue(draft);
+    await expect(rating).toHaveValue("4");
+    expect(submissions).toHaveLength(1);
+    await expect(publish).toBeFocused();
+    await expect(publish).toHaveAccessibleDescription("Could not publish the review. Try again.");
+    await expect(publish).toBeInViewport({ ratio: 1 });
+    await expect(error).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("link", { name: draft, exact: true })).toBeVisible();
+    expect(submissions).toEqual([
+      expect.objectContaining({ content: draft, rating: 4 }),
+      expect.objectContaining({ content: draft, rating: 4 }),
+    ]);
+  } finally { release(); }
+});
+
 test("watched date retry resubmits an unsaved date instead of reloading it", async ({ page }) => {
   const api = await installFixture(page, true);
   await page.setViewportSize({ width: 393, height: 900 });
