@@ -15,6 +15,12 @@ This page records production checks and what each check covered. Detailed histor
 - Chromium and WebKit opened the actor, director, producer and writer from **From the Ashes: The Pit** on both public hosts. After reloading a film or filmography, the contextual back link remained available and focused the original credit or poster when used. The English and Ukrainian runs covered widths of 393px and 1440px with live catalogue data. [Filmography release](https://github.com/anton5267/rewind-letterboxd/pull/162)
 - Both hosts also returned from the reloaded film to the exact selected poster in the same public list. This scenario paired live film data with an intercepted list response because the public list feeds were empty.
 
+## Report form keyboard behavior and live TMDB navigation — 4 December 2026
+
+- On the stable Cloudflare and GitHub Pages hosts, Chromium and WebKit opened the comment and public-list report forms, moved focus to a reason, restored focus on Cancel and kept it inside the form after submission. The browser intercepted Auth and report requests for these checks. [Comment and list fixes](https://github.com/anton5267/rewind-letterboxd/pull/169)
+- The separate desktop Report review button worked on both stable hosts in Chromium and WebKit. It opened the existing form with focus inside it, accepted a reason and returned focus to the button on Escape. Local retry tests also confirmed that a failed submission retained the reason. The deployed test intercepted authenticated writes. [Review report fix](https://github.com/anton5267/rewind-letterboxd/pull/170)
+- Live TMDB search found **The Godfather** on both hosts. The details survived reload, switching locale kept both the query and selected TMDB ID, and the back link restored the original search. The 393px Ukrainian Chromium run and 1440px English WebKit run also confirmed the guest sign-in action and the redirect from a direct Admin Films URL.
+
 ## Public accessibility on both Pages hosts — 4 December 2026
 
 - Chromium checked 18 Ukrainian and English public routes on both hosts. Visible controls had names, and the pages stayed within the viewport at 320px, 768px and 1280px. The test corpus also passed the automated WCAG 2 A/AA axe rules and the WCAG 2.2 touch-target rule at 393px. Separate keyboard checks exercised Tab order and the skip-to-content link.
