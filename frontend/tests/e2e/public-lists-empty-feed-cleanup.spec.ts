@@ -52,6 +52,27 @@ test("empty list feeds collapse to one useful landing state", async ({ page }) =
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
 });
 
+test("guests can clear a tag with no lists at desktop and mobile widths", async ({ page }) => {
+  await mockLanding(page);
+  for (const width of [1440, 768, 393]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/en/lists/discover?feed=recent&tag=science-fiction");
+    const main = page.getByRole("main");
+    const emptyTag = main.getByText("There are no lists for this tag yet.", { exact: true });
+    const clear = main.getByRole("link", { name: "Clear filter", exact: true });
+    await expect(emptyTag).toBeVisible();
+    await expect(clear).toHaveCount(1);
+    await expect(clear).toBeVisible();
+    await clear.focus();
+    await expect(clear).toBeFocused();
+    await clear.press("Enter");
+    await expect(page).toHaveURL("/en/lists/discover?feed=recent");
+    await expect(main.getByText("No public lists yet.", { exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(emptyTag).toBeVisible();
+  }
+});
+
 test("landing keeps only feeds with lists and keeps available tags", async ({ page }) => {
   await mockLanding(page, { featured: true, tags: true });
   await page.setViewportSize({ width: 1440, height: 900 });

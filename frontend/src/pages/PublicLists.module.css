@@ -251,6 +251,7 @@
 @keyframes shimmer { to { background-position: -150% 0; } }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
 .empty { padding: 60px 20px; border: 1px dashed var(--rewind-line); color: var(--rewind-muted); text-align: center; }
+.taggedEmptyClear { display: none; }
 .landingEmpty { margin: 20px 0 0; border: 0; padding: 14px 0; }
 .landingEmpty p { margin: 0; }
 .alert { padding: 14px 16px; border: 1px solid #8e4c55; background: #401f26; color: #ffd9dd; }
@@ -582,6 +583,7 @@
       linear-gradient(180deg, #111719 0%, #1f1f1f 100%);
   }
   .taggedPage .taggedToolbar { display: none; }
+  .taggedPage .taggedEmptyClear { display: inline-flex; align-items: center; }
   .taggedPage .taggedSearchReturn {
     display: block;
     width: min(1200px, calc(100% - 48px));
