@@ -100,7 +100,7 @@ export interface RewindApiRepository {
   getDirectoryUsers?(query: string | null, page: number, size: number): Promise<{ content: CommunityUserResponse[]; totalPages: number; totalElements: number; number: number }>;
   getPublicUser?(userId: number): Promise<PublicSocialUser | null>;
   getBlockStatus?(authUser: HostedAuthUser, userId: number): Promise<BlockStatusResponse | null>;
-  setBlock?(authUser: HostedAuthUser, userId: number, blocked: boolean): Promise<boolean | null>;
+  setBlock?(authUser: HostedAuthUser, userId: number, blocked: boolean): Promise<BlockStatusResponse | null>;
   getMySocialLinks?(authUser: HostedAuthUser): Promise<SocialLinkResponse[]>;
   updateMySocialLinks?(authUser: HostedAuthUser, links: SocialLinkResponse[]): Promise<SocialLinkResponse[]>;
   getNotifications?(authUser: HostedAuthUser, page: number, size: number): Promise<{ content: NotificationResponse[]; totalPages: number; totalElements: number; number: number }>;

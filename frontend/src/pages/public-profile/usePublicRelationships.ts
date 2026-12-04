@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { type PublicProfileResponse } from "../../api/profile.api";
-import { blockUser, follow, getBlockStatus, getFollowStatus, type BlockStatus, type FollowStatus, unblockUser, unfollow } from "../../api/social.api";
+import { blockUser, follow, getBlockStatus, getFollowStatus, type BlockStatus, type FollowStatus, unblockUser, unfollow, viewerOwnsBlock } from "../../api/social.api";
 import { useAuth } from "../../context/AuthContext";
 import { useLocale } from "../../i18n";
 
@@ -221,7 +221,7 @@ export function usePublicRelationships(profileId: number, profile: PublicProfile
     setBlockError(false);
     const isCurrentRequest = () => relationshipMutation.current === requestId && currentProfileId.current === profileId && currentActorId.current === requestActorId;
     try {
-      const { data } = blockStatus.blocked ? await unblockUser(profileId) : await blockUser(profileId);
+      const { data } = viewerOwnsBlock(blockStatus) ? await unblockUser(profileId) : await blockUser(profileId);
       if (!isCurrentRequest()) return;
       setBlockStatus(data);
       if (data.blocked) {

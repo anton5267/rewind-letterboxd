@@ -88,6 +88,32 @@ for (const { target, lang, width } of [
   });
 }
 
+test("removing your own block leaves an incoming block active", async ({ page }) => {
+  await installFixture(page, "block", 0);
+  let blockedByViewer = false;
+  const methods: string[] = [];
+  await page.route("**/api/users/95161/block-status", route =>
+    route.fulfill({ json: { blocked: true, blockedByViewer } }));
+  await page.route("**/api/users/95161/block", route => {
+    const method = route.request().method();
+    methods.push(method);
+    blockedByViewer = method === "POST";
+    return route.fulfill({ json: { blocked: true, blockedByViewer } });
+  });
+  await page.goto("/en/users/95161");
+  const root = page.getByRole("main");
+  const action = root.locator('[data-relationship-action="block"]');
+  await expect(action).toHaveText("Block");
+  await expect(root.getByRole("link", { name: "Message", exact: true })).toHaveCount(0);
+  await action.click();
+  await expect(action).toHaveText("Unblock");
+  await action.click();
+  await expect(action).toHaveText("Block");
+  await expect(root.getByRole("button", { name: "Follow", exact: true })).toHaveCount(0);
+  await expect(root.getByRole("link", { name: "Message", exact: true })).toHaveCount(0);
+  expect(methods).toEqual(["POST", "DELETE"]);
+});
+
 test("public profile follow action Retry respects a manual Tab during delayed recovery", async ({ page }) => {
   const attempts = await installFixture(page, "follow", 1, true);
   await page.setViewportSize({ width: 393, height: 844 });

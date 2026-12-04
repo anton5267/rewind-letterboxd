@@ -20,7 +20,11 @@ export interface FollowStatus {
   followingCount: number;
 }
 
-export interface BlockStatus { blocked: boolean }
+export interface BlockStatus { blocked: boolean; blockedByViewer?: boolean }
+
+export function viewerOwnsBlock(status: BlockStatus) {
+  return status.blockedByViewer ?? status.blocked;
+}
 
 export interface Activity {
   id: number;

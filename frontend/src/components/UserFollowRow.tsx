@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { blockUser, getBlockStatus, unblockUser, type CommunityUser } from "../api/social.api";
+import { blockUser, getBlockStatus, unblockUser, viewerOwnsBlock, type BlockStatus, type CommunityUser } from "../api/social.api";
 import { useFollowAction } from "../context/FollowActionsContext";
 import { useDialogFocusTrap } from "../hooks/useDialogFocusTrap";
 import { useLocale } from "../i18n";
@@ -19,7 +19,7 @@ export default function UserFollowRow({ user, href, linkState, meta, subtitle, l
   const loginState = { returnTo: `${pathname}${search}${hash}` };
   const { actorId, authReady, state, retry, toggle } = useFollowAction(user.id);
   const [memberSheetOpen, setMemberSheetOpen] = useState(false);
-  const [blockStatus, setBlockStatus] = useState<boolean | null>(null);
+  const [blockStatus, setBlockStatus] = useState<BlockStatus | null>(null);
   const [blockStatusLoading, setBlockStatusLoading] = useState(false);
   const [blockStatusError, setBlockStatusError] = useState(false);
   const [blockStatusAttempt, setBlockStatusAttempt] = useState(0);
@@ -72,7 +72,7 @@ export default function UserFollowRow({ user, href, linkState, meta, subtitle, l
     setBlockStatusError(false);
     setBlockActionError(false);
     getBlockStatus(user.id).then(({ data }) => {
-      if (current && actorIdRef.current === actorId && blockRequestId.current === requestId) setBlockStatus(data.blocked);
+      if (current && actorIdRef.current === actorId && blockRequestId.current === requestId) setBlockStatus(data);
     }).catch(() => {
       if (current && actorIdRef.current === actorId && blockRequestId.current === requestId) setBlockStatusError(true);
     }).finally(() => {
@@ -174,9 +174,9 @@ export default function UserFollowRow({ user, href, linkState, meta, subtitle, l
     setBlockBusy(true);
     setBlockActionError(false);
     try {
-      const { data } = blockStatus ? await unblockUser(user.id) : await blockUser(user.id);
+      const { data } = viewerOwnsBlock(blockStatus) ? await unblockUser(user.id) : await blockUser(user.id);
       if (actorIdRef.current !== actor || blockRequestId.current !== requestId) return;
-      setBlockStatus(data.blocked);
+      setBlockStatus(data);
       retry();
       closeMemberSheet();
       refreshNetworkAfterClose();
@@ -225,7 +225,7 @@ export default function UserFollowRow({ user, href, linkState, meta, subtitle, l
         </header>
         <div className={styles.memberActions}>
           {guest ? <Link to={path("/login")} state={loginState} onClick={closeMemberSheet}>{t("follow")}</Link> : <button ref={sheetFollowActionRef} type="button" disabled={state.phase !== "ready" || state.busy || state.blocked || blockBusy} aria-busy={state.busy} onClick={changeSheetFollow}>{state.busy ? t("loading") : state.following ? t("unfollow") : t("follow")}</button>}
-          {guest ? <Link className={styles.memberBlock} to={path("/login")} state={loginState} onClick={closeMemberSheet}>{t("blockProfileUser")}</Link> : <button ref={blockStatusActionRef} type="button" className={styles.memberBlock} disabled={blockStatusLoading || blockStatusError || blockBusy || state.busy || blockStatus === null} aria-busy={blockBusy} onClick={event => void changeSheetBlock(event.currentTarget)}>{blockBusy ? t("loading") : blockStatus ? t("unblockUser") : t("blockProfileUser")}</button>}
+          {guest ? <Link className={styles.memberBlock} to={path("/login")} state={loginState} onClick={closeMemberSheet}>{t("blockProfileUser")}</Link> : <button ref={blockStatusActionRef} type="button" className={styles.memberBlock} disabled={blockStatusLoading || blockStatusError || blockBusy || state.busy || blockStatus === null} aria-busy={blockBusy} onClick={event => void changeSheetBlock(event.currentTarget)}>{blockBusy ? t("loading") : blockStatus && viewerOwnsBlock(blockStatus) ? t("unblockUser") : t("blockProfileUser")}</button>}
           <Link to={href} state={linkState} onClick={closeMemberSheet}>{t("goToMember")}</Link>
         </div>
         {!guest && state.phase === "loading" && <p className={styles.memberMessage} role="status">{t("loading")}</p>}

@@ -4,7 +4,7 @@ export interface PublicSocialUser { id: number; username: string; displayName: s
 
 export interface FollowStatusResponse { following: boolean; followers: number; followingCount: number }
 
-export interface BlockStatusResponse { blocked: boolean }
+export interface BlockStatusResponse { blocked: boolean; blockedByViewer: boolean }
 
 export interface SocialLinkResponse { platform: string; url: string }
 
