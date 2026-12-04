@@ -614,7 +614,7 @@
     max-width: 100%;
   }
   :global(main[data-admin-movie-page=true]) .section:not(.editing) .sectionHeader > .editor[open] {
-    grid-column: 1 / -1;
+    grid-area: 2 / 1 / auto / -1;
     width: 100%;
     min-width: 0;
   }
@@ -762,6 +762,31 @@
   .movieRow { min-height: 438px; gap: 36px; padding: 21px 22px; border: 1px solid transparent; border-radius: 38px; background: rgba(255, 255, 255, .05); box-shadow: none; }
   .poster { flex-basis: 174px; width: 174px; height: 260px; min-height: 260px; border-radius: 20px; }
   .movieCardHeading { flex-direction: column; }
+}
+
+.section:not(.editing) .editorContent {
+  box-sizing: border-box;
+  padding: clamp(16px, 3vw, 36px);
+  border: 1px solid var(--rewind-line);
+  background: var(--rewind-surface-raised);
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .section:not(.editing) .sectionHeader:has(> .editor[open]) {
+    gap: 20px;
+    min-height: 0;
+  }
+
+  .section:not(.editing) .movieForm {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    column-gap: 24px;
+  }
+
+  .section:not(.editing) .editorPoster {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 3;
+  }
 }
 
 /* READY Admin editor `1260:4840`: keep the supported edit state inside the

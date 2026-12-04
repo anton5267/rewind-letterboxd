@@ -412,13 +412,17 @@ export default function AdminMovies({ onTotalChange }: Props) {
     }
   };
 
-  const cancelEdit = () => {
+  const cancelMovieEditor = () => {
     const origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const trigger = editingTrigger.current;
     resetMovieDraft();
-    pendingFocus.current = { scope: scopeGeneration.current, request: editorRequestId.current, origin, target: "return", trigger, movieId: editingMovieId };
     if (movieEditor.current) movieEditor.current.open = false;
     editingTrigger.current = null;
+    if (editingMovieId === null) {
+      movieEditorSummary.current?.focus();
+    } else {
+      pendingFocus.current = { scope: scopeGeneration.current, request: editorRequestId.current, origin, target: "return", trigger, movieId: editingMovieId };
+    }
   };
 
   const saveMovie = async (event: React.FormEvent) => {
@@ -818,7 +822,11 @@ export default function AdminMovies({ onTotalChange }: Props) {
                 <div><dt>{t("adminMovieReviewCount")}</dt><dd>{new Intl.NumberFormat(lang === "uk" ? "uk-UA" : "en-US", { notation: "compact", maximumFractionDigits: 1 }).format(editingMovie.reviewCount)}</dd></div>
                 <div><dt>{t("adminMoviePopularityDynamics")}</dt><dd><span aria-hidden="true">—</span><span className="srOnly">{t("adminMoviePopularityUnavailable")}</span></dd></div>
               </dl>}
-              <div className={styles.actions}><button type="submit" aria-busy={mutationBusy} disabled={mutationBusy || !movieDraft.title.trim()}>{mutationBusy ? t("saving") : editingMovieId === null ? t("create") : t("save")}</button>{editingMovieId !== null && <button type="button" disabled={mutationBusy} onClick={cancelEdit}>{t("cancel")}</button>}{editingMovie && <button type="button" className={styles.deleteAction} disabled={mutationBusy} onClick={event => requestMovieDelete(editingMovie, event.currentTarget)}>{t("deleteMovie")}</button>}</div>
+              <div className={styles.actions}>
+                <button type="submit" aria-busy={mutationBusy} disabled={mutationBusy || !movieDraft.title.trim()}>{mutationBusy ? t("saving") : editingMovieId === null ? t("create") : t("save")}</button>
+                <button type="button" disabled={mutationBusy} onClick={cancelMovieEditor}>{t("cancel")}</button>
+                {editingMovie && <button type="button" className={styles.deleteAction} disabled={mutationBusy} onClick={event => requestMovieDelete(editingMovie, event.currentTarget)}>{t("deleteMovie")}</button>}
+              </div>
               <details className={styles.additionalMetadata}><summary>{t("adminMovieAdditionalMetadata")}</summary><div className={styles.additionalMetadataFields}>
                 <label className={styles.field}>{t("imdbId")}<input maxLength={20} value={movieDraft.imdbId ?? ""} onChange={event => setMovieDraft({ ...movieDraft, imdbId: event.target.value })} /></label>
                 <label className={styles.field}>{t("ageRating")}<input maxLength={10} value={movieDraft.ageRating ?? ""} onChange={event => setMovieDraft({ ...movieDraft, ageRating: event.target.value })} /></label>
@@ -827,7 +835,7 @@ export default function AdminMovies({ onTotalChange }: Props) {
                 <label className={styles.field}>{t("trailerUrl")}<input type="url" maxLength={255} value={movieDraft.trailerUrl ?? ""} onChange={event => setMovieDraft({ ...movieDraft, trailerUrl: event.target.value })} /></label>
               </div></details>
             </fieldset></form>}
-            {editingMovieId !== null && (editorLoading || editorDetailsFailed) && <div className={styles.actions}><button type="button" onClick={cancelEdit}>{t("cancel")}</button></div>}
+            {editingMovieId !== null && (editorLoading || editorDetailsFailed) && <div className={styles.actions}><button type="button" onClick={cancelMovieEditor}>{t("cancel")}</button></div>}
             {editingMovieId === null && <div className={styles.tmdbPanel}>
               <h3 className={styles.tmdbTitle} ref={qualityHeading} tabIndex={-1}>{t("tmdbImportTitle")}</h3>
               {qualityLoading && !tmdbQuality && <p className={styles.feedback} role="status">{t("loading")}</p>}
