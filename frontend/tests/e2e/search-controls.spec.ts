@@ -554,7 +554,7 @@ for (const width of [1440, 1920]) {
     await expect(rating).toHaveValue("8");
     await expect(page).toHaveURL("/en/films?q=Arrival&year=2026&minRating=8&sort=title_asc");
     const film = page.locator("article").filter({ has: page.getByRole("link", { name: `${catalogMovie.title} Poster`, exact: true }) });
-    await expect(film).toContainText("8.5 TMDB");
+    await expect(film.getByText("8.5 TMDB", { exact: false })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
     await expect(query).toBeHidden();

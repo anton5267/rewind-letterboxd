@@ -51,6 +51,7 @@ export default function Search() {
   const catalogReturn = { catalogSearch: searchKey };
   const catalogFilterKey = selectSearchParams(searchParams, catalogFilterKeys);
   const catalogPage = searchParams.get("page");
+  const showResultRatings = searchParams.has("minRating") || /^rating_(asc|desc)$/.test(searchParams.get("sort") ?? "");
   const tmdbDiscoveryKey = selectSearchParams(searchParams, tmdbDiscoveryKeys);
   const tmdbQuery = searchParams.get("q")?.trim() ?? "";
   const hasTitleQuery = tmdbQuery.length >= 2;
@@ -511,7 +512,9 @@ export default function Search() {
                 </span>
               </Link>
               <h2><Link to={path(`/films/${movie.id}`)} {...returnLink}>{movieTitle}</Link></h2>
-              <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.rating != null && <> · ★ {movie.rating}{movie.ratingSource && ` ${movie.ratingSource}`}</>}</p>
+              <p className={showResultRatings ? styles.ratingMeta : undefined}>
+                {formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.rating != null && <> · ★ {movie.rating}{movie.ratingSource && ` ${movie.ratingSource}`}</>}
+              </p>
             </article>;
           })}
           </div>
