@@ -60,8 +60,8 @@ for (const locale of ["uk", "en"] as const) {
     });
 
     const labels = locale === "uk"
-      ? { showComments: "Показати коментарі", hideComments: "Сховати коментарі", reportComment: "Поскаржитися на коментар", reportList: "Поскаржитися на список", reason: "Причина скарги", bullying: "Булінг", inappropriate: "Неприйнятний вміст", send: "Надіслати скаргу", submitted: "Скаргу надіслано." }
-      : { showComments: "Show comments", hideComments: "Hide comments", reportComment: "Report comment", reportList: "Report list", reason: "Report reason", bullying: "Bullying", inappropriate: "Inappropriate content", send: "Submit report", submitted: "Report submitted." };
+      ? { showComments: "Показати коментарі", hideComments: "Сховати коментарі", reportComment: "Поскаржитися на коментар", reportList: "Поскаржитися на список", listInformation: "Інформація про список", cancel: "Скасувати", reason: "Причина скарги", send: "Надіслати скаргу", submitted: "Скаргу надіслано." }
+      : { showComments: "Show comments", hideComments: "Hide comments", reportComment: "Report comment", reportList: "Report list", listInformation: "List information", cancel: "Cancel", reason: "Report reason", send: "Submit report", submitted: "Report submitted." };
 
     await signInHostedFixture(page, locale);
     await page.setViewportSize({ width: 393, height: 852 });
@@ -77,13 +77,23 @@ for (const locale of ["uk", "en"] as const) {
     await expect(comments.getByRole("button", { name: labels.hideComments })).toBeVisible();
 
     await page.goto(`/${locale}/lists/public/${listId}`);
-    const listReportArea = page.locator('[data-content-report-type="list"]');
+    await expect(page.getByRole("button", { name: labels.reportList, exact: true })).toBeVisible();
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.getByRole("button", { name: labels.listInformation, exact: true }).press("Enter");
+    const listReportArea = page.getByRole("dialog");
     const listReport = listReportArea.getByRole("button", { name: labels.reportList, exact: true });
-    await expect(listReport).toBeVisible();
-    await listReport.click();
+    await listReport.press("Enter");
+    await expect(listReportArea.getByLabel(labels.reason)).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(listReportArea.getByLabel(labels.reason)).toBeFocused();
+    await listReportArea.getByRole("button", { name: labels.cancel, exact: true }).press("Enter");
+    await expect(listReport).toBeFocused();
+    await page.keyboard.press("Enter");
     await listReportArea.getByLabel(labels.reason).selectOption("INAPPROPRIATE_CONTENT");
-    await listReportArea.getByRole("button", { name: labels.send, exact: true }).click();
+    await listReportArea.getByRole("button", { name: labels.send, exact: true }).press("Enter");
     await expect(listReportArea.getByRole("status")).toContainText(labels.submitted);
+    await page.keyboard.press("Tab");
+    await expect(listReportArea.getByRole("button", { name: labels.cancel, exact: true })).toBeFocused();
 
     expect(submitted).toEqual([
       { path: `/api/comments/${commentId}/report`, body: { reason: "BULLYING" } },

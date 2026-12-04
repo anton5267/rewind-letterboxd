@@ -48,7 +48,8 @@ export default function ReviewDetails() {
   const [likeStatusAttempt, setLikeStatusAttempt] = useState(0);
   const [likeBusy, setLikeBusy] = useState(false);
   const [likeError, setLikeError] = useState(false);
-  const [ratingSheetOpen, setRatingSheetOpen] = useState(false);
+  const [reviewSheetMode, setReviewSheetMode] = useState<"actions" | "report" | null>(null);
+  const ratingSheetOpen = reviewSheetMode !== null;
   const loadRequest = useRef(0);
   const mutationRequest = useRef(0);
   const currentReviewId = useRef(reviewId);
@@ -107,7 +108,7 @@ export default function ReviewDetails() {
     setLikeStatusError(false);
     setLikeBusy(false);
     setLikeError(false);
-    setRatingSheetOpen(false);
+    setReviewSheetMode(null);
     pageLikeRetryFocus.current = null;
     retryFocus.current = null;
   }, [reviewId, ready, validReviewId, viewerId]);
@@ -205,7 +206,7 @@ export default function ReviewDetails() {
     }
   };
 
-  const closeRatingSheet = useCallback(() => setRatingSheetOpen(false), []);
+  const closeRatingSheet = useCallback(() => setReviewSheetMode(null), []);
 
   const filmOrigin = origin === "film" ? state?.filmReturn : undefined;
   const originFilmId = typeof filmOrigin?.movieId === "number" && Number.isSafeInteger(filmOrigin.movieId) && filmOrigin.movieId > 0
@@ -269,7 +270,7 @@ export default function ReviewDetails() {
       <div className={styles.heroShade} aria-hidden="true" />
       <div className={styles.heroInner}>
         <Link className={`${styles.back} ${backTarget || origin === "film" ? styles.sourceBack : ""}`} to={backToReviewSource} state={filmReturn} aria-label={backLabel}><img className={styles.backIcon} src="/images/help-icon-back.png" alt="" aria-hidden="true" width={25} height={25} /></Link>
-        {isAuth && <button className={styles.more} type="button" aria-haspopup="dialog" aria-controls={ratingSheetOpen ? "rating-sheet-dialog" : undefined} aria-expanded={ratingSheetOpen} aria-label={t("moreOptions")} onClick={event => { event.currentTarget.focus(); setRatingSheetOpen(true); }}>⋯</button>}
+        {isAuth && <button className={styles.more} type="button" aria-haspopup="dialog" aria-controls={ratingSheetOpen ? "rating-sheet-dialog" : undefined} aria-expanded={ratingSheetOpen} aria-label={t("moreOptions")} onClick={event => { event.currentTarget.focus(); setReviewSheetMode("actions"); }}>⋯</button>}
         <div className={styles.filmBlock}>
           <div className={styles.posterColumn}>
             <Link className={styles.poster} to={filmPath} state={searchReturn} aria-label={`${t("poster")} ${movieTitle}`}>
@@ -304,11 +305,15 @@ export default function ReviewDetails() {
             </div>
             <div className={styles.reviewMeta}>
               <span className={styles.rateLabel}>{t("rate")}</span>
-              {isAuth ? <button className={styles.rateTrigger} type="button" aria-label={`${t("rateFilm")} (${review.rating ?? 0}/5)`} aria-haspopup="dialog" aria-controls={ratingSheetOpen ? "rating-sheet-dialog" : undefined} aria-expanded={ratingSheetOpen} onClick={event => { event.currentTarget.focus(); setRatingSheetOpen(true); }}>
+              {isAuth ? <button className={styles.rateTrigger} type="button" aria-label={`${t("rateFilm")} (${review.rating ?? 0}/5)`} aria-haspopup="dialog" aria-controls={ratingSheetOpen ? "rating-sheet-dialog" : undefined} aria-expanded={ratingSheetOpen} onClick={event => { event.currentTarget.focus(); setReviewSheetMode("actions"); }}>
                 <span className={styles.stars} aria-hidden="true">{[1, 2, 3, 4, 5].map(star => <img src={`/images/review-star-${review.rating != null && star <= review.rating ? "active" : "empty"}.svg`} alt="" key={star} />)}</span>
               </button> : <div className={styles.stars} role="img" aria-label={`${t("rating")}: ${review.rating ?? 0}/5`}>
                 {[1, 2, 3, 4, 5].map(star => <img src={`/images/review-star-${review.rating != null && star <= review.rating ? "active" : "empty"}.svg`} alt="" aria-hidden="true" key={star} />)}
               </div>}
+              {user && user.id !== review.author.id && <button type="button" className={styles.reportTrigger} aria-haspopup="dialog" aria-expanded={reviewSheetMode === "report"} aria-controls={reviewSheetMode === "report" ? "rating-sheet-dialog" : undefined} onClick={event => {
+                event.currentTarget.focus();
+                setReviewSheetMode("report");
+              }}>{t("reportReview")}</button>}
             </div>
           </aside>
         </div>
@@ -346,6 +351,7 @@ export default function ReviewDetails() {
       onToggleLike={() => void toggleLike()}
       onClose={closeRatingSheet}
       reportReviewId={user && user.id !== review.author.id ? review.id : undefined}
+      focusReportOnOpen={reviewSheetMode === "report"}
         />, document.body)}
   </main>;
 }
