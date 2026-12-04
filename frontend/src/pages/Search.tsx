@@ -74,7 +74,7 @@ export default function Search() {
   const pageSizeRef = useRef(pageSize);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const { resultLink } = useFilmResultReturn(!loading && !error && results !== null);
+  const { resultLink } = useFilmResultReturn(!loading && !error && results !== null, "film-result-film-");
   const [retry, setRetry] = useState(0);
   const [tmdbResults, setTmdbResults] = useState<TmdbMovieCandidate[]>([]);
   const [tmdbLoading, setTmdbLoading] = useState(false);
@@ -88,6 +88,10 @@ export default function Search() {
   const [tmdbDiscoverError, setTmdbDiscoverError] = useState(false);
   const [tmdbDiscoverRetry, setTmdbDiscoverRetry] = useState(0);
   const [tmdbDiscoveryOpen, setTmdbDiscoveryOpen] = useState(true);
+  const tmdbResultsReady = hasTitleQuery
+    ? !tmdbLoading && !tmdbError && tmdbResults.length > 0
+    : tmdbDiscoveryOpen && !tmdbDiscoverLoading && !tmdbDiscoverError && tmdbDiscoverResults.length > 0;
+  const { result: tmdbReturn, resultLink: tmdbResultLink } = useFilmResultReturn(tmdbResultsReady, "tmdb-catalog-");
   const tmdbDiscoveryToggleRef = useRef<HTMLButtonElement>(null);
   const tmdbDiscoveryHeadingRef = useRef<HTMLHeadingElement>(null);
   const tmdbDiscoveryDismissedRef = useRef(false);
@@ -285,6 +289,7 @@ export default function Search() {
   useEffect(() => {
     if (!tmdbDiscoveryOpen || !focusDiscoveryOnOpenRef.current) return;
     focusDiscoveryOnOpenRef.current = false;
+    if (tmdbReturn?.anchor.startsWith("tmdb-catalog-discovery-")) return;
     const frame = window.requestAnimationFrame(() => {
       const heading = tmdbDiscoveryHeadingRef.current;
       if (!heading) return;
@@ -292,7 +297,7 @@ export default function Search() {
       heading.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [tmdbDiscoveryOpen]);
+  }, [tmdbDiscoveryOpen, tmdbReturn?.anchor]);
 
   const turnTmdbSearchPage = (page: number) => {
     const next = new URLSearchParams(searchKey);
@@ -563,11 +568,13 @@ export default function Search() {
           {tmdbResults.map(movie => {
             const title = editorialText(movie.title, t("untitledFilm"));
             const previewPath = tmdbPreviewPath(movie.tmdbId);
+            const posterAnchor = `tmdb-catalog-search-poster-${movie.tmdbId}`;
+            const titleAnchor = `tmdb-catalog-search-title-${movie.tmdbId}`;
             return <article className={styles.tmdbCard} key={movie.tmdbId}>
-              <Link className={styles.tmdbPoster} to={previewPath} aria-label={`${title} · TMDB`}>
+              <Link id={posterAnchor} className={styles.tmdbPoster} to={previewPath} {...tmdbResultLink({ anchor: posterAnchor })} aria-label={`${title} · TMDB`}>
                 <ResilientImage className={styles.poster} src={movie.posterUrl} alt="" loading="lazy" decoding="async" fallback={<span className={styles.posterFallback}>{title}</span>} />
               </Link>
-              <h3><Link to={previewPath}>{title}</Link></h3>
+              <h3><Link id={titleAnchor} to={previewPath} {...tmdbResultLink({ anchor: titleAnchor })}>{title}</Link></h3>
               <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))} · TMDB</p>
               {movie.overview?.trim() && <p className={styles.tmdbOverview}>{movie.overview}</p>}
               {isAuth
@@ -623,11 +630,14 @@ export default function Search() {
         {!tmdbDiscoverLoading && !tmdbDiscoverError && tmdbDiscoverResults.length > 0 && <div className={styles.tmdbGrid}>
           {tmdbDiscoverResults.map(movie => {
             const title = editorialText(movie.title, t("untitledFilm"));
+            const previewPath = tmdbPreviewPath(movie.tmdbId);
+            const posterAnchor = `tmdb-catalog-discovery-poster-${movie.tmdbId}`;
+            const titleAnchor = `tmdb-catalog-discovery-title-${movie.tmdbId}`;
             return <article className={styles.tmdbCard} key={movie.tmdbId}>
-              <Link className={styles.tmdbPoster} to={tmdbPreviewPath(movie.tmdbId)} aria-label={`${title} · TMDB`}>
+              <Link id={posterAnchor} className={styles.tmdbPoster} to={previewPath} {...tmdbResultLink({ anchor: posterAnchor })} aria-label={`${title} · TMDB`}>
                 <ResilientImage className={styles.poster} src={movie.posterUrl} alt="" loading="lazy" decoding="async" fallback={<span className={styles.posterFallback}>{title}</span>} />
               </Link>
-              <h3><Link to={tmdbPreviewPath(movie.tmdbId)}>{title}</Link></h3>
+              <h3><Link id={titleAnchor} to={previewPath} {...tmdbResultLink({ anchor: titleAnchor })}>{title}</Link></h3>
               <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.voteAverage != null ? ` · ★ ${movie.voteAverage.toFixed(1)}` : ""} · TMDB</p>
               {movie.overview?.trim() && <p className={styles.tmdbOverview}>{movie.overview}</p>}
               {isAuth

@@ -25,6 +25,7 @@ export default function TmdbMoviePreview() {
   const { isAuth, ready } = useAuth();
   const location = useLocation();
   const { state } = location;
+  const filmResultOrigin = readFilmResultOrigin(state?.filmResultOrigin);
   const fromDiscovery = typeof state?.publicListsSearch === "string";
   const backTarget = fromDiscovery ? {
     pathname: path("/lists/discover"),
@@ -34,9 +35,9 @@ export default function TmdbMoviePreview() {
   const backState = fromDiscovery
     ? {
       globalSearch: typeof state.publicListsSearchOrigin === "string" ? state.publicListsSearchOrigin : undefined,
-      restoreFilmResult: readFilmResultOrigin(state.filmResultOrigin),
+      restoreFilmResult: filmResultOrigin,
     }
-    : undefined;
+    : filmResultOrigin ? { restoreFilmResult: filmResultOrigin } : undefined;
   const backLabel = t(fromDiscovery ? "discoverLists" : "backToFilms");
   const [movie, setMovie] = useState<TmdbMoviePreviewData | null>(null);
   const [loading, setLoading] = useState(true);
