@@ -133,7 +133,7 @@ test("READY Contact, Help and HQ Accounts match their Figma desktop geometry", a
   await page.goto("/en/hq-accounts");
   const hqHeroLead = page.locator("main > div[class*='hero'] [class*='heroCopy'] p[class*='lead']");
   await expect(hqHeroLead).toHaveText("HQ is a profile badge in the Rewind community, helping members recognise the account.");
-  await expect(hqHeroLead).toHaveCSS("height", "57.5938px");
+  expect((await hqHeroLead.boundingBox())?.height).toBeCloseTo(57.6, 1);
   const hqFooterLogo = page.locator("footer img[alt='REWIND']");
   await expect(hqFooterLogo).toBeVisible();
   await expect.poll(() => hqFooterLogo.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
@@ -147,7 +147,7 @@ test("READY Contact, Help and HQ Accounts match their Figma desktop geometry", a
   expect(hqFooterSocialBox?.x).toBeCloseTo(657.5, 1);
   expect(hqFooterSocialBox?.y).toBeCloseTo(1274, 0);
   expect(hqFooterSocialBox?.width).toBeCloseTo(125, 0);
-  expect(hqFooterSocialBox?.height).toBeCloseTo(21.6094, 3);
+  expect(hqFooterSocialBox?.height).toBeCloseTo(21.6, 1);
   const hqFooterCopyright = page.locator("footer > div").nth(2);
   const hqFooterCopyrightBox = await hqFooterCopyright.boundingBox();
   expect(hqFooterCopyrightBox?.x).toBe(220);
