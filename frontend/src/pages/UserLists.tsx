@@ -185,6 +185,8 @@ export default function UserLists() {
   const mobileFilmQueryRef = useRef<HTMLInputElement>(null);
   const draftAddFilmsRef = useRef<HTMLButtonElement>(null);
   const [saveBusy, setSaveBusy] = useState(false);
+  const [settingsSaveError, setSettingsSaveError] = useState<{ message: string; origin: Element | null } | null>(null);
+  const settingsSaveErrorRef = useRef<HTMLParagraphElement>(null);
   const [deleting, setDeleting] = useState(false);
   const [pendingListDelete, setPendingListDelete] = useState<{ id: number; ownerId: number; url: string; trigger: HTMLButtonElement } | null>(null);
   const activeUserId = useRef<number | null>(null);
@@ -194,7 +196,17 @@ export default function UserLists() {
 
   activeUserId.current = user?.id ?? null;
 
-  useLayoutEffect(() => { setPendingListDelete(null); }, [location.key, selected, isAuth, user?.id]);
+  useLayoutEffect(() => {
+    setPendingListDelete(null);
+    setSettingsSaveError(null);
+  }, [location.key, selected, isAuth, user?.id]);
+
+  useLayoutEffect(() => {
+    if (!settingsSaveError || saveBusy) return;
+    if (document.activeElement === document.body || document.activeElement === settingsSaveError.origin) {
+      settingsSaveErrorRef.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
+  }, [settingsSaveError, saveBusy]);
 
   useLayoutEffect(() => {
     const preview = draftPreviewRef.current;
@@ -656,12 +668,14 @@ export default function UserLists() {
     event.preventDefault();
     if (!selectedList || selectedList.listType !== "CUSTOM" || !editName.trim() || listControlsBusy) return;
     const origin = document.activeElement;
+    const url = window.location.href;
     const requestId = ++listMutation.current;
     const requestUserId = activeUserId.current;
     const listId = selectedList.id;
     const isCurrentMutation = () => requestUserId !== null && activeUserId.current === requestUserId && listMutation.current === requestId;
     const isCurrentRequest = () => isCurrentMutation() && isSelectedList(listId);
     setSaveBusy(true);
+    setSettingsSaveError(null);
     setError("");
     setStatus("");
     try {
@@ -682,9 +696,8 @@ export default function UserLists() {
       setError("");
       setStatus(t("saved"));
     } catch (cause) {
-      if (isCurrentRequest()) {
-        pendingErrorFocus.current = { kind: "list", ownerId: requestUserId, listId, requestId, origin };
-        setError(t(getSitePolicyErrorKey(cause) ?? "updateListError"));
+      if (isCurrentRequest() && window.location.href === url) {
+        setSettingsSaveError({ message: t(getSitePolicyErrorKey(cause) ?? "updateListError"), origin });
       }
     }
     finally { if (isCurrentMutation()) setSaveBusy(false); }
@@ -772,6 +785,10 @@ export default function UserLists() {
     {itemsLoadError && <div className={`${styles.stateCard} ${styles.stateError}`} role="alert"><strong>{t("loadItemsError")}</strong><RetryButton label={t("retry")} onClick={() => { rememberRetry("items", document.activeElement as HTMLElement); setItemsReload(value => value + 1); }} /></div>}
   </>;
 
+  const settingsSaveErrorId = settingsSaveError ? "list-settings-save-error" : undefined;
+  const settingsSaveFeedback = settingsSaveError && (
+    <p ref={settingsSaveErrorRef} id={settingsSaveErrorId} className={`${styles.alert} ${styles.settingsSaveError}`} role="alert">{settingsSaveError.message}</p>
+  );
   return <main className={`${styles.page} ${styles.mobileEditorPage} ${!selectedList ? styles.createPage : ""} ${phoneCustomEditor ? styles.phoneCustomPage : ""}`} data-list-editor={!selectedList ? "create" : "edit"} data-film-picker={!selectedList && filmSearchOpen && phoneLayout ? "true" : undefined} data-preview-open={draftPreviewOpen ? "true" : "false"} aria-labelledby="user-lists-title" aria-busy={listsLoading || itemsLoading || itemsBusy || createBusy || saveBusy || deleting}>
     {!phoneCustomEditor && <div className={styles.mobileListHeader}>
       <Link to={path("/profile?view=lists")} aria-label={t("backToProfile")}><img src="/images/list-create-back.svg" alt="" width="18" height="18" /></Link>
@@ -869,6 +886,7 @@ export default function UserLists() {
         publicHref={selectedList.isPublic ? path(`/lists/public/${selectedList.id}`) : undefined}
         onName={setEditName} onDescription={setEditDescription} onTags={setEditTags} onPublic={setEditPublic} onRanked={setEditRanked}
         onEntries={openMobileEntries} onCancel={cancelMobileSettings} onSave={saveList} onDelete={requestListDelete}
+        saveFeedback={settingsSaveFeedback} saveErrorId={settingsSaveErrorId}
       />}
       {phoneCustomEditor && mobileEntriesOpen && <>
         <header className={styles.entriesToolbar}>
@@ -914,7 +932,8 @@ export default function UserLists() {
           <button type="button" className={styles.secondaryButton} disabled={itemsBusy || saveBusy || deleting} onClick={() => { clearSelection(); setError(""); }}>{t("cancelListChanges")}</button>
           <button type="button" className={styles.dangerButton} aria-busy={deleting} disabled={itemsBusy || deleting || saveBusy} onClick={event => requestListDelete(event.currentTarget)}>{deleting ? t("deletingList") : t("deleteList")}</button>
           {selectedList.isPublic && <Link className={styles.viewListButton} to={path(`/lists/public/${selectedList.id}`)} aria-disabled={listControlsBusy || undefined} onClick={event => { if (listControlsBusy) event.preventDefault(); }}>{t("viewList")}</Link>}
-          <button type="submit" aria-busy={saveBusy} aria-disabled={saveBusy} disabled={!editName.trim() || (listControlsBusy && !saveBusy)}>{saveBusy ? t("saving") : t("save")}</button>
+          <button type="submit" aria-busy={saveBusy} aria-disabled={saveBusy} aria-describedby={settingsSaveErrorId} disabled={!editName.trim() || (listControlsBusy && !saveBusy)}>{saveBusy ? t("saving") : t("save")}</button>
+          {settingsSaveFeedback}
         </div>
       </form>}
       {!phoneCustomEditor && itemsFeedback}

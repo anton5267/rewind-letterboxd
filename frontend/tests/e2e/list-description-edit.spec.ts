@@ -116,7 +116,9 @@ for (const language of ["uk", "en"] as const) {
     await expect(saved).toHaveCount(0);
     await expect(description).toHaveValue("  Updated description  ");
     await expect(save).toBeFocused();
-    await save.press("Enter");
+    await expect(error).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Enter");
     await expect(saved).toBeVisible();
     await expect(description).toHaveValue("Updated description");
     expect(state.writes.map(body => body.description)).toEqual(["", "", "Updated description", "Updated description"]);

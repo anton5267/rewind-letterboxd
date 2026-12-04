@@ -125,6 +125,7 @@
 .alert,
 .status { padding: 10px 12px; border-radius: 3px; }
 .alert { color: #ffd2d2; background: #4a1f24; }
+.settingsSaveError { flex-basis: 100%; grid-column: 1 / -1; margin: 0; scroll-margin-block: 16px; overflow-wrap: anywhere; }
 .status { color: #d8ffd8; background: #1d4728; }
 
 /* Raw desktop create/edit frames 1480:5333 / 1480:5182 share a
