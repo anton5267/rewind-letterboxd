@@ -2,6 +2,13 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Guest search and TMDB return — 4 December 2026
+
+- Four fresh Chrome and WebKit sessions opened the production home page, searched for **Send Help**, opened film 33, and returned with browser Back. Each restored the query and keyboard focus on the film poster. Checks covered the Ukrainian 393px and English 1440px layouts on Cloudflare and GitHub Pages. The pages had no horizontal overflow or JavaScript exceptions in those runs.
+- The global search for **Dune: Part Two** had no REWIND film match. The TMDB link led to the localized preview of TMDB film 693134. Both the search and detail endpoints returned HTTP 200 on the two public hosts. Sign-in and password recovery retained the same preview return route, including the search query and TMDB ID. The guest flow sent no API writes.
+- At 03:01 UTC, all 70 published films had a linked TMDB ID. The current scheduled run recorded ten attempts and ten successful refreshes. The number of published films with no recorded attempt fell from 20 to 10. The count was taken while the current batch was recent and reflects the catalogue at that time.
+- The duplicate share regression passed on both production hosts after [PR #124](https://github.com/anton5267/rewind-letterboxd/pull/124), using controlled browser share and clipboard APIs. Verification of the system share dialog on a physical phone remains open.
+
 ## Movie details query — 4 December 2026
 
 - The detail reader loads the film header and seven sections in one SQL statement. CI passed all 237 Edge tests, the Deno type check, and the PostgreSQL integration. The integration created an unpublished film, confirmed that admin could open it and a guest received 404, then published it and confirmed guest access.
