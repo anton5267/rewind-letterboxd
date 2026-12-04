@@ -301,6 +301,17 @@ jobs:
           npx playwright test tests/e2e/accessibility.spec.ts
           --grep "public screens keep named controls and mobile layout|primary public routes have keyboard reachable controls|guest home signup link stays above|the first keyboard shortcut skips navigation|public routes expose complete landmarks and image alternatives|public routes pass the WCAG 2 A/AA axe audit|public mobile controls meet WCAG 2.2 minimum target size"
           --reporter=line
+      - name: Verify mobile service layouts and Help keyboard navigation in WebKit
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:5173
+          E2E_BROWSER: webkit
+          VITE_SUPABASE_AUTH_ENABLED: "false"
+          VITE_API_PROXY_TARGET: http://127.0.0.1:8081
+        run: >-
+          npx playwright test tests/e2e/service-mobile-drafts-figma.spec.ts tests/e2e/help-guide-navigation.spec.ts
+          --grep "(help|hq-accounts|faq) mobile service layout|tabbing through Help"
+          --reporter=line
       - name: Start local frontend for hosted Auth fixtures
         working-directory: frontend
         run: |

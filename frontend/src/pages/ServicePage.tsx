@@ -402,7 +402,7 @@ export default function ServicePage({ kind }: ServicePageProps) {
             const illustration = helpIllustrations[index];
             const action = helpActions[index];
             return <section className={styles.helpStep} key={section.heading}>
-              <div className={styles.helpCopy}><h3>{section.heading}</h3><p>{section.body}</p>{action && <Link className={styles.guideLink} to={path(action.href)}>{action[lang]}</Link>}</div>
+              <div className={styles.helpCopy}><h3>{section.heading}</h3><p>{section.body}</p>{action && <Link className={styles.guideLink} to={path(action.href)} tabIndex={0}>{action[lang]}</Link>}</div>
               <div className={`${styles.helpIllustration} ${styles[illustration.className]}`} aria-hidden="true">
                 {illustration.src ? <img src={illustration.src} alt="" loading="lazy" /> : <WatchedIllustration />}
               </div>
@@ -410,7 +410,7 @@ export default function ServicePage({ kind }: ServicePageProps) {
           })}</div>
           <div className={styles.helpGuides}>{helpGuides.map(guide => <section className={`${styles.helpGuide} ${styles[guide.className]}`} key={guide.image}>
             <div className={styles.guideImage} aria-hidden="true"><img src={guide.image} alt="" loading="lazy" /></div>
-            <h3>{guide[lang].heading}</h3><p>{guide[lang].body}</p><Link className={styles.guideLink} to={path(guide.action.href)}>{guide.action[lang]}</Link>
+            <h3>{guide[lang].heading}</h3><p>{guide[lang].body}</p><Link className={styles.guideLink} to={path(guide.action.href)} tabIndex={0}>{guide.action[lang]}</Link>
           </section>)}</div>
         </> : kind === "contact" ? <div className={styles.editorialBody}>
           <div className={styles.editorialIntro}>
