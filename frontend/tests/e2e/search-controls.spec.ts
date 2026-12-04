@@ -912,5 +912,13 @@ for (const width of [393, 1440]) test(`public lists and profiles return to their
     await back.click();
     await expect(page).toHaveURL(destination);
     await expect(result).toBeVisible();
+    if (tab === "users") {
+      await expect(result).toBeFocused();
+      await result.press("Enter");
+      await expect(main.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(destination);
+      await expect(result).toBeFocused();
+    }
   }
 });

@@ -82,9 +82,15 @@ export default function PublicProfile() {
   ] as const).find(entry => entry.search !== null);
   const backTarget = { pathname: path(backSource?.route ?? "/community"), search: backSource?.search ?? "", label: t(backSource?.label ?? "community") };
   const memberAnchor = `community-directory-member-${profileId}`;
-  const backState = backSource?.route === "/community" && validProfileId && source?.communityProfileOrigin?.anchor === memberAnchor
-    ? { restoreFilmResult: { anchor: memberAnchor } }
-    : undefined;
+  const searchAnchor = `global-search-profile-${profileId}`;
+  const searchOrigin = source?.filmResultOrigin;
+  let backState: { restoreFilmResult: { anchor: string; expanded?: boolean } } | undefined;
+  if (validProfileId && backSource?.route === "/community" && source?.communityProfileOrigin?.anchor === memberAnchor) {
+    backState = { restoreFilmResult: { anchor: memberAnchor } };
+  }
+  if (validProfileId && backSource?.route === "/search" && searchOrigin?.anchor === searchAnchor) {
+    backState = { restoreFilmResult: { anchor: searchAnchor, expanded: searchOrigin.expanded === true } };
+  }
   const backNavigation = { ...backTarget, contextual: backSource !== undefined, state: backState };
   const stateBackLink = backNavigation.contextual && <Link className={styles.stateBackLink} to={backTarget} state={backState}>
     <span aria-hidden="true">←</span> {backTarget.label}

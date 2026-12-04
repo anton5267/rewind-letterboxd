@@ -454,12 +454,15 @@ export default function GlobalSearch() {
 
         {(tab === "all" || tab === "users") && results.users.content.length > 0 && <section id="users" className={`${styles.section} ${tab === "all" ? styles.expandedOnly : ""}`} aria-labelledby="global-search-users-heading" tabIndex={-1}>
           <div className={styles.sectionHeading}><div><p className={styles.sectionKicker}>02 / {t("users")}</p><h2 id="global-search-users-heading" tabIndex={-1}>{t("searchUsers")}</h2></div><span>{results.users.totalElements}</span></div>
-          <div className={styles.userGrid}>{results.users.content.map(user => <Link className={styles.userCard} to={path(`/users/${user.id}`)} state={searchReturn} key={user.id}>
-            <ResilientImage src={user.avatarUrl} alt="" fallback={<span className={styles.avatarFallback}>{getUserInitial(user)}</span>} />
-            <span><strong>{getUserName(user, t("someone"))}</strong><small>{user.followerCount != null && user.followingCount != null
-              ? t(user.followerCount === 1 ? "networkStatsOne" : "networkStats").replace("{followers}", String(user.followerCount)).replace("{following}", String(user.followingCount))
-              : getUserHandle(user, t("someone"))}</small></span>
-          </Link>)}</div>
+          <div className={styles.userGrid}>{results.users.content.map(user => {
+            const anchor = `global-search-profile-${user.id}`;
+            return <Link id={anchor} className={styles.userCard} to={path(`/users/${user.id}`)} {...resultLink({ anchor, expanded: expandedResults }, searchReturn)} key={user.id}>
+              <ResilientImage src={user.avatarUrl} alt="" fallback={<span className={styles.avatarFallback}>{getUserInitial(user)}</span>} />
+              <span><strong>{getUserName(user, t("someone"))}</strong><small>{user.followerCount != null && user.followingCount != null
+                ? t(user.followerCount === 1 ? "networkStatsOne" : "networkStats").replace("{followers}", String(user.followerCount)).replace("{following}", String(user.followingCount))
+                : getUserHandle(user, t("someone"))}</small></span>
+            </Link>;
+          })}</div>
         </section>}
 
         {(tab === "all" || tab === "people") && results.people.length > 0 && <section id="people" className={`${styles.section} ${tab === "all" ? styles.expandedOnly : ""}`} aria-labelledby="global-search-people-heading" tabIndex={-1}>
