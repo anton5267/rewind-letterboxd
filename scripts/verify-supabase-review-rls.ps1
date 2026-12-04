@@ -318,6 +318,7 @@ Deno.serve({ port: 8001 }, (request) => {
   const movieMatch = url.pathname.match(/^\/3\/movie\/(\d+)$/);
   if (request.method === "GET" && movieMatch) {
     const id = Number(movieMatch[1]);
+    if (id === 990001) return Response.json({ status_message: "Missing fixture movie" }, { status: 404 });
     return Response.json({
       id, title: `TMDB Fixture ${id}`, release_date: "2024-03-04", runtime: 111,
       overview: "Fixture overview", poster_path: "/fixture-poster.jpg", backdrop_path: "/fixture-backdrop.jpg",
@@ -383,6 +384,20 @@ Deno.serve({ port: 8001 }, (request) => {
         try { $edgeStartupLog = @(docker logs $functionName 2>&1 | ForEach-Object { "$($_)" }) } catch { $edgeStartupLog += $_.Exception.Message }
         throw "Temporary Edge API did not become ready. Last probe: $edgeProbeFailure`n$($edgeStartupLog -join "`n")"
     }
+
+    Invoke-Postgres "INSERT INTO rewind.movies (title, tmdb_id, is_published) VALUES ('TMDB fallback fixture', 990001, TRUE);" 'create published TMDB fallback fixture' | Out-Null
+    $fallbackMovieId = [long](Invoke-Postgres 'SELECT id FROM rewind.movies WHERE tmdb_id=990001;' 'read TMDB fallback film ID')
+    $publishedPreview = Invoke-Edge 'GET' '/api/tmdb/movies/990001?language=uk' ''
+    if ($publishedPreview.StatusCode -ne 404 -or ($publishedPreview.Content | ConvertFrom-Json).rewindMovieId -ne $fallbackMovieId) {
+        throw "Missing TMDB detail did not include its published REWIND film: $($publishedPreview.Content)"
+    }
+    Invoke-Postgres 'UPDATE rewind.movies SET is_published=FALSE WHERE tmdb_id=990001;' 'unpublish TMDB fallback fixture' | Out-Null
+    $hiddenPreview = Invoke-Edge 'GET' '/api/tmdb/movies/990001?language=uk' ''
+    if ($hiddenPreview.StatusCode -ne 404 -or ($hiddenPreview.Content | ConvertFrom-Json).rewindMovieId) {
+        throw "Missing TMDB detail exposed an unpublished REWIND film: $($hiddenPreview.Content)"
+    }
+    Invoke-Postgres 'DELETE FROM rewind.movies WHERE tmdb_id=990001;' 'clean TMDB fallback fixture' | Out-Null
+    Write-Output 'TMDB detail fallback: published movie linked, unpublished movie hidden.'
 
     $newTmdbImport = Invoke-Edge 'POST' '/api/tmdb/movies/import' 'owner-token' @{ tmdbId = 900005; addToWatchlist = $true }
     $newTmdbMovie = $newTmdbImport.Content | ConvertFrom-Json

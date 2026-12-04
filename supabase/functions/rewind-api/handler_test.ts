@@ -113,6 +113,28 @@ Deno.test("TMDB preview maps provider not-found to a sanitized 404", async () =>
   }
 });
 
+Deno.test("TMDB preview 404 can point to the matching published REWIND film", async () => {
+  const lookups: number[] = [];
+  const repository = {
+    getTmdbMoviePreview: async () => { throw new RewindApiError(404, "TMDB movie not found"); },
+    findPublishedMovieIdByTmdbId: async (id: number) => {
+      lookups.push(id);
+      return id === 1608982 ? 19 : null;
+    },
+  };
+  const handler = handlerWith(repository);
+  const linked = await handler(new Request("https://project.supabase.co/api/tmdb/movies/1608982?language=uk"));
+  const missing = await handler(new Request("https://project.supabase.co/api/tmdb/movies/123?language=en"));
+  const unavailable = await handlerWith({ ...repository, getTmdbMoviePreview: async () => { throw new RewindApiError(502, "TMDB unavailable"); } })(
+    new Request("https://project.supabase.co/api/tmdb/movies/1608982"),
+  );
+  if (linked.status !== 404 || linked.headers.get("Cache-Control") !== "no-store" || (await linked.json()).rewindMovieId !== 19
+    || missing.status !== 404 || "rewindMovieId" in await missing.json()
+    || unavailable.status !== 502 || "rewindMovieId" in await unavailable.json() || lookups.join(",") !== "1608982,123") {
+    throw new Error("TMDB 404 did not expose only the matching published film");
+  }
+});
+
 Deno.test("public TMDB routes accept app page 1250 and forward it unchanged", async () => {
   const calls: unknown[] = [];
   const handler = handlerWith({
