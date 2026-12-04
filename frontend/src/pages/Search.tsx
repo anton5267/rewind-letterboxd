@@ -511,7 +511,7 @@ export default function Search() {
                 </span>
               </Link>
               <h2><Link to={path(`/films/${movie.id}`)} {...returnLink}>{movieTitle}</Link></h2>
-              <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.rating != null ? ` · ★ ${movie.rating}` : ""}</p>
+              <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.rating != null && <> · ★ {movie.rating}{movie.ratingSource && ` ${movie.ratingSource}`}</>}</p>
             </article>;
           })}
           </div>

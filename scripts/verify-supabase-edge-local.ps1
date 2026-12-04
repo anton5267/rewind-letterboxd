@@ -262,6 +262,20 @@ ROLLBACK;
     if (@($page.content).Count -ne 6 -or $page.totalElements -ne 30) {
         throw "PostgreSQL movie search returned unexpected result: $($page | ConvertTo-Json -Depth 5 -Compress)"
     }
+    $ratingSearchUrl = $functionUrl -replace '/api/genres$', '/api/movies/search?minRating=8&sort=rating_desc&size=50'
+    $ratedPage = Invoke-RestMethod -Uri $ratingSearchUrl -Headers @{ Origin = $pagesOrigin } -TimeoutSec 10
+    $miraculous = $ratedPage.content | Where-Object { $_.id -eq 36 }
+    if ($miraculous.rating -ne 9 -or $miraculous.ratingSource -ne 'TMDB' -or
+        $ratedPage.totalElements -ne @($ratedPage.content).Count -or
+        @($ratedPage.content | Where-Object { $_.rating -lt 8 }).Count -ne 0) {
+        throw "PostgreSQL movie search must filter and count the displayed public ratings."
+    }
+    $catalogRatingUrl = $functionUrl -replace '/api/genres$', '/api/movies/search?q=Send%20Help'
+    $catalogRatedPage = Invoke-RestMethod -Uri $catalogRatingUrl -Headers @{ Origin = $pagesOrigin } -TimeoutSec 10
+    $sendHelp = $catalogRatedPage.content | Where-Object { $_.id -eq 33 }
+    if ($sendHelp.rating -ne 4 -or $sendHelp.ratingSource) {
+        throw "PostgreSQL movie search must preserve an explicit REWIND catalog rating."
+    }
     $detailsUrl = $functionUrl -replace '/api/genres$', '/api/movies/33/details'
     $details = Invoke-RestMethod -Uri $detailsUrl -Headers @{ Origin = $pagesOrigin } -TimeoutSec 10
     if ($details.title -ne 'Send Help' -or $details.myFlags -ne $null -or @($details.genres).Count -ne 3 `
