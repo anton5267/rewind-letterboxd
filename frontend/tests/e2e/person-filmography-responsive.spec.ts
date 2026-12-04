@@ -59,6 +59,7 @@ test("Person filmography adapts across widths and can return to the original sea
       const filters = page.getByRole("button", { name: locale === "uk" ? /фільтри/i : /filters/i });
       await filters.click();
       await expect(filters).toHaveAttribute("aria-expanded", "true");
+      await expect(filters).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(filters).toHaveAttribute("aria-expanded", "false");
       await expect(filters).toBeFocused();
