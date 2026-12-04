@@ -31,6 +31,7 @@ test("a mobile owner can return to their lists from a directly opened Watchlist"
 
 test("linked list load retry restores focus on failure and focuses the title after recovery", async ({ page }) => {
   await prepare(page);
+  await page.route("**/api/lists/98001/items", route => route.fulfill({ json: [] }));
   let attempts = 0;
   await page.route("**/api/lists/my", route => {
     attempts += 1;
@@ -40,12 +41,39 @@ test("linked list load retry restores focus on failure and focuses the title aft
   const retry = page.getByRole("button", { name: "Спробувати ще", exact: true });
   await expect(retry).toBeVisible();
   await retry.focus();
+  const repeatedFailure = page.waitForResponse(response => response.url().endsWith("/api/lists/my") && response.status() === 503);
   await retry.press("Enter");
+  await (await repeatedFailure).finished();
   const retryAfterFailure = page.getByRole("button", { name: "Спробувати ще", exact: true });
   await expect(retryAfterFailure).toBeFocused();
   await retryAfterFailure.press("Enter");
   await expect(page.getByRole("heading", { name: "Keyboard list", level: 2 })).toBeFocused();
   expect(attempts).toBe(3);
+});
+
+test("a recovered linked list leaves focus on the navigation control the user chose", async ({ page }) => {
+  await prepare(page);
+  await page.route("**/api/lists/98001/items", route => route.fulfill({ json: [] }));
+  let release!: () => void;
+  const recovery = new Promise<void>(resolve => { release = resolve; });
+  let attempts = 0;
+  await page.route("**/api/lists/my", async route => {
+    if (++attempts === 1) return route.fulfill({ status: 503, json: {} });
+    await recovery;
+    await route.fulfill({ json: [list] });
+  });
+  try {
+    await page.goto("/uk/lists?list=98001&mode=view");
+    const retry = page.getByRole("button", { name: "Спробувати ще", exact: true });
+    await retry.press("Enter");
+    await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "true");
+    const navigation = page.getByRole("banner").getByRole("link", { name: "Глобальний пошук", exact: true });
+    await navigation.focus();
+    await expect(navigation).toBeFocused();
+    release();
+    await expect(page.getByRole("heading", { name: "Keyboard list", level: 2 })).toBeVisible();
+    await expect(navigation).toBeFocused();
+  } finally { release(); }
 });
 
 test("closing the mobile list picker stops a pending TMDB import from adding to the list", async ({ page }) => {
