@@ -39,12 +39,14 @@ export function useFilmResultReturn(ready: boolean, anchorPrefix?: string) {
       if (!(target instanceof HTMLAnchorElement) || !target.getClientRects().length) return;
       restoredEntry.current = key;
       const active = document.activeElement;
-      if (active !== target && active?.matches('a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])')) return;
+      // A quick Back can keep WebKit's focus on the panel that contained the tapped result.
+      const activeResultPanel = navigationType === "POP" && active?.matches('[role="tabpanel"]') && active.contains(target);
+      if (active !== target && !activeResultPanel && active?.matches('a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])')) return;
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [ready, anchor, anchorPrefix, hash, key]);
+  }, [ready, anchor, anchorPrefix, hash, key, navigationType]);
 
   const rememberResult = (origin: FilmResultOrigin) => (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
