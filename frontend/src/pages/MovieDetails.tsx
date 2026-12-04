@@ -18,7 +18,8 @@ import { useAuth } from "../context/AuthContext";
 import { editorialText, formatMovieYear, localizeGenreName, useLocale } from "../i18n";
 import Pagination from "../components/Pagination";
 import { safeHttpUrl } from "../utils/externalUrl";
-import { readFilmResultOrigin } from "../hooks/useFilmResultReturn";
+import { readFilmResultOrigin, useFilmResultReturn } from "../hooks/useFilmResultReturn";
+import type { FilmographyType } from "../api/people.api";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { getUserName } from "../utils/userIdentity";
 import { quotaText } from "../utils/quotaText";
@@ -211,6 +212,15 @@ export default function MovieDetails() {
   const [loadError, setLoadError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
+  const { resultLink } = useFilmResultReturn(!loading && movie?.id === movieId);
+  const creditLink = (type: FilmographyType, personId: number) => {
+    const anchor = `film-credit-${type}-${personId}`;
+    return {
+      to: path(`/people/${type}/${personId}`),
+      "data-return-anchor": anchor,
+      ...resultLink({ anchor }, personSource, "personFromFilmCredit"),
+    };
+  };
   const [reviewsLoading, setReviewsLoading] = useState(true);
   const [reviewsLoadError, setReviewsLoadError] = useState(false);
   const [reviewsAttempt, setReviewsAttempt] = useState(0);
@@ -959,10 +969,10 @@ export default function MovieDetails() {
               {movie.genres.length > 0 && <div className={styles.genres}>{movie.genres.map(item => <span key={item.id}>{localizeGenreName(item.name, lang)}</span>)}</div>}
               {movie.shortPlot && <p className={styles.plot}>{movie.shortPlot}</p>}
               <div className={styles.credits}>
-                <p><strong>{t("directors")}:</strong> {movie.directors.length ? movie.directors.map(item => <Link key={item.id} to={path(`/people/director/${item.id}`)} state={personSource}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
-                <p><strong>{t("producers")}:</strong> {movie.producers.length ? movie.producers.map(item => <Link key={item.id} to={path(`/people/producer/${item.id}`)} state={personSource}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
-                {movie.writers?.length ? <p><strong>{t("writers")}:</strong> {movie.writers.map(item => <Link key={item.tmdbId} to={path(`/people/writer/${item.tmdbId}`)} state={personSource}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], [])}</p> : null}
-                <p><strong>{t("actors")}:</strong> {movie.actors.length ? movie.actors.slice(0, 5).map(item => <Link key={item.id} to={path(`/people/actor/${item.id}`)} state={personSource}>{editorialText(item.name, t("unknownPerson"))}{item.characterName?.trim() ? ` (${item.characterName.trim()})` : ""}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
+                <p><strong>{t("directors")}:</strong> {movie.directors.length ? movie.directors.map(item => <Link key={item.id} {...creditLink("director", item.id)}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
+                <p><strong>{t("producers")}:</strong> {movie.producers.length ? movie.producers.map(item => <Link key={item.id} {...creditLink("producer", item.id)}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
+                {movie.writers?.length ? <p><strong>{t("writers")}:</strong> {movie.writers.map(item => <Link key={item.tmdbId} {...creditLink("writer", item.tmdbId)}>{editorialText(item.name, t("unknownPerson"))}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], [])}</p> : null}
+                <p><strong>{t("actors")}:</strong> {movie.actors.length ? movie.actors.slice(0, 5).map(item => <Link key={item.id} {...creditLink("actor", item.id)}>{editorialText(item.name, t("unknownPerson"))}{item.characterName?.trim() ? ` (${item.characterName.trim()})` : ""}</Link>).reduce<React.ReactNode[]>((all, node, index) => index ? [...all, ", ", node] : [node], []) : "—"}</p>
               </div>
               <div className={styles.heroLinks}>
                 <div>
@@ -1019,7 +1029,7 @@ export default function MovieDetails() {
         <section className={styles.mobileDetailSection} aria-labelledby="mobile-crew-title">
           <div className={styles.mobileSectionHeading}><h2 id="mobile-crew-title">{t("castAndCrew")}</h2></div>
           {mobileCrew.length > 0 ? <div className={styles.crewRail} onFocus={revealFocusedRailCard}>
-            {mobileCrew.map(item => <Link className={styles.crewCard} key={item.id} to={path(`/people/${item.type}/${item.personId}`)} state={personSource}>
+            {mobileCrew.map(item => <Link className={styles.crewCard} key={item.id} {...creditLink(item.type, item.personId)}>
               <span className={styles.crewAvatar} aria-hidden="true"><ResilientImage src={item.photoUrl} alt="" fallback={<span>{item.name.slice(0, 1).toUpperCase()}</span>} /></span>
               <strong>{item.name}</strong>
               <small>{item.role}</small>
