@@ -2,6 +2,13 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Messages and notifications after reconnect — 4 December 2026
+
+- The hosted frontend now retains a reconnect or visibility refresh that arrives while a background request is active. Two reconnect events during the same request produce one follow-up read. Regression tests reproduced missing messages and notifications before the fix, then passed without relying on the next 15-second poll.
+- The local Spring notification mode refreshes the feed and unread count when a replacement EventSource opens. Chromium also exercised a native stream on a loopback SSE fixture. Closing the first stream and reopening it delivered the missed notification through a fresh feed read. This checked the browser transport with a local fixture server.
+- Two disposable accounts used the real local Supabase Auth, Edge API, and PostgreSQL stack. In Chromium, the receiver went offline while the sender posted a message and later followed the receiver. On reconnect, the incoming message appeared without displacing the draft or focus, PostgreSQL confirmed its read receipt, and the notification feed recovered the follow and unread count. The periodic refresh was disabled for the receiving context to verify recovery from the browser's online event.
+- The focused communication suites passed 33 browser tests. TypeScript and the production frontend build passed.
+
 ## Profile images with local Supabase Storage — 4 December 2026
 
 - Chromium exercised the Ukrainian 393px and English 1440px settings pages using confirmed disposable accounts, real local Auth and Storage, and PostgreSQL with all 80 migrations. The app sent its normal Auth and Storage requests through a loopback proxy.

@@ -208,6 +208,35 @@ async function openMessages(page: Page, lang: "uk" | "en") {
 const tick = (page: Page) =>
   page.evaluate(() => (window as PollingWindow).tickMessagePolling());
 
+test("message reconnect refreshes the open thread after an in-flight poll", async ({ context, page }) => {
+  const { state, release } = await fixture(context);
+  await openMessages(page, "en");
+  const thread = page.getByRole("log");
+  await expect(thread.getByText("First message")).toBeVisible();
+  await expect.poll(() => state.reads).toEqual([11]);
+  const requests = state.messageRequests.length;
+  state.hold = true;
+  try {
+    await tick(page);
+    await expect.poll(() => state.messageRequests.length).toBe(requests + 1);
+    state.messages.get(11)!.unshift({
+      id: 2, conversationId: 11, senderId: 8, body: "Received while reconnecting",
+      createdAt: "2026-11-14T00:01:00Z", readAt: null,
+    });
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("online"));
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(state.messageRequests).toHaveLength(requests + 1);
+  } finally {
+    state.hold = false;
+    release();
+  }
+  await expect(thread.getByText("Received while reconnecting")).toBeVisible();
+  expect(state.messageRequests).toHaveLength(requests + 2);
+  await expect.poll(() => state.reads).toEqual([11, 11]);
+});
+
 test("message retries keep focus on their own action when several requests fail", async ({ context, page }) => {
   const { state } = await fixture(context);
   state.failRead = true;

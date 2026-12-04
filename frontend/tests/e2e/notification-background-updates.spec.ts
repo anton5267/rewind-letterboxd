@@ -275,6 +275,30 @@ test("notification polling pauses while hidden and resumes immediately", async (
     .toBeVisible();
 });
 
+test("notification reconnect refreshes after an in-flight poll without waiting for another tick", async ({ context, page }) => {
+  const { state, release } = await fixture(context);
+  await openNotifications(page, "en");
+  const requests = state.feedRequests;
+  state.hold = true;
+  try {
+    await tick(page);
+    await expect.poll(() => state.feedRequests).toBe(requests + 1);
+    state.items = [notification(2, "Bob"), ...state.items];
+    state.unread = 2;
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("online"));
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(state.feedRequests).toBe(requests + 1);
+  } finally {
+    state.hold = false;
+    release();
+  }
+  await expect(page.getByRole("link", { name: "Bob", exact: true })).toBeVisible();
+  await expect(page.locator("#notifications-title")).toHaveText("Notifications (2)");
+  expect(state.feedRequests).toBe(requests + 2);
+});
+
 for (const lang of ["uk", "en"] as const) {
   test(`notification refresh failure matches the mobile Figma card and recovers (${lang})`, async ({ context, page }) => {
     const { state } = await fixture(context);
