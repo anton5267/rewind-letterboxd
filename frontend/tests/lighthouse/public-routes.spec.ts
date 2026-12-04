@@ -6,6 +6,26 @@ const routes = [
   { path: "/uk/lists/discover", label: "public lists" },
 ];
 
+test("the built catalogue starts loading its route bundle before the app", async ({ page, baseURL }) => {
+  const root = `${baseURL!.replace(/\/$/, "")}/`;
+  await page.route(/\/assets\/index-[^/]+\.js$/, route => route.abort());
+  const moduleHint = page.locator('head link[rel="modulepreload"][href*="/assets/Search-"]');
+  const stylesheetHint = page.locator('head link[rel="preload"][as="style"][href*="/assets/Search-"]');
+  const scriptResponse = page.waitForResponse(response => /\/assets\/Search-[^/]+\.js$/.test(response.url()), { timeout: 8000 });
+  const stylesheetResponse = page.waitForResponse(response => /\/assets\/Search-[^/]+\.css$/.test(response.url()), { timeout: 8000 });
+  const [script, stylesheet] = await Promise.all([scriptResponse, stylesheetResponse, page.goto(new URL("uk/films/", root).href)]);
+  expect(script.ok()).toBe(true);
+  expect(stylesheet.ok()).toBe(true);
+  await expect(moduleHint).toHaveAttribute("crossorigin", "anonymous");
+  await expect(stylesheetHint).toHaveCount(1);
+
+  for (const route of ["uk/films/?q=Dune&tmdb=550", "en/search/?q=Dune", "en/home/"]) {
+    await page.goto(new URL(route, root).href);
+    await expect(moduleHint).toHaveCount(0);
+    await expect(stylesheetHint).toHaveCount(0);
+  }
+});
+
 for (const route of routes) {
   test(`${route.label} loads its public page and API configuration`, async ({ page }) => {
     test.setTimeout(60_000);

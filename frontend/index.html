@@ -7,11 +7,11 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-/QB4CExjbTvGLZd32INFwKZD2U62mPt1pG2F51/lhIs='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' https: blob:; connect-src 'self' https://cuirmicbzspomijgkkwo.supabase.co wss://cuirmicbzspomijgkkwo.supabase.co https://raw.githubusercontent.com; upgrade-insecure-requests"
+      content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-/iLKJwYpt4FK12FPjBubu5Bpfdfpdkd02I6tMv8aJbY='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' https: blob:; connect-src 'self' https://cuirmicbzspomijgkkwo.supabase.co wss://cuirmicbzspomijgkkwo.supabase.co https://raw.githubusercontent.com; upgrade-insecure-requests"
     />
     <title>Rewind</title>
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
-    <!-- A CSP-hashed inline hint starts the current route's hero request as soon as the head is parsed. -->
+    <!-- A CSP-hashed hint starts the hero and catalogue assets while the head is parsed. -->
     <script id="rewind-hero-preload">
       (() => {
         const base = new URL(".", document.querySelector('link[rel="icon"]')?.href ?? location.href);
@@ -44,6 +44,24 @@
         if (!home && mobile) preload.media = phoneViewport;
         preload.fetchPriority = "high";
         document.head.append(preload);
+
+        if (films) {
+          const { filmsModule, filmsStyles } = document.currentScript.dataset;
+          if (filmsModule) {
+            const route = document.createElement("link");
+            route.rel = "modulepreload";
+            route.crossOrigin = "anonymous";
+            route.href = new URL(filmsModule, base).href;
+            document.head.append(route);
+          }
+          for (const file of (filmsStyles || "").split(" ").filter(Boolean)) {
+            const style = document.createElement("link");
+            style.rel = "preload";
+            style.as = "style";
+            style.href = new URL(file, base).href;
+            document.head.append(style);
+          }
+        }
       })();
     </script>
 
