@@ -109,8 +109,13 @@ function CommentThreadContent(props: ThreadTarget) {
       if (pending.targetId !== currentReviewId.current) return;
       const active = document.activeElement;
       if (active !== document.body && active !== pending.origin) return;
-      if (actionError) panelRef.current?.querySelector<HTMLButtonElement>('[data-comment-error="action"] [data-retry-button]')?.focus();
-      else panelRef.current?.focus();
+      if (actionError) {
+        const notice = panelRef.current?.querySelector<HTMLElement>('[data-comment-error="action"]');
+        notice?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus({ preventScroll: true });
+        notice?.scrollIntoView({ block: "center", behavior: "instant" });
+      } else {
+        panelRef.current?.focus();
+      }
     });
     return () => window.cancelAnimationFrame(frame);
   }, [actionError, comments, loading, mutationBusy, targetId]);
