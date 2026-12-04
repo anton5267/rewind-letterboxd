@@ -30,12 +30,16 @@ export default defineConfig(({ mode }) => {
   return {
     base: basePath,
     plugins: [react(), {
-      name: 'rewind-public-catalog-html',
-      transformIndexHtml(html) {
+      name: 'rewind-html',
+      transformIndexHtml(html, { server }) {
+        // An HTTP development server cannot answer upgraded asset requests.
+        const servedHtml = server && !server.config.server.https
+          ? html.replace('; upgrade-insecure-requests', '')
+          : html
         if (env.VITE_PUBLIC_CATALOG_ONLY === 'true') {
-          return html.replace(/\s*<link(?=[^>]*font-awesome[^>]*all\.min\.css)[^>]*>/i, '')
+          return servedHtml.replace(/\s*<link(?=[^>]*font-awesome[^>]*all\.min\.css)[^>]*>/i, '')
         }
-        return html
+        return servedHtml
       },
       generateBundle(_options, bundle) {
         if (publicBase === '/') return
