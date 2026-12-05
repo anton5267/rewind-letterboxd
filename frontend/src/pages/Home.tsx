@@ -28,6 +28,9 @@ const HOME_GUEST_FEATURES = [
   ["homeGuestFeatureLists", "/images/home-feature-list.png"],
 ] as const;
 const HOME_SECTIONS: readonly HomeSection[] = ["popular", "newest", "reviews", "recentReviews", "lists", "reviewers", "tags", "recentWatched", "followingActivity", "journal"];
+const VIEWPORT_HOME_SECTIONS: readonly HomeSection[] = ["popular", "recentWatched"];
+// Match the guest layouts in Home.module.css.
+const guestFeedMediaQuery = "(767px < width < 1100px)";
 const HOME_SECTION_LOADING: Record<HomeSection, boolean> = {
   popular: true,
   newest: true,
@@ -89,6 +92,8 @@ function HomeContent() {
   const { config, loaded: siteConfigLoaded } = useSiteConfig();
   const journalEnabled = !siteConfigLoaded || config?.journalEnabled !== false;
   const location = useLocation();
+  const [guestFeedsVisible, setGuestFeedsVisible] = useState(() => window.matchMedia(guestFeedMediaQuery).matches);
+  const showViewportFeeds = isAuth || guestFeedsVisible;
   const accountDeleted = ready && !isAuth && location.state?.accountDeleted === true;
   const deletionNotice = useRef<HTMLParagraphElement>(null);
   const guestTitle = t("homeTitle");
@@ -111,6 +116,14 @@ function HomeContent() {
   const focusScope = `${location.key}:${lang}:${ready}:${isAuth ? user?.id : "guest"}`;
   const currentFocusScope = useRef(focusScope);
   currentFocusScope.current = focusScope;
+
+  useEffect(() => {
+    const media = window.matchMedia(guestFeedMediaQuery);
+    const update = () => setGuestFeedsVisible(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     if (!accountDeleted) return;
@@ -179,7 +192,7 @@ function HomeContent() {
   const retrySection = (section: HomeSection | null, targetId = "home-title") => {
     const origin = document.activeElement;
     retryFocus.current = origin instanceof HTMLElement ? { origin, section, targetId, scope: focusScope } : null;
-    (section ? [section] : HOME_SECTIONS.filter(item => (item !== "recentReviews" || !isAuth) && (item !== "followingActivity" || isAuth) && (item !== "journal" || journalEnabled))).forEach(loadSection);
+    (section ? [section] : HOME_SECTIONS.filter(item => (item !== "recentReviews" || !isAuth) && (item !== "followingActivity" || isAuth) && (item !== "journal" || journalEnabled) && (showViewportFeeds || !VIEWPORT_HOME_SECTIONS.includes(item)))).forEach(loadSection);
   };
 
   // Keep a section visible while it loads or when retry is available. Once an
@@ -226,9 +239,21 @@ function HomeContent() {
 
   useEffect(() => {
     if (!journalEnabled) setSectionLoading(current => ({ ...current, journal: false }));
-    HOME_SECTIONS.filter(section => (section !== "recentReviews" || !isAuth) && (section !== "followingActivity" || isAuth) && (section !== "journal" || journalEnabled)).forEach(loadSection);
-    return () => { HOME_SECTIONS.forEach(section => { sectionAttempts.current[section] += 1; }); };
+    const sections = HOME_SECTIONS.filter(section => !VIEWPORT_HOME_SECTIONS.includes(section)
+      && (section !== "recentReviews" || !isAuth) && (section !== "followingActivity" || isAuth) && (section !== "journal" || journalEnabled));
+    sections.forEach(loadSection);
+    return () => { sections.forEach(section => { sectionAttempts.current[section] += 1; }); };
   }, [isAuth, journalEnabled, loadSection]);
+
+  useEffect(() => {
+    if (!showViewportFeeds) {
+      setSectionLoading(current => ({ ...current, popular: false, recentWatched: false }));
+      setSectionErrors(({ popular: _popular, recentWatched: _recentWatched, ...errors }) => errors);
+      return;
+    }
+    VIEWPORT_HOME_SECTIONS.forEach(loadSection);
+    return () => { VIEWPORT_HOME_SECTIONS.forEach(section => { sectionAttempts.current[section] += 1; }); };
+  }, [showViewportFeeds, loadSection]);
 
   const journalSection = journalEnabled && showHomeSection("journal", journal.length) && <section id="home-journal" tabIndex={-1} className={`${styles.section} ${styles.journalSection}`} aria-busy={sectionLoading.journal}>
     <div className={`${styles.sectionHeading} ${!isAuth ? styles.guestNewsHeading : ""}`}><h2 tabIndex={-1}>{t(isAuth ? "homeLatestNews" : "homeRecentNews")}</h2><Link to={path("/journal")}>{t(isAuth ? "viewAll" : "homeMore")}</Link></div>
@@ -319,7 +344,7 @@ function HomeContent() {
           <p>{t("homeGuestPitchPrompt")} <Link to={path("/register")}>{t("homeGuestPitchSignup")}</Link> {t("homeGuestPitchSuffix")}</p>
         </div>
       </div>}
-      {showHomeSection("popular", popular.length) && <section id="home-popular" tabIndex={-1} className={`${styles.section} ${styles.popularSection}`} aria-busy={sectionLoading.popular}>
+      {showViewportFeeds && showHomeSection("popular", popular.length) && <section id="home-popular" tabIndex={-1} className={`${styles.section} ${styles.popularSection}`} aria-busy={sectionLoading.popular}>
         <div className={styles.sectionHeading}><h2 tabIndex={-1}>{t(isAuth ? "homePopularOnRewind" : "popularThisWeek")}</h2><Link to={path("/films?sort=rating_desc")}>{t("viewAll")}</Link></div>
         {sectionLoading.popular ? <HomeLoading kind="popular" /> : sectionErrors.popular ? <RetryNotice className={styles.sectionStatus} message={t("loadHomeError")} retryLabel={t("retry")} role={null} onRetry={() => retrySection("popular", "home-popular")} /> : popular.length === 0 ? <p>{t("noFilms")}</p> : <MovieRow movies={popular} />}
       </section>}
@@ -407,7 +432,7 @@ function HomeContent() {
           })}
         </div>}
       </section>}
-      {showHomeSection("recentWatched", recentWatched.length) && <section id="home-recent-watched" tabIndex={-1} className={`${styles.section} ${styles.recentWatchedSection}`} aria-busy={sectionLoading.recentWatched}>
+      {showViewportFeeds && showHomeSection("recentWatched", recentWatched.length) && <section id="home-recent-watched" tabIndex={-1} className={`${styles.section} ${styles.recentWatchedSection}`} aria-busy={sectionLoading.recentWatched}>
         <div className={styles.sectionHeading}><h2 tabIndex={-1}>{t("recentWatched")}</h2></div>
         {sectionLoading.recentWatched ? <HomeLoading kind="recentWatched" /> : sectionErrors.recentWatched ? <RetryNotice className={styles.sectionStatus} message={t("loadHomeError")} retryLabel={t("retry")} role={null} onRetry={() => retrySection("recentWatched", "home-recent-watched")} /> : recentWatched.length === 0 ? <p>{t("noRecentWatched")}</p> : <div className={styles.stack}>{recentWatched.map(item => {
           if (!item.movie) return null;
