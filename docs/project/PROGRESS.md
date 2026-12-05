@@ -1,6 +1,14 @@
-## Current project snapshot — 1 December 2026
+## Production checkpoint — 5 December 2026
 
-**Password recovery — owner-confirmed:** the owner tested the hosted recovery email, opened the recovery link, and changed the password successfully. The remaining usability issue was the missing show/hide control; the eye control is implemented in PR #78 and passed focused local and preview checks, but stable production does not have it until that release. A live two-account privacy session is skipped for now at the owner's request; disposable PostgreSQL/RLS verification remains available as the non-live privacy evidence. This does not certify every hosted account-to-account interaction.
+The public site runs on [Cloudflare Pages](https://rewind-site-preview.pages.dev/uk/) with [GitHub Pages](https://anton5267.github.io/rewind-letterboxd/uk/) as the fallback. Both use Supabase Edge v91. The owner confirmed that the recovery email and password change worked. The independent password visibility buttons were verified after PR #78 reached production. [Recovery release evidence](../operations/RELEASE_EVIDENCE.md#production-pages-release-and-stable-smoke--1-december-2026)
+
+- Live search responses matched before and after the database query consolidation. The writer result, filmography and return focus passed on both hosts. [Search release evidence](../operations/RELEASE_EVIDENCE.md#global-search-query-consolidation--5-december-2026)
+- At 320px, compact list titles show an ellipsis in expanded search and on the Lists tab in Chromium and WebKit on both hosts. With controlled Admin responses, the closed actor row measured 44px in WebKit on GitHub Pages and Chromium on Cloudflare. The Cloudflare check used a scoped IP mapping because the test machine's system DNS returned an error. [Search change](https://github.com/anton5267/rewind-letterboxd/pull/248) · [Admin change](https://github.com/anton5267/rewind-letterboxd/pull/251)
+- Open acceptance items include the remaining Figma states, native device interactions, hosted two-address email delivery, and the separate numeric IMDb rating. The owner deferred simultaneous two-account hosted testing. Coverage for account isolation uses disposable PostgreSQL and controlled Auth responses. [Requirements and verification status](PROJECT_REQUIREMENTS.md#implementation-status)
+
+## Development checkpoint — 1 December 2026
+
+**Password recovery — owner-confirmed:** the owner tested the hosted recovery email, opened the recovery link, and changed the password successfully. At this checkpoint, the password visibility control had passed local and preview checks and was awaiting the PR #78 release.
 
 **Own profile collections navigation — 01.12.2026:** fixed the phone-only CSS bug and verified route-specific tabs: overview `Profile / Watched / Likes / Lists`; collection/list routes `Profile / Watchlist / Likes / Lists`. Own Lists **1/1** and collections plus overview (Likes, Watchlist, Films, overview desktop/mobile/UK) **5/5** passed; `verify:build` passed. Auth/API/artwork were fixture-backed, with a loopback API proxy; nothing was deployed or changed in Supabase. [Evidence](../operations/RELEASE_EVIDENCE.md#own-profile-collections-phone-navigation-correction--1-december-2026).
 
