@@ -173,10 +173,10 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: 2.9.6
-      - name: Verify Cloudflare Pages canonical build configuration
+      - name: Verify Cloudflare Pages build and TMDB share metadata
         run: |
           node --check frontend/scripts/build-cloudflare-pages.mjs
-          node --test frontend/scripts/cloudflare-pages-build-config.test.mjs
+          node --test frontend/scripts/cloudflare-pages-build-config.test.mjs frontend/scripts/tmdb-share-worker.test.mjs
       - name: Verify public catalogue route generation
         run: node --test frontend/scripts/public-writer-routes.test.mjs frontend/scripts/public-catalog-fetch.test.mjs frontend/scripts/public-community-shells.test.mjs
       - name: Verify Supabase Edge API
