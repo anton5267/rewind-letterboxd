@@ -4,7 +4,9 @@ import { appApiPath, installHostedAuthFixture, seedHostedAuthSession } from "./h
 
 // These controlled API responses test UI validation and focus, never TMDB or a database.
 export async function adminMovieFixture(page: Page, options: { published?: boolean; candidateStatus?: number; details?: Partial<MovieDetails>; hostedBaseURL?: string; lang?: "uk" | "en" } = {}) {
-  if (options.hostedBaseURL) {
+  const configuredBaseURL = process.env.E2E_BASE_URL;
+  const hostedBaseURL = options.hostedBaseURL ?? (configuredBaseURL?.startsWith("https:") ? configuredBaseURL : undefined);
+  if (hostedBaseURL) {
     await installHostedAuthFixture(page.context());
     await seedHostedAuthSession(page.context());
   }
@@ -64,7 +66,7 @@ export async function adminMovieFixture(page: Page, options: { published?: boole
   });
   const lang = options.lang ?? "en";
   const route = `${lang}/admin/?view=movies`;
-  await page.goto(options.hostedBaseURL ? new URL(route, options.hostedBaseURL).href : `/${route}`);
+  await page.goto(hostedBaseURL ? new URL(route, `${hostedBaseURL.replace(/\/+$/, "")}/`).href : `/${route}`);
   const movies = page.getByRole("region", { name: lang === "uk" ? "База фільмів" : "Film database", exact: true });
   await expect(movies).toHaveAttribute("aria-busy", "false");
   const card = movies.getByRole("listitem").filter({ hasText: movie.title });
