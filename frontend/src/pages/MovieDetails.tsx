@@ -24,6 +24,7 @@ import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { getUserName } from "../utils/userIdentity";
 import { quotaText } from "../utils/quotaText";
 import { shareLink } from "../utils/shareLink";
+import { getTmdbPreviewBackdrop } from "../utils/tmdbResponsiveImage";
 import Comments from "../components/comments/CommentThread";
 import styles from "./MovieDetails.module.css";
 
@@ -120,6 +121,14 @@ function ReviewLikeButton({ reviewId }: { reviewId: number }) {
 }
 
 export default function MovieDetails() {
+  const [compactBackdrop, setCompactBackdrop] = useState(() => window.matchMedia("(max-width: 767px)").matches);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 767px)");
+    const update = () => setCompactBackdrop(query.matches);
+    query.addEventListener("change", update);
+    update();
+    return () => query.removeEventListener("change", update);
+  }, []);
   const { id } = useParams();
   const location = useLocation();
   const { pathname, search, hash, state } = location;
@@ -932,7 +941,8 @@ export default function MovieDetails() {
       <p>{item.content}</p><ReviewLikeButton reviewId={item.id} /><Comments reviewId={item.id} />
     </article>;
   };
-  const heroImage = movie?.backdropUrl || movie?.photoUrl;
+  const backdrop = safeHttpUrl(movie?.backdropUrl);
+  const heroImage = backdrop ? getTmdbPreviewBackdrop(backdrop, compactBackdrop ? 780 : 1280) : movie?.photoUrl;
   const trailerUrl = safeHttpUrl(movie?.trailerUrl);
   const imdbId = movie?.imdbId?.trim();
   // The Dune reference layout follows the film across catalogue imports.
