@@ -8,6 +8,28 @@ const film = {
 };
 const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 12 };
 
+test("catalog film requests only the TMDB backdrop sized for the viewport", async ({ page }) => {
+  await installFixture(page);
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/details", route => route.fulfill({
+    json: { ...film, backdropUrl: "https://image.tmdb.org/t/p/original/catalog-backdrop.jpg" },
+  }));
+  const requests: string[] = [];
+  await page.route(/image\.tmdb\.org\/t\/p\/[^/]+\/catalog-backdrop\.jpg$/, route => {
+    requests.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" />' });
+  });
+  for (const [width, size] of [[393, "w780"], [1440, "w1280"]] as const) {
+    await page.goto("about:blank");
+    requests.length = 0;
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("./en/films/35/");
+    const backdrop = page.locator("main img[class*=heroBackdrop]");
+    await expect.poll(() => backdrop.evaluate((img: HTMLImageElement) => new URL(img.currentSrc).pathname))
+      .toBe(`/t/p/${size}/catalog-backdrop.jpg`);
+    expect(requests).toEqual([`/t/p/${size}/catalog-backdrop.jpg`]);
+  }
+});
+
 async function installFixture(page: Page, watched = false) {
   let watchlisted = false;
   let watchedOn: string | null = null;
