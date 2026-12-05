@@ -425,6 +425,7 @@ export default function GlobalSearch() {
             const movieTitle = editorialText(review.movieTitle, t("untitledFilm"));
             const anchor = `film-result-review-${review.id}`;
             const returnLink = resultLink({ anchor, expanded: expandedResults }, searchReturn);
+            const reviewAnchor = `global-search-review-${review.id}`;
             return <article className={styles.reviewCard} key={review.id}>
               <Link id={anchor} className={styles.reviewPoster} to={path(`/films/${review.movieId}`)} {...returnLink} aria-label={`${t("poster")} ${movieTitle}`}>
                 <ResilientImage src={review.moviePhotoUrl} alt="" fallback={<span aria-hidden="true">{movieTitle.slice(0, 1)}</span>} />
@@ -441,7 +442,7 @@ export default function GlobalSearch() {
                     <ResilientImage className={styles.reviewAvatar} src={review.userAvatarUrl} alt="" fallback={<span className={styles.reviewAvatarFallback} aria-hidden="true">{getUserInitial({ username: review.username })}</span>} />
                   </div>
                 </div>
-                <p><Link to={{ pathname: path(`/reviews/${review.id}`), search: reviewReturn.toString() }}>{review.content}</Link></p>
+                <p><Link id={reviewAnchor} to={{ pathname: path(`/reviews/${review.id}`), search: reviewReturn.toString() }} {...resultLink({ anchor: reviewAnchor, expanded: expandedResults })}>{review.content}</Link></p>
               </div>
             </article>;
           })}</div>
@@ -482,7 +483,10 @@ export default function GlobalSearch() {
           <div className={styles.sectionHeading}><div><p className={styles.sectionKicker}>04 / {t("tags")}</p><h2 id="global-search-tags-heading" tabIndex={-1}>{t("searchTags")}</h2></div><span>{results.tags.length}</span></div>
           <div className={styles.tagGrid} onFocusCapture={event => {
             if (event.target instanceof HTMLElement) event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
-          }}>{results.tags.map(tag => <Link className={styles.tag} to={path(`/lists/discover?tag=${encodeURIComponent(tag.slug)}`)} state={searchReturn} key={tag.id}>{tag.name}</Link>)}</div>
+          }}>{results.tags.map(tag => {
+            const anchor = `global-search-tag-${tag.id}`;
+            return <Link id={anchor} className={styles.tag} to={path(`/lists/discover?tag=${encodeURIComponent(tag.slug)}`)} {...resultLink({ anchor, expanded: expandedResults }, searchReturn)} key={tag.id}>{tag.name}</Link>;
+          })}</div>
         </section>}
 
         {(tab === "all" || tab === "lists") && results.lists.content.length > 0 && <section id="lists" className={`${styles.section} ${tab === "all" ? styles.expandedOnly : ""}`} aria-labelledby="global-search-lists-heading" tabIndex={-1}>
@@ -504,7 +508,8 @@ export default function GlobalSearch() {
           <div className={styles.sectionHeading}><div><p className={styles.sectionKicker}>07 / {t("journal")}</p><h2 id="global-search-journal-heading" tabIndex={-1}>{t("searchJournal")}</h2></div><span>{results.journal.totalElements}</span></div>
           <div className={styles.articleGrid}>{results.journal.content.map(article => {
             const articleTitle = editorialText(article.title, t("untitledArticle"));
-            return <Link className={`${styles.articleCard} rewindMotionSurface`} to={path(`/journal/${article.slug}`)} state={searchReturn} key={article.id}>
+            const anchor = `global-search-journal-${article.id}`;
+            return <Link id={anchor} className={`${styles.articleCard} rewindMotionSurface`} to={path(`/journal/${article.slug}`)} {...resultLink({ anchor, expanded: expandedResults }, searchReturn)} key={article.id}>
               <ResilientImage src={article.coverUrl} alt="" fallback={<span className={styles.articleCoverFallback} aria-hidden="true">REWIND</span>} />
               <div><p>{localizeJournalCategory(article.category, t)}</p><h3>{articleTitle}</h3>{article.excerpt && <small>{article.excerpt}</small>}</div>
             </Link>;

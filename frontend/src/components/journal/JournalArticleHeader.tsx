@@ -13,7 +13,7 @@ interface Props {
   hasAudio: boolean;
   backHref: string;
   backLabel: string;
-  backState?: { journalArticleSlug: string };
+  backState?: { journalArticleSlug: string } | { restoreFilmResult: { anchor: string; expanded?: boolean } };
 }
 
 export default function JournalArticleHeader({ article, title, articleLanguage, titleRef, hasAudio, backHref, backLabel, backState }: Props) {

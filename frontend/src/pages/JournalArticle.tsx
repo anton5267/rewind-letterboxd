@@ -5,6 +5,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { getJournalArticle, type JournalArticle as Article } from "../api/journal.api";
 import RetryButton from "../components/RetryButton";
 import RetryNotice from "../components/RetryNotice";
+import { readFilmResultOrigin } from "../hooks/useFilmResultReturn";
 import { editorialText, useLocale } from "../i18n";
 import { safeHttpUrl } from "../utils/externalUrl";
 import styles from "./JournalArticle.module.css";
@@ -17,7 +18,10 @@ export default function JournalArticle() {
   const journalSearch = typeof state?.journalSearch === "string" ? new URLSearchParams(state.journalSearch).toString() : "";
   const backHref = globalSearch ? `${path("/search")}?${globalSearch}` : `${path("/journal")}${journalSearch ? `?${journalSearch}` : ""}`;
   const backLabel = t(globalSearch ? "search" : "journal");
-  const backState = !globalSearch && typeof state?.journalSearch === "string" ? { journalArticleSlug: slug } : undefined;
+  const searchOrigin = readFilmResultOrigin(state?.filmResultOrigin);
+  const backState = globalSearch
+    ? (searchOrigin?.anchor.startsWith("global-search-journal-") ? { restoreFilmResult: searchOrigin } : undefined)
+    : typeof state?.journalSearch === "string" ? { journalArticleSlug: slug } : undefined;
   const [article, setArticle] = useState<Article | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);

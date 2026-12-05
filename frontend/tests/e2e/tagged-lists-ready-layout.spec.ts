@@ -102,6 +102,7 @@ for (const { lang, width, searchLabel, nextLabel, collectionsLabel } of [
     await back.click();
     await expect(page).toHaveURL(url => url.pathname + url.search === searchHref);
     await expect(result).toBeVisible();
+    await expect(result).toBeFocused();
   });
 
   test(`a failed public list can return through tagged Lists to search at ${width}px`, async ({ page }) => {
