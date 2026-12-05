@@ -35,6 +35,7 @@ export default function PublicList() {
     : fromDiscovery
     ? {
       globalSearch: typeof state.publicListsSearchOrigin === "string" ? state.publicListsSearchOrigin : undefined,
+      globalSearchTagOrigin: readFilmResultOrigin(state.publicListsSearchTagOrigin),
       restoreFilmResult: returnOrigin,
     }
     : undefined;

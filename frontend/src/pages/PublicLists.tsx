@@ -8,7 +8,7 @@ import TmdbFeaturedFallback from "../components/TmdbFeaturedFallback";
 import Pagination from "../components/Pagination";
 import RetryNotice from "../components/RetryNotice";
 import { editorialText, formatCompactCount, formatMovieCount, useLocale } from "../i18n";
-import { useFilmResultReturn } from "../hooks/useFilmResultReturn";
+import { readFilmResultOrigin, useFilmResultReturn } from "../hooks/useFilmResultReturn";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { toTagSlug } from "../utils/tagSlug";
 import { getUserInitial, getUserName } from "../utils/userIdentity";
@@ -74,6 +74,8 @@ export default function PublicLists() {
   const { path, t, lang } = useLocale();
   const location = useLocation();
   const globalSearch = typeof location.state?.globalSearch === "string" ? new URLSearchParams(location.state.globalSearch).toString() : "";
+  const tagOrigin = readFilmResultOrigin(location.state?.globalSearchTagOrigin ?? location.state?.filmResultOrigin);
+  const globalSearchTagOrigin = globalSearch && tagOrigin?.anchor.startsWith("global-search-tag-") ? tagOrigin : undefined;
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const rawTag = searchParams.get("tag") ?? "";
@@ -111,6 +113,7 @@ export default function PublicLists() {
     publicListsSearch: location.search,
     publicListsHash: location.hash,
     publicListsSearchOrigin: globalSearch,
+    publicListsSearchTagOrigin: globalSearchTagOrigin,
   };
   const goToPage = useCallback((nextPage: number, replace = false) => {
     if (nextPage === page) return;
@@ -398,7 +401,7 @@ export default function PublicLists() {
         {isTagged ? <>
           <h1 id="public-lists-title" className={styles.visuallyHidden}>{t("discoverLists")}</h1>
           <div className={`${styles.taggedToolbar} ${globalSearch ? styles.taggedSearchReturn : ""}`}>
-            <Link className={styles.taggedBack} to={globalSearch ? { pathname: path("/search"), search: globalSearch } : path("/lists/discover")} aria-label={t(globalSearch ? "search" : "discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
+            <Link className={styles.taggedBack} to={globalSearch ? { pathname: path("/search"), search: globalSearch } : path("/lists/discover")} state={globalSearchTagOrigin ? { restoreFilmResult: globalSearchTagOrigin } : undefined} aria-label={t(globalSearch ? "search" : "discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
             <Link className={styles.taggedSearch} to={path("/search")} aria-label={t("globalSearch")}><span>{t("globalSearchPlaceholder")}</span><span aria-hidden="true">⌕</span></Link>
             <Link className={styles.taggedFilter} to={path("/lists/discover?feed=recent")} aria-label={t("clearFilter")}><i className="fa-solid fa-xmark" aria-hidden="true" /></Link>
           </div>

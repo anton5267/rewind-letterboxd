@@ -8,6 +8,7 @@ import ResilientImage from "../components/ResilientImage";
 import RetryButton from "../components/RetryButton";
 import Comments from "../components/comments/CommentThread";
 import { useAuth } from "../context/AuthContext";
+import { readFilmResultOrigin } from "../hooks/useFilmResultReturn";
 import { editorialText, formatMovieDuration, formatMovieYear, formatRelativeTime, useLocale } from "../i18n";
 import { safeHttpUrl } from "../utils/externalUrl";
 import { getUserName } from "../utils/userIdentity";
@@ -214,6 +215,9 @@ export default function ReviewDetails() {
   const sourceFilmId = review?.id === reviewId ? review.movie.id : originFilmId;
   const sourceFilmPath = sourceFilmId === null ? null : path(`/films/${sourceFilmId}`);
   const filmReturn = sourceFilmId !== null && originFilmId === sourceFilmId ? filmOrigin : undefined;
+  const searchOrigin = readFilmResultOrigin(state?.filmResultOrigin);
+  const reviewResult = origin === "search" && searchOrigin?.anchor === `global-search-review-${reviewId}` ? searchOrigin : undefined;
+  const backState = reviewResult ? { restoreFilmResult: reviewResult } : filmReturn;
   const filmReviewParams = new URLSearchParams();
   if (origin === "film") {
     const reviewPage = reviewParams.get("reviewPage");
@@ -244,7 +248,7 @@ export default function ReviewDetails() {
           setRetry(value => value + 1);
         }} />}
       </div>
-      <Link className={styles.stateBack} to={backToReviewSource} state={filmReturn}>{backLabel}</Link>
+      <Link className={styles.stateBack} to={backToReviewSource} state={backState}>{backLabel}</Link>
     </div>
   </main>;
 
@@ -262,14 +266,14 @@ export default function ReviewDetails() {
   const metaItems = [year, review.movie.durationMinutes ? formatMovieDuration(review.movie.durationMinutes, lang) : null, review.movie.ageRating].filter((item): item is string => Boolean(item));
   const trailerUrl = safeHttpUrl(review.movie.trailerUrl);
   const filmPath = path(`/films/${review.movie.id}`);
-  const searchReturn = origin === "search" ? { globalSearch: reviewParams.toString() } : undefined;
+  const searchReturn = origin === "search" ? { globalSearch: reviewParams.toString(), filmResultOrigin: reviewResult } : undefined;
 
   return <main className={styles.page} aria-labelledby="review-title" aria-busy={likeStatusLoading || likeBusy}>
     <section className={styles.hero}>
       <ResilientImage className={styles.heroBackdrop} src={review.movie.backdropUrl} alt="" aria-hidden="true" loading="eager" fallback={null} />
       <div className={styles.heroShade} aria-hidden="true" />
       <div className={styles.heroInner}>
-        <Link className={`${styles.back} ${backTarget || origin === "film" ? styles.sourceBack : ""}`} to={backToReviewSource} state={filmReturn} aria-label={backLabel}><img className={styles.backIcon} src="/images/help-icon-back.png" alt="" aria-hidden="true" width={25} height={25} /></Link>
+        <Link className={`${styles.back} ${backTarget || origin === "film" ? styles.sourceBack : ""}`} to={backToReviewSource} state={backState} aria-label={backLabel}><img className={styles.backIcon} src="/images/help-icon-back.png" alt="" aria-hidden="true" width={25} height={25} /></Link>
         {isAuth && <button className={styles.more} type="button" aria-haspopup="dialog" aria-controls={ratingSheetOpen ? "rating-sheet-dialog" : undefined} aria-expanded={ratingSheetOpen} aria-label={t("moreOptions")} onClick={event => { event.currentTarget.focus(); setReviewSheetMode("actions"); }}>⋯</button>}
         <div className={styles.filmBlock}>
           <div className={styles.posterColumn}>

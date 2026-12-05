@@ -865,6 +865,7 @@ for (const width of [393, 1440]) test(`films and reviews opened from review resu
   await back.click();
   await expect(page).toHaveURL(searchPath);
   await expect(reviewLink).toBeVisible();
+  await expect(reviewLink).toBeFocused();
 
   await main.getByRole("link", { name: catalogMovie.title, exact: true }).click();
   await expect(main.getByRole("heading", { level: 1, name: catalogMovie.title })).toBeVisible();
@@ -876,7 +877,32 @@ for (const width of [393, 1440]) test(`films and reviews opened from review resu
   await main.getByRole("heading", { level: 1, name: catalogMovie.title }).getByRole("link").click();
   await back.click();
   await expect(page).toHaveURL(searchPath);
-  await expect(reviewLink).toBeVisible();
+  await expect(reviewLink).toBeFocused();
+});
+
+test("returning from a reloaded Journal article focuses the search result", async ({ page }) => {
+  const article = {
+    id: 980303, slug: "sound-in-film", language: "en", category: "news",
+    title: "Sound in film", excerpt: "An article on sound.", content: "Article body.",
+    publishedAt: "2026-01-02T00:00:00Z", creditLine: null, coverUrl: null, audioUrl: null,
+  };
+  await page.route("**/api/search/global?**", route => route.fulfill({ json: {
+    ...emptyGlobalResults, journal: { content: [article], totalElements: 1 },
+  } }));
+  await page.route(`**/api/journal/articles/${article.slug}?**`, route => route.fulfill({ json: article }));
+  await page.setViewportSize({ width: 393, height: 900 });
+  const searchPath = "/en/search?q=sound&tab=journal";
+  await page.goto(searchPath);
+  const main = page.getByRole("main");
+  const result = main.getByRole("link", { name: /Sound in film/ });
+  await result.click();
+  const title = main.getByRole("heading", { name: article.title, level: 1 });
+  await expect(title).toBeVisible();
+  await page.reload();
+  await expect(title).toBeVisible();
+  await main.getByRole("link", { name: "Search", exact: true }).click();
+  await expect(page).toHaveURL(searchPath);
+  await expect(result).toBeFocused();
 });
 
 for (const width of [393, 1440]) test(`public lists and profiles return to their source search at ${width}px`, async ({ page }) => {
