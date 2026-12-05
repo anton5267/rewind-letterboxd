@@ -127,7 +127,7 @@
 .tmdbStatus { padding: 14px 0; color: var(--rewind-muted); }
 .tmdbPagination { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 24px; }
 .tmdbPagination button { min-height: 40px; border: 1px solid var(--rewind-line); border-radius: 20px; padding: 0 14px; background: transparent; color: #fff; cursor: pointer; }
-.tmdbPagination button:disabled { cursor: not-allowed; opacity: .4; }
+.tmdbPagination button:is(:disabled, [aria-disabled="true"]) { cursor: not-allowed; opacity: .4; }
 
 @media (min-width: 1400px) {
   .shell { position: relative; display: flow-root; }

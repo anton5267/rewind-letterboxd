@@ -177,6 +177,7 @@ test("TMDB discovery loads automatically and stays accessible, shareable, and wi
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/en/films?tmdbYear=2024");
   await expect(page.locator("#tmdb-discovery-toggle")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#tmdb-discovery-panel").getByRole("heading", { name: "TMDB fixture" })).toBeVisible();
   const requestsBeforeTitleSearch = discoveryRequests;
   await page.locator('button[aria-controls="film-filter-controls"]').click();
   await page.getByLabel("Search films").fill("alien");
