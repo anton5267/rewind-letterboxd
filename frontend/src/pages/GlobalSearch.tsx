@@ -15,6 +15,7 @@ import styles from "./GlobalSearch.module.css";
 type SearchTab = "all" | "films" | "users" | "lists" | "tags" | "people" | "reviews" | "journal";
 type WatchlistAction = "pending" | "added" | "failed";
 const searchTabs = ["all", "films", "users", "lists", "tags", "people", "reviews", "journal"] as const satisfies readonly SearchTab[];
+const tmdbFallbackAnchor = "global-search-tmdb-fallback";
 
 const searchShortcuts = [
   { href: "/films", label: "films" },
@@ -70,7 +71,7 @@ export default function GlobalSearch() {
   const retryFocus = useRef<{ query: string; lang: string; origin: Element | null } | null>(null);
   const retrying = loading && retryFocus.current?.query === query && retryFocus.current.lang === lang;
   const searchRequestKey = JSON.stringify([query, lang, retry]);
-  const { result: returnedFilm, resultLink } = useFilmResultReturn(!loading && !error && resultsRequestKey === searchRequestKey);
+  const { result: returnedFilm, resultLink, rememberResult } = useFilmResultReturn(!loading && !error && resultsRequestKey === searchRequestKey);
   const expandedResults = expandedQuery === query || returnedFilm?.expanded === true;
 
   useLayoutEffect(() => {
@@ -383,7 +384,7 @@ export default function GlobalSearch() {
         <h2>{t("noGlobalResults")}</h2>
         <p>{t("noGlobalResultsHint")}</p>
         <div className={styles.noMatchesActions}>
-          {tab === "all" && Array.from(query).length >= 2 && <Link className={styles.noMatchesTmdbAction} to={path(`/films?q=${encodeURIComponent(query)}`)}>{t("searchTmdbFromGlobalEmpty")}</Link>}
+          {tab === "all" && Array.from(query).length >= 2 && <Link id={tmdbFallbackAnchor} className={styles.noMatchesTmdbAction} to={path(`/films?q=${encodeURIComponent(query)}`)} onClick={rememberResult({ anchor: tmdbFallbackAnchor })}>{t("searchTmdbFromGlobalEmpty")}</Link>}
           <Link className={styles.noMatchesAction} to={path("/home")}>{t("backToHome")}</Link>
         </div>
       </section>}
