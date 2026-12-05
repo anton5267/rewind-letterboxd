@@ -447,27 +447,35 @@ test("global search keeps retry focus after a repeated error and returns to the 
   }
 });
 
-test("global search Retry preserves a manual Tab move during delayed recovery", async ({ page }) => {
+test("global search keeps Retry focused while loading and preserves a manual focus move", async ({ page }) => {
   let attempts = 0;
+  let releaseRetry!: () => void;
+  const retryResponseReady = new Promise<void>(resolve => { releaseRetry = resolve; });
   await page.route("**/api/search/global?**", async route => {
     attempts += 1;
     if (attempts === 1) return route.fulfill({ status: 503, json: {} });
-    await new Promise(resolve => setTimeout(resolve, 350));
+    await retryResponseReady;
     return route.fulfill({ json: emptyGlobalResults });
   });
   await page.goto("/uk/search?q=delayed-retry&tab=journal");
   const panel = page.getByRole("tabpanel", { name: "Журнал", exact: true });
   const retry = panel.getByRole("button", { name: "Спробувати ще" });
   await expect(retry).toBeVisible();
-  await retry.focus();
-  await retry.press("Enter");
-  await expect.poll(() => attempts).toBe(2);
-  await page.keyboard.press("Tab");
-  await page.evaluate(() => {
-    if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.dataset.manualTabTarget = "true";
-  });
-  const manualTarget = page.locator('[data-manual-tab-target="true"]');
-  await expect(manualTarget).toBeFocused();
+  const manualTarget = page.getByRole("link", { name: "Джерела", exact: true });
+  try {
+    await retry.press("Enter");
+    await expect.poll(() => attempts).toBe(2);
+    await expect(retry).toBeFocused();
+    await expect(retry).toBeDisabled();
+    await retry.press("Enter");
+    expect(attempts).toBe(2);
+    await page.keyboard.press("Tab");
+    await expect(retry).not.toBeFocused();
+    await manualTarget.focus();
+    await expect(manualTarget).toBeFocused();
+  } finally {
+    releaseRetry();
+  }
   await expect(panel.getByRole("heading", { name: "За вашим запитом нічого не знайдено" })).toBeVisible();
   await expect(manualTarget).toBeFocused();
   await expect(panel).not.toBeFocused();

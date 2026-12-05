@@ -157,10 +157,14 @@
 @media (min-width: 1024px) {
   .page:has(.noMatches) { min-height: calc(100vh - 265px); padding-bottom: 46px; }
   .page:has(.matchesHeading) { min-height: calc(100vh - 265px); }
-  .page:has(.noMatches) .searchForm { display: none; }
   .page:has(.noMatches) .results { padding-top: 16px; }
   .page:has(.noMatches) .noMatches h2 { position: relative; left: 50%; width: min(700px, calc(100vw - 32px)); transform: translateX(-50%); }
-  .page:has(.noMatches) .noMatches > p:not(.sectionKicker) { width: min(547px, calc(100vw - 32px)); }
+  .page:has(.noMatches) .noMatches > p:not(.sectionKicker) {
+    position: relative;
+    left: 50%;
+    width: min(570px, calc(100vw - 32px));
+    transform: translateX(-50%);
+  }
   /* READY desktop Journal cards start four pixels left of the shared results rail. */
   .articleGrid { position: relative; left: -4px; }
   .resultNav { position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
@@ -206,7 +210,8 @@
   .articleCard p { position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px; padding: 0; clip: rect(0 0 0 0); white-space: nowrap; }
   .articleCard h3 { font-size: 20px; line-height: 1.12; }
   .articleCard small { margin-top: 9px; font-size: 20px; line-height: 1.12; }
-  .tagGrid { width: calc(100% + 2px); margin-left: -1px; gap: 17px 7px; }
+  /* Use the desktop gutter to accommodate browser differences in chip text widths. */
+  .tagGrid { width: calc(100% + 16px); margin-left: -1px; gap: 17px 7px; }
   .tag { display: inline-flex; height: 49px; min-height: 49px; align-items: center; padding: 0 32px; border-color: #7e7e7e; background: #282828; font-size: 18.6px; line-height: 1.12; }
 }
 
@@ -366,7 +371,7 @@
 
   .results:has(> .noMatches) { padding-top: 75.5px; }
   .page:has(.noMatches) .noMatches { display: block; width: min(359px, 100%); min-height: 0; margin: 0 auto 40px; text-align: center; }
-  .page:has(.noMatches) .noMatches h2 { max-width: 270px; margin: 0 auto; }
+  .page:has(.noMatches) .noMatches h2 { max-width: 280px; margin: 0 auto; }
   .page:has(.noMatches) .noMatches > p:not(.sectionKicker) { max-width: 359px; margin: 17px auto 0; }
   .page:has(.noMatches) .noMatchesActions { margin: 50px auto 0; }
   .page:has(.noMatches) .noMatchesAction, .page:has(.noMatches) .noMatchesTmdbAction { display: inline-flex; width: fit-content; min-width: 95px; max-width: 100%; min-height: 44px; margin: 0; padding: 8px 15px; font-size: 12px; line-height: 16px; white-space: normal; }

@@ -692,10 +692,12 @@ test("desktop tags match the READY 1440px two-row chip layout", async ({ page },
   }));
   expect(boxes.map(box => box.y)).toEqual(Array(7).fill(377).concat(Array(6).fill(443)));
   expect(boxes.map(box => box.height)).toEqual(Array(13).fill(49));
-  const expectedX = [119, 237, 407, 569, 731, 911, 1066, 120, 278, 443, 631, 838, 1032];
   const expectedWidths = [111, 163, 155, 155, 173, 148, 255, 151, 158, 181, 200, 187, 210];
-  expect(boxes.every((box, index) => Math.abs(box.x - expectedX[index]) <= 2.5)).toBe(true);
-  expect(boxes.every((box, index) => Math.abs(box.width - expectedWidths[index]) <= 3)).toBe(true);
+  for (const [index, box] of boxes.entries()) {
+    const previous = boxes[index - 1];
+    expect(box.x).toBeCloseTo(previous?.y === box.y ? previous.x + previous.width + 7 : 119, 0);
+    expect(Math.abs(box.width - expectedWidths[index])).toBeLessThanOrEqual(4);
+  }
   expect(boxes.map(box => box.text)).toEqual(["Dune", "DuneMovie", "DuneSaga", "Dune2021", "DuneReview", "DuneEpic", "DuneCinematography", "DuneCast", "Dune2024", "DunePartOne", "DuneAdventure", "DuneUniverse", "DuneSoundtrack"]);
   await expectNoPageOverflow(page);
   await page.screenshot({ path: testInfo.outputPath("search-tags-1440x1024.png") });

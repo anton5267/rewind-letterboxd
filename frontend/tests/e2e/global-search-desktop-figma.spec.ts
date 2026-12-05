@@ -106,6 +106,13 @@ test("global search no-match variant keeps the centered raw empty state", async 
   const homeBox = await home.boundingBox();
   expect(homeBox!.y).toBeGreaterThanOrEqual(box!.y);
   expect(homeBox!.y + homeBox!.height).toBeLessThanOrEqual(box!.y + box!.height + 1);
+  const search = main.getByRole("textbox", { name: "Search Rewind" });
+  await expect(search).toHaveValue("missing");
+  await search.fill("another title");
+  await search.press("Enter");
+  await expect(page).toHaveURL("/en/search?q=another+title");
+  await expect(empty).toBeVisible();
+  await expect(search).toBeFocused();
 });
 
 test("global search lists variant keeps the measured editorial cards", async ({ page }) => {
