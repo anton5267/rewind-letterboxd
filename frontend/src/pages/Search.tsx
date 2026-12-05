@@ -54,6 +54,7 @@ export default function Search() {
   const catalogPage = searchParams.get("page");
   const showResultRatings = searchParams.has("minRating") || /^rating_(asc|desc)$/.test(searchParams.get("sort") ?? "");
   const tmdbDiscoveryKey = selectSearchParams(searchParams, tmdbDiscoveryKeys);
+  const tmdbDiscoveryPage = Number(searchParams.get("tmdbPage")) || 1;
   const tmdbQuery = searchParams.get("q")?.trim() ?? "";
   const hasTitleQuery = tmdbQuery.length >= 2;
   const tmdbSearchYear = searchParams.get("year") || undefined;
@@ -264,7 +265,7 @@ export default function Search() {
     setTmdbDiscoverError(false);
     discoverTmdbMovies({ page, genreId, year, minRating: rating, language: lang })
       .then(({ data }) => { if (current) { setTmdbDiscoverResults(data.content); setTmdbDiscoverTotalPages(data.totalPages); } })
-      .catch(() => { if (current) { setTmdbDiscoverResults([]); setTmdbDiscoverTotalPages(0); setTmdbDiscoverError(true); } })
+      .catch(() => { if (current) { setTmdbDiscoverResults([]); setTmdbDiscoverError(true); } })
       .finally(() => { if (current) setTmdbDiscoverLoading(false); });
     return () => { current = false; };
   }, [hasTitleQuery, tmdbDiscoveryKey, lang, tmdbDiscoverRetry, tmdbDiscoveryOpen]);
@@ -398,6 +399,7 @@ export default function Search() {
   };
 
   const turnTmdbDiscoveryPage = (page: number) => {
+    if (tmdbDiscoverLoading || tmdbDiscoverError || page < 1 || page > tmdbDiscoverTotalPages) return;
     const next = new URLSearchParams(searchKey);
     if (page <= 1) next.delete("tmdbPage");
     else next.set("tmdbPage", String(page));
@@ -646,10 +648,10 @@ export default function Search() {
             </article>;
           })}
         </div>}
-        {!tmdbDiscoverLoading && !tmdbDiscoverError && <nav className={styles.tmdbPagination} aria-label={t("tmdbDiscoverTitle")}>
-          <button type="button" disabled={(Number(searchParams.get("tmdbPage")) || 1) <= 1} onClick={() => turnTmdbDiscoveryPage((Number(searchParams.get("tmdbPage")) || 1) - 1)}>{t("previous")}</button>
-          <span>{Number(searchParams.get("tmdbPage")) || 1}</span>
-          <button type="button" disabled={(Number(searchParams.get("tmdbPage")) || 1) >= tmdbDiscoverTotalPages} onClick={() => turnTmdbDiscoveryPage((Number(searchParams.get("tmdbPage")) || 1) + 1)}>{t("next")}</button>
+        {tmdbDiscoverTotalPages > 0 && <nav className={styles.tmdbPagination} aria-label={t("tmdbDiscoverTitle")}>
+          <button type="button" aria-disabled={tmdbDiscoverLoading || tmdbDiscoverError || tmdbDiscoveryPage <= 1} onClick={() => turnTmdbDiscoveryPage(tmdbDiscoveryPage - 1)}>{t("previous")}</button>
+          <span>{tmdbDiscoveryPage}</span>
+          <button type="button" aria-disabled={tmdbDiscoverLoading || tmdbDiscoverError || tmdbDiscoveryPage >= tmdbDiscoverTotalPages} onClick={() => turnTmdbDiscoveryPage(tmdbDiscoveryPage + 1)}>{t("next")}</button>
         </nav>}
         <p className={styles.tmdbAttribution}>{t("tmdbAttribution")}</p>
         </div>
