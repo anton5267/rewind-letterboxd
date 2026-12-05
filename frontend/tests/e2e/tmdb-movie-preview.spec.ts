@@ -50,8 +50,17 @@ test("TMDB preview is localized, readable without account and imports only after
   await page.route("**/api/tmdb/movies/import", route => { writes.push(route.request().method()); return route.fulfill({ json: { movieId: 77, title: movie.title } }); });
 
   await page.setViewportSize({ width: 320, height: 780 });
+  const backdropRequests: string[] = [];
+  await page.route(/image\.tmdb\.org\/t\/p\/[^/]+\/backdrop\.jpg$/, route => {
+    backdropRequests.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" />' });
+  });
   await page.goto("/uk/films/tmdb/550");
   await expect(page.getByRole("heading", { name: "Fight Club", exact: true })).toBeVisible();
+  await expect.poll(() => backdropRequests).toEqual(["/t/p/w780/backdrop.jpg"]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(() => backdropRequests).toEqual(["/t/p/w780/backdrop.jpg", "/t/p/w1280/backdrop.jpg"]);
+  await page.setViewportSize({ width: 320, height: 780 });
   await expect(page.getByText("An insomniac office worker meets a soap salesman.")).toBeVisible();
   await expect.soft(page.locator('meta[name="description"]')).toHaveAttribute("content", movie.overview);
   const footerLogo = await page.locator('footer img[alt="REWIND"]').evaluate(image => ({
@@ -187,7 +196,13 @@ for (const fromPreview of [true, false]) test(`a delayed TMDB addition respects 
   await page.goto(fromPreview ? `${catalog}&tmdb=550` : catalog);
   const isImport = (url: string) => appApiPath(new URL(url).pathname) === "/api/tmdb/movies/import";
   try {
-    await page.getByRole("button", { name: "Add to my Watchlist", exact: true }).click();
+    const addToWatchlist = page.getByRole("button", { name: "Add to my Watchlist", exact: true });
+    if (fromPreview) {
+      await addToWatchlist.focus();
+      await page.keyboard.press("Enter");
+    } else {
+      await addToWatchlist.click();
+    }
     await expect.poll(() => writes.length).toBe(1);
     if (fromPreview) {
       const importing = page.getByRole("main").locator("button[aria-busy='true']");

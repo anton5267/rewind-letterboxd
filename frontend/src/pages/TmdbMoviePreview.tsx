@@ -1,5 +1,5 @@
 import { isAxiosError } from "axios";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { getTmdbMoviePreview, type TmdbMoviePreview as TmdbMoviePreviewData } from "../api/movies.api";
 import ResilientImage from "../components/ResilientImage";
@@ -10,6 +10,7 @@ import { useTmdbWatchlistImport } from "../hooks/useTmdbWatchlistImport";
 import { formatMovieDuration, formatMovieYear, localizeGenreName, useLocale } from "../i18n";
 import { safeHttpUrl } from "../utils/externalUrl";
 import { shareLink } from "../utils/shareLink";
+import { getTmdbPreviewBackdrop } from "../utils/tmdbResponsiveImage";
 import styles from "./TmdbMoviePreview.module.css";
 
 export default function TmdbMoviePreview() {
@@ -132,7 +133,10 @@ export default function TmdbMoviePreview() {
     <div className={styles.shell}>
       <Link className={styles.back} to={backTarget} state={backState}>← {backLabel}</Link>
       <article className={styles.hero}>
-        {backdrop && <div className={styles.backdrop} style={{ backgroundImage: `linear-gradient(90deg, #171717 3%, rgb(23 23 23 / 88%) 48%, rgb(23 23 23 / 35%)), linear-gradient(0deg, #171717, transparent 45%), url("${backdrop}")` }} aria-hidden="true" />}
+        {backdrop && <div className={styles.backdrop} style={{
+          "--backdrop-desktop": `url("${getTmdbPreviewBackdrop(backdrop, 1280)}")`,
+          "--backdrop-mobile": `url("${getTmdbPreviewBackdrop(backdrop, 780)}")`,
+        } as CSSProperties} aria-hidden="true" />}
         <div className={styles.content}>
           <div className={styles.posterWrap}>
             <ResilientImage className={styles.poster} src={poster} alt={`${t("poster")}: ${title}`} fallback={<span className={styles.posterFallback}>{title.slice(0, 1)}</span>} />
