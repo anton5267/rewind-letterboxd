@@ -68,6 +68,7 @@ export default function GlobalSearch() {
   const categoryOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const resultsPanelRef = useRef<HTMLDivElement>(null);
   const retryFocus = useRef<{ query: string; lang: string; origin: Element | null } | null>(null);
+  const retrying = loading && retryFocus.current?.query === query && retryFocus.current.lang === lang;
   const searchRequestKey = JSON.stringify([query, lang, retry]);
   const { result: returnedFilm, resultLink } = useFilmResultReturn(!loading && !error && resultsRequestKey === searchRequestKey);
   const expandedResults = expandedQuery === query || returnedFilm?.expanded === true;
@@ -371,7 +372,7 @@ export default function GlobalSearch() {
           </div>}
         </div>
       </>}
-      {error && <RetryNotice className={styles.alert} message={t("searchError")} retryLabel={t("retry")} busy={loading} onRetry={() => {
+      {(error || retrying) && <RetryNotice className={styles.alert} message={t("searchError")} retryLabel={t("retry")} role={retrying ? null : "alert"} busy={loading} keepFocusWhileBusy onRetry={() => {
         retryFocus.current = { query, lang, origin: document.activeElement };
         setLoading(true);
         setError(false);
