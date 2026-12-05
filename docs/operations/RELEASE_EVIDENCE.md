@@ -2,6 +2,11 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Guest home feeds and IMDb links — 5 December 2026
+
+- Both published frontends passed twelve guest Home scenarios in total using the live catalogue. At 393px in Ukrainian and 1440px in English, the page loaded only the newest feed. Resizing to 900px loaded each additional tablet feed once and displayed cards from the live response. The scenarios ran in Chromium, WebKit and Firefox. [Home PR](https://github.com/anton5267/rewind-letterboxd/pull/239) · [Cloudflare deployment](https://f18f57f4.rewind-site-preview.pages.dev/) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47482376676)
+- The published TMDB previews passed twelve checks in total in Chromium, WebKit and Firefox. The Ukrainian Oppenheimer preview at 320px linked to IMDb `tt15398776`, and the English Dune preview at 1440px linked to `tt1160419`. Cloudflare covered a direct localized path and a query link. GitHub Pages covered both query links. The separate numeric IMDb rating remains open. [IMDb PR](https://github.com/anton5267/rewind-letterboxd/pull/240) · [Cloudflare deployment](https://e580bf30.rewind-site-preview.pages.dev/) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47483314687)
+
 ## Global search results and empty feeds — 5 December 2026
 
 - Both published frontends passed six profile return checks each in Chromium, WebKit and Firefox with live public data. The profile return link and browser Back restored the query, the Users tab and focus on the original card. The rapid Back checks held the profile bundle until the browser returned. An initial GitHub Pages navigation error passed on retry. [Profile return PR](https://github.com/anton5267/rewind-letterboxd/pull/223) · [Cloudflare deployment](https://2dd28ee1.rewind-site-preview.pages.dev/) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47450214287)
