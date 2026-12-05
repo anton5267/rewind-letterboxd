@@ -396,6 +396,7 @@ test("narrow search list cards mark truncated titles in both result views", asyn
 
 test("READY mobile expanded Dune search renders source artwork", async ({ page }) => {
   await mockSearch(page, false, true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/en/search?q=dune");
   await page.getByRole("button", { name: "Show more results" }).click();
@@ -422,6 +423,7 @@ test("READY mobile expanded Dune search renders source artwork", async ({ page }
     await expect.poll(() => artwork[index].evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
   }
   await expect(artwork[0].evaluateAll(images => images.map(image => new URL((image as HTMLImageElement).src).pathname))).resolves.toEqual(Array.from({ length: 6 }, (_, index) => `/poster-0${index + 1}.png`));
+  await page.evaluate(async () => { await document.fonts.ready; });
   const sourceAnchors = await page.evaluate(() => {
     const selectors = ["#films [class*=posterLink]", "#reviews article", "#users [class*=userCard]", "#tags [class*=tagGrid]", "#tags [class*=tagGrid] > a", "#lists [class*=listCard]", "#journal [class*=articleCard]"];
     return Object.fromEntries(selectors.map(selector => {
