@@ -9,3 +9,8 @@ export function safeHttpUrl(value: string | null | undefined): string | null {
     return null;
   }
 }
+
+export function imdbRatingsUrl(value: string | null | undefined): string | null {
+  const id = value?.trim();
+  return id && /^tt\d{7,}$/.test(id) ? `https://www.imdb.com/title/${id}/ratings/` : null;
+}

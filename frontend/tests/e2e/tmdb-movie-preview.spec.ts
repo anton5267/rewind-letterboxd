@@ -23,6 +23,7 @@ test("TMDB preview opens from a shareable catalog URL for static hosts", async (
   await page.goto("/uk/films?tmdb=550");
 
   await expect(page.getByRole("heading", { name: "Fight Club", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Оцінки на IMDb", exact: true })).toHaveAttribute("href", "https://www.imdb.com/title/tt0137523/ratings/");
   await page.evaluate(() => {
     Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
     Object.defineProperty(navigator, "clipboard", {
@@ -62,6 +63,7 @@ test("TMDB preview is localized, readable without account and imports only after
   await expect.poll(() => backdropRequests).toEqual(["/t/p/w780/backdrop.jpg", "/t/p/w1280/backdrop.jpg"]);
   await page.setViewportSize({ width: 320, height: 780 });
   await expect(page.getByText("An insomniac office worker meets a soap salesman.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Оцінки на IMDb", exact: true })).toHaveAttribute("href", "https://www.imdb.com/title/tt0137523/ratings/");
   await expect.soft(page.locator('meta[name="description"]')).toHaveAttribute("content", movie.overview);
   const footerLogo = await page.locator('footer img[alt="REWIND"]').evaluate(image => ({
     naturalRatio: image.naturalWidth / image.naturalHeight,
@@ -79,6 +81,19 @@ test("TMDB preview is localized, readable without account and imports only after
   await expect(page).toHaveURL("/uk/forgot-password");
   expect(await page.evaluate(() => window.history.state?.usr?.returnTo)).toBe("/uk/films/tmdb/550");
   expect(writes).toEqual([]);
+});
+
+test("TMDB preview hides the IMDb link for missing or malformed identifiers", async ({ page }) => {
+  let imdbId: string | null = null;
+  await page.route("**/api/tmdb/movies/550?**", route => route.fulfill({ json: { ...movie, imdbId } }));
+  await page.goto("/en/films/tmdb/550");
+  await expect(page.getByRole("heading", { name: "Fight Club", exact: true })).toBeVisible();
+  const imdb = page.getByRole("link", { name: "Ratings on IMDb", exact: true });
+  await expect(imdb).toHaveCount(0);
+  imdbId = "tt0137523/invalid";
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Fight Club", exact: true })).toBeVisible();
+  await expect(imdb).toHaveCount(0);
 });
 
 test("TMDB preview preserves keyboard focus through repeated failure and recovery", async ({ page }) => {
