@@ -9,6 +9,7 @@ import { readFilmResultOrigin } from "../hooks/useFilmResultReturn";
 import { useTmdbWatchlistImport } from "../hooks/useTmdbWatchlistImport";
 import { formatMovieDuration, formatMovieYear, localizeGenreName, useLocale } from "../i18n";
 import { safeHttpUrl } from "../utils/externalUrl";
+import { shareLink } from "../utils/shareLink";
 import styles from "./TmdbMoviePreview.module.css";
 
 export default function TmdbMoviePreview() {
@@ -43,6 +44,8 @@ export default function TmdbMoviePreview() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ rewindMovieId: number | null } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [shareFeedback, setShareFeedback] = useState<{ routeKey: string; result: "copied" | "failed" }>();
+  const shareInProgress = useRef(false);
   const retryFocus = useRef<{ origin: Element | null; locationKey: string } | null>(null);
   const errorCard = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -107,6 +110,23 @@ export default function TmdbMoviePreview() {
   const poster = safeHttpUrl(movie.posterUrl);
   const trailer = safeHttpUrl(movie.trailerUrl);
   const returnTo = `${location.pathname}${location.search}${location.hash}`;
+  const sharePreview = async () => {
+    if (shareInProgress.current) return;
+    shareInProgress.current = true;
+    setShareFeedback(undefined);
+    try {
+      const { hostname, origin, pathname } = window.location;
+      const cloudflareHost = "rewind-site-preview.pages.dev";
+      const mirror = hostname === "anton5267.github.io" && pathname.startsWith("/rewind-letterboxd/");
+      const preview = hostname.endsWith(`.${cloudflareHost}`);
+      const base = mirror || preview ? `https://${cloudflareHost}/` : new URL(import.meta.env.BASE_URL, origin);
+      const url = new URL(`${lang}/films/tmdb/${movie.tmdbId}/`, base).href;
+      const result = await shareLink(title, url);
+      if (result === "copied" || result === "failed") setShareFeedback({ routeKey: location.key, result });
+    } finally {
+      shareInProgress.current = false;
+    }
+  };
 
   return <main className={styles.page} aria-labelledby="tmdb-preview-title" data-document-description={movie.overview?.trim() || `${title} · ${t("tmdbPreviewLabel")}`}>
     <div className={styles.shell}>
@@ -128,8 +148,10 @@ export default function TmdbMoviePreview() {
                 ? <button className={styles.primary} type="button" disabled={!ready} aria-disabled={importing} aria-busy={importing} onClick={() => void addToWatchlist(movie.tmdbId, catalogQuery, true)}>{importing ? t("loading") : t("tmdbAddToWatchlist")}</button>
                 : <Link className={styles.primary} to={path("/login")} state={{ returnTo }}>{t("loginToAddFilm")}</Link>}
               {trailer && <a className={styles.secondary} href={trailer} target="_blank" rel="noreferrer">{t("watchTrailer")}</a>}
+              <button className={styles.secondary} type="button" onClick={() => void sharePreview()}>{t("share")}</button>
               <a className={styles.secondary} href={`https://www.themoviedb.org/movie/${movie.tmdbId}`} target="_blank" rel="noreferrer">TMDB ↗</a>
             </div>
+            <div role="status">{shareFeedback?.routeKey === location.key && <p className={shareFeedback.result === "failed" ? styles.error : styles.muted}>{t(shareFeedback.result === "copied" ? "linkCopied" : "shareFailed")}</p>}</div>
             {importError && <p className={styles.error} role="alert">{t("tmdbImportMovieError")}</p>}
           </div>
         </div>
