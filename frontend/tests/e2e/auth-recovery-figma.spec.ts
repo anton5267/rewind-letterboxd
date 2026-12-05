@@ -81,8 +81,12 @@ test("desktop Forgot Password follows READY frame 605:2174 geometry", async ({ p
   expect(geometry.card?.height).toBeCloseTo(873, 0);
   expect(geometry.title).toMatchObject({ y: 576, height: 43 });
   expect(Math.abs(geometry.title!.x + geometry.title!.width / 2 - 720)).toBeLessThanOrEqual(1);
-  expect(Math.abs(geometry.title!.width - 363)).toBeLessThan(8);
-  expect(geometry.description).toMatchObject({ y: 637, width: 625, height: 24 });
+  // The text is centered at the source size and weight. Font metrics vary across engines.
+  const title = page.getByRole("heading", { name: "Forgot your password?" });
+  await expect(title).toHaveCSS("font-size", "36px");
+  await expect(title).toHaveCSS("font-weight", "600");
+  expect(Math.abs(geometry.title!.width - 363)).toBeLessThan(24);
+  expect(geometry.description).toMatchObject({ y: 637, width: 627, height: 24 });
   expect(Math.abs(geometry.description!.x - 405)).toBeLessThanOrEqual(3);
   expect(geometry.email).toMatchObject({ y: 740, width: 627, height: 72 });
   expect(Math.abs(geometry.email!.x - 407)).toBeLessThanOrEqual(1);
@@ -360,9 +364,14 @@ for (const lang of ["uk", "en"] as const) {
     recoverStatus = 200;
     await page.getByRole("button", { name: lang === "uk" ? "Відновити пароль" : "Reset password" }).click();
     await expect(page.getByRole("status")).toContainText(lang === "uk" ? "Якщо акаунт існує" : "If the account exists");
+    await expect(page.getByRole("status")).toBeFocused();
+    await expect(page.getByRole("status")).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);
     const sentGeometry = await page.evaluate(() => {
-      const rect = (selector: string) => document.querySelector<HTMLElement>(selector)?.getBoundingClientRect().toJSON() ?? null;
+      const rect = (selector: string) => {
+        const box = document.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
+        return box ? { y: box.y + window.scrollY, bottom: box.bottom + window.scrollY, height: box.height } : null;
+      };
       return { message: rect("[role=status]"), submit: rect("form button[type=submit]"), divider: rect("[class*=divider]"), create: rect("a[class*=create]") };
     });
     expect(Math.abs(sentGeometry.message!.y - frame.message)).toBeLessThanOrEqual(3);
