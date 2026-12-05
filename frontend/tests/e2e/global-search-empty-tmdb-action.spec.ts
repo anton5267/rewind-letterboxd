@@ -72,9 +72,11 @@ for (const scenario of [
     await expect(emptyState.getByRole("heading", { name: scenario.emptyHeading })).toBeVisible();
     const tmdbAction = emptyState.getByRole("link", { name: scenario.tmdbAction });
     await expect(tmdbAction).toHaveAttribute("href", `/${scenario.locale}/films?q=Dune`);
-    await tmdbAction.click();
+    await tmdbAction.press("Enter");
 
     await expect(page).toHaveURL(new RegExp(`/${scenario.locale}/films\\?q=Dune$`));
     await expect(page.getByRole("heading", { name: "Dune from TMDB" })).toBeVisible();
+    await page.goBack();
+    await expect(tmdbAction).toBeFocused();
   });
 }
