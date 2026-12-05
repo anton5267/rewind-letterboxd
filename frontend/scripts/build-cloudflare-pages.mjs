@@ -34,3 +34,21 @@ const headersPath = path.join(distDir, "_headers");
 const headers = readFileSync(headersPath, "utf8");
 const index = readFileSync(path.join(distDir, "index.html"), "utf8");
 writeFileSync(headersPath, addCloudflareStartupCacheHeaders(headers, index));
+
+// Pages static header rules do not cover responses returned by Functions.
+const globalHeaders = headers.match(/^\/\*\r?\n((?:[ \t]+[^\r\n]+\r?\n?)*)/m)?.[1];
+if (!globalHeaders) throw new Error("Missing global Cloudflare response headers.");
+const workerConfig = {
+  apiBase: catalogBuildEnvironment.PUBLIC_CATALOG_API_BASE_URL,
+  site: catalogBuildEnvironment.PUBLIC_SITE_URL,
+  publishableKey: catalogBuildEnvironment.SUPABASE_PUBLISHABLE_KEY,
+  headers: Object.fromEntries(globalHeaders.trim().split(/\r?\n/).map(line => {
+    const separator = line.indexOf(":");
+    return [line.slice(0, separator).trim(), line.slice(separator + 1).trim()];
+  })),
+};
+const worker = readFileSync(new URL("./tmdb-share-worker.mjs", import.meta.url), "utf8");
+writeFileSync(path.join(distDir, "_worker.js"), `${worker}\nexport default createTmdbShareWorker(${JSON.stringify(workerConfig)});\n`);
+writeFileSync(path.join(distDir, "_routes.json"), JSON.stringify({
+  version: 1, include: ["/uk/films/tmdb/*", "/en/films/tmdb/*"], exclude: [],
+}));
