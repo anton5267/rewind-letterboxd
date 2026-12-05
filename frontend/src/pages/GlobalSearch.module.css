@@ -210,7 +210,8 @@
   .articleCard p { position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px; padding: 0; clip: rect(0 0 0 0); white-space: nowrap; }
   .articleCard h3 { font-size: 20px; line-height: 1.12; }
   .articleCard small { margin-top: 9px; font-size: 20px; line-height: 1.12; }
-  .tagGrid { width: calc(100% + 2px); margin-left: -1px; gap: 17px 7px; }
+  /* Use the desktop gutter to accommodate browser differences in chip text widths. */
+  .tagGrid { width: calc(100% + 16px); margin-left: -1px; gap: 17px 7px; }
   .tag { display: inline-flex; height: 49px; min-height: 49px; align-items: center; padding: 0 32px; border-color: #7e7e7e; background: #282828; font-size: 18.6px; line-height: 1.12; }
 }
 
