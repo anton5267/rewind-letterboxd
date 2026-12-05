@@ -87,7 +87,7 @@ export interface PersonFilmographyResponse {
   name: string;
   photoUrl: string | null;
   type: "ACTOR" | "DIRECTOR" | "PRODUCER" | "WRITER";
-  relatedPeople?: { id: number; type: "ACTOR" | "DIRECTOR" | "PRODUCER" }[];
+  relatedPeople?: { id: number; type: PersonFilmographyResponse["type"] }[];
   tmdbId?: number | null;
   biography?: string | null;
   biographyLanguage?: "uk" | "en" | null;

@@ -17,22 +17,34 @@ Deno.test("person role lookup skips missing TMDB identities", async () => {
   same(await findRelatedPersonRoles(connection, "ACTOR", null), []);
 });
 
-Deno.test("person role lookup binds identity and primary role and returns numeric catalogue IDs", async () => {
+Deno.test("person role lookup includes published writing credits for the same TMDB identity", async () => {
   let query: { text: string; args: unknown[] } | undefined;
   const connection = {
     queryObject(statement: { text: string; args: unknown[] }) {
       query = statement;
-      return Promise.resolve({ rows: [{ id: "17", type: "PRODUCER" }] });
+      return Promise.resolve({ rows: [
+        { id: "17", type: "PRODUCER" },
+        { id: "880", type: "WRITER" },
+      ] });
     },
   } as unknown as Parameters<typeof findRelatedPersonRoles>[0];
-  same(await findRelatedPersonRoles(connection, "ACTOR", "880"), [{
-    id: 17,
-    type: "PRODUCER",
-  }]);
+  same(await findRelatedPersonRoles(connection, "ACTOR", "880"), [
+    { id: 17, type: "PRODUCER" },
+    { id: 880, type: "WRITER" },
+  ]);
   same(query?.args, ["880", "ACTOR"]);
   if (!query || query.text.includes("880") || query.text.includes("name =")) {
     throw new Error("Identity must use a bound TMDB ID");
   }
+  const writerBranch = query.text.split("UNION ALL").find((branch) =>
+    branch.includes("'WRITER'::text")
+  );
+  if (
+    !writerBranch?.includes("c.tmdb_person_id = $1") ||
+    !writerBranch.includes("$2 <> 'WRITER'") ||
+    !writerBranch.includes("m.is_published") ||
+    !writerBranch.includes("FROM rewind.movie_crew_credits")
+  ) throw new Error("Expected a published writing role for the bound identity");
 });
 
 Deno.test("person role lookup rejects catalogue IDs outside the JSON integer range", async () => {

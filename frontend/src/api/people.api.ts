@@ -3,11 +3,10 @@ import api from "./axios";
 export type PersonType = "actor" | "director" | "producer";
 export type FilmographyType = PersonType | "writer";
 export type PersonRole = "ACTOR" | "DIRECTOR" | "PRODUCER" | "WRITER";
-export type RelatedPersonType = Exclude<PersonRole, "WRITER">;
 
 export interface RelatedPersonRole {
   id: number;
-  type: RelatedPersonType;
+  type: PersonRole;
 }
 
 export interface PersonFilmography {
