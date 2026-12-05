@@ -365,7 +365,7 @@
 
   .results:has(> .noMatches) { padding-top: 75.5px; }
   .page:has(.noMatches) .noMatches { display: block; width: min(359px, 100%); min-height: 0; margin: 0 auto 40px; text-align: center; }
-  .page:has(.noMatches) .noMatches h2 { max-width: 270px; margin: 0 auto; }
+  .page:has(.noMatches) .noMatches h2 { max-width: 280px; margin: 0 auto; }
   .page:has(.noMatches) .noMatches > p:not(.sectionKicker) { max-width: 359px; margin: 17px auto 0; }
   .page:has(.noMatches) .noMatchesActions { margin: 50px auto 0; }
   .page:has(.noMatches) .noMatchesAction, .page:has(.noMatches) .noMatchesTmdbAction { display: inline-flex; width: fit-content; min-width: 95px; max-width: 100%; min-height: 44px; margin: 0; padding: 8px 15px; font-size: 12px; line-height: 16px; white-space: normal; }
