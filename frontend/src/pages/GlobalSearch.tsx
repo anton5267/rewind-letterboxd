@@ -475,7 +475,7 @@ export default function GlobalSearch() {
             const anchor = `global-search-person-${personType}-${person.id}`;
             return <Link id={anchor} className={styles.personCard} to={path(`/people/${personType}/${person.id}`)} {...resultLink({ anchor, expanded: expandedResults }, searchReturn)} key={anchor}>
               <ResilientImage src={person.photoUrl} alt="" fallback={<span className={styles.personFallback}>{personName.slice(0, 1).toUpperCase()}</span>} />
-              <span><strong>{personName}</strong><small>{person.type === "ACTOR" ? t("actors") : person.type === "PRODUCER" ? t("producers") : t("directors")}</small></span>
+              <span><strong>{personName}</strong><small>{t(({ ACTOR: "actors", DIRECTOR: "directors", PRODUCER: "producers", WRITER: "writers" } as const)[person.type])}</small></span>
             </Link>;
           })}</div>
         </section>}

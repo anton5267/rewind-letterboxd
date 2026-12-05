@@ -10,7 +10,7 @@ const publicListAnchorPattern = /^public-list-(?:film-\d+|card-(?:recent|popular
 const tmdbFeaturedAnchorPattern = /^tmdb-featured-(?:poster|title|preview)-\d+$/;
 const tmdbCatalogAnchorPattern = /^tmdb-catalog-(?:search|discovery)-(?:poster|title)-\d+$/;
 const communityDirectoryAnchorPattern = /^community-directory-member-[1-9]\d*$/;
-const globalSearchAnchorPattern = /^global-search-(?:profile|list|review|journal|tag|person-(?:actor|director|producer))-[1-9]\d*$/;
+const globalSearchAnchorPattern = /^global-search-(?:profile|list|review|journal|tag|person-(?:actor|director|producer|writer))-[1-9]\d*$/;
 
 export function readFilmResultOrigin(value: unknown): FilmResultOrigin | undefined {
   if (!value || typeof value !== "object" || !("anchor" in value)) return;
