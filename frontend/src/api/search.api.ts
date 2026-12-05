@@ -53,7 +53,7 @@ export interface SearchPerson {
   id: number;
   name: string;
   photoUrl: string | null;
-  type: "ACTOR" | "DIRECTOR" | "PRODUCER";
+  type: "ACTOR" | "DIRECTOR" | "PRODUCER" | "WRITER";
 }
 
 export interface SearchReview {

@@ -8,6 +8,29 @@ const widths = [320, 393, 600, 720, 768, 1024, 1100, 1101, 1440] as const;
 const desktopWidths = [1024, 1100, 1101, 1440] as const;
 const locales = ["uk", "en"] as const;
 
+test("global search opens a writer and restores focus after returning", async ({ page }) => {
+  const writer = { id: 5957800, name: "Maryam Al-Hajri", photoUrl: null, type: "WRITER" };
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (pathname === "/api/search/global") {
+      return route.fulfill({ json: { ...response("en", true), people: [writer] } });
+    }
+    if (pathname === `/api/writers/${writer.id}`) return route.fulfill({ json: { ...writer, films: [] } });
+    if (pathname === "/api/users/me" || pathname === "/api/auth/refresh") return route.fulfill({ status: 401 });
+    return route.fulfill({ json: [] });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const search = "/en/search?q=Maryam&tab=people";
+  await page.goto(search);
+  const result = page.getByRole("link", { name: "Maryam Al-Hajri Writers" });
+  await result.click();
+  await expect(page.getByRole("heading", { name: writer.name, exact: true })).toBeVisible();
+  await page.getByRole("link", { name: /Back to search/i }).click();
+  await expect(page).toHaveURL(url => url.href.endsWith(search));
+  await expect(result).toBeFocused();
+});
+
 function response(locale: typeof locales[number], empty: boolean, compact = false): GlobalSearchResponse {
   const title = compact ? "Dune (2021)" : locale === "uk"
     ? "Дуже довга назва історії про кінематограф, режисерів та несподівані відкриття глядачів. "

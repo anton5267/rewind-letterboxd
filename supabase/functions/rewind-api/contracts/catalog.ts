@@ -154,7 +154,7 @@ export interface GlobalSearchResponse {
   users: { content: GlobalSearchUserResponse[]; totalPages: number; totalElements: number; number: number };
   lists: PublicListPageResponse;
   tags: PopularTagResponse[];
-  people: { id: number; name: string; photoUrl: string | null; type: "ACTOR" | "DIRECTOR" | "PRODUCER" }[];
+  people: { id: number; name: string; photoUrl: string | null; type: PersonFilmographyResponse["type"] }[];
   reviews: ReviewFeedResponse;
   journal: { content: GlobalSearchArticleResponse[]; totalPages: number; totalElements: number; number: number };
 }

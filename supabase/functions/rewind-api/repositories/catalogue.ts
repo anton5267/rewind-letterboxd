@@ -11,6 +11,14 @@ import {
 import { findRelatedPersonRoles } from "./shared/person_roles.ts";
 import { enrichNetworkCounts } from "./shared/community.ts";
 import { readPublishedWriterSearch } from "./shared/writer_filmography.ts";
+import { writingCreditPredicate } from "./shared/writing_credit.ts";
+
+type GlobalSearchPersonRow = {
+  id: string;
+  name: string;
+  photo_url: string | null;
+  type: GlobalSearchResponse["people"][number]["type"];
+};
 
 export const catalogueRepository: Pick<RewindApiRepository,
   | "listGenres"
@@ -190,14 +198,24 @@ export const catalogueRepository: Pick<RewindApiRepository,
                      WHERE lt.tag_id = t.id AND l.is_public = TRUE AND l.list_type = 'CUSTOM' AND owner.is_active = TRUE)
                    ORDER BY t.name ASC, t.id ASC LIMIT $2`, args: [normalizedQuery, size],
           }),
-        query.length === 0 ? Promise.resolve({ rows: [] as { id: string; name: string; photo_url: string | null; type: "ACTOR" | "DIRECTOR" | "PRODUCER" }[] })
-          : connection.queryObject<{ id: string; name: string; photo_url: string | null; type: "ACTOR" | "DIRECTOR" | "PRODUCER" }>({
+        query.length === 0 ? Promise.resolve({ rows: [] as GlobalSearchPersonRow[] })
+          : connection.queryObject<GlobalSearchPersonRow>({
             text: `SELECT id::text AS id, name, photo_url, type FROM (
                      SELECT a.id, a.name, a.photo_url, 'ACTOR'::text AS type FROM rewind.actors a WHERE POSITION($1 IN LOWER(a.name)) > 0
                      UNION ALL
                      SELECT d.id, d.name, d.photo_url, 'DIRECTOR'::text FROM rewind.directors d WHERE POSITION($1 IN LOWER(d.name)) > 0
                      UNION ALL
                      SELECT p.id, p.name, p.photo_url, 'PRODUCER'::text FROM rewind.producers p WHERE POSITION($1 IN LOWER(p.name)) > 0
+                     UNION ALL
+                     SELECT writer.tmdb_person_id, writer.person_name, writer.photo_url, 'WRITER'::text
+                     FROM (
+                       SELECT DISTINCT ON (c.tmdb_person_id) c.tmdb_person_id, c.person_name, c.photo_url
+                       FROM rewind.movie_crew_credits c
+                       JOIN rewind.movies m ON m.id = c.movie_id AND m.is_published
+                       WHERE c.tmdb_person_id > 0 AND POSITION($1 IN LOWER(c.person_name)) > 0
+                         AND ${writingCreditPredicate("c")}
+                       ORDER BY c.tmdb_person_id, c.person_name, c.photo_url NULLS LAST
+                     ) writer
                    ) matched ORDER BY name ASC, type ASC, id ASC LIMIT $2`, args: [normalizedQuery, size],
           }),
          connection.queryObject<{ total: string }>({ text: `SELECT COUNT(*)::text AS total FROM rewind.reviews r
