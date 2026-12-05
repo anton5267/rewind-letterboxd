@@ -53,6 +53,7 @@ test("TMDB discovery keeps REWIND page numbers shareable through the 1,250-page 
   await expect(poster).toBeFocused();
   await expect(poster).toBeInViewport();
 
+  await page.goto("about:blank");
   await page.goto("/en/films?tmdbYear=2020&tmdbPage=4#tmdb-discovery-panel");
   const title = page.getByRole("heading", { name: "TMDB page 4", exact: true }).getByRole("link");
   await title.press("Enter");
