@@ -8,7 +8,7 @@ import { useAuth } from "../context/AuthContext";
 import { readFilmResultOrigin } from "../hooks/useFilmResultReturn";
 import { useTmdbWatchlistImport } from "../hooks/useTmdbWatchlistImport";
 import { formatMovieDuration, formatMovieYear, localizeGenreName, useLocale } from "../i18n";
-import { safeHttpUrl } from "../utils/externalUrl";
+import { imdbRatingsUrl, safeHttpUrl } from "../utils/externalUrl";
 import { shareLink } from "../utils/shareLink";
 import { getTmdbPreviewBackdrop } from "../utils/tmdbResponsiveImage";
 import styles from "./TmdbMoviePreview.module.css";
@@ -110,6 +110,7 @@ export default function TmdbMoviePreview() {
   const backdrop = safeHttpUrl(movie.backdropUrl);
   const poster = safeHttpUrl(movie.posterUrl);
   const trailer = safeHttpUrl(movie.trailerUrl);
+  const imdbUrl = imdbRatingsUrl(movie.imdbId);
   const returnTo = `${location.pathname}${location.search}${location.hash}`;
   const sharePreview = async () => {
     if (shareInProgress.current) return;
@@ -177,6 +178,9 @@ export default function TmdbMoviePreview() {
             <dt>{t("tmdbPreviewOriginalLanguage")}</dt><dd>{movie.originalLanguage?.toUpperCase() || "—"}</dd>
             <dt>{t("tmdbPreviewVotes")}</dt><dd>{movie.voteCount?.toLocaleString(lang === "uk" ? "uk-UA" : "en-US") ?? "—"}</dd>
           </dl>
+          {imdbUrl && <a className={styles.secondary} href={imdbUrl} target="_blank" rel="noopener noreferrer">
+            {t("ratingsOnImdb")} <span aria-hidden="true">↗</span>
+          </a>}
           <p className={styles.attribution}>{t("tmdbAttribution")}</p>
         </aside>
       </div>

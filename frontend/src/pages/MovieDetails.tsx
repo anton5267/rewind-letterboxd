@@ -17,7 +17,7 @@ import { createMovieReview, deleteReview as deleteReviewRequest, getMovieReviews
 import { useAuth } from "../context/AuthContext";
 import { editorialText, formatMovieYear, localizeGenreName, useLocale } from "../i18n";
 import Pagination from "../components/Pagination";
-import { safeHttpUrl } from "../utils/externalUrl";
+import { imdbRatingsUrl, safeHttpUrl } from "../utils/externalUrl";
 import { readFilmResultOrigin, useFilmResultReturn } from "../hooks/useFilmResultReturn";
 import type { FilmographyType } from "../api/people.api";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
@@ -947,8 +947,9 @@ export default function MovieDetails() {
   const imdbId = movie?.imdbId?.trim();
   // The Dune reference layout follows the film across catalogue imports.
   const isDune = movie?.tmdbId === 438631 || (!movie?.tmdbId && imdbId === "tt1160419");
-  const imdbRatingsLink = imdbId && /^tt\d{7,}$/.test(imdbId) ? (
-    <a className={`${styles.textLink} ${styles.imdbRatingsLink}`} href={`https://www.imdb.com/title/${imdbId}/ratings/`} target="_blank" rel="noopener noreferrer">
+  const imdbUrl = imdbRatingsUrl(imdbId);
+  const imdbRatingsLink = imdbUrl ? (
+    <a className={`${styles.textLink} ${styles.imdbRatingsLink}`} href={imdbUrl} target="_blank" rel="noopener noreferrer">
       {t("ratingsOnImdb")} <span aria-hidden="true">↗</span>
     </a>
   ) : null;
