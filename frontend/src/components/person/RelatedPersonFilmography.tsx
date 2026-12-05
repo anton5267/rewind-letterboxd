@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   getPersonFilmography,
   type PersonFilmography,
-  type PersonType,
+  type FilmographyType,
   type RelatedPersonRole,
 } from "../../api/people.api";
 import type { Genre } from "../../api/search.api";
@@ -43,7 +43,7 @@ export default function RelatedPersonFilmography(props: Props) {
     setError(false);
     setFilms(null);
     getPersonFilmography(
-      props.person.type.toLowerCase() as PersonType,
+      props.person.type.toLowerCase() as FilmographyType,
       props.person.id,
       sort,
       genreId,

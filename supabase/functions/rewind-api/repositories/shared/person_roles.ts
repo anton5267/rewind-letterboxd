@@ -1,8 +1,9 @@
 import type { PersonFilmographyResponse } from "../../contracts/catalog.ts";
 import type { PgConnection } from "../../runtime/database.ts";
 import { safeId } from "./results.ts";
+import { writingCreditPredicate } from "./writing_credit.ts";
 
-type PersonRole = "ACTOR" | "DIRECTOR" | "PRODUCER";
+type PersonRole = PersonFilmographyResponse["type"];
 
 /** Link catalogue roles only through an existing positive TMDB person ID. */
 export async function findRelatedPersonRoles(
@@ -33,6 +34,12 @@ export async function findRelatedPersonRoles(
         AND EXISTS (SELECT 1 FROM rewind.movie_producers mp
           JOIN rewind.movies m ON m.id = mp.movie_id AND m.is_published
           WHERE mp.producer_id = p.id)
+      UNION ALL
+      SELECT $1::bigint::text, 'WRITER'::text
+      WHERE $1 > 0 AND $2 <> 'WRITER'
+        AND EXISTS (SELECT 1 FROM rewind.movie_crew_credits c
+          JOIN rewind.movies m ON m.id = c.movie_id AND m.is_published
+          WHERE c.tmdb_person_id = $1 AND ${writingCreditPredicate("c")})
       ORDER BY type, id`,
       args: [tmdbId, type],
     },
