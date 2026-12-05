@@ -375,8 +375,28 @@ test("mobile expanded search results expose every available category", async ({ 
   await page.screenshot({ path: testInfo.outputPath("search-expanded-393x852.png") });
 });
 
+test("narrow search list cards mark truncated titles in both result views", async ({ page }) => {
+  await mockSearch(page);
+  await page.setViewportSize({ width: 320, height: 852 });
+  await page.goto("/en/search?q=cinema");
+  await page.getByRole("button", { name: "Show more results", exact: true }).click();
+
+  const card = page.locator('#lists a[href*="/lists/public/"]').first();
+  const fullTitle = response("en", false).lists.content[0].name;
+  for (const view of ["expanded", "lists"]) {
+    if (view === "lists") await page.goto("/en/search?q=cinema&tab=lists");
+    const heading = card.getByRole("heading", { name: fullTitle, exact: true });
+    await expect(heading).toBeVisible();
+    expect(await heading.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+    await expect(heading).toHaveCSS("text-overflow", "ellipsis");
+    await expect(card).toHaveAttribute("title", fullTitle);
+    await expectNoPageOverflow(page);
+  }
+});
+
 test("READY mobile expanded Dune search renders source artwork", async ({ page }) => {
   await mockSearch(page, false, true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/en/search?q=dune");
   await page.getByRole("button", { name: "Show more results" }).click();
@@ -403,6 +423,7 @@ test("READY mobile expanded Dune search renders source artwork", async ({ page }
     await expect.poll(() => artwork[index].evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
   }
   await expect(artwork[0].evaluateAll(images => images.map(image => new URL((image as HTMLImageElement).src).pathname))).resolves.toEqual(Array.from({ length: 6 }, (_, index) => `/poster-0${index + 1}.png`));
+  await page.evaluate(async () => { await document.fonts.ready; });
   const sourceAnchors = await page.evaluate(() => {
     const selectors = ["#films [class*=posterLink]", "#reviews article", "#users [class*=userCard]", "#tags [class*=tagGrid]", "#tags [class*=tagGrid] > a", "#lists [class*=listCard]", "#journal [class*=articleCard]"];
     return Object.fromEntries(selectors.map(selector => {

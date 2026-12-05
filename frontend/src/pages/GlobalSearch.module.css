@@ -348,9 +348,9 @@
   .allExpanded .tagGrid::-webkit-scrollbar { display: none; }
   .allExpanded .tag { display: inline-flex; height: 31px; flex: 0 0 auto; align-items: center; box-sizing: border-box; padding: 0 18px; font-size: 12px; line-height: 1.12; white-space: nowrap; overflow-wrap: normal; }
   .allExpanded .listCard { height: 189px; min-height: 189px; gap: 8px; box-sizing: border-box; }
-  .allExpanded .listCard h3 { overflow: hidden; text-overflow: clip; white-space: nowrap; }
   .listsOnly :global(#lists) .listCard { height: 189px; min-height: 189px; box-sizing: border-box; }
-  .listsOnly :global(#lists) .listCard h3 { overflow: hidden; text-overflow: clip; white-space: nowrap; }
+  .allExpanded .listCard h3,
+  .listsOnly :global(#lists) .listCard h3 { white-space: nowrap; }
   .listCount { position: absolute; top: 2px; right: 0; color: var(--rewind-muted); font-size: 12px; line-height: 1.12; }
   .listPreview { display: flex; width: 322px; max-width: 100%; height: auto; min-height: 0; aspect-ratio: 322 / 116; border-radius: 10px; background: transparent; }
   .listPreview .poster, .listPreview .posterFallback { position: relative; width: 24.46%; max-width: none; flex: 0 0 24.46%; border: 0; border-radius: 10px; }
