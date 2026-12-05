@@ -157,7 +157,6 @@
 @media (min-width: 1024px) {
   .page:has(.noMatches) { min-height: calc(100vh - 265px); padding-bottom: 46px; }
   .page:has(.matchesHeading) { min-height: calc(100vh - 265px); }
-  .page:has(.noMatches) .searchForm { display: none; }
   .page:has(.noMatches) .results { padding-top: 16px; }
   .page:has(.noMatches) .noMatches h2 { position: relative; left: 50%; width: min(700px, calc(100vw - 32px)); transform: translateX(-50%); }
   .page:has(.noMatches) .noMatches > p:not(.sectionKicker) { width: min(547px, calc(100vw - 32px)); }
