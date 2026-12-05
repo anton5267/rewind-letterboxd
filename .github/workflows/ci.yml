@@ -277,8 +277,11 @@ jobs:
           tests/e2e/public-lists-featured-empty-state.spec.ts
           tests/e2e/public-lists-landing-ready.spec.ts
           tests/e2e/global-search-empty-tmdb-action.spec.ts
+          tests/e2e/global-search-journal-populated.spec.ts
           tests/e2e/global-search-responsive.spec.ts
           tests/e2e/search-controls.spec.ts
+          tests/e2e/films-discovery-recovery.spec.ts
+          tests/e2e/films-search-retry-focus.spec.ts
           tests/e2e/journal-retry.spec.ts
           tests/e2e/editorial-accessibility.spec.ts
           tests/e2e/person-filmography-responsive.spec.ts
