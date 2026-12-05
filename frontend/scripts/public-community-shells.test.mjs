@@ -85,6 +85,27 @@ test("a directory failure still produces the public catalogue shells", async t =
   await assert.rejects(readFile(path.join(dist, "en", "users", "27", "index.html")), { code: "ENOENT" });
 });
 
+test("sitemap labels reciprocal language alternatives under the configured site path", async t => {
+  const dist = await generateFixture(t);
+  const sitemap = await readFile(path.join(dist, "sitemap.xml"), "utf8");
+  assert.match(sitemap, /xmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml"/);
+  const entries = [...sitemap.matchAll(/<url><loc>([^<]+)<\/loc>(.*?)<\/url>/gs)];
+  assert(entries.length > 0);
+  const base = "https://example.invalid/rewind-letterboxd/";
+  const locations = new Set(entries.map(([, location]) => location));
+  assert.equal(locations.size, entries.length);
+  for (const [, location, alternatives] of entries) {
+    assert(location.startsWith(base));
+    const route = location.slice(base.length);
+    assert.match(route, /^(uk|en)\//);
+    for (const language of ["uk", "en"]) {
+      const alternate = base + route.replace(/^(uk|en)\//, `${language}/`);
+      assert(locations.has(alternate), alternate);
+      assert(alternatives.includes(`<xhtml:link rel="alternate" hreflang="${language}" href="${alternate}" />`), location);
+    }
+  }
+});
+
 test("generates generic, localized shells for published content alongside profiles", async t => {
   const dist = await generateFixture(t, { directoryUnavailable: true });
   const sitemap = await readFile(path.join(dist, "sitemap.xml"), "utf8");

@@ -273,11 +273,23 @@ for (const type of ["actor", "director", "producer"]) {
 
 const sitemapEntries = [...generatedRoutes]
   .sort()
-  .map(route => `  <url><loc>${escapeXml(new URL(`${route}/`, siteBase).href)}</loc></url>`)
+  .map(route => {
+    const location = escapeXml(new URL(`${route}/`, siteBase).href);
+    const languages = ["uk", "en"];
+    const alternateRoutes = languages.map(language => route.replace(/^(uk|en)\//, `${language}/`));
+    const alternatives = alternateRoutes[0] !== alternateRoutes[1]
+      && alternateRoutes.every(alternate => generatedRoutes.has(alternate))
+      ? alternateRoutes.map((alternate, index) => {
+        const href = escapeXml(new URL(`${alternate}/`, siteBase).href);
+        return `<xhtml:link rel="alternate" hreflang="${languages[index]}" href="${href}" />`;
+      }).join("")
+      : "";
+    return `  <url><loc>${location}</loc>${alternatives}</url>`;
+  })
   .join("\n");
 const sitemap = [
   '<?xml version="1.0" encoding="UTF-8"?>',
-  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
   sitemapEntries,
   "</urlset>",
   "",
