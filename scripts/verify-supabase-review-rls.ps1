@@ -459,6 +459,26 @@ SELECT (SELECT COUNT(*) FROM rewind.movies WHERE tmdb_id=900005)::text
         throw "Global search failed to return its public result groups or seeded visible matches: $($globalSearchResponse.Content)"
     }
 
+    $wideSearch = Invoke-Edge 'GET' '/api/search/global?q=&language=en&size=6' ''
+    $narrowSearch = Invoke-Edge 'GET' '/api/search/global?q=&language=en&size=1' ''
+    $emptySearch = Invoke-Edge 'GET' '/api/search/global?q=rewind_no_match_fixture_7241&language=en&size=1' ''
+    if ($wideSearch.StatusCode -ne 200 -or $narrowSearch.StatusCode -ne 200 -or $emptySearch.StatusCode -ne 200) {
+        throw 'Global search page-size or empty-result request failed.'
+    }
+    $wide = $wideSearch.Content | ConvertFrom-Json
+    $narrow = $narrowSearch.Content | ConvertFrom-Json
+    $empty = $emptySearch.Content | ConvertFrom-Json
+    if ($wide.films.totalElements -le 1 -or $wide.users.totalElements -le 1) {
+        throw 'Global search fixtures must include more than one visible film and user.'
+    }
+    foreach ($group in 'films', 'users', 'lists', 'reviews', 'journal') {
+        if ($wide.$group.totalElements -ne $narrow.$group.totalElements -or $narrow.$group.content.Count -gt 1 -or
+            ($wide.$group.content.Count -gt 0 -and $wide.$group.content[0].id -ne $narrow.$group.content[0].id) -or
+            $empty.$group.totalElements -ne 0 -or $empty.$group.content.Count -ne 0) {
+            throw "Global search pagination changed total, first result, or empty state for $group."
+        }
+    }
+
     $genresResponse = Invoke-Edge 'GET' '/api/genres' ''
     $genres = $genresResponse.Content | ConvertFrom-Json
     $watchedFilmsResponse = Invoke-Edge 'GET' '/api/stats/watched-films' ''

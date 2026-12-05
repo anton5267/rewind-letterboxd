@@ -153,32 +153,22 @@ export const catalogueRepository: Pick<RewindApiRepository,
       await connection.queryObject("SET ROLE rewind_edge_app");
       const normalizedQuery = query.toLowerCase();
       const fallbackLanguage = language === "en" ? "uk" : "en";
-      const [filmCount, films, userCount, users, listCount, lists, tags, people, reviewCount, reviews, articleCount, articles] = await Promise.all([
-        connection.queryObject<{ total: string }>({ text: `SELECT COUNT(*)::text AS total FROM rewind.movies m
-          WHERE m.is_published = TRUE AND NULLIF(BTRIM(m.title), '') IS NOT NULL AND POSITION($1 IN LOWER(m.title)) > 0`, args: [normalizedQuery] }),
-        connection.queryObject<{ id: string; title: string; release_date: string | null; rating: string | null; photo_url: string | null }>({
-          text: `SELECT m.id::text AS id, m.title, m.release_date::text AS release_date, m.rating::text AS rating, m.photo_url
+      const [films, users, lists, tags, people, reviews, articles] = await Promise.all([
+        connection.queryObject<{ total: string; id: string; title: string; release_date: string | null; rating: string | null; photo_url: string | null }>({
+          text: `SELECT COUNT(*) OVER ()::text AS total, m.id::text AS id, m.title, m.release_date::text AS release_date, m.rating::text AS rating, m.photo_url
                   FROM rewind.movies m WHERE m.is_published = TRUE AND NULLIF(BTRIM(m.title), '') IS NOT NULL
                    AND POSITION($1 IN LOWER(m.title)) > 0
                  ORDER BY m.title ASC, m.id DESC LIMIT $2`, args: [normalizedQuery, size],
         }),
-        connection.queryObject<{ total: string }>({ text: `SELECT COUNT(*)::text AS total FROM rewind.users u
-          WHERE u.is_active = TRUE AND (POSITION($1 IN LOWER(u.username)) > 0
-            OR POSITION($1 IN LOWER(COALESCE(u.display_name, ''))) > 0)`, args: [normalizedQuery] }),
-        connection.queryObject<{ id: string; username: string; display_name: string | null; avatar_url: string | null }>({
-          text: `SELECT u.id::text AS id, u.username, u.display_name, u.avatar_url FROM rewind.users u
+        connection.queryObject<{ total: string; id: string; username: string; display_name: string | null; avatar_url: string | null }>({
+          text: `SELECT COUNT(*) OVER ()::text AS total, u.id::text AS id, u.username, u.display_name, u.avatar_url FROM rewind.users u
                  WHERE u.is_active = TRUE AND (POSITION($1 IN LOWER(u.username)) > 0
                    OR POSITION($1 IN LOWER(COALESCE(u.display_name, ''))) > 0)
                  ORDER BY u.username ASC, u.id ASC LIMIT $2`, args: [normalizedQuery, size],
         }),
-        connection.queryObject<{ total: string }>({ text: `SELECT COUNT(*)::text AS total FROM rewind.lists l
-          JOIN rewind.users owner ON owner.id = l.user_id AND owner.is_active = TRUE
-          WHERE l.is_public = TRUE AND l.list_type = 'CUSTOM'
-            AND (POSITION($1 IN LOWER(l.name)) > 0 OR POSITION($1 IN LOWER(COALESCE(l.description, ''))) > 0
-              OR POSITION($1 IN LOWER(owner.username)) > 0)`, args: [normalizedQuery] }),
-        connection.queryObject<{ id: string; name: string; description: string | null; owner_id: string; owner_username: string;
+        connection.queryObject<{ total: string; id: string; name: string; description: string | null; owner_id: string; owner_username: string;
           owner_avatar_url: string | null; like_count: string; item_count: string }>({
-          text: `SELECT l.id::text AS id, l.name, l.description, owner.id::text AS owner_id,
+          text: `SELECT COUNT(*) OVER ()::text AS total, l.id::text AS id, l.name, l.description, owner.id::text AS owner_id,
                         owner.username AS owner_username, owner.avatar_url AS owner_avatar_url,
                         (SELECT COUNT(*)::text FROM rewind.list_likes ll JOIN rewind.users liker
                           ON liker.id = ll.user_id AND liker.is_active = TRUE WHERE ll.list_id = l.id) AS like_count,
@@ -218,13 +208,9 @@ export const catalogueRepository: Pick<RewindApiRepository,
                      ) writer
                    ) matched ORDER BY name ASC, type ASC, id ASC LIMIT $2`, args: [normalizedQuery, size],
           }),
-         connection.queryObject<{ total: string }>({ text: `SELECT COUNT(*)::text AS total FROM rewind.reviews r
-           JOIN rewind.movies m ON m.id = r.movie_id AND m.is_published = TRUE JOIN rewind.users author ON author.id = r.user_id
-           WHERE r.is_hidden = FALSE AND author.is_active = TRUE AND (POSITION($1 IN LOWER(r.content)) > 0
-            OR POSITION($1 IN LOWER(m.title)) > 0 OR POSITION($1 IN LOWER(author.username)) > 0)`, args: [normalizedQuery] }),
-        connection.queryObject<{ id: string; movie_id: string; movie_title: string; user_id: string; username: string; content: string;
+        connection.queryObject<{ total: string; id: string; movie_id: string; movie_title: string; user_id: string; username: string; content: string;
           rating: string | null; created_at: string; movie_photo_url: string | null; user_avatar_url: string | null }>({
-          text: `SELECT r.id::text AS id, r.movie_id::text AS movie_id, m.title AS movie_title,
+          text: `SELECT COUNT(*) OVER ()::text AS total, r.id::text AS id, r.movie_id::text AS movie_id, m.title AS movie_title,
                         author.id::text AS user_id, author.username, r.content, r.rating::text AS rating,
                         r.created_at::text AS created_at, m.photo_url AS movie_photo_url, author.avatar_url AS user_avatar_url
                   FROM rewind.reviews r JOIN rewind.movies m ON m.id = r.movie_id AND m.is_published = TRUE
@@ -233,15 +219,9 @@ export const catalogueRepository: Pick<RewindApiRepository,
                    OR POSITION($1 IN LOWER(m.title)) > 0 OR POSITION($1 IN LOWER(author.username)) > 0)
                  ORDER BY r.updated_at DESC, r.id DESC LIMIT $2`, args: [normalizedQuery, size],
         }),
-        connection.queryObject<{ total: string }>({ text: `SELECT COUNT(*)::text AS total FROM rewind.journal_articles a
-          WHERE a.is_published = TRUE AND (a.language = $1 OR (a.language = $2 AND NOT EXISTS (
-            SELECT 1 FROM rewind.journal_articles preferred WHERE preferred.slug = a.slug
-              AND preferred.language = $1 AND preferred.is_published = TRUE)))
-            AND (POSITION($3 IN LOWER(a.title)) > 0 OR POSITION($3 IN LOWER(COALESCE(a.excerpt, ''))) > 0
-              OR POSITION($3 IN LOWER(a.category)) > 0)`, args: [language, fallbackLanguage, normalizedQuery] }),
-        connection.queryObject<{ id: string; slug: string; category: string; title: string; excerpt: string | null;
+        connection.queryObject<{ total: string; id: string; slug: string; category: string; title: string; excerpt: string | null;
           cover_url: string | null; published_at: string | null }>({
-          text: `SELECT a.id::text AS id, a.slug, a.category, a.title, a.excerpt, a.cover_url, a.published_at::text AS published_at
+          text: `SELECT COUNT(*) OVER ()::text AS total, a.id::text AS id, a.slug, a.category, a.title, a.excerpt, a.cover_url, a.published_at::text AS published_at
                  FROM rewind.journal_articles a
                  WHERE a.is_published = TRUE AND (a.language = $1 OR (a.language = $2 AND NOT EXISTS (
                    SELECT 1 FROM rewind.journal_articles preferred WHERE preferred.slug = a.slug
@@ -294,15 +274,15 @@ export const catalogueRepository: Pick<RewindApiRepository,
         films: toPage(films.rows.map((row) => ({
           id: safeId(row.id, "Movie ID"), title: row.title, releaseDate: row.release_date,
           rating: row.rating === null ? null : Number(row.rating), photoUrl: row.photo_url,
-        })), filmCount.rows[0]?.total ?? "0"),
-        users: toPage(searchUsers, userCount.rows[0]?.total ?? "0"),
+        })), films.rows[0]?.total ?? "0"),
+        users: toPage(searchUsers, users.rows[0]?.total ?? "0"),
         lists: toPage(lists.rows.map((row) => {
           const id = safeId(row.id, "List ID");
           return { id, name: row.name, description: row.description, isPublic: true,
             ownerId: safeId(row.owner_id, "User ID"), ownerUsername: row.owner_username, ownerAvatarUrl: row.owner_avatar_url,
             tags: tagMap.get(id) ?? [], likeCount: Number(row.like_count), itemCount: Number(row.item_count),
             previewMovies: previewMap.get(id) ?? [], featuredCategory: null };
-        }), listCount.rows[0]?.total ?? "0"),
+        }), lists.rows[0]?.total ?? "0"),
         tags: tags.rows.map((row) => ({ id: safeId(row.id, "Tag ID"), name: row.name, slug: row.slug })),
         people: people.rows.map((row) => ({ id: safeId(row.id, "Person ID"), name: row.name, photoUrl: row.photo_url, type: row.type })),
         reviews: toPage(reviews.rows.map((row) => ({
@@ -310,8 +290,8 @@ export const catalogueRepository: Pick<RewindApiRepository,
           userId: safeId(row.user_id, "User ID"), username: row.username, content: row.content,
           rating: row.rating === null ? null : Number(row.rating), createdAt: row.created_at,
           moviePhotoUrl: row.movie_photo_url, userAvatarUrl: row.user_avatar_url,
-        })), reviewCount.rows[0]?.total ?? "0"),
-        journal: toPage(articleContent, articleCount.rows[0]?.total ?? "0"),
+        })), reviews.rows[0]?.total ?? "0"),
+        journal: toPage(articleContent, articles.rows[0]?.total ?? "0"),
       };
     } finally {
       connection.release();
