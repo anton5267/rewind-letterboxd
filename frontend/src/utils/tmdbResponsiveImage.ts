@@ -3,6 +3,10 @@ export interface ResponsiveTmdbImage {
   srcSet: string;
 }
 
+export function getTmdbPreviewBackdrop(source: string, width: 780 | 1280): string {
+  return source.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)original\//i, `$1w${width}/`);
+}
+
 /** Build responsive poster candidates only for TMDB's standard 500px image URLs. */
 export function getResponsiveTmdbPoster(source: string): ResponsiveTmdbImage | null {
   const match = source.match(/^(https:\/\/image\.tmdb\.org\/t\/p\/)w500\/([^?#]+)([?#].*)?$/i);
