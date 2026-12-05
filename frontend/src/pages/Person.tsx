@@ -40,7 +40,10 @@ export default function Person() {
     publicListSource: location.state?.publicListSource, filmResultOrigin: location.state?.filmResultOrigin,
   };
   const creditOrigin = readFilmResultOrigin(location.state?.personFromFilmCredit);
-  const backState = fromFilm ? { ...filmSource, restoreFilmResult: creditOrigin } : undefined;
+  const searchOrigin = readFilmResultOrigin(location.state?.filmResultOrigin);
+  const backState = fromFilm ? { ...filmSource, restoreFilmResult: creditOrigin }
+    : globalSearch && searchOrigin?.anchor === `global-search-person-${type}-${id}` ? { restoreFilmResult: searchOrigin }
+    : undefined;
   const desktopBack = (fromFilm || globalSearch) ? <Link className={styles.desktopBack} to={backPath} state={backState}>
     <span aria-hidden="true">←</span> {t(fromFilm ? "personBackToFilm" : "personBackToSearch")}
   </Link> : null;

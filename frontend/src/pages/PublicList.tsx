@@ -29,10 +29,13 @@ export default function PublicList() {
     search: fromDiscovery ? new URLSearchParams(state.publicListsSearch).toString() : "",
     hash: typeof state?.publicListsHash === "string" ? state.publicListsHash : "",
   };
-  const backState = !globalSearch && fromDiscovery
+  const returnOrigin = readFilmResultOrigin(state?.filmResultOrigin);
+  const backState = globalSearch
+    ? (returnOrigin?.anchor === `global-search-list-${id}` ? { restoreFilmResult: returnOrigin } : undefined)
+    : fromDiscovery
     ? {
       globalSearch: typeof state.publicListsSearchOrigin === "string" ? state.publicListsSearchOrigin : undefined,
-      restoreFilmResult: readFilmResultOrigin(state.filmResultOrigin),
+      restoreFilmResult: returnOrigin,
     }
     : undefined;
   const hasBackContext = Boolean(globalSearch) || fromDiscovery;
