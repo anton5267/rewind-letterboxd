@@ -95,7 +95,8 @@ export default function Search() {
   const { result: tmdbReturn, resultLink: tmdbResultLink } = useFilmResultReturn(tmdbResultsReady, "tmdb-catalog-");
   const tmdbDiscoveryToggleRef = useRef<HTMLButtonElement>(null);
   const tmdbDiscoveryHeadingRef = useRef<HTMLHeadingElement>(null);
-  const tmdbDiscoveryRetryRef = useRef<HTMLButtonElement>(null);
+  const tmdbSearchHeadingRef = useRef<HTMLHeadingElement>(null);
+  const tmdbRetryButtonRef = useRef<HTMLButtonElement>(null);
   const pendingTmdbRetryFocus = useRef<{ key: string; origin: HTMLButtonElement } | null>(null);
   const tmdbDiscoveryDismissedRef = useRef(false);
   const focusDiscoveryOnOpenRef = useRef(location.hash === "#tmdb-discovery-panel");
@@ -229,8 +230,7 @@ export default function Search() {
   useEffect(() => {
     setTmdbResults([]);
     setTmdbError(false);
-    setTmdbTotalPages(0);
-    if (tmdbQuery.length < 2) { setTmdbLoading(false); return; }
+    if (tmdbQuery.length < 2) { setTmdbTotalPages(0); setTmdbLoading(false); return; }
     let current = true;
     setTmdbLoading(true);
     const timer = window.setTimeout(() => {
@@ -305,19 +305,33 @@ export default function Search() {
   useEffect(() => {
     const pending = pendingTmdbRetryFocus.current;
     if (!pending) return;
-    if (pending.key !== location.key || !tmdbDiscoveryOpen || hasTitleQuery) {
+    if (pending.key !== location.key || (!hasTitleQuery && !tmdbDiscoveryOpen)) {
       pendingTmdbRetryFocus.current = null;
       return;
     }
-    if (tmdbDiscoverLoading) return;
+    if (hasTitleQuery ? tmdbLoading : tmdbDiscoverLoading) return;
     pendingTmdbRetryFocus.current = null;
     const active = document.activeElement;
     if (active !== document.body && active !== pending.origin) return;
-    const target = tmdbDiscoverError ? tmdbDiscoveryRetryRef.current : tmdbDiscoveryHeadingRef.current;
+    const failed = hasTitleQuery ? tmdbError : tmdbDiscoverError;
+    const heading = hasTitleQuery ? tmdbSearchHeadingRef.current : tmdbDiscoveryHeadingRef.current;
+    const target = failed ? tmdbRetryButtonRef.current : heading;
     target?.focus();
-  }, [hasTitleQuery, location.key, tmdbDiscoverError, tmdbDiscoverLoading, tmdbDiscoveryOpen]);
+  }, [hasTitleQuery, location.key, tmdbDiscoverError, tmdbDiscoverLoading, tmdbDiscoveryOpen, tmdbError, tmdbLoading]);
+
+  const retryTmdbRequest = (origin: HTMLButtonElement) => {
+    pendingTmdbRetryFocus.current = { key: location.key, origin };
+    if (hasTitleQuery) {
+      setTmdbLoading(true);
+      setTmdbSearchRetry(value => value + 1);
+    } else {
+      setTmdbDiscoverLoading(true);
+      setTmdbDiscoverRetry(value => value + 1);
+    }
+  };
 
   const turnTmdbSearchPage = (page: number) => {
+    if (tmdbLoading || tmdbError || page < 1 || page > tmdbTotalPages) return;
     const next = new URLSearchParams(searchKey);
     if (page <= 1) next.delete("tmdbSearchPage");
     else next.set("tmdbSearchPage", String(page));
@@ -576,11 +590,11 @@ export default function Search() {
 
       {hasTitleQuery && <section className={styles.tmdbSection} aria-labelledby="tmdb-film-results-title" aria-busy={tmdbLoading}>
         <div className={styles.tmdbHeading}>
-          <div><h2 id="tmdb-film-results-title">{t("tmdbSearchTitle")}</h2><p>{t("tmdbSearchHint")}</p></div>
+          <div><h2 id="tmdb-film-results-title" ref={tmdbSearchHeadingRef} tabIndex={-1}>{t("tmdbSearchTitle")}</h2><p>{t("tmdbSearchHint")}</p></div>
           <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" aria-label="TMDB">TMDB</a>
         </div>
         {tmdbLoading && <p role="status" className={styles.tmdbStatus}>{t("loading")}</p>}
-        {tmdbError && <div className={styles.alert} role="alert">{t("tmdbSearchError")} <button type="button" onClick={() => setTmdbSearchRetry(value => value + 1)}>{t("retry")}</button></div>}
+        {tmdbError && <div className={styles.alert} role="alert">{t("tmdbSearchError")} <button ref={tmdbRetryButtonRef} type="button" onClick={event => retryTmdbRequest(event.currentTarget)}>{t("retry")}</button></div>}
         {tmdbImportError && <p className={styles.alert} role="alert">{t("tmdbImportMovieError")}</p>}
         {!tmdbLoading && !tmdbError && tmdbResults.length === 0 && <p className={styles.tmdbStatus}>{t("tmdbNoMatches")}</p>}
         {!tmdbLoading && !tmdbError && tmdbResults.length > 0 && <div className={styles.tmdbGrid}>
@@ -602,10 +616,10 @@ export default function Search() {
             </article>;
           })}
         </div>}
-        {!tmdbLoading && !tmdbError && tmdbTotalPages > 1 && <nav className={styles.tmdbPagination} aria-label={t("tmdbSearchTitle")}>
-          <button type="button" disabled={tmdbPage <= 1} onClick={() => turnTmdbSearchPage(tmdbPage - 1)}>{t("previous")}</button>
+        {tmdbTotalPages > 1 && <nav className={styles.tmdbPagination} aria-label={t("tmdbSearchTitle")}>
+          <button type="button" aria-disabled={tmdbLoading || tmdbError || tmdbPage <= 1} onClick={() => turnTmdbSearchPage(tmdbPage - 1)}>{t("previous")}</button>
           <span>{tmdbPage} / {tmdbTotalPages}</span>
-          <button type="button" disabled={tmdbPage >= tmdbTotalPages} onClick={() => turnTmdbSearchPage(tmdbPage + 1)}>{t("next")}</button>
+          <button type="button" aria-disabled={tmdbLoading || tmdbError || tmdbPage >= tmdbTotalPages} onClick={() => turnTmdbSearchPage(tmdbPage + 1)}>{t("next")}</button>
         </nav>}
       </section>}
 
@@ -643,11 +657,7 @@ export default function Search() {
         </div>
         {genreError && <p className={styles.tmdbStatus}>{t("loadGenresError")}</p>}
         {tmdbDiscoverLoading && <p role="status" className={styles.tmdbStatus}>{t("loading")}</p>}
-        {tmdbDiscoverError && <div className={styles.alert} role="alert">{t("tmdbDiscoverError")} <button ref={tmdbDiscoveryRetryRef} type="button" onClick={event => {
-          pendingTmdbRetryFocus.current = { key: location.key, origin: event.currentTarget };
-          setTmdbDiscoverLoading(true);
-          setTmdbDiscoverRetry(value => value + 1);
-        }}>{t("retry")}</button></div>}
+        {tmdbDiscoverError && <div className={styles.alert} role="alert">{t("tmdbDiscoverError")} <button ref={tmdbRetryButtonRef} type="button" onClick={event => retryTmdbRequest(event.currentTarget)}>{t("retry")}</button></div>}
         {tmdbImportError && <p className={styles.alert} role="alert">{t("tmdbImportMovieError")}</p>}
         {!tmdbDiscoverLoading && !tmdbDiscoverError && tmdbDiscoverResults.length === 0 && <p className={styles.tmdbStatus}>{t("tmdbDiscoverEmpty")}</p>}
         {!tmdbDiscoverLoading && !tmdbDiscoverError && tmdbDiscoverResults.length > 0 && <div className={styles.tmdbGrid}>

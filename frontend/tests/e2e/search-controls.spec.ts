@@ -109,20 +109,35 @@ test("TMDB search retries the requested page and returns to it from the film pre
   await mockFilmCatalog(page);
   const secondMovie = { ...tmdbSearchPage.content[0], tmdbId: 240, title: "The Godfather Part II" };
   const requests: number[] = [];
-  await page.route("**/api/tmdb/movies/search**", route => {
+  let releasePageTwo!: () => void;
+  const pageTwo = new Promise<void>(resolve => { releasePageTwo = resolve; });
+  await page.route("**/api/tmdb/movies/search**", async route => {
     const number = Number(new URL(route.request().url()).searchParams.get("page"));
     requests.push(number);
-    if (number === 2 && requests.filter(value => value === 2).length === 1) return route.fulfill({ status: 503, json: {} });
+    if (number === 2 && requests.filter(value => value === 2).length === 1) {
+      await pageTwo;
+      return route.fulfill({ status: 503, json: {} });
+    }
     return route.fulfill({ json: { ...tmdbSearchPage, content: number === 2 ? [secondMovie] : tmdbSearchPage.content, page: number, totalPages: 2 } });
   });
   await page.route("**/api/tmdb/movies/240?**", route => route.fulfill({ json: { ...secondMovie, genres: [], cast: [], directors: [], producers: [] } }));
 
   await page.goto("/en/films?q=The+Godfather&year=1974");
   const results = page.getByRole("region", { name: "Search all TMDB films" });
-  await results.getByRole("button", { name: "Next", exact: true }).click();
-  await results.getByRole("button", { name: "Retry", exact: true }).click();
+  const next = results.getByRole("button", { name: "Next", exact: true });
+  await next.press("Enter");
+  try {
+    await expect.poll(() => requests).toEqual([1, 2]);
+    await expect(next).toBeFocused();
+    await expect(next).toBeDisabled();
+    await next.press("Enter");
+  } finally {
+    releasePageTwo();
+  }
+  await results.getByRole("button", { name: "Retry", exact: true }).press("Enter");
   const preview = results.getByRole("link", { name: "The Godfather Part II · TMDB", exact: true });
   await expect(preview).toBeVisible();
+  await expect(results.getByRole("heading", { name: "Search all TMDB films", exact: true })).toBeFocused();
   expect(requests).toEqual([1, 2, 2]);
   const secondPage = "/en/films?q=The+Godfather&year=1974&tmdbSearchPage=2";
   await expect(page).toHaveURL(secondPage);
