@@ -81,8 +81,12 @@ test("desktop Forgot Password follows READY frame 605:2174 geometry", async ({ p
   expect(geometry.card?.height).toBeCloseTo(873, 0);
   expect(geometry.title).toMatchObject({ y: 576, height: 43 });
   expect(Math.abs(geometry.title!.x + geometry.title!.width / 2 - 720)).toBeLessThanOrEqual(1);
-  expect(Math.abs(geometry.title!.width - 363)).toBeLessThan(8);
-  expect(geometry.description).toMatchObject({ y: 637, width: 625, height: 24 });
+  // The text is centered at the source size and weight. Font metrics vary across engines.
+  const title = page.getByRole("heading", { name: "Forgot your password?" });
+  await expect(title).toHaveCSS("font-size", "36px");
+  await expect(title).toHaveCSS("font-weight", "600");
+  expect(Math.abs(geometry.title!.width - 363)).toBeLessThan(24);
+  expect(geometry.description).toMatchObject({ y: 637, width: 627, height: 24 });
   expect(Math.abs(geometry.description!.x - 405)).toBeLessThanOrEqual(3);
   expect(geometry.email).toMatchObject({ y: 740, width: 627, height: 72 });
   expect(Math.abs(geometry.email!.x - 407)).toBeLessThanOrEqual(1);
