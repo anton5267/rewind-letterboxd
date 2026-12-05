@@ -375,6 +375,25 @@ test("mobile expanded search results expose every available category", async ({ 
   await page.screenshot({ path: testInfo.outputPath("search-expanded-393x852.png") });
 });
 
+test("narrow search list cards mark truncated titles in both result views", async ({ page }) => {
+  await mockSearch(page);
+  await page.setViewportSize({ width: 320, height: 852 });
+  await page.goto("/en/search?q=cinema");
+  await page.getByRole("button", { name: "Show more results", exact: true }).click();
+
+  const card = page.locator('#lists a[href*="/lists/public/"]').first();
+  const fullTitle = response("en", false).lists.content[0].name;
+  for (const view of ["expanded", "lists"]) {
+    if (view === "lists") await page.goto("/en/search?q=cinema&tab=lists");
+    const heading = card.getByRole("heading", { name: fullTitle, exact: true });
+    await expect(heading).toBeVisible();
+    expect(await heading.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+    await expect(heading).toHaveCSS("text-overflow", "ellipsis");
+    await expect(card).toHaveAttribute("title", fullTitle);
+    await expectNoPageOverflow(page);
+  }
+});
+
 test("READY mobile expanded Dune search renders source artwork", async ({ page }) => {
   await mockSearch(page, false, true);
   await page.setViewportSize({ width: 393, height: 852 });
