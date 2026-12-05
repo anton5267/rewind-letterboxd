@@ -2,6 +2,13 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Global search query consolidation — 5 December 2026
+
+- Edge v91 returns the result rows and total from one query per paged category. This reduced the base search from 12 to 7 database queries before any result enrichment. In the isolated PostgreSQL integration test, changing the page size preserved totals and first results. A query with no matches returned empty groups. [PR](https://github.com/anton5267/rewind-letterboxd/pull/247) · [CI](https://github.com/anton5267/rewind-letterboxd/actions/runs/47491972942)
+- After deployment, all 96 function files matched the verified package. On both Pages origins, 16 live requests returned HTTP 200 and matched the response bodies and CORS headers recorded before deployment. The checks covered an empty query, Avatar, Maryam and a query with no matches at page sizes 1 and 6. The release ran no migration and made no Auth configuration changes.
+- On the two production hosts, 12 live Chromium, WebKit and Firefox scenarios opened the writer result for Maryam Al-Hajri and returned to the original query, People tab and focused card in both languages. One GitHub Pages WebKit navigation passed on retry after an SSL connection error.
+- Function logs between 07:10 and 07:31 UTC showed no HTTP 5xx among 213 v90 and 717 v91 invocations. Successful global search requests had a 524 ms median and 570 ms p95 on v90 (8 requests), and a 434 ms median and 1,121 ms p95 on v91 (28 requests). The samples include different traffic. They establish the observed rollout behavior, with overall latency improvement still unverified.
+
 ## Writing credits in filmographies and search — 5 December 2026
 
 - Edge v89 linked published writing credits to related profiles using the same TMDB person ID. The 96 deployed files matched the verified package. On both Pages hosts, 12 live Chromium, WebKit and Firefox scenarios opened the script section in James Cameron's director profile and found films 50 and 9. Returning from a reloaded film preserved the section's sorting and decade filter and focused the original poster. [Filmography PR](https://github.com/anton5267/rewind-letterboxd/pull/244) · [Cloudflare deployment](https://5a193e1b.rewind-site-preview.pages.dev/) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47489375594)
