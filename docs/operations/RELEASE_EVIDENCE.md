@@ -2,6 +2,12 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Writing credits in filmographies and search — 5 December 2026
+
+- Edge v89 linked published writing credits to related profiles using the same TMDB person ID. The 96 deployed files matched the verified package. On both Pages hosts, 12 live Chromium, WebKit and Firefox scenarios opened the script section in James Cameron's director profile and found films 50 and 9. Returning from a reloaded film preserved the section's sorting and decade filter and focused the original poster. [Filmography PR](https://github.com/anton5267/rewind-letterboxd/pull/244) · [Cloudflare deployment](https://5a193e1b.rewind-site-preview.pages.dev/) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47489375594)
+- After both frontends could label writer matches, Edge v90 enabled them in global People search. Read-back matched all 96 deployed files. On both hosts, 12 live checks in Chromium, WebKit and Firefox found Maryam Al-Hajri's writer profile and restored the query, tab and card focus on return. Another 12 checked that Kim Byung-woo appeared separately as writer and director and that focus returned to the writer result. The latter run compared decoded query parameters after the initial URL comparison rejected different space encodings.
+- The 12 live James Cameron scenarios passed again on v90. Neither Edge release ran a migration or changed production Auth settings. [Search PR](https://github.com/anton5267/rewind-letterboxd/pull/245) · [Cloudflare deployment](https://cc6f39c1.rewind-site-preview.pages.dev/) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47490249488)
+
 ## Localized sitemap and browser acceptance — 5 December 2026
 
 - Each published sitemap contained 4,704 unique routes and 9,408 language links. Every entry had reciprocal Ukrainian and English alternatives present in the same sitemap. Cloudflare links used the production hostname, and GitHub Pages links retained the project path. Both project `robots.txt` responses pointed to their sitemap. [Sitemap PR](https://github.com/anton5267/rewind-letterboxd/pull/242) · [Cloudflare deployment](https://814a1ffc.rewind-site-preview.pages.dev/) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47485763242)
