@@ -360,9 +360,14 @@ for (const lang of ["uk", "en"] as const) {
     recoverStatus = 200;
     await page.getByRole("button", { name: lang === "uk" ? "Відновити пароль" : "Reset password" }).click();
     await expect(page.getByRole("status")).toContainText(lang === "uk" ? "Якщо акаунт існує" : "If the account exists");
+    await expect(page.getByRole("status")).toBeFocused();
+    await expect(page.getByRole("status")).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);
     const sentGeometry = await page.evaluate(() => {
-      const rect = (selector: string) => document.querySelector<HTMLElement>(selector)?.getBoundingClientRect().toJSON() ?? null;
+      const rect = (selector: string) => {
+        const box = document.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
+        return box ? { y: box.y + window.scrollY, bottom: box.bottom + window.scrollY, height: box.height } : null;
+      };
       return { message: rect("[role=status]"), submit: rect("form button[type=submit]"), divider: rect("[class*=divider]"), create: rect("a[class*=create]") };
     });
     expect(Math.abs(sentGeometry.message!.y - frame.message)).toBeLessThanOrEqual(3);
