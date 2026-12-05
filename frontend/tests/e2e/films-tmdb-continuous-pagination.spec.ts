@@ -16,6 +16,9 @@ test("TMDB discovery keeps REWIND page numbers shareable through the 1,250-page 
   await page.route("**/api/tmdb/movies/discover**", async route => {
     const requested = Number(new URL(route.request().url()).searchParams.get("page"));
     requestedPages.push(requested);
+    if (requested === 1249 && requestedPages.filter(page => page === 1249).length === 1) {
+      return route.fulfill({ status: 503, json: {} });
+    }
     if (requested === 4) await pageFour;
     return route.fulfill({ json: {
       content: [{ tmdbId: 101, title: `TMDB page ${requested}`, releaseDate: "2025-01-01", posterUrl: null, overview: "Fixture" }],
@@ -67,4 +70,10 @@ test("TMDB discovery keeps REWIND page numbers shareable through the 1,250-page 
   await expect(page.getByRole("heading", { name: "TMDB page 1250" })).toBeVisible();
   await expect(page.locator("#tmdb-discovery-panel nav button").filter({ hasText: "Next" })).toBeDisabled();
   expect(requestedPages).toContain(1250);
+
+  const discovery = page.locator("#tmdb-discovery-panel");
+  await discovery.getByRole("button", { name: "Previous", exact: true }).press("Enter");
+  await discovery.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "TMDB page 1249" })).toBeVisible();
+  await expect(discovery.locator("#tmdb-discover-title")).toBeFocused();
 });
