@@ -23,6 +23,16 @@ test("TMDB preview opens from a shareable catalog URL for static hosts", async (
   await page.goto("/uk/films?tmdb=550");
 
   await expect(page.getByRole("heading", { name: "Fight Club", exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (value: string) => { document.body.dataset.clipboard = value; } },
+    });
+  });
+  await page.getByRole("button", { name: "Поділитися", exact: true }).click({ timeout: 5000 });
+  await expect(page.locator("body")).toHaveAttribute("data-clipboard", new URL("/uk/films/tmdb/550/", page.url()).href);
+  await expect(page.getByRole("status").filter({ hasText: "Посилання скопійовано." })).toBeVisible();
   const signIn = page.getByRole("link", { name: "Увійти, щоб додати фільм", exact: true });
   await expect(signIn).toHaveAttribute("href", "/uk/login");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => innerWidth));

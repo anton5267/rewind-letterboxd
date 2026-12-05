@@ -23,6 +23,7 @@ import type { FilmographyType } from "../api/people.api";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { getUserName } from "../utils/userIdentity";
 import { quotaText } from "../utils/quotaText";
+import { shareLink } from "../utils/shareLink";
 import Comments from "../components/comments/CommentThread";
 import styles from "./MovieDetails.module.css";
 
@@ -899,25 +900,10 @@ export default function MovieDetails() {
   const shareMovie = useCallback(async () => {
     if (!movie || shareInProgress.current) return;
     shareInProgress.current = true;
-    const url = window.location.href;
-    const copyLink = async () => {
-      try {
-        if (!navigator.clipboard) throw new Error("Clipboard is unavailable");
-        await navigator.clipboard.writeText(url);
-        setMessage(t("linkCopied"));
-      } catch {
-        setMessage(t("shareFailed"));
-      }
-    };
     try {
-      if (typeof navigator.share === "function") {
-        await navigator.share({ title: editorialText(movie.title, t("untitledFilm")), url });
-      } else {
-        await copyLink();
-      }
-    } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") return;
-      await copyLink();
+      const result = await shareLink(editorialText(movie.title, t("untitledFilm")), window.location.href);
+      if (result === "copied") setMessage(t("linkCopied"));
+      if (result === "failed") setMessage(t("shareFailed"));
     } finally {
       shareInProgress.current = false;
     }
