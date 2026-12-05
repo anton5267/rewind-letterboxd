@@ -5,7 +5,7 @@ type FilmResultOrigin = { anchor: string; expanded?: boolean };
 
 // Match the exact history entry so a new search never inherits a prior visit's focus.
 const openedResults = new Map<string, FilmResultOrigin>();
-const filmAnchorPattern = /^(?:film-result-(?:film|review)|film-credit-(?:actor|director|producer|writer)|filmography-result-(?:person-films|person-(?:actor|director|producer)-\d+-grid))-\d+$/;
+const filmAnchorPattern = /^(?:film-result-(?:film|review)|film-credit-(?:actor|director|producer|writer)|filmography-result-(?:person-films|person-(?:actor|director|producer|writer)-\d+-grid))-\d+$/;
 const publicListAnchorPattern = /^public-list-(?:film-\d+|card-(?:recent|popular|recently-liked|team|featured)-(?:poster|title))-\d+$/;
 const tmdbFeaturedAnchorPattern = /^tmdb-featured-(?:poster|title|preview)-\d+$/;
 const tmdbCatalogAnchorPattern = /^tmdb-catalog-(?:search|discovery)-(?:poster|title)-\d+$/;
