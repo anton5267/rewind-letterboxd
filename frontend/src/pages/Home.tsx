@@ -328,7 +328,6 @@ function HomeContent() {
           {HOME_GUEST_FEATURES.map(([key, icon]) => <li key={key}><img src={icon} alt="" aria-hidden="true" /><span>{t(key)}</span></li>)}
         </ul>
       </section>}
-      {!isAuth && retrySummary}
       {!isAuth && (showHomeSection("recentReviews", recentReviews.length) || !sectionLoading.recentReviews) && <section id="home-guest-reviews" tabIndex={-1} className={styles.guestRecentReviews} aria-busy={sectionLoading.recentReviews}>
         <div className={`${styles.sectionHeading} ${styles.guestRecentHeading}`}>
           <h2 tabIndex={-1}>{t("homeJustReviewed")}</h2>
@@ -351,6 +350,7 @@ function HomeContent() {
           <p>{t("homeGuestPitchPrompt")} <Link to={path("/register")}>{t("homeGuestPitchSignup")}</Link> {t("homeGuestPitchSuffix")}</p>
         </div>
       </div>}
+      {!isAuth && retrySummary}
       {showViewportFeeds && showHomeSection("popular", popular.length) && <section id="home-popular" tabIndex={-1} className={`${styles.section} ${styles.popularSection}`} aria-busy={sectionLoading.popular}>
         <div className={styles.sectionHeading}><h2 tabIndex={-1}>{t(isAuth ? "homePopularOnRewind" : "popularThisWeek")}</h2><Link to={path("/films?sort=rating_desc")}>{t("viewAll")}</Link></div>
         {sectionLoading.popular ? <HomeLoading kind="popular" /> : sectionErrors.popular ? <RetryNotice className={styles.sectionStatus} message={t("loadHomeError")} retryLabel={t("retry")} role={null} onRetry={() => retrySection("popular", "home-popular")} /> : popular.length === 0 ? <p>{t("noFilms")}</p> : <MovieRow movies={popular} />}

@@ -32,6 +32,8 @@ for (const status of [200, 503, 403]) test(`mobile guest Home keeps its layout w
   await page.evaluate(() => document.fonts.ready);
   const explainer = page.locator("main > [class*='guestExplainer']");
   const top = (await explainer.boundingBox())!.y;
+  const recentReviews = page.locator("#home-guest-reviews");
+  const reviewsTop = (await recentReviews.boundingBox())!.y;
   releaseNewest();
   await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
   expect((await explainer.boundingBox())!.y).toBeCloseTo(top, 0);
@@ -44,8 +46,9 @@ for (const status of [200, 503, 403]) test(`mobile guest Home keeps its layout w
   }
   if (status === 403) {
     const summary = page.locator("#home-retry-summary");
-    const explainerBounds = (await explainer.boundingBox())!;
-    expect((await summary.boundingBox())!.y).toBeGreaterThanOrEqual(explainerBounds.y + explainerBounds.height);
+    const reviewsBounds = (await recentReviews.boundingBox())!;
+    expect(reviewsBounds.y).toBeCloseTo(reviewsTop, 0);
+    expect((await summary.boundingBox())!.y).toBeGreaterThanOrEqual(reviewsBounds.y + reviewsBounds.height);
     await summary.getByRole("button").press("Enter");
     await expect.poll(() => [requests, reviewRequests]).toEqual([2, 2]);
     await expect(page.locator("#home-title")).toBeFocused();
