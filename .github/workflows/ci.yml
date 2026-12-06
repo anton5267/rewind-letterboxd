@@ -239,7 +239,8 @@ jobs:
           VITE_API_PROXY_TARGET: http://127.0.0.1:8081
         run: >-
           npx playwright test tests/e2e/accessibility.spec.ts tests/e2e/journal-design-flow.spec.ts tests/e2e/service-pages-responsive.spec.ts
-          --grep "the first keyboard shortcut skips navigation|journal article keeps its cover|the mobile Journal article aligns|READY Rules of Use|READY Contact, Help and HQ Accounts"
+          tests/e2e/review-rating-sheet-retry-focus.spec.ts
+          --grep "the first keyboard shortcut skips navigation|journal article keeps its cover|the mobile Journal article aligns|READY Rules of Use|READY Contact, Help and HQ Accounts|like-status Retry"
           --reporter=line
       - name: Run focused user-flow and mobile browser regressions
         working-directory: frontend
