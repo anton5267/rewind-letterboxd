@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { getPopularReviews, getRecentReviews, type RecentReview } from "../api/reviews.api";
 import { getPopularReviewers, type PopularReviewer } from "../api/social.api";
 import Pagination from "../components/Pagination";
+import LanguageSwitchLink from "../components/LanguageSwitchLink";
 import ResilientImage from "../components/ResilientImage";
 import RetryNotice from "../components/RetryNotice";
 import { useFilmResultReturn } from "../hooks/useFilmResultReturn";
@@ -221,6 +222,7 @@ export default function PopularReviews() {
       <div className={styles.toolbar}>
         <Link className={styles.toolbarButton} to={path("/home")} aria-label={t("home")}><span aria-hidden="true">←</span></Link>
         <h1 id="popular-reviews-title">{t("homePopularReviews")}</h1>
+        <div className={styles.toolbarLanguage}><LanguageSwitchLink compact /></div>
         <div className={styles.toolbarSort}>
           <button className={`${styles.toolbarButton} ${styles.toolbarFilter}`} type="button" aria-label={t("sortReviews")} aria-haspopup="menu" aria-expanded={sortOpen?.placement === "toolbar"} aria-controls={sortOpen?.placement === "toolbar" ? SORT_MENU_ID : undefined} onClick={event => toggleSort("toolbar", event.currentTarget)}>
             <span className={styles.filterGlyph} aria-hidden="true"><i /><i /><i /></span>

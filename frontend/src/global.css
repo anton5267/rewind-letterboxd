@@ -233,7 +233,8 @@ select:focus-visible {
     padding: 8px 16px 32px;
   }
 
-  body:has(main[data-popular-reviews]) .mobileLanguage,
+  body:has(main[data-popular-reviews]) .mobileLanguage { display: none; }
+
   body:has(main[data-member-home="true"]) .mobileLanguage {
     padding-bottom: calc(102px + env(safe-area-inset-bottom));
   }
