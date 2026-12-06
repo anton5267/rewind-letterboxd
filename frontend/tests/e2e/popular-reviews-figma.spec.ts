@@ -80,9 +80,13 @@ test("the phone reviews toolbar sorts in place and the review returns to the sam
   const result = page.getByRole("link", { name: review.content });
   await result.click();
   await expect(page.getByRole("link", { name: "Back to reviews" })).toHaveAttribute("href", "/en/reviews?sort=recent&page=2");
+  await page.goBack();
+  await expect(result).toBeFocused();
+  await result.press("Enter");
+  await expect(page.getByRole("link", { name: "Back to reviews" })).toBeVisible();
   await page.reload();
   await page.getByRole("link", { name: "Back to reviews" }).click();
-  await expect(result).toBeVisible();
+  await expect(result).toBeFocused();
   await expect(pagination.getByRole("status")).toHaveText("Page 2 of 2");
   await expect(page.getByRole("button", { name: "Sort by Newest" })).toBeVisible();
   await page.getByRole("link", { name: "More Popular reviewers" }).click();

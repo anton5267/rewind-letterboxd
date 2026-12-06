@@ -5,6 +5,7 @@ import { getPopularReviewers, type PopularReviewer } from "../api/social.api";
 import Pagination from "../components/Pagination";
 import ResilientImage from "../components/ResilientImage";
 import RetryNotice from "../components/RetryNotice";
+import { useFilmResultReturn } from "../hooks/useFilmResultReturn";
 import { editorialText, formatReviewDate, useLocale } from "../i18n";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { getUserInitial, getUserName } from "../utils/userIdentity";
@@ -52,6 +53,7 @@ export default function PopularReviews() {
   const [reviewsLoading, setReviewsLoading] = useState(true);
   const [reviewsError, setReviewsError] = useState(false);
   const [reviewsRetry, setReviewsRetry] = useState(0);
+  const { rememberResult } = useFilmResultReturn(!reviewsLoading && !reviewsError, "review-feed-result-");
   const reviewersSectionRef = useRef<HTMLElement>(null);
   const reviewsSectionRef = useRef<HTMLElement>(null);
   const sortMenuRef = useRef<HTMLDivElement>(null);
@@ -258,6 +260,7 @@ export default function PopularReviews() {
         {!reviewsLoading && !reviewsError && reviews.length > 0 && <div className={styles.reviewList}>
           {reviews.map(review => {
             const movieTitle = editorialText(review.movieTitle, t("untitledFilm"));
+            const anchor = `review-feed-result-${review.id}`;
             return <article className={styles.reviewCard} key={review.id}>
             <ReviewPoster review={review} label={`${t("poster")} ${movieTitle}`} />
             <div className={styles.reviewCopy}>
@@ -267,7 +270,7 @@ export default function PopularReviews() {
                   <p><Link to={path(`/users/${review.userId}`)}>{getUserName({ username: review.username }, t("someone"))}</Link> · <time dateTime={review.createdAt}>{formatReviewDate(review.createdAt, lang)}</time></p>
                 </div>
               </div>
-              <p className={styles.reviewText}><Link to={{ pathname: path(`/reviews/${review.id}`), search: reviewLinkParams.toString() }}>{review.content}</Link></p>
+              <p className={styles.reviewText}><Link id={anchor} onClick={rememberResult({ anchor })} to={{ pathname: path(`/reviews/${review.id}`), search: reviewLinkParams.toString() }}>{review.content}</Link></p>
             </div>
           </article>;
           })}
