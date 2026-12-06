@@ -521,6 +521,10 @@
   }
 
   .reviewsSection .pagination { margin-top: 93px; }
+  .reviewsSection .pagination button {
+    appearance: none;
+    padding: 1px 6px;
+  }
 
   .reviewCard {
     min-height: 315px;
