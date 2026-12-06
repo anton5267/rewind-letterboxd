@@ -120,7 +120,7 @@
 .guestExplainer, .guestNewestEmpty { display: none; }
 
 @media (max-width: 767px) {
-  .guestNewestEmpty { display: grid; min-height: 116px; place-content: center; text-align: center; }
+  .guestNewestEmpty { display: grid; place-content: center; text-align: center; }
   .guestNewestEmpty > p { margin: 0; color: var(--rewind-muted); }
 }
 
@@ -832,7 +832,7 @@
   .hero:not(.memberHero) .actions .secondary { display: none; }
 
   .page:has(.hero:not(.memberHero)) { padding-top: 0; }
-  .page:has(.hero:not(.memberHero)) .leadingSection { margin-top: 48px; border-top: 0; padding-top: 0; }
+  .page:has(.hero:not(.memberHero)) .leadingSection { min-height: 116px; margin-top: 48px; border-top: 0; padding-top: 0; }
   .page:has(.hero:not(.memberHero)) .leadingSection .sectionHeading { margin-bottom: 12px; }
   .page:has(.hero:not(.memberHero)) .leadingSection .sectionHeading h2 { font-size: 14px; }
   .page:has(.hero:not(.memberHero)) .leadingSection .sectionHeading a { display: none; }
