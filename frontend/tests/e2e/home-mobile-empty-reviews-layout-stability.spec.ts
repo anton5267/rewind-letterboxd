@@ -2,6 +2,42 @@ import { expect, test } from "@playwright/test";
 
 const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 10 };
 
+for (const status of [200, 503]) test(`mobile guest Home keeps its layout when newest films return ${status}`, async ({ page }) => {
+  let releaseNewest!: () => void;
+  let requests = 0;
+  const gate = new Promise<void>(resolve => { releaseNewest = resolve; });
+  await page.route(url => url.pathname.startsWith("/api/"), async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/movies/search" && url.searchParams.get("sort") === "newest") {
+      await gate;
+      requests += 1;
+      return route.fulfill({ status: requests === 1 ? status : 200, json: emptyPage });
+    }
+    if (url.pathname.startsWith("/api/auth/") || url.pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (url.pathname === "/api/site/config") return route.fulfill({ json: { defaultLocale: "uk", siteTimezone: "Europe/London" } });
+    if (url.pathname.endsWith("/popular-reviewers") || url.pathname.startsWith("/api/tags/")) return route.fulfill({ json: [] });
+    if (url.pathname === "/api/stats/watched-films") return route.fulfill({ json: { count: 0 } });
+    return route.fulfill({ json: emptyPage });
+  });
+  await page.setViewportSize({ width: 412, height: 823 });
+  await page.goto("/uk/home", { waitUntil: "domcontentloaded" });
+  const newest = page.locator("#home-newest");
+  await expect(newest).toHaveAttribute("aria-busy", "true");
+  await page.evaluate(() => document.fonts.ready);
+  const explainer = page.locator("main > [class*='guestExplainer']");
+  const top = (await explainer.boundingBox())!.y;
+  releaseNewest();
+  await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
+  expect((await explainer.boundingBox())!.y).toBeCloseTo(top, 0);
+  await expect(newest).toBeVisible();
+  if (status === 503) {
+    await newest.getByRole("alert").getByRole("button").press("Enter");
+    await expect.poll(() => requests).toBe(2);
+    await expect(newest.getByRole("heading")).toBeFocused();
+    expect(await explainer.evaluate(element => element.getBoundingClientRect().top + scrollY)).toBeCloseTo(top, 0);
+  }
+});
+
 test("mobile guest Home keeps its pitch position when recent reviews resolve empty", async ({ page }) => {
   let releaseRecentReviews!: () => void;
   let recentReviewsRequested = false;
