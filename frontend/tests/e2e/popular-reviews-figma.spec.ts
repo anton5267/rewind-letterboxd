@@ -77,6 +77,8 @@ test("the phone reviews toolbar sorts in place and the review returns to the sam
   await expect(sort).toBeFocused();
   const pagination = page.getByRole("navigation", { name: "Review pages" });
   await pagination.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("main").getByRole("link", { name: "УКР", exact: true }))
+    .toHaveAttribute("href", "/uk/reviews?sort=recent&page=2");
   const result = page.getByRole("link", { name: review.content });
   await result.click();
   await expect(page.getByRole("link", { name: "Back to reviews" })).toHaveAttribute("href", "/en/reviews?sort=recent&page=2");
@@ -208,6 +210,10 @@ test("popular reviews source avatars, phone content, focus and More navigation w
     await expect(cards.first().getByRole("link", { name: /reviewer-0|CineMindset/i })).toBeVisible();
     await expect(cards.first().locator("a img").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(scenario.width);
+    const language = page.getByRole("main").getByRole("link", { name: scenario.lang === "uk" ? "EN" : "УКР", exact: true });
+    await expect(language).toHaveAttribute("href", scenario.lang === "uk" ? "/en/reviews" : "/uk/reviews");
+    const languageBox = await language.boundingBox();
+    expect(languageBox?.height).toBeGreaterThanOrEqual(44);
 
     if (scenario.width === 393) {
       await page.setViewportSize({ width: 393, height: 1265 });

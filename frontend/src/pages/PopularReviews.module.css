@@ -50,7 +50,8 @@
 
 .toolbarButton > span { position: relative; }
 .toolbarButton:hover::before { border-color: #fff; }
-.toolbarSort { display: none; }
+.toolbarSort,
+.toolbarLanguage { display: none; }
 
 .shell {
   width: min(100% - 32px, 980px);
@@ -244,6 +245,19 @@
 
   .toolbarButton::before { display: none; }
   .toolbarSort { position: relative; display: block; pointer-events: auto; }
+  .toolbarLanguage { display: block; pointer-events: auto; }
+  .toolbarLanguage a {
+    display: grid;
+    min-width: 44px;
+    min-height: 44px;
+    place-items: center;
+    border-radius: 22px;
+    background: #1f1f1f;
+    color: #fff;
+    font-size: 13px;
+    text-decoration: none;
+  }
+  .toolbarLanguage a:focus-visible { outline: 3px solid #64dbe2; outline-offset: 3px; }
   .toolbarFilter { padding: 0; border: 0; cursor: pointer; }
   .filterGlyph { display: grid; width: 16px; gap: 3px; }
   .filterGlyph i { position: relative; display: block; height: 1px; background: #fff; }
