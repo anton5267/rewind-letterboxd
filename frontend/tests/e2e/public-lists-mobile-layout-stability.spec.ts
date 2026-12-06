@@ -137,6 +137,39 @@ test("landing shows ready feeds and retryable failures while another feed is sti
   await expect(main).toHaveAttribute("aria-busy", "false");
 });
 
+test("a later feed error waits for the earlier row to resolve", async ({ page }) => {
+  let releaseFeatured!: () => void;
+  const featuredGate = new Promise<void>(resolve => { releaseFeatured = resolve; });
+  let popularRequests = 0;
+  await page.route(url => url.pathname.startsWith("/api/"), async route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/users/me" || pathname.startsWith("/api/auth/")) return route.fulfill({ status: 401, json: {} });
+    if (pathname === "/api/lists/public/featured") await featuredGate;
+    if (pathname === "/api/lists/public/popular" && ++popularRequests === 1) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ json: pathname === "/api/tags/popular" ? [] : emptyPage });
+  });
+  await page.setViewportSize({ width: 412, height: 823 });
+  const failed = page.waitForResponse(response => response.url().includes("/api/lists/public/popular?") && response.status() === 503);
+  try {
+    await page.goto("/uk/lists/discover");
+    await failed;
+    const featured = page.locator('section[aria-labelledby="landing-featured-heading"]');
+    const popular = page.locator('section[aria-labelledby="landing-popular-heading"]');
+    await expect(featured).toHaveAttribute("aria-busy", "true");
+    await expect(popular).toBeHidden();
+    const top = (await featured.boundingBox())!.y;
+    releaseFeatured();
+    const retry = popular.getByRole("alert").getByRole("button");
+    await expect(retry).toBeVisible();
+    expect((await popular.boundingBox())!.y).toBeCloseTo(top, 0);
+    await retry.press("Enter");
+    await expect.poll(() => popularRequests).toBe(2);
+    await expect(page.getByText("Публічних списків поки немає.", { exact: true })).toBeVisible();
+  } finally {
+    releaseFeatured();
+  }
+});
+
 test("landing recovers from a stalled popular-tags request and exposes a retry", async ({ page }) => {
   let tagRequests = 0;
   await page.route(url => url.pathname.startsWith("/api/"), async route => {

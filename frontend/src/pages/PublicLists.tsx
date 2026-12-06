@@ -138,6 +138,7 @@ export default function PublicLists() {
     "public-list-card-",
   );
   const landingActive = useRef(false);
+  const retriedLandingFeeds = useRef(new Set<LandingFeed>());
   const landingRequestIds = useRef<Record<LandingFeed, number>>(createLandingRequestIds());
   const featuredResultsRef = useRef<HTMLDivElement>(null);
   const retryFocus = useRef<{ origin: Element | null; target: string; key: LandingFeed | "tags" | "feed"; route: string } | null>(null);
@@ -198,42 +199,6 @@ export default function PublicLists() {
       });
   }, []);
 
-  const loadInitialLandingFeeds = useCallback(() => {
-    const requestIds = Object.fromEntries(landingFeedRequests.map(({ key }) => {
-      const requestId = landingRequestIds.current[key] + 1;
-      landingRequestIds.current[key] = requestId;
-      return [key, requestId];
-    })) as Record<LandingFeed, number>;
-    const results = landingFeedRequests.map(async ({ key, feed }) => {
-      try {
-        const { data } = await getPublicListFeed(feed, 0, undefined, 6, { timeout: PUBLIC_LISTS_REQUEST_TIMEOUT_MS });
-        const result = { lists: data.content, error: false };
-        if (landingActive.current && landingRequestIds.current[key] === requestIds[key]) {
-          setLandingLists(value => ({ ...value, [key]: result.lists }));
-          setLandingErrors(value => ({ ...value, [key]: false }));
-          if (result.lists.length > 0) setLandingLoading(value => ({ ...value, [key]: false }));
-        }
-        return [key, result] as const;
-      } catch {
-        const result = { lists: [] as PublicList[], error: true };
-        if (landingActive.current && landingRequestIds.current[key] === requestIds[key]) {
-          setLandingErrors(value => ({ ...value, [key]: true }));
-          setLandingLoading(value => ({ ...value, [key]: false }));
-        }
-        return [key, result] as const;
-      }
-    });
-
-    void Promise.all(results).then(settled => {
-      if (!landingActive.current) return;
-      const currentResults = settled.filter(([key]) => landingRequestIds.current[key] === requestIds[key]);
-      if (currentResults.length === 0) return;
-      setLandingLists(value => ({ ...value, ...Object.fromEntries(currentResults.map(([key, result]) => [key, result.lists])) }));
-      setLandingErrors(value => ({ ...value, ...Object.fromEntries(currentResults.map(([key, result]) => [key, result.error])) }));
-      setLandingLoading(value => ({ ...value, ...Object.fromEntries(currentResults.map(([key]) => [key, false])) }));
-    });
-  }, []);
-
   useEffect(() => {
     if (isLanding) {
       setLoading(false);
@@ -281,9 +246,10 @@ export default function PublicLists() {
     setLandingLists(createLandingLists());
     setLandingErrors(createLandingErrors());
     setLandingLoading(createLandingLoading(true));
-    void loadInitialLandingFeeds();
+    retriedLandingFeeds.current.clear();
+    landingFeedRequests.forEach(({ key }) => loadLandingFeed(key));
     return () => { landingActive.current = false; };
-  }, [isLanding, lang, loadInitialLandingFeeds]);
+  }, [isLanding, lang, loadLandingFeed]);
 
   useEffect(() => {
     let current = true;
@@ -391,6 +357,9 @@ export default function PublicLists() {
     </div>}
   </section> : null;
 
+  // Keep later rows below the first unresolved feed until its space is known.
+  const firstPendingLandingFeed = landingSections.findIndex(({ key }) => landingLoading[key] && !retriedLandingFeeds.current.has(key));
+  const visibleLandingSections = firstPendingLandingFeed === -1 ? landingSections : landingSections.slice(0, firstPendingLandingFeed + 1);
   const anyLandingContent = landingSections.some(section => landingLists[section.key].length > 0);
   const anyLandingError = Object.values(landingErrors).some(Boolean);
   const showLandingEmpty = !anyLandingLoading && !anyLandingContent && !anyLandingError;
@@ -439,7 +408,7 @@ export default function PublicLists() {
       {!isLanding && !isTagged && !isFeedView && tagsSection}
 
       {isLanding ? <section className={styles.landingSections} aria-label={t("listFeeds")}>
-        {landingSections.map(section => {
+        {visibleLandingSections.map(section => {
           const sectionLoading = landingLoading[section.key];
           const sectionLists = landingLists[section.key];
           if (!sectionLoading && !landingErrors[section.key] && sectionLists.length === 0) return null;
@@ -454,6 +423,7 @@ export default function PublicLists() {
               </div>}
               {landingErrors[section.key] && <RetryNotice className={styles.alert} message={t("loadPublicListError")} retryLabel={t("retry")} disabled={sectionLoading} onRetry={() => {
                 rememberRetryFocus(`landing-${section.key}-heading`, section.key);
+                retriedLandingFeeds.current.add(section.key);
                 loadLandingFeed(section.key);
               }} />}
               {!sectionLoading && !landingErrors[section.key] && sectionLists.length > 0 && <div className={styles.landingRail}>
