@@ -772,7 +772,7 @@
 
   .page:has(.hero:not(.memberHero)) > .hero { order: 0; }
   .page:has(.hero:not(.memberHero)) > .leadingSection { order: 1; }
-  .page:has(.hero:not(.memberHero)) > .guestExplainer { order: 2; }
+  .page:has(.hero:not(.memberHero)) > :is(.guestExplainer, .status) { order: 2; }
   .page:has(.hero:not(.memberHero)) > .guestRecentReviews { order: 3; }
   .page:has(.hero:not(.memberHero)) > .guestPitch { order: 4; }
   .page:has(.hero:not(.memberHero)) > .grid { order: 5; }
@@ -1142,9 +1142,8 @@
   }
 
   .page:has(.hero:not(.memberHero)) > .hero { order: 0; }
-  .page:has(.hero:not(.memberHero)) > .status { order: 1; }
   .page:has(.hero:not(.memberHero)) > .leadingSection { order: 2; }
-  .page:has(.hero:not(.memberHero)) > .guestExplainer { order: 3; }
+  .page:has(.hero:not(.memberHero)) > :is(.guestExplainer, .status) { order: 3; }
   .page:has(.hero:not(.memberHero)) > .guestRecentReviews { order: 4; }
   .page:has(.hero:not(.memberHero)) > .guestPitch { order: 5; }
   .page:has(.hero:not(.memberHero)) > .grid { order: 6; }

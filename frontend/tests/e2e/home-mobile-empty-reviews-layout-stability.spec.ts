@@ -2,9 +2,10 @@ import { expect, test } from "@playwright/test";
 
 const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 10 };
 
-for (const status of [200, 503]) test(`mobile guest Home keeps its layout when newest films return ${status}`, async ({ page }) => {
+for (const status of [200, 503, 403]) test(`mobile guest Home keeps its layout when newest films return ${status}`, async ({ page }) => {
   let releaseNewest!: () => void;
   let requests = 0;
+  let reviewRequests = 0;
   const gate = new Promise<void>(resolve => { releaseNewest = resolve; });
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
     const url = new URL(route.request().url());
@@ -12,6 +13,11 @@ for (const status of [200, 503]) test(`mobile guest Home keeps its layout when n
       await gate;
       requests += 1;
       return route.fulfill({ status: requests === 1 ? status : 200, json: emptyPage });
+    }
+    if (status === 403 && url.pathname === "/api/reviews/recent") {
+      await gate;
+      reviewRequests += 1;
+      return route.fulfill({ status: reviewRequests === 1 ? 403 : 200, json: emptyPage });
     }
     if (url.pathname.startsWith("/api/auth/") || url.pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
     if (url.pathname === "/api/site/config") return route.fulfill({ json: { defaultLocale: "uk", siteTimezone: "Europe/London" } });
@@ -34,6 +40,15 @@ for (const status of [200, 503]) test(`mobile guest Home keeps its layout when n
     await newest.getByRole("alert").getByRole("button").press("Enter");
     await expect.poll(() => requests).toBe(2);
     await expect(newest.getByRole("heading")).toBeFocused();
+    expect(await explainer.evaluate(element => element.getBoundingClientRect().top + scrollY)).toBeCloseTo(top, 0);
+  }
+  if (status === 403) {
+    const summary = page.locator("#home-retry-summary");
+    const explainerBounds = (await explainer.boundingBox())!;
+    expect((await summary.boundingBox())!.y).toBeGreaterThanOrEqual(explainerBounds.y + explainerBounds.height);
+    await summary.getByRole("button").press("Enter");
+    await expect.poll(() => [requests, reviewRequests]).toEqual([2, 2]);
+    await expect(page.locator("#home-title")).toBeFocused();
     expect(await explainer.evaluate(element => element.getBoundingClientRect().top + scrollY)).toBeCloseTo(top, 0);
   }
 });

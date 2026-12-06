@@ -277,6 +277,9 @@ function HomeContent() {
   const newestVisible = showHomeSection("newest", newest.length);
   const errorCount = Object.keys(sectionErrors).length;
   const newestOnlyGuestError = !isAuth && sectionErrors.newest && errorCount === 1;
+  const retrySummary = errorCount > 0 && !newestOnlyGuestError
+    ? <p id="home-retry-summary" className={styles.status} role="alert" tabIndex={-1}>{t("loadHomeError")} <RetryButton label={t("retry")} onClick={() => retrySection(null)} /></p>
+    : null;
 
   return <main className={styles.page} aria-labelledby="home-title" data-document-title={t("homePageTitle")} data-member-home={isAuth ? "true" : undefined} aria-busy={allSectionsLoading}>
     {accountDeleted && <p ref={deletionNotice} className={styles.accountDeletionNotice} role="status" tabIndex={-1}>{t("accountDeletionComplete")}</p>}
@@ -291,7 +294,7 @@ function HomeContent() {
     </section>
 
     {allSectionsLoading && <p className="srOnly" role="status">{t("loadingHome")}</p>}
-    {errorCount > 0 && !newestOnlyGuestError && <p id="home-retry-summary" className={styles.status} role="alert" tabIndex={-1}>{t("loadHomeError")} <RetryButton label={t("retry")} onClick={() => retrySection(null)} /></p>}
+    {isAuth && retrySummary}
     <>
       {(newestVisible || !isAuth) && <section id="home-newest" tabIndex={-1} aria-labelledby="home-newest-heading" className={`${styles.section} ${styles.leadingSection} ${newestVisible ? "" : styles.guestNewestEmpty}`} aria-busy={sectionLoading.newest}>
         <div className={`${styles.sectionHeading} ${!isAuth ? styles.guestLeadingSectionHeading : ""}`}><h2 id="home-newest-heading" className={!isAuth ? "srOnly" : undefined} tabIndex={-1}>{t("homeNewOnRewind")}</h2><Link to={path("/films")}>{t(isAuth ? "homeYourActivity" : "viewAll")}</Link></div>
@@ -325,6 +328,7 @@ function HomeContent() {
           {HOME_GUEST_FEATURES.map(([key, icon]) => <li key={key}><img src={icon} alt="" aria-hidden="true" /><span>{t(key)}</span></li>)}
         </ul>
       </section>}
+      {!isAuth && retrySummary}
       {!isAuth && (showHomeSection("recentReviews", recentReviews.length) || !sectionLoading.recentReviews) && <section id="home-guest-reviews" tabIndex={-1} className={styles.guestRecentReviews} aria-busy={sectionLoading.recentReviews}>
         <div className={`${styles.sectionHeading} ${styles.guestRecentHeading}`}>
           <h2 tabIndex={-1}>{t("homeJustReviewed")}</h2>
