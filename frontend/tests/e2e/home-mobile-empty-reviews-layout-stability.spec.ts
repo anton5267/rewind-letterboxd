@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 10 };
 
-for (const status of [200, 503, 403]) test(`mobile guest Home keeps its layout when newest films return ${status}`, async ({ page }) => {
+for (const [width, status] of [[412, 200], [412, 503], [412, 403], [1440, 403]]) test(`guest Home at ${width}px keeps its layout when newest films return ${status}`, async ({ page }) => {
   let releaseNewest!: () => void;
   let requests = 0;
   let reviewRequests = 0;
@@ -12,7 +12,8 @@ for (const status of [200, 503, 403]) test(`mobile guest Home keeps its layout w
     if (url.pathname === "/api/movies/search" && url.searchParams.get("sort") === "newest") {
       await gate;
       requests += 1;
-      return route.fulfill({ status: requests === 1 ? status : 200, json: emptyPage });
+      const recovered = { ...emptyPage, content: [{ id: 1, title: "Recovered film", photoUrl: null }], totalElements: 1, totalPages: 1 };
+      return route.fulfill({ status: requests === 1 ? status : 200, json: width === 1440 && requests > 1 ? recovered : emptyPage });
     }
     if (status === 403 && url.pathname === "/api/reviews/recent") {
       await gate;
@@ -25,7 +26,7 @@ for (const status of [200, 503, 403]) test(`mobile guest Home keeps its layout w
     if (url.pathname === "/api/stats/watched-films") return route.fulfill({ json: { count: 0 } });
     return route.fulfill({ json: emptyPage });
   });
-  await page.setViewportSize({ width: 412, height: 823 });
+  await page.setViewportSize({ width, height: 823 });
   await page.goto("/uk/home", { waitUntil: "domcontentloaded" });
   const newest = page.locator("#home-newest");
   await expect(newest).toHaveAttribute("aria-busy", "true");
