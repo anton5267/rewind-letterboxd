@@ -223,7 +223,9 @@ export default function ReviewDetails() {
   const filmReturn = sourceFilmId !== null && originFilmId === sourceFilmId ? filmOrigin : undefined;
   const searchOrigin = readFilmResultOrigin(state?.filmResultOrigin);
   const reviewResult = origin === "search" && searchOrigin?.anchor === `global-search-review-${reviewId}` ? searchOrigin : undefined;
-  const backState = reviewResult ? { restoreFilmResult: reviewResult } : filmReturn;
+  const feedResult = origin === "reviews" && validReviewId ? { anchor: `review-feed-result-${reviewId}` } : undefined;
+  const returnResult = reviewResult ?? feedResult;
+  const backState = returnResult ? { restoreFilmResult: returnResult } : filmReturn;
   const filmReviewParams = new URLSearchParams();
   if (origin === "film") {
     const reviewPage = reviewParams.get("reviewPage");
