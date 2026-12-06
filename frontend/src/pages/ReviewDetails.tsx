@@ -87,9 +87,15 @@ export default function ReviewDetails() {
     return () => window.cancelAnimationFrame(frame);
   }, [likeBusy, likeError, likeStatusError, likeStatusLoading, ratingSheetOpen]);
 
+  const retryLikeStatus = () => {
+    setLikeStatusLoading(true);
+    setLikeStatusError(false);
+    setLikeStatusAttempt(value => value + 1);
+  };
+
   const retryPageLikeStatus = () => {
     pageLikeRetryFocus.current = { kind: "like-status", origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, started: false };
-    setLikeStatusAttempt(value => value + 1);
+    retryLikeStatus();
   };
 
   const retryPageLikeMutation = () => {
@@ -350,7 +356,7 @@ export default function ReviewDetails() {
       likeError={likeError}
       likeStatusError={likeStatusError}
       likeStatusLoading={likeStatusLoading}
-      onRetryLikeStatus={() => setLikeStatusAttempt(value => value + 1)}
+      onRetryLikeStatus={retryLikeStatus}
       onRetryLike={() => void toggleLike()}
       onToggleLike={() => void toggleLike()}
       onClose={closeRatingSheet}
