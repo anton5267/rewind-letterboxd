@@ -1,3 +1,7 @@
+export const localizedDynamicPrefixes = ["films", "users", "reviews", "lists/public", "people", "journal"];
+
+const dynamicPage = /^\/(?:uk|en)\/(?:(?:films(?:\/tmdb)?|users|reviews|lists\/public|people\/(?:actor|director|producer|writer))\/[1-9]\d*|journal\/[^/]+)\/?$/;
+
 function escapeHtml(text) {
   const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   return text.replace(/[&<>"']/g, character => entities[character]);
@@ -42,12 +46,16 @@ export function createTmdbShareWorker(config, fetchMovie = fetch) {
         for (const name of ["If-None-Match", "If-Modified-Since", "Range", "If-Range"]) request.headers.delete(name);
       }
       const asset = await env.ASSETS.fetch(request);
-      if (!match) return asset;
+      const serveShell = asset.status === 404 && ["GET", "HEAD"].includes(request.method)
+        && asset.headers.get("Content-Type")?.includes("text/html") && dynamicPage.test(pathname);
+      if (!match && !serveShell) return asset;
 
       const headers = new Headers(asset.headers);
       for (const [name, value] of Object.entries(config.headers)) headers.set(name, value);
-      const fallback = () => new Response(asset.body, { status: asset.status, headers });
-      if (request.method !== "GET" || !asset.ok || !headers.get("Content-Type")?.includes("text/html")) return fallback();
+      const status = serveShell ? 200 : asset.status;
+      if (serveShell) headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+      const fallback = () => new Response(asset.body, { status, headers });
+      if (!match || request.method !== "GET" || (!asset.ok && !serveShell) || !headers.get("Content-Type")?.includes("text/html")) return fallback();
       const [, language, id] = match;
       if (!Number.isSafeInteger(Number(id))) return fallback();
 
@@ -75,7 +83,7 @@ export function createTmdbShareWorker(config, fetchMovie = fetch) {
       const html = addMetadata(await asset.text(), movie, language, canonical);
       for (const name of ["Content-Length", "Content-Encoding", "ETag", "Last-Modified"]) headers.delete(name);
       headers.set("Cache-Control", "public, max-age=300");
-      return new Response(html, { status: asset.status, headers });
+      return new Response(html, { status, headers });
     },
   };
 }
