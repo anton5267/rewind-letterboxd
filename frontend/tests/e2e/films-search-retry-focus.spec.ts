@@ -63,6 +63,32 @@ for (const { target, lang, width } of [
   });
 }
 
+test("Opening catalogue filters preserves focus moved before the next paint", async ({ page }) => {
+  await installFixture(page, "genres");
+  await page.setViewportSize({ width: 393, height: 900 });
+  await page.goto("/uk/films");
+  const retry = page.locator('[data-search-retry="genres"]').getByRole("button");
+  await expect(retry).toBeVisible();
+  const queuedFrames = await page.evaluateHandle(() => {
+    const requestFrame = window.requestAnimationFrame.bind(window);
+    const callbacks: FrameRequestCallback[] = [];
+    window.requestAnimationFrame = callback => callbacks.push(callback);
+    return {
+      count: () => callbacks.length,
+      release: () => {
+        window.requestAnimationFrame = requestFrame;
+        callbacks.forEach(callback => requestFrame(callback));
+      },
+    };
+  });
+  await page.getByRole("button", { name: "Фільтри", exact: true }).press("Enter");
+  await expect.poll(() => queuedFrames.evaluate(queue => queue.count())).toBeGreaterThan(0);
+  await retry.focus();
+  await queuedFrames.evaluate(queue => queue.release());
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(retry).toBeFocused();
+});
+
 test("Films Search Retry preserves manual Tab during delayed success", async ({ page }) => {
   const getAttempts = await installFixture(page, "results", true);
   await page.setViewportSize({ width: 393, height: 900 });

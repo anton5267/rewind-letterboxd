@@ -345,15 +345,23 @@ export default function Search() {
   };
 
   useEffect(() => {
+    let focusFrame: number | undefined;
     if (filtersExpanded && !filterWasOpen.current) {
-      window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-        const firstControl = queryInputRef.current ?? filtersFormRef.current?.querySelector<HTMLElement>("select:not(:disabled), input:not(:disabled), button:not(:disabled)");
-        firstControl?.focus();
-      }));
+      const activeOnOpen = document.activeElement;
+      focusFrame = window.requestAnimationFrame(() => {
+        focusFrame = window.requestAnimationFrame(() => {
+          if (document.activeElement !== activeOnOpen) return;
+          const firstControl = queryInputRef.current ?? filtersFormRef.current?.querySelector<HTMLElement>("select:not(:disabled), input:not(:disabled), button:not(:disabled)");
+          firstControl?.focus();
+        });
+      });
     } else if (!filtersExpanded && filterWasOpen.current) {
-      window.requestAnimationFrame(() => filterToggleRef.current?.focus());
+      focusFrame = window.requestAnimationFrame(() => filterToggleRef.current?.focus());
     }
     filterWasOpen.current = filtersExpanded;
+    return () => {
+      if (focusFrame !== undefined) window.cancelAnimationFrame(focusFrame);
+    };
   }, [filtersExpanded]);
 
   useEffect(() => {
