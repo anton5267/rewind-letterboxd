@@ -48,10 +48,12 @@ for (const lang of ["uk", "en"] as const) {
     await expect(page).toHaveURL(new RegExp(`/${lang}/films/?$`));
     await page.goto(`/${lang}/profile?settings=profile`);
     const name = page.locator("#profile-display-name");
-    const trigger = page.getByRole("button", { name: lang === "uk" ? "Змінити email" : "Change email", exact: true });
+    const trigger = page.locator("#settings-email");
+    const changeEmailLabel = lang === "uk" ? "Змінити email" : "Change email";
     await page.setViewportSize({ width: 320, height: 568 });
     await expect(trigger).toBeVisible();
     await expect(trigger).toHaveText(oldEmail);
+    await expect(trigger).toHaveAccessibleName(`${oldEmail}, ${changeEmailLabel}`);
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
     await page.setViewportSize({ width: 393, height: 852 });
     const evidenceDirectory = resolve(process.cwd(), "../artifacts/visual-audit-20261126/account-email");
@@ -96,6 +98,7 @@ for (const lang of ["uk", "en"] as const) {
     confirmed = true;
     await check.click();
     await expect(trigger).toHaveText(newEmail);
+    await expect(trigger).toHaveAccessibleName(`${newEmail}, ${changeEmailLabel}`);
     await expect(name).toHaveValue("Unsaved name draft");
     await expect(check).toBeHidden();
     expect(patches).toBe(0);

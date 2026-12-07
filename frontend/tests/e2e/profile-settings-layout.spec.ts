@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 for (const language of ["uk", "en"] as const) {
@@ -75,6 +76,9 @@ for (const language of ["uk", "en"] as const) {
     expect(backBox!.width).toBeCloseTo(30, 0);
     expect(backBox!.height).toBeCloseTo(30, 0);
     await expect(form.getByRole("heading")).toHaveCSS("font-weight", "700");
+    const accessibility = await new AxeBuilder({ page }).include("#settings-form-profile")
+      .withRules(["color-contrast", "label-content-name-mismatch"]).analyze();
+    expect(accessibility.violations).toEqual([]);
     const settingsNavigation = page.getByRole("navigation", { name: language === "uk" ? "Налаштування акаунта" : "Account Settings", exact: true });
     await expect(settingsNavigation.getByRole("link").first()).toHaveCSS("font-weight", "500");
     const heroDescription = page.locator('main[aria-labelledby="account-settings-title"] > header > p');
