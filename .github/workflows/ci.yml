@@ -251,6 +251,7 @@ jobs:
         run: >-
           npx playwright test
           tests/e2e/home-hero-image-delivery.spec.ts
+          tests/e2e/public-profile-network-figma.spec.ts
           tests/e2e/sse-reconnect.spec.ts
           tests/e2e/admin-movie-controls.spec.ts
           tests/e2e/admin-load-retry-focus.spec.ts

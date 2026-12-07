@@ -4,6 +4,7 @@ import { useLocale } from "../../i18n";
 import { useState, useRef, useCallback, useLayoutEffect, useEffect } from "react";
 import { getFollowing, getFollowers, type NetworkPage } from "../../api/social.api";
 import { isPageOutOfRange, getLastPageIndex } from "../../utils/pagination";
+import { getPaginationFocusTarget } from "../../utils/paginationFocus";
 import { type ProfileRoute } from "./profileRoute";
 
 export function useProfileNetwork({ route }: {
@@ -69,7 +70,7 @@ export function useProfileNetwork({ route }: {
 
   const networkFocusOrigin = useRef<{ element: HTMLElement; scope: string } | null>(null);
 
-  const pendingNetworkFocus = useRef<{ origin: HTMLElement | null; container?: HTMLElement | null; memberId?: string; action?: "more" | "follow"; target: "member" | "retry" | "page"; sectionId: "profile-following" | "profile-followers"; scope: string; request: number; direction?: number } | null>(null);
+  const pendingNetworkFocus = useRef<{ origin: HTMLElement | null; container?: HTMLElement | null; memberId?: string; action?: "more" | "follow"; target: "member" | "retry" | "page"; sectionId: "profile-following" | "profile-followers"; scope: string; request: number; direction?: "previous" | "next" } | null>(null);
 
   const changeNetworkPage = (view: "following" | "followers", nextPage: number) => {
     const followingSection = view === "following";
@@ -80,7 +81,7 @@ export function useProfileNetwork({ route }: {
     const origin = active instanceof HTMLButtonElement && active.closest("nav")?.closest("section")?.id === sectionId ? active : null;
     pendingNetworkFocus.current = origin ? {
       origin, target: "page", sectionId, scope: paginationScope,
-      request: networkRequests.current[view] + 1, direction: nextPage > page ? 1 : 0,
+      request: networkRequests.current[view] + 1, direction: nextPage > page ? "next" : "previous",
     } : null;
     if (followingSection) setFollowingPage(nextPage);
     else setFollowersPage(nextPage);
@@ -153,10 +154,9 @@ export function useProfileNetwork({ route }: {
       if (document.activeElement !== document.body && document.activeElement !== pending.origin) return;
       const section = pending.target === "retry" ? pending.container : document.getElementById(pending.sectionId);
       if (pending.target === "page") {
-        const buttons = Array.from(section?.querySelectorAll<HTMLButtonElement>("nav button") ?? []);
-        const preferred = buttons[pending.direction ?? 0];
-        const heading = section?.querySelector<HTMLElement>("h2");
-        const target = preferred && !preferred.disabled ? preferred : buttons.find(button => !button.disabled)
+        const mobileTitle = networkToolbarHeadingRef.current;
+        const heading = mobileTitle?.getClientRects().length ? mobileTitle : section?.querySelector<HTMLElement>("h2");
+        const target = getPaginationFocusTarget(section ?? null, pending.direction ?? "previous")
           ?? section?.querySelector<HTMLButtonElement>("[data-retry-button]:not(:disabled)") ?? heading;
         if (target === heading && heading) heading.tabIndex = -1;
         target?.focus({ preventScroll: true });

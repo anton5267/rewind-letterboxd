@@ -5,6 +5,7 @@ import { getFollowers, getFollowing, type NetworkPage } from "../../api/social.a
 import { useAuth } from "../../context/AuthContext";
 import { useLocale } from "../../i18n";
 import { isPageOutOfRange, getLastPageIndex } from "../../utils/pagination";
+import { getPaginationFocusTarget } from "../../utils/paginationFocus";
 import type { PublicProfileView } from "./publicProfileNavigation";
 
 export function usePublicProfileNetwork(profileId: number, profile: PublicProfileResponse | null, profileView: PublicProfileView) {
@@ -37,9 +38,10 @@ export function usePublicProfileNetwork(profileId: number, profile: PublicProfil
 
   const followingHeadingRef = useRef<HTMLHeadingElement>(null);
 
-  const networkListRetryScope = JSON.stringify([location.key, lang, profileId, profileView, followingPage, followersPage]);
+  const paginationScope = JSON.stringify([location.key, lang, profileId, profileView, isAuth, user?.id]);
+  const networkListRetryScope = JSON.stringify([paginationScope, followingPage, followersPage]);
 
-  const pendingNetworkListRetryFocus = useRef<{ target: "following" | "followers"; scope: string; origin: HTMLElement | null } | null>(null);
+  const pendingNetworkListRetryFocus = useRef<{ target: "following" | "followers"; scope: string; origin: HTMLElement | null; direction?: "previous" | "next" } | null>(null);
 
   const networkFocusOrigin = useRef<HTMLElement | null>(null);
 
@@ -124,7 +126,8 @@ export function usePublicProfileNetwork(profileId: number, profile: PublicProfil
   useEffect(() => {
     const pending = pendingNetworkListRetryFocus.current;
     if (!pending) return;
-    if (pending.scope !== networkListRetryScope) {
+    const scope = pending.direction ? paginationScope : networkListRetryScope;
+    if (pending.scope !== scope) {
       pendingNetworkListRetryFocus.current = null;
       return;
     }
@@ -135,13 +138,17 @@ export function usePublicProfileNetwork(profileId: number, profile: PublicProfil
     const frame = window.requestAnimationFrame(() => {
       if (pendingNetworkListRetryFocus.current !== pending) return;
       pendingNetworkListRetryFocus.current = null;
-      if (pending.scope !== networkListRetryScope) return;
+      if (pending.scope !== scope) return;
       const active = document.activeElement;
       if (active !== document.body && active !== pending.origin) return;
       const section = document.getElementById(`public-profile-${pending.target}`);
       if (state.error) {
         section?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus();
         return;
+      }
+      if (pending.direction) {
+        const button = getPaginationFocusTarget(section, pending.direction);
+        if (button) { button.focus({ preventScroll: true }); return; }
       }
       const mobileTitle = document.getElementById("public-profile-view-title");
       const mobileBounds = mobileTitle?.getBoundingClientRect();
@@ -150,7 +157,25 @@ export function usePublicProfileNetwork(profileId: number, profile: PublicProfil
       target?.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [following, followingError, followingLoading, followers, followersError, followersLoading, networkListRetryScope]);
+  }, [following, followingError, followingLoading, followers, followersError, followersLoading, networkListRetryScope, paginationScope]);
+
+  const changeNetworkPage = (target: "following" | "followers", nextPage: number) => {
+    const isFollowing = target === "following";
+    const page = isFollowing ? followingPage : followersPage;
+    if (page === nextPage) return;
+    const active = document.activeElement;
+    const origin = active instanceof HTMLButtonElement && active.closest("nav")?.closest("section")?.id === `public-profile-${target}` ? active : null;
+    pendingNetworkListRetryFocus.current = origin ? {
+      target, scope: paginationScope, origin, direction: nextPage > page ? "next" : "previous",
+    } : null;
+    if (isFollowing) {
+      setFollowingLoading(true);
+      setFollowingPage(nextPage);
+    } else {
+      setFollowersLoading(true);
+      setFollowersPage(nextPage);
+    }
+  };
 
   const retryNetworkList = (target: "following" | "followers") => {
     pendingNetworkListRetryFocus.current = {
@@ -195,8 +220,8 @@ export function usePublicProfileNetwork(profileId: number, profile: PublicProfil
   }, []);
 
   return {
-    followers, followersPage, followersLoading, followersError, followersHeadingRef, setFollowersPage,
-    following, followingPage, followingLoading, followingError, followingHeadingRef, setFollowingPage,
+    followers, followersPage, followersLoading, followersError, followersHeadingRef, changeNetworkPage,
+    following, followingPage, followingLoading, followingError, followingHeadingRef,
     networkFocusOrigin, retryNetworkList, retryFollowingPreview, refreshNetwork, refreshNetworkLists,
   };
 }

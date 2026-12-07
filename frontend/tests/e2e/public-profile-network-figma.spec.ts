@@ -13,7 +13,7 @@ const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, siz
 
 test("READY mobile public Followers and Following screens match the compact member rows", async ({ page }) => {
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
-    const pathname = new URL(route.request().url()).pathname;
+    const { pathname, searchParams } = new URL(route.request().url());
     if (pathname === `/api/users/${profileId}/profile`) return route.fulfill({ json: {
       id: profileId, username: "jeremy-b", displayName: "Jeremy B.", avatarUrl: null, hq: false,
       location: "Germany", bio: "I watch movies and overthink them.",
@@ -21,7 +21,8 @@ test("READY mobile public Followers and Following screens match the compact memb
       ratingDistribution: [], socialLinks: [], lists: [], recentReviews: [],
     } });
     if (pathname === `/api/users/${profileId}/followers` || pathname === `/api/users/${profileId}/following`) {
-      return route.fulfill({ json: { content: people, totalPages: 1, totalElements: people.length, number: 0, size: 10 } });
+      const number = Number(searchParams.get("page"));
+      return route.fulfill({ json: { content: number === 1 ? people.slice(0, 1) : people, totalPages: 2, totalElements: 11, number, size: 10 } });
     }
     if (pathname === "/api/users/me" || pathname === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
     if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
@@ -45,7 +46,16 @@ test("READY mobile public Followers and Following screens match the compact memb
     expect(avatar?.height).toBe(40);
     expect(second!.y - first!.y).toBe(65);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);
-    await page.screenshot({ path: `../artifacts/visual-audit-20261124/profile/rewind-public-${artifact}-en-mobile-393.png` });
+    await page.screenshot({ path: test.info().outputPath(`rewind-public-${artifact}-en-mobile-393.png`) });
+    const pager = page.locator(`#public-profile-${view}`).getByRole("navigation");
+    const nextPage = pager.getByRole("button").last();
+    const previousPage = pager.getByRole("button").first();
+    await nextPage.press("Enter");
+    await expect(rows).toHaveCount(1);
+    await expect(previousPage).toBeFocused();
+    await previousPage.press("Enter");
+    await expect(rows).toHaveCount(10);
+    await expect(nextPage).toBeFocused();
   }
 });
 
@@ -77,7 +87,7 @@ test("READY member action sheet exposes the existing follow, block and member ac
   await expect(dialog.getByRole("button", { name: "Block" })).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Go to member" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Done" })).toBeFocused();
-  await page.screenshot({ path: "../artifacts/visual-audit-20261124/profile/rewind-member-actions-en-mobile-393.png" });
+  await page.screenshot({ path: test.info().outputPath("rewind-member-actions-en-mobile-393.png") });
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
