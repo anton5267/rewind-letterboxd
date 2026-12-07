@@ -2,6 +2,14 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Tagged lists and film navigation — 7 December 2026
+
+- At 768 px and above, tagged lists use numbered pagination with the tag preserved across page changes. At mobile widths, the two arrow buttons use the Figma arrow and expose page status to assistive technology. Published pagination checks on both hosts used controlled list data. [Desktop pagination](https://github.com/anton5267/rewind-letterboxd/pull/266) · [Mobile pagination](https://github.com/anton5267/rewind-letterboxd/pull/267)
+- Clearing an empty tag filter with Enter removed the tag and moved focus to the Recent lists heading in all 16 published checks. Both hosts returned HTTP 200 from the tagged public lists API. Checks covered Ukrainian and English in Chromium and WebKit at 393 px and 1440 px. [Filter focus](https://github.com/anton5267/rewind-letterboxd/pull/268)
+- The legacy Worker redirects GET and HEAD requests to Cloudflare Pages, preserving the path and query. Published checks followed a film redirect and confirmed that POST returned HTTP 405. [Legacy redirect](https://github.com/anton5267/rewind-letterboxd/pull/264)
+- The public film catalogue passed eight published keyboard checks with live data. Enter advanced from the first page to the second and returned to the first, where Previous was disabled again. The Ukrainian catalogue at 320 px and English catalogue at 393 px had no horizontal overflow in Chromium or WebKit on either host.
+- On both hosts, Chromium moved focus to the film content after activating the skip link and kept the next Tab inside the content. Playwright WebKit also focused the content on activation. Its next Tab skipped ordinary links and returned to the skip link, which also occurred in a minimal HTML reproduction. Safari with a physical keyboard remains unverified.
+
 ## Mobile Home stability and guest checks — 7 December 2026
 
 - On the two published sites, ten controlled Home scenarios passed across Chrome and WebKit. At 412 px and 1440 px, feed failures preserved layout and the retry remained available. Successful empty responses also kept the following sections in place. With live data at 393 px, both hosts opened Avengers: Doomsday from Home and returned to the feed with browser Back. [PR #261](https://github.com/anton5267/rewind-letterboxd/pull/261)
