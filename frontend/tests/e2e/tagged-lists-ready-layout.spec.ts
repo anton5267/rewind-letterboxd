@@ -88,7 +88,14 @@ for (const { lang, width, searchLabel, nextLabel, collectionsLabel } of [
     await result.click();
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { name: sourceListTitles[0] })).toBeVisible();
-    await main.getByRole("button", { name: nextLabel, exact: true }).click();
+    if (width >= 768) {
+      const pagination = main.getByRole("navigation", { name: "Public list pages" });
+      await expect(pagination.getByRole("button", { name: "Page 1", exact: true })).toHaveAttribute("aria-current", "page");
+      await pagination.getByRole("button", { name: "Page 2", exact: true }).press("Enter");
+      await expect(pagination.getByRole("button", { name: "Page 2", exact: true })).toHaveAttribute("aria-current", "page");
+    } else {
+      await main.getByRole("button", { name: nextLabel, exact: true }).click();
+    }
     await expect(page).toHaveURL(url => url.searchParams.get("page") === "2" && url.searchParams.get("tag") === "api");
     const discoveryHref = page.url();
     const card = main.getByRole("article").filter({ has: page.getByRole("heading", { name: sourceListTitles[0] }) });
