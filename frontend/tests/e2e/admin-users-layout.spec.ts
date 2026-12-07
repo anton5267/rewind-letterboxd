@@ -1,6 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
-import { resolve } from "node:path";
 
 const userRows = [
   { id: 900020, username: "Liza Salvinko", displayName: "Liza Salvinko", email: "liza.salv@gmail.com", role: "ADMIN", avatarUrl: null, isActive: true, isHq: false, createdAt: "2025-12-09T12:00:00Z" },
@@ -9,7 +7,7 @@ const userRows = [
   { id: 900023, username: "Sveta Chernova", displayName: "Sveta Chernova", email: "sveta.cher@gmail.com", role: "ADMIN", avatarUrl: null, isActive: true, isHq: false, createdAt: "2025-12-12T12:00:00Z" },
 ];
 
-test("Admin Users keeps its search and API rows contained across languages and responsive widths", async ({ page }) => {
+test("Admin Users keeps its search and API rows contained across languages and responsive widths", async ({ page }, testInfo) => {
   await page.route("**/api/users/me", route => route.fulfill({ json: {
     id: 900010, username: "admin-fixture", role: "ADMIN", displayName: "Admin Fixture",
     email: "admin@example.invalid", avatarUrl: null, isActive: true, isHq: false,
@@ -20,8 +18,6 @@ test("Admin Users keeps its search and API rows contained across languages and r
     content: userRows, totalPages: 1, totalElements: userRows.length, number: 0, size: 50,
   } }));
 
-  const captureDirectory = resolve(process.cwd(), "../artifacts/visual-audit-20261125/admin-users");
-  await mkdir(captureDirectory, { recursive: true });
   for (const locale of ["uk", "en"] as const) {
     const usersName = locale === "uk" ? "Користувачі" : "Users";
     const searchName = locale === "uk" ? "Пошук користувача" : "Search users";
@@ -37,9 +33,10 @@ test("Admin Users keeps its search and API rows contained across languages and r
       await expect(section.getByText("Liza Salvinko")).toBeVisible();
       await expect(section.getByText("sveta.cher@gmail.com")).toBeVisible();
       await expect(section.getByRole("button", { name: profileAction }).first()).toBeVisible();
+      await expect(section.getByRole("combobox").first()).toHaveCSS("height", "44px");
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if ((locale === "uk" && width === 1440) || (locale === "en" && (width === 393 || width === 1440))) {
-        await page.screenshot({ path: resolve(captureDirectory, `admin-users-${locale}-${width}-fixture.png`), fullPage: true });
+        await page.screenshot({ path: testInfo.outputPath(`admin-users-${locale}-${width}-fixture.png`), fullPage: true });
       }
     }
   }
