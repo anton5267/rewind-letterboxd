@@ -12,7 +12,11 @@ This page records production checks and what each check covered. Detailed histor
 - On the published Cloudflare host, missing JS, CSS, fonts and images returned HTTP 404. Valid startup assets kept their MIME types and immutable caching. A stale-asset browser scenario used a live missing CSS response and triggered one recovery reload. [Static asset status](https://github.com/anton5267/rewind-letterboxd/pull/293)
 - Unknown localized Cloudflare routes now return the localized HTTP 404 page. GET and HEAD for an API-confirmed missing TMDB movie return 404 with `Cache-Control: no-store`. Live film, person and directory-linked profile routes returned HTTP 200 and rendered at 393 px across both languages in Chromium and WebKit. Unprefixed unknown Cloudflare routes retain the root SPA fallback. GitHub Pages still serves its HTTP 404 application shell on arbitrary dynamic TMDB deep links. [Localized routing](https://github.com/anton5267/rewind-letterboxd/pull/296)
 
-## Public profile and account forms — 7 December 2026
+## Public route layout — 7 December 2026
+
+- Chrome, WebKit and Firefox each checked 14 live public routes at seven widths from 320 to 1440 px on Cloudflare and GitHub Pages. Each page had a single main landmark, primary heading, header and footer, with no horizontal overflow or uncaught page errors in the passing runs. A GitHub Pages WebKit run originally reported a canceled configuration request as an access-control error. After the test began waiting for a successful config response before navigating, it passed all 98 combinations on each host in WebKit and Firefox. The 720 px check covers layout reflow at that width. [Responsive browser audit](https://github.com/anton5267/rewind-letterboxd/pull/299)
+
+## Profile settings and account forms — 7 December 2026
 
 - On Cloudflare Pages and GitHub Pages, a direct link to an unavailable public profile received HTTP 404 from the live profile API and showed a localized browser title and a link back to Community. Pressing Enter opened Community and the page stayed within 393 px. All 12 cases passed across Ukrainian and English in Chromium, WebKit and Firefox. The temporary-service-error and contextual return scenarios used controlled responses on the branch preview. [Public profile recovery](https://github.com/anton5267/rewind-letterboxd/pull/297)
 
