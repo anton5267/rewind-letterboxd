@@ -1065,7 +1065,7 @@ A read-only exact-ID pass classified the remaining 53 visibility-unknown rows. A
 
 ### READY/DRAFT coverage checkpoint — 27 November 2026
 
-The current inventory has 161 visible and 6 hidden READY rows, plus 221 visible DRAFT rows. Row 490 is still inventory-only and needs its frame opened for a rendered review. Continue by checking each visible READY/DRAFT screen or state against its local route, documenting match/adaptation/gap/ambiguity/not-applicable, then implement and locally recheck real product gaps. DRAFT approval/disposition must remain explicit. Do not count hidden references or reusable components as standalone product screens.
+The inventory has 161 visible and 6 hidden READY rows, plus 221 visible DRAFT rows. Row 490 (desktop 404, `361:778`) received a full-frame review on 27 November, recorded in the parity matrix. On 7 December the published Cloudflare and GitHub Pages builds passed the geometry, WebP image decode, localized recovery link, and mobile overflow checks in Chrome and WebKit. Continue by checking each visible READY/DRAFT screen or state against its local route, documenting match/adaptation/gap/ambiguity/not-applicable, then implement and locally recheck real product gaps. DRAFT approval/disposition must remain explicit. Do not count hidden references or reusable components as standalone product screens.
 
 
 ### READY/DRAFT coverage checkpoint — 27 November 2026
