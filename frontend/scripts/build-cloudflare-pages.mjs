@@ -1,5 +1,5 @@
 import path from "node:path";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -30,6 +30,12 @@ run("node", ["frontend/scripts/prerender-public-catalog-routes.mjs"], {
 run("node", ["frontend/scripts/verify-language-root-routes.mjs"]);
 
 const distDir = path.join(frontendDir, "dist");
+// Folder 404s keep missing static files out of the Pages SPA fallback.
+for (const name of ["assets", "fontawesome", "fonts", "images"]) {
+  const directory = path.join(distDir, name);
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(path.join(directory, "404.html"), '<!doctype html><html lang="en"><meta charset="utf-8"><title>File not found</title><p>File not found</p></html>\n');
+}
 const headersPath = path.join(distDir, "_headers");
 const headers = readFileSync(headersPath, "utf8");
 const index = readFileSync(path.join(distDir, "index.html"), "utf8");
