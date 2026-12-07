@@ -103,17 +103,20 @@ test("TMDB preview preserves keyboard focus through repeated failure and recover
   await page.route("**/api/*/unread-count", route => route.fulfill({ json: { count: 0 } }));
   await page.route("**/api/tmdb/movies/550?**", route => {
     attempts += 1;
-    return attempts <= 2
+    if (attempts === 1) return route.fulfill({ status: 503, json: { message: "TMDB movie preview is unavailable" } });
+    return attempts === 2
       ? route.fulfill({ status: 404, json: { message: "TMDB movie not found" } })
       : route.fulfill({ json: movie });
   });
   await page.goto("/en/films/tmdb/550?q=Fight+Club&year=1999");
   const retry = page.getByRole("button", { name: "Retry", exact: true });
   await expect(retry).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText(/Could not load this film from TMDB/);
   await expect(page.getByRole("link", { name: /back to film catalog/i })).toHaveAttribute("href", "/en/films?q=Fight+Club&year=1999");
   await retry.focus();
   await retry.press("Enter");
   await expect.poll(() => attempts).toBe(2);
+  await expect(page.getByRole("alert")).toHaveText(/This film was not found on TMDB/);
   await expect(retry).toBeFocused();
   await retry.press("Enter");
   const heading = page.getByRole("heading", { name: "Fight Club", exact: true });
@@ -145,6 +148,7 @@ for (const [locale, label] of [["uk", "Відкрити в REWIND"], ["en", "Ope
     await page.goto(`/${locale}/films?tmdb=1608982&${query}`);
     const link = page.getByRole("link", { name: label, exact: true });
     await expect(link).toBeVisible();
+    await expect(page.getByRole("alert")).toContainText(locale === "uk" ? "Цей фільм не знайдено в TMDB." : "This film was not found on TMDB.");
     await link.press("Enter");
     await expect(page).toHaveURL(new RegExp(`/${locale}/films/19/?$`));
     await expect(page.getByRole("heading", { name: "From the Ashes: The Pit", level: 1 })).toBeVisible();
