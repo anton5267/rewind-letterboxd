@@ -256,6 +256,7 @@ jobs:
           tests/e2e/not-found-figma.spec.ts
           tests/e2e/sse-reconnect.spec.ts
           tests/e2e/admin-movie-controls.spec.ts
+          tests/e2e/admin-catalog-retry-focus.spec.ts
           tests/e2e/admin-reported-list-queue-figma.spec.ts
           tests/e2e/admin-load-retry-focus.spec.ts
           tests/e2e/admin-all-sections.spec.ts
