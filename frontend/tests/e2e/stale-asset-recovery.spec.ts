@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { appApiPath } from "./fixtures/hosted-auth";
 
 const baseURL = new URL(process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000");
 const storageKey = `rewind:stale-asset:${baseURL.pathname}`;
@@ -12,7 +13,42 @@ async function triggerPreloadError(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.route("**/api/**", route => route.fulfill({ status: 401, json: {} }));
+  await page.route(url => Boolean(appApiPath(url.pathname)), route => route.fulfill({ status: 401, json: {} }));
+});
+
+const entryModule = /\/(?:assets\/index-[^/]+\.js|src\/main\.tsx)(?:\?.*)?$/;
+
+test("a temporary HTML response for the entry module recovers on the same URL", async ({ page }) => {
+  let entryRequests = 0;
+  await page.route(entryModule, route => {
+    if (++entryRequests === 1) return route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Temporary build fallback</title>" });
+    return route.continue();
+  });
+
+  const url = new URL("uk/about/?source=entry-recovery#credits-heading", baseURL).href;
+  await page.goto(url);
+  await expect(page.locator("#about-title")).toBeVisible();
+  await expect(page).toHaveURL(url);
+  expect(entryRequests).toBe(2);
+});
+
+test("a persistent entry failure offers a manual retry after one automatic reload", async ({ page }) => {
+  let entryRequests = 0;
+  let allowEntry = false;
+  await page.route(entryModule, route => {
+    entryRequests++;
+    return allowEntry ? route.continue() : route.fulfill({ status: 404, contentType: "text/html", body: "<!doctype html><title>Missing entry</title>" });
+  });
+
+  const url = new URL("en/about/?source=entry-recovery#credits-heading", baseURL).href;
+  await page.goto(url);
+  await expect(page.getByRole("heading", { name: "Could not load REWIND" })).toBeVisible();
+  expect(entryRequests).toBe(2);
+  allowEntry = true;
+  await page.getByRole("button", { name: "Reload the page" }).press("Enter");
+  await expect(page.locator("#about-title")).toBeVisible();
+  await expect(page).toHaveURL(url);
+  expect(entryRequests).toBe(3);
 });
 
 for (const lang of ["uk", "en"] as const) {
