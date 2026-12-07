@@ -183,8 +183,8 @@ test("public routes expose complete landmarks and image alternatives", async ({ 
   }
 });
 
-test("public routes pass the WCAG 2 A/AA axe audit", async ({ page }) => {
-  for (const route of publicRoutes) {
+for (const route of publicRoutes) {
+  test(`public routes pass the WCAG 2 A/AA axe audit for ${route}`, async ({ page }) => {
     await page.goto(route.replace(/^\/+/, ""));
     await waitForPageContent(page);
     await expect(page.locator('main[aria-busy="true"], main [aria-busy="true"]'), route).toHaveCount(0, { timeout: 15_000 });
@@ -193,8 +193,8 @@ test("public routes pass the WCAG 2 A/AA axe audit", async ({ page }) => {
       .analyze();
 
     expect(results.violations, `${route} has axe violations`).toEqual([]);
-  }
-});
+  });
+}
 
 test("public mobile controls meet WCAG 2.2 minimum target size", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
