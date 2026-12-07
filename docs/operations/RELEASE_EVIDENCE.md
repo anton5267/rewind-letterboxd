@@ -2,6 +2,12 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Profile settings and account forms — 7 December 2026
+
+- At 320 px, Tab and Shift+Tab moved focus between Cancel and Done on the published avatar settings toolbar. Enter on Done returned to the profile in both languages and both browsers on Cloudflare and GitHub Pages. Enter on Cancel also returned without saving in WebKit on both hosts and Chromium on GitHub Pages. The GitHub Pages WebKit Cancel checks passed after retrying TLS connection errors. [Toolbar focus](https://github.com/anton5267/rewind-letterboxd/pull/277)
+- At 1440 px, both desktop profile selects measured 79 px on both published hosts in Chromium and WebKit in Ukrainian and English. The prior published WebKit measurements were 86 px. With controlled sessions, all 16 published profile form checks at 320 and 1440 px passed 14 applicable axe rules after correcting the text contrast and accessible control names. [Select sizing](https://github.com/anton5267/rewind-letterboxd/pull/278) · [Form accessibility](https://github.com/anton5267/rewind-letterboxd/pull/279)
+- Both published hosts passed 16 checks of registration and recovery-request forms and eight checks of the invalid recovery-link state at 320 px in both languages and browsers. The invalid link displays a localized message, disables submission and offers a keyboard-operable link to request a new recovery email. These checks submitted no forms or emails. [Account form checks](https://github.com/anton5267/rewind-letterboxd/pull/276)
+
 ## Review likes and rating controls — 7 December 2026
 
 - The mobile review sheet matched the Figma position and size of the 51 × 51 like icon at 393 × 852 on Cloudflare Pages and GitHub Pages. Ukrainian and English passed geometry assertions and 14 applicable axe checks in Chromium and WebKit on each host. In Ukrainian, Enter and Space selected ratings 4 and 2, Escape returned focus to More options, and the like count updated from 500 to 501 and back. The tests intercepted writes. [Mobile review sheet](https://github.com/anton5267/rewind-letterboxd/pull/273)
