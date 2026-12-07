@@ -41,12 +41,14 @@ export function createTmdbShareWorker(config, fetchMovie = fetch) {
     async fetch(request, env) {
       const pathname = new URL(request.url).pathname;
       const match = pathname.match(/^\/(uk|en)\/films\/tmdb\/([1-9]\d*)\/?$/);
-      if (match && request.method === "GET") {
+      const headOnly = request.method === "HEAD";
+      const documentRequest = request.method === "GET" || headOnly;
+      if (match && documentRequest) {
         request = new Request(request);
         for (const name of ["If-None-Match", "If-Modified-Since", "Range", "If-Range"]) request.headers.delete(name);
       }
       const asset = await env.ASSETS.fetch(request);
-      const serveShell = asset.status === 404 && ["GET", "HEAD"].includes(request.method)
+      const serveShell = asset.status === 404 && documentRequest
         && asset.headers.get("Content-Type")?.includes("text/html") && dynamicPage.test(pathname);
       if (!match && !serveShell) return asset;
 
@@ -54,8 +56,9 @@ export function createTmdbShareWorker(config, fetchMovie = fetch) {
       for (const [name, value] of Object.entries(config.headers)) headers.set(name, value);
       const status = serveShell ? 200 : asset.status;
       if (serveShell) headers.set("Cache-Control", "public, max-age=0, must-revalidate");
-      const fallback = () => new Response(asset.body, { status, headers });
-      if (!match || request.method !== "GET" || (!asset.ok && !serveShell) || !headers.get("Content-Type")?.includes("text/html")) return fallback();
+      const body = headOnly ? null : asset.body;
+      const fallback = () => new Response(body, { status, headers });
+      if (!match || !documentRequest || (!asset.ok && !serveShell) || !headers.get("Content-Type")?.includes("text/html")) return fallback();
       const [, language, id] = match;
       if (!Number.isSafeInteger(Number(id))) return fallback();
 
@@ -69,7 +72,7 @@ export function createTmdbShareWorker(config, fetchMovie = fetch) {
           const error = await response.json();
           if (error?.message === "TMDB movie not found" && error.rewindMovieId == null) {
             headers.set("Cache-Control", "no-store");
-            return new Response(asset.body, { status: 404, headers });
+            return new Response(body, { status: 404, headers });
           }
         }
         if (!response.ok) return fallback();
@@ -80,7 +83,7 @@ export function createTmdbShareWorker(config, fetchMovie = fetch) {
       if (movie?.tmdbId !== Number(id) || typeof movie.title !== "string" || !movie.title.trim()) return fallback();
 
       const canonical = new URL(`${language}/films/tmdb/${id}/`, config.site).href;
-      const html = addMetadata(await asset.text(), movie, language, canonical);
+      const html = headOnly ? null : addMetadata(await asset.text(), movie, language, canonical);
       for (const name of ["Content-Length", "Content-Encoding", "ETag", "Last-Modified"]) headers.delete(name);
       headers.set("Cache-Control", "public, max-age=300");
       return new Response(html, { status, headers });

@@ -53,11 +53,13 @@ test("returns 404 only for a confirmed missing movie without a REWIND alternativ
     [{ message: "Function not found" }, 200],
   ]) {
     const worker = createTmdbShareWorker(config, async () => Response.json(body, { status: 404 }));
-    const response = await worker.fetch(new Request(site + "en/films/tmdb/872585/"), assets);
-    assert.equal(response.status, status);
-    assert.equal(await response.text(), shell);
-    assert.equal(response.headers.get("X-Frame-Options"), "DENY");
-    if (status === 404) assert.equal(response.headers.get("Cache-Control"), "no-store");
+    for (const method of ["GET", "HEAD"]) {
+      const response = await worker.fetch(new Request(site + "en/films/tmdb/872585/", { method }), assets);
+      assert.equal(response.status, status);
+      assert.equal(await response.text(), method === "HEAD" ? "" : shell);
+      assert.equal(response.headers.get("X-Frame-Options"), "DENY");
+      if (status === 404) assert.equal(response.headers.get("Cache-Control"), "no-store");
+    }
   }
 });
 
