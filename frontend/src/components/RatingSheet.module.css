@@ -86,6 +86,7 @@
   width: auto;
   min-width: 70px;
   margin: 0;
+  padding: 1px 6px;
   transform: translateX(-50%);
   flex-direction: column;
   gap: 0;

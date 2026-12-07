@@ -178,6 +178,9 @@ export default function RatingSheet({
     }
   };
 
+  const likeCountLabel = likeStatusLoading ? t("loading") : likes;
+  const likeButtonLabel = `${liked ? t("unlike") : t("like")} ${movieTitle}, ${likeCountLabel}`;
+
   return <div
     className={styles.overlay}
     role="presentation"
@@ -197,11 +200,11 @@ export default function RatingSheet({
           disabled={likeBusy || likeStatusLoading || likeStatusError}
           aria-busy={likeBusy || likeStatusLoading}
           aria-pressed={liked}
-          aria-label={`${liked ? t("unlike") : t("like")} ${movieTitle}`}
+          aria-label={likeButtonLabel}
           onClick={toggleLike}
         >
           <span aria-hidden="true">{liked ? "♥" : "♡"}</span>
-          <span>{likeStatusLoading ? t("loading") : likes}</span>
+          <span>{likeCountLabel}</span>
         </button>}
         {likeError && !subtitle && <p className={styles.error} data-like-mutation-error role="alert">{t("likeReviewError")} <RetryButton label={t("retry")} size="large" onClick={retryLike} /></p>}
       </div>
@@ -214,11 +217,11 @@ export default function RatingSheet({
           disabled={likeBusy || likeStatusLoading || likeStatusError}
           aria-busy={likeBusy || likeStatusLoading}
           aria-pressed={liked}
-          aria-label={`${liked ? t("unlike") : t("like")} ${movieTitle}`}
+          aria-label={likeButtonLabel}
           onClick={toggleLike}
         >
           <img src="/images/movie-action-favorite.png" width={51} height={51} alt="" aria-hidden="true" />
-          <span>{likeStatusLoading ? t("loading") : likes}</span>
+          <span>{likeCountLabel}</span>
         </button>
         {likeError && <p className={styles.error} data-like-mutation-error role="alert">{t("likeReviewError")} <RetryButton label={t("retry")} size="large" onClick={retryLike} /></p>}
         {likeStatusError && <p className={styles.error} data-like-status-error role="alert">{t("likeReviewError")} <RetryButton label={t("retry")} size="large" onClick={retryLikeStatus} /></p>}

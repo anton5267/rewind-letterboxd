@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
@@ -34,7 +35,9 @@ test("Review Dune rating sheet matches Figma mobile frame 1480:9407", async ({ p
   const dialog = page.getByRole("dialog", { name: "Dune" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText("Review by SilverFrame", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Like Dune" })).toContainText("500");
+  await expect(dialog.getByRole("button", { name: "Like Dune, 500", exact: true })).toContainText("500");
+  const accessibility = await new AxeBuilder({ page }).include("#rating-sheet-dialog").withRules(["label-content-name-mismatch"]).analyze();
+  expect(accessibility.violations).toEqual([]);
   await expect(dialog.getByText("Rate", { exact: true })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Done", exact: true })).toBeVisible();
   await expect(dialog.locator('[class*="_stars_"] button')).toHaveCount(5);

@@ -106,10 +106,10 @@ for (const firstResponse of ["status", "details"] as const) {
     const sheetWidth = firstResponse === "status" ? 393 : 1440;
     await page.setViewportSize({ width: sheetWidth, height: 900 });
     const dialog = await openRatingSheet(page, "en", sheetWidth);
-    const sheetLike = dialog.getByRole("button", { name: "Like Retry Film", exact: true });
+    const sheetLike = dialog.getByRole("button", { name: "Like Retry Film, 7", exact: true });
     await expect(sheetLike).toContainText("7");
     await sheetLike.click();
-    await expect(dialog.getByRole("button", { name: "Unlike Retry Film", exact: true })).toContainText("8");
+    await expect(dialog.getByRole("button", { name: "Unlike Retry Film, 8", exact: true })).toContainText("8");
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await page.setViewportSize({ width: 1440, height: 900 });
