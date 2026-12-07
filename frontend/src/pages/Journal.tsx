@@ -46,6 +46,7 @@ export default function Journal() {
   const restoredLocation = useRef<string | null>(null);
   const focusFeedAfterRetry = useRef(false);
   const focusArchiveAfterRetry = useRef(false);
+  const focusAfterFilterReset = useRef(false);
   const retryOrigin = useRef<{ feed: Element | null; archive: Element | null }>({ feed: null, archive: null });
   const feedResultReady = useRef(false);
   const [featureCover, setFeatureCover] = useState<{ key: string; wide: boolean } | null>(null);
@@ -64,6 +65,18 @@ export default function Journal() {
     }
     setSearchParams(next, { replace });
   };
+
+  const rememberFilterReset = () => {
+    focusAfterFilterReset.current = true;
+    feedResultReady.current = false;
+  };
+
+  useEffect(() => {
+    if (!focusAfterFilterReset.current || category || archiveMonth) return;
+    if (!entirelyEmpty && (loading || archiveLoading || !feedResultReady.current)) return;
+    focusAfterFilterReset.current = false;
+    if (entirelyEmpty && document.activeElement === document.body) pageTitleRef.current?.focus();
+  }, [archiveLoading, archiveMonth, category, entirelyEmpty, loading]);
 
   useEffect(() => {
     focusFeedAfterRetry.current = false;
@@ -174,12 +187,21 @@ export default function Journal() {
           {!entirelyEmpty && <div className={styles.toolbar}>
             <label className={styles.field}>
               {t("journalCategory")}
-              <select ref={categoryRef} value={category} onChange={event => changeFeed({ category: event.target.value, page: null })}>
+              <select ref={categoryRef} value={category} onChange={event => {
+                const nextCategory = event.target.value;
+                if (!nextCategory && !archiveMonth && document.activeElement === categoryRef.current) rememberFilterReset();
+                else focusAfterFilterReset.current = false;
+                changeFeed({ category: nextCategory, page: null });
+              }}>
                 <option value="">{t("allJournalCategories")}</option>
                 {journalCategories.map(value => <option key={value} value={value}>{localizeJournalCategory(value, t)}</option>)}
               </select>
             </label>
-            {archiveMonth && <button className={styles.clearButton} type="button" onClick={() => { changeFeed({ year: null, month: null, page: null }); categoryRef.current?.focus(); }}>{t("clearArchive")}</button>}
+            {archiveMonth && <button className={styles.clearButton} type="button" onClick={() => {
+              if (!category) rememberFilterReset();
+              changeFeed({ year: null, month: null, page: null });
+              categoryRef.current?.focus();
+            }}>{t("clearArchive")}</button>}
           </div>}
 
           <h2 id="journal-content-title" className="srOnly">{t("journal")}</h2>
