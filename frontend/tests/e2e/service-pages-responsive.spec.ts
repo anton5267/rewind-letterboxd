@@ -316,7 +316,8 @@ test("READY Privacy Policy desktop geometry matches its Figma editorial frame", 
   await expect(sections.nth(0).locator("ul li")).toHaveCount(3);
   await expect(sections.nth(1).locator("ul li")).toHaveCount(4);
   expect(Math.abs(((await page.locator("footer").boundingBox())?.y ?? 0) - 1757)).toBeLessThan(2);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(2022);
+  // Fractional footer positions can round to adjacent CSS pixels across browsers.
+  expect(Math.abs(await page.evaluate(() => document.documentElement.scrollHeight) - 2022)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: resolve(process.cwd(), "../artifacts/visual-audit-20261124/service-pages/rewind-privacy-en-desktop-1440x2022.png"), fullPage: true });
   await page.setViewportSize({ width: 393, height: 852 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
@@ -364,7 +365,7 @@ test("READY Frequent Questions desktop geometry matches its Figma editorial fram
   for (const [index, y] of [713, 876, 1039, 1202, 1365, 1528].entries()) expect(Math.abs((headings[index]?.y ?? 0) - y)).toBeLessThan(2);
   for (const [index, y] of [763, 926, 1089, 1252, 1415, 1578].entries()) expect(Math.abs((bodies[index]?.y ?? 0) - y)).toBeLessThan(2);
   expect(Math.abs(((await page.locator("footer").boundingBox())?.y ?? 0) - 1786)).toBeLessThan(2);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(2051);
+  expect(Math.abs(await page.evaluate(() => document.documentElement.scrollHeight) - 2051)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: resolve(process.cwd(), "../artifacts/visual-audit-20261124/service-pages/rewind-faq-en-desktop-1440x2051.png"), fullPage: true });
   await page.setViewportSize({ width: 393, height: 852 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
@@ -390,9 +391,9 @@ test("READY About Us desktop geometry matches its Figma editorial frame", async 
   await expect(tmdbLogo).toBeVisible();
   await expect.poll(() => tmdbLogo.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(credits).toContainText("This product uses the TMDB API but is not endorsed or certified by TMDB.");
-  expect((await credits.boundingBox())?.y).toBeCloseTo(2337, 0);
+  expect(Math.abs(((await credits.boundingBox())?.y ?? 0) - 2337)).toBeLessThan(1);
   expect(Math.abs(((await page.locator("footer").boundingBox())?.y ?? 0) - 2648)).toBeLessThan(2);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(2913);
+  expect(Math.abs(await page.evaluate(() => document.documentElement.scrollHeight) - 2913)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: resolve(process.cwd(), "../artifacts/visual-audit-20261124/service-pages/rewind-about-en-desktop-1440x2913-tmdb-credits.png"), fullPage: true });
   await page.setViewportSize({ width: 393, height: 852 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
