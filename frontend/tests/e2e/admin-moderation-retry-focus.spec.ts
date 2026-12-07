@@ -49,6 +49,22 @@ for (const [locale, width, dashboard, activity, queue, moderatorLogs] of [
   });
 }
 
+test("Admin moderation queue keeps filters aligned across languages and widths", async ({ page }) => {
+  await installFixture(page);
+  for (const locale of ["uk", "en"]) {
+    await page.goto(`/${locale}/admin?view=queue`);
+    const queue = page.locator("section[aria-labelledby='moderation-heading']");
+    const filters = queue.locator("fieldset");
+    await expect(queue).toHaveAttribute("aria-busy", "false");
+    for (const width of [1440, 768, 767, 393, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(filters.getByRole("combobox")).toHaveCSS("height", "44px");
+      await expect(filters).toHaveCSS("display", width < 768 ? "grid" : "flex");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+  }
+});
+
 test("Admin moderation queue Retry retains focus after repeated failure and returns to the queue after recovery", async ({ page }) => {
   const attempts = await installFixture(page);
   await page.setViewportSize({ width: 1440, height: 900 });
