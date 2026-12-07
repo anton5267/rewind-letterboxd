@@ -212,8 +212,13 @@ for (const language of ["uk", "en"] as const) {
       await expect(page.getByRole("dialog").getByRole("textbox")).toHaveValue("Saved across viewport changes");
       await page.keyboard.press("Escape");
       await expect(bioTrigger).toBeFocused();
+      if (width === 320) {
+        const mobileAccessibility = await new AxeBuilder({ page }).include("#settings-form-profile")
+          .withRules(["color-contrast", "label-content-name-mismatch"]).analyze();
+        expect(mobileAccessibility.violations).toEqual([]);
+      }
       if (width === 393) {
-        const pronounTrigger = form.getByRole("button", { name: language === "uk" ? "Займенник" : "Pronoun", exact: true });
+        const pronounTrigger = form.getByRole("button", { name: language === "uk" ? /^Займенник / : /^Pronoun / });
         await pronounTrigger.click();
         const pronounDialog = page.getByRole("dialog", { name: language === "uk" ? "Займенник" : "Pronoun", exact: true });
         await expect(pronounDialog).toBeVisible();

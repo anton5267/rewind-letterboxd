@@ -58,8 +58,7 @@ export default function ReplyPreferenceField({ value, disabled, onChange, onRese
       className={styles.mobileTrigger}
       type="button"
       disabled={disabled}
-      aria-labelledby={`${id}-label`}
-      aria-describedby={`${id}-value`}
+      aria-labelledby={`${id}-label ${id}-value`}
       aria-haspopup="dialog"
       aria-expanded={open}
       aria-controls={open ? `${id}-dialog` : undefined}
