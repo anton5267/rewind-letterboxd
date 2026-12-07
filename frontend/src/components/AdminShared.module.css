@@ -1483,6 +1483,7 @@
 
   .reviewsSection > .reviewToolbar > .filter .control {
     min-height: 41px;
+    padding-block: 4px;
     border-radius: 38px;
   }
 
