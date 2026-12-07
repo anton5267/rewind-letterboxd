@@ -1,5 +1,26 @@
 import { expect, test } from "@playwright/test";
 
+for (const filter of ["category", "archive"] as const) {
+  test(`Journal focuses its heading when clearing the last ${filter} filter removes the toolbar`, async ({ page }) => {
+    await page.route("**/api/journal/articles**", route => route.fulfill({ json:
+      new URL(route.request().url()).pathname.endsWith("/archive") ? [] : { content: [], totalPages: 0, totalElements: 0 },
+    }));
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto(filter === "category" ? "/en/journal?category=News" : "/en/journal?year=2026&month=1");
+    const category = page.getByRole("combobox");
+    await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
+    if (filter === "category") {
+      await category.focus();
+      await category.selectOption("");
+    } else {
+      await page.getByRole("button", { name: "Show all months", exact: true }).press("Enter");
+    }
+    await expect(page).toHaveURL("/en/journal");
+    await expect(category).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "Journal", exact: true })).toBeFocused();
+  });
+}
+
 for (const width of [393, 1440]) {
   test(`Journal restores its category, archive month and page after reading an article at ${width}px`, async ({ page }) => {
     const article = {
