@@ -43,7 +43,7 @@ export default function TmdbMoviePreview() {
   const backLabel = t(fromDiscovery ? "discoverLists" : "backToFilms");
   const [movie, setMovie] = useState<TmdbMoviePreviewData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ rewindMovieId: number | null } | null>(null);
+  const [error, setError] = useState<{ missing: boolean; rewindMovieId: number | null } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [shareFeedback, setShareFeedback] = useState<{ routeKey: string; result: "copied" | "failed" }>();
   const shareInProgress = useRef(false);
@@ -59,7 +59,7 @@ export default function TmdbMoviePreview() {
     setLoading(true);
     setError(null);
     if (!validId) {
-      setError({ rewindMovieId: null });
+      setError({ missing: false, rewindMovieId: null });
       setLoading(false);
       return () => { current = false; };
     }
@@ -67,9 +67,12 @@ export default function TmdbMoviePreview() {
       .then(({ data }) => { if (current) setMovie(data); })
       .catch((cause: unknown) => {
         if (!current) return;
-        const response = isAxiosError<{ rewindMovieId?: unknown }>(cause) ? cause.response : undefined;
+        const response = isAxiosError<{ message?: unknown; rewindMovieId?: unknown }>(cause) ? cause.response : undefined;
         const id = response?.status === 404 ? response.data?.rewindMovieId : null;
-        setError({ rewindMovieId: typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : null });
+        setError({
+          missing: response?.status === 404 && response.data?.message === "TMDB movie not found",
+          rewindMovieId: typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : null,
+        });
       })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
@@ -100,7 +103,7 @@ export default function TmdbMoviePreview() {
 
   if (loading) return <main className={styles.state} aria-label={t("tmdbPreviewLabel")} aria-busy="true"><p role="status">{t("loading")}</p></main>;
   if (error || !movie) return <main className={styles.state} aria-label={t("tmdbPreviewLabel")}><div ref={errorCard} className={styles.stateCard} role="alert">
-    <p>{t("tmdbPreviewError")}</p>
+    <p>{t(error?.missing ? "tmdbPreviewMissing" : "tmdbPreviewError")}</p>
     {error?.rewindMovieId && <Link className={styles.primary} data-rewind-film-link to={path(`/films/${error.rewindMovieId}`)} state={{ catalogSearch: catalogQuery }}>{t("tmdbOpenInRewind")}</Link>}
     {validId && <RetryButton label={t("retry")} onClick={retryPreview} />}
     <Link to={backTarget} state={backState}>{backLabel}</Link>
