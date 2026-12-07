@@ -60,7 +60,8 @@ export function useProfileNetwork({ route }: {
 
   const networkRequests = useRef({ following: 0, followers: 0 });
 
-  const networkFocusScope = JSON.stringify([location.key, lang, isAuth, user?.id ?? null, user?.role ?? null, profileView, settingsTab, followingPage, followersPage, networkQuery]);
+  const paginationScope = JSON.stringify([location.key, lang, isAuth, user?.id ?? null, user?.role ?? null, profileView, settingsTab, networkQuery]);
+  const networkFocusScope = JSON.stringify([paginationScope, followingPage, followersPage]);
 
   const currentNetworkFocusScope = useRef(networkFocusScope);
 
@@ -68,7 +69,22 @@ export function useProfileNetwork({ route }: {
 
   const networkFocusOrigin = useRef<{ element: HTMLElement; scope: string } | null>(null);
 
-  const pendingNetworkFocus = useRef<{ origin: HTMLElement | null; container?: HTMLElement | null; memberId?: string; action?: "more" | "follow"; target: "member" | "retry"; sectionId: "profile-following" | "profile-followers"; scope: string; request: number } | null>(null);
+  const pendingNetworkFocus = useRef<{ origin: HTMLElement | null; container?: HTMLElement | null; memberId?: string; action?: "more" | "follow"; target: "member" | "retry" | "page"; sectionId: "profile-following" | "profile-followers"; scope: string; request: number; direction?: number } | null>(null);
+
+  const changeNetworkPage = (view: "following" | "followers", nextPage: number) => {
+    const followingSection = view === "following";
+    const page = followingSection ? followingPage : followersPage;
+    if (page === nextPage) return;
+    const sectionId = followingSection ? "profile-following" : "profile-followers";
+    const active = document.activeElement;
+    const origin = active instanceof HTMLButtonElement && active.closest("nav")?.closest("section")?.id === sectionId ? active : null;
+    pendingNetworkFocus.current = origin ? {
+      origin, target: "page", sectionId, scope: paginationScope,
+      request: networkRequests.current[view] + 1, direction: nextPage > page ? 1 : 0,
+    } : null;
+    if (followingSection) setFollowingPage(nextPage);
+    else setFollowersPage(nextPage);
+  };
 
   const refreshNetwork = useCallback(() => {
     const captured = networkFocusOrigin.current;
@@ -117,9 +133,10 @@ export function useProfileNetwork({ route }: {
   }, []);
 
   useLayoutEffect(() => {
-    pendingNetworkFocus.current = null;
+    const pending = pendingNetworkFocus.current;
+    if (pending?.target !== "page" || pending.scope !== paginationScope) pendingNetworkFocus.current = null;
     networkFocusOrigin.current = null;
-  }, [networkFocusScope]);
+  }, [networkFocusScope, paginationScope]);
 
   useEffect(() => {
     const pending = pendingNetworkFocus.current;
@@ -127,13 +144,24 @@ export function useProfileNetwork({ route }: {
     const followingSection = pending.sectionId === "profile-following";
     const request = networkRequests.current[followingSection ? "following" : "followers"];
     const settled = followingSection ? !followingLoading && (followingError || following !== null) : !followersLoading && (followersError || followers !== null);
-    if (!settled || request !== pending.request) return;
+    if (!settled || (pending.target === "page" ? request < pending.request : request !== pending.request)) return;
     const frame = window.requestAnimationFrame(() => {
-      if (!networkMounted.current || pendingNetworkFocus.current !== pending || pending.scope !== currentNetworkFocusScope.current) return;
+      const scope = pending.target === "page" ? paginationScope : currentNetworkFocusScope.current;
+      if (!networkMounted.current || pendingNetworkFocus.current !== pending || pending.scope !== scope) return;
       pendingNetworkFocus.current = null;
-      if (networkRequests.current[followingSection ? "following" : "followers"] !== pending.request) return;
+      if (networkRequests.current[followingSection ? "following" : "followers"] !== request) return;
       if (document.activeElement !== document.body && document.activeElement !== pending.origin) return;
       const section = pending.target === "retry" ? pending.container : document.getElementById(pending.sectionId);
+      if (pending.target === "page") {
+        const buttons = Array.from(section?.querySelectorAll<HTMLButtonElement>("nav button") ?? []);
+        const preferred = buttons[pending.direction ?? 0];
+        const heading = section?.querySelector<HTMLElement>("h2");
+        const target = preferred && !preferred.disabled ? preferred : buttons.find(button => !button.disabled)
+          ?? section?.querySelector<HTMLButtonElement>("[data-retry-button]:not(:disabled)") ?? heading;
+        if (target === heading && heading) heading.tabIndex = -1;
+        target?.focus({ preventScroll: true });
+        return;
+      }
       if (pending.target === "retry") {
         const error = followingSection ? followingError : followersError;
         const mobileTitle = networkToolbarHeadingRef.current;
@@ -156,7 +184,7 @@ export function useProfileNetwork({ route }: {
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [following, followingError, followingLoading, followers, followersError, followersLoading, networkFocusScope]);
+  }, [following, followingError, followingLoading, followers, followersError, followersLoading, networkFocusScope, paginationScope]);
 
   useEffect(() => {
     if (!isAuth || !user?.id) return;
@@ -216,9 +244,8 @@ export function useProfileNetwork({ route }: {
     followersError,
     refreshNetwork,
     followingPage,
-    setFollowingPage,
+    changeNetworkPage,
     followersPage,
-    setFollowersPage,
     networkFilterOpen,
     setNetworkFilterOpen: (open: boolean) => {
       setNetworkFilterOpen(open);

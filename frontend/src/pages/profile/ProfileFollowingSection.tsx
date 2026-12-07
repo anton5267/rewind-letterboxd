@@ -17,7 +17,7 @@ interface Props {
     | "following"
     | "refreshNetwork"
     | "followingPage"
-    | "setFollowingPage"
+    | "changeNetworkPage"
     | "networkQuery"
   >;
   route: Pick<ProfileRoute, "profileView">;
@@ -25,7 +25,7 @@ interface Props {
 }
 
 export default function ProfileFollowingSection({ network, route, search }: Props) {
-  const { followingLoading, followingError, retryNetwork, following, refreshNetwork, followingPage, setFollowingPage, networkQuery } = network;
+  const { followingLoading, followingError, retryNetwork, following, refreshNetwork, followingPage, changeNetworkPage, networkQuery } = network;
   const { profileView } = route;
   const { t, path } = useLocale();
 
@@ -40,6 +40,6 @@ export default function ProfileFollowingSection({ network, route, search }: Prop
             {(!profileView || profileView === "following") && visible.map(networkUser => <UserFollowRow key={networkUser.id} user={networkUser} href={path(`/users/${networkUser.id}`)} presentation="profileNetwork" hideMobileNetworkStats avatarFallback="silhouette" reviewerMetrics={networkUser.watchedCount != null && networkUser.listCount != null && networkUser.likes != null ? { watched: networkUser.watchedCount, lists: networkUser.listCount, likes: networkUser.likes } : undefined} onFollowSettled={refreshNetwork} />)}
           </ul>;
         })()}
-        {!followingLoading && !followingError && following && <Pagination className={styles.pagination} page={followingPage} totalPages={following.totalPages} label={t("networkPagination")} busy={followingLoading} onPageChange={setFollowingPage} />}
+        {!followingLoading && !followingError && following && <Pagination className={styles.pagination} page={followingPage} totalPages={following.totalPages} label={t("networkPagination")} busy={followingLoading} onPageChange={page => changeNetworkPage("following", page)} />}
       </section>;
 }

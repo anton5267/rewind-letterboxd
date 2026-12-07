@@ -37,6 +37,15 @@ for (const [view, lang] of [["followers", "en"], ["following", "uk"]] as const) 
       await page.goto(`/${lang}/profile?view=${view}`);
       const section = page.locator(`#profile-${view}`);
       await expect(section.getByText("Reader 0", { exact: true })).toBeVisible();
+      const pager = section.getByRole("navigation");
+      const previous = pager.getByRole("button").first();
+      const next = pager.getByRole("button").last();
+      await next.press("Enter");
+      await expect(section.getByText(otherMember.displayName, { exact: true })).toBeVisible();
+      await expect(previous).toBeFocused();
+      await previous.press("Enter");
+      await expect(section.getByText("Reader 0", { exact: true })).toBeVisible();
+      await expect(next).toBeFocused();
       const filterButton = page.getByRole("button", { name: lang === "uk" ? "Фільтри" : "Filters", exact: true });
       await expect(filterButton, `Network search at ${width}px`).toBeVisible();
       await filterButton.press("Enter");
