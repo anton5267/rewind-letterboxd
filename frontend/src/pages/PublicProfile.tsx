@@ -92,7 +92,7 @@ export default function PublicProfile() {
     backState = { restoreFilmResult: { anchor: searchAnchor, expanded: searchOrigin.expanded === true } };
   }
   const backNavigation = { ...backTarget, contextual: backSource !== undefined, state: backState };
-  const stateBackLink = backNavigation.contextual && <Link className={styles.stateBackLink} to={backTarget} state={backState}>
+  const stateBackLink = <Link className={styles.stateBackLink} to={backTarget} state={backState}>
     <span aria-hidden="true">←</span> {backTarget.label}
   </Link>;
 
@@ -232,18 +232,21 @@ export default function PublicProfile() {
 
   const pageBusy = !profile || favoritePreviewLoading || collectionLoading || likedListsLoading || followersLoading || followingLoading || followStatusLoading || blockStatusLoading || activityLoading || publicListsLoading || likedReviewsLoading || followBusy || blockBusy;
 
-  if (error) return <main className={styles.state} aria-labelledby="public-profile-state-title" aria-busy={false}>
-    <div className={styles.shell}>
-      <h1 id="public-profile-state-title" className="srOnly">{t("profile")}</h1>
-      {stateBackLink}
-      <p className={styles.alert} ref={profileRetryAlertRef} tabIndex={-1} role="alert">{!validProfileId ? t("invalidProfileId") : notFound ? t("profileNotFound") : t("loadPublicProfileError")} {validProfileId && !notFound && <RetryButton label={t("retry")} onClick={() => { retryProfile(); }} />}</p>
-    </div>
-  </main>;
+  if (error) {
+    const message = t(!validProfileId ? "invalidProfileId" : notFound ? "profileNotFound" : "loadPublicProfileError");
+    return <main className={styles.state} aria-labelledby="public-profile-state-title" aria-busy={false} data-document-title={message}>
+      <div className={styles.shell}>
+        <h1 id="public-profile-state-title" className="srOnly">{t("profile")}</h1>
+        {stateBackLink}
+        <p className={styles.alert} ref={profileRetryAlertRef} tabIndex={-1} role="alert">{message} {validProfileId && !notFound && <RetryButton label={t("retry")} onClick={() => { retryProfile(); }} />}</p>
+      </div>
+    </main>;
+  }
 
   if (!profile || profile.id !== profileId) return <main className={styles.state} aria-labelledby="public-profile-state-title" aria-busy={true}>
     <div className={styles.shell}>
       <h1 id="public-profile-state-title" className="srOnly">{t("profile")}</h1>
-      {stateBackLink}
+      {backNavigation.contextual && stateBackLink}
       <ProfileLoading label={t("loading")} layout="identity" />
     </div>
   </main>;

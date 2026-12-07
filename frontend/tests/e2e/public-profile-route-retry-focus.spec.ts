@@ -76,12 +76,16 @@ test("public profile 404 is final and does not request profile sections", async 
   await page.goto(new URL("uk/users/95162", appRoot).toString());
   const unavailable = page.getByRole("alert");
   await expect(unavailable).toContainText("Цей профіль не існує або недоступний.");
+  await expect(page).toHaveTitle("Цей профіль не існує або недоступний. | REWIND");
   await expect(unavailable.getByRole("button", { name: "Спробувати ще" })).toHaveCount(0);
   await expect.poll(() => profileRequests).toEqual(["/api/users/95162/profile"]);
+  await page.getByRole("main").getByRole("link", { name: "Спільнота", exact: true }).press("Enter");
+  await expect(page).toHaveURL(/\/uk\/community\/?$/);
 
   await page.goto(new URL("en/users/95163", appRoot).toString());
   const transientFailure = page.getByRole("alert");
   await expect(transientFailure).toContainText("Could not load this user profile.");
+  await expect(page).toHaveTitle("Could not load this user profile. | REWIND");
   await expect(transientFailure.getByRole("button", { name: "Retry" })).toBeVisible();
   await expect.poll(() => profileRequests).toEqual(["/api/users/95162/profile", "/api/users/95163/profile"]);
 });
