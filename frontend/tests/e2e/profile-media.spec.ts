@@ -4,6 +4,7 @@ const empty = { content: [], number: 0, totalPages: 0, totalElements: 0 };
 async function fixture(context: BrowserContext, options: { hold?: boolean; failFirst?: boolean } = {}) {
   const images = new Map<number, { avatarUrl: string | null; bannerUrl: string | null }>();
   const files = new Map<string, { body: Buffer; contentType: string }>();
+  const uploadedBodies = new Map<string, Buffer>();
   const writes: { actor: number; expectedUserId: string | null; kind: string; method: string; type: string; size: number }[] = [];
   let failed = false;
   let release = () => {};
@@ -19,6 +20,33 @@ async function fixture(context: BrowserContext, options: { hold?: boolean; failF
     access_token: `fixture-access-${id}`, refresh_token: `fixture-refresh-${id}`, token_type: "bearer", expires_in: 3600,
     user: { id: `b1f5872a-148b-4878-8581-06b809b2992${id}`, email: "fixture@example.invalid", aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" }, user_metadata: {}, created_at: "2026-11-14T00:00:00Z" },
   });
+  if (context.browser()?.browserType().name() === "webkit") {
+    // WebKit's intercepted requests can omit Blob bodies. Capture the bytes
+    // before native send so the mock can still serve back the actual image.
+    await context.exposeBinding("recordProfileMediaBody", (_, url: string, bytes: number[]) => {
+      uploadedBodies.set(url, Buffer.from(bytes));
+    });
+    await context.addInitScript(() => {
+      const requestUrls = new WeakMap<XMLHttpRequest, string>();
+      const open = XMLHttpRequest.prototype.open;
+      const send = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, ...args: Parameters<typeof open>) {
+        requestUrls.set(this, new URL(args[1], location.href).href);
+        Reflect.apply(open, this, args);
+      };
+      XMLHttpRequest.prototype.send = function (body) {
+        const url = requestUrls.get(this);
+        if (!url || !new URL(url).pathname.includes("/api/profile/me/media/") || !(body instanceof Blob)) {
+          return send.call(this, body);
+        }
+        const browser = window as Window & { recordProfileMediaBody(url: string, bytes: number[]): Promise<void> };
+        void body.arrayBuffer().then(async buffer => {
+          await browser.recordProfileMediaBody(url, Array.from(new Uint8Array(buffer)));
+          send.call(this, body);
+        });
+      };
+    });
+  }
   await context.route("**/auth/v1/**", route => route.fulfill({ status: 404, json: {} }));
   await context.route("**/auth/v1/token**", route => route.fulfill({ json: session(7) }));
   await context.route("**/auth/v1/verify**", route => route.fulfill({ json: session(6) }));
@@ -36,11 +64,16 @@ async function fixture(context: BrowserContext, options: { hold?: boolean; failF
     if (apiPath === "/api/users/7/profile") return route.fulfill({ json: { ...profile(7), followersCount: 0, followingCount: 0 } });
     if (apiPath.startsWith("/api/profile/me/media/")) {
       const kind = apiPath.split("/").at(-1)!;
-      writes.push({ actor, expectedUserId: url.searchParams.get("expectedUserId"), kind, method: request.method(), type: request.headers()["content-type"], size: request.postDataBuffer()?.length ?? 0 });
+      const body = request.postDataBuffer() ?? uploadedBodies.get(request.url());
+      uploadedBodies.delete(request.url());
+      writes.push({ actor, expectedUserId: url.searchParams.get("expectedUserId"), kind, method: request.method(), type: request.headers()["content-type"], size: body?.length ?? 0 });
       if (options.hold) await gate;
       if (options.failFirst && !failed) { failed = true; return route.fulfill({ status: 503, json: {} }); }
       const next = { ...media(actor), [kind === "avatar" ? "avatarUrl" : "bannerUrl"]: request.method() === "DELETE" ? null : `https://images.invalid/${actor}/${kind}.png` };
-      if (request.method() === "POST") files.set(`https://images.invalid/${actor}/${kind}.png`, { body: request.postDataBuffer()!, contentType: request.headers()["content-type"] });
+      if (request.method() === "POST") {
+        if (!body?.length) throw new Error("Missing profile media upload body");
+        files.set(`https://images.invalid/${actor}/${kind}.png`, { body, contentType: request.headers()["content-type"] });
+      }
       images.set(actor, next);
       return route.fulfill({ json: next });
     }
