@@ -804,7 +804,15 @@
   .hero:not(.memberHero) > p:not(.eyebrow),
   .hero:not(.memberHero) .actions { display: none; }
 
-  .hero:not(.memberHero) h1 { max-width: 308px; margin: 0 auto; font-size: 24px; line-height: 1.12; text-align: center; }
+  .hero:not(.memberHero) h1 {
+    max-width: 308px;
+    margin: 0 auto;
+    /* A late font swap can change the wrapping and move the first feed. */
+    font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-size: 24px;
+    line-height: 1.12;
+    text-align: center;
+  }
   .heroTitleSentence { display: inline; margin-inline-end: .25em; white-space: normal; }
 
   .hero:not(.memberHero) .actions {
