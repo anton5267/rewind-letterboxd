@@ -17,9 +17,12 @@ export default function AdminLists() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [data, setData] = useState<Page<AdminList | AdminReportedList> | null>(null);
-  const [page, setPage] = useState(0);
   const reportedOnly = searchParams.get("reported") === "true";
   const pendingOnly = !reportedOnly && searchParams.get("pending") === "true";
+  const filter = reportedOnly ? "reported" : pendingOnly ? "pending" : "all";
+  const [pagination, setPagination] = useState({ filter, page: 0 });
+  const page = pagination.filter === filter ? pagination.page : 0;
+  if (pagination.filter !== filter) setPagination({ filter, page: 0 });
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -114,7 +117,7 @@ export default function AdminLists() {
         if (page > lastPage) {
           const focus = pendingFocus.current;
           if (focus?.target === "heading" && focus.scope === scope) internalClamp.current = { page: lastPage, lang, actor, focus };
-          setPage(lastPage);
+          setPagination({ filter, page: lastPage });
           return;
         }
         setData(response);
@@ -122,7 +125,7 @@ export default function AdminLists() {
       .catch(() => { if (isCurrent()) setError(true); })
       .finally(() => { if (isCurrent()) setLoading(false); });
     return () => { current = false; };
-  }, [page, revision, lang, actor, reportedOnly, pendingOnly]);
+  }, [page, revision, lang, actor, filter, reportedOnly, pendingOnly]);
 
   const toggleVisibility = async (list: AdminList, origin: HTMLButtonElement) => {
     if (list.listType !== "CUSTOM" || mutationToken.current !== null) return;
@@ -334,7 +337,6 @@ export default function AdminLists() {
     {actionError && <p className={`${styles.error} ${styles.listActionFocus}`} ref={mutationAlert} tabIndex={-1} role="alert">{t(actionError === "publish" ? "adminPublishError" : actionError === "visibility" ? "adminListVisibilityError" : actionError === "featuredBoundary" ? "adminListFeaturedBoundary" : actionError === "featured" ? "adminListFeaturedError" : actionError === "report" ? "adminReviewReportDismissError" : "adminListDeleteError")}</p>}
     <button type="button" aria-pressed={reportedOnly} onClick={() => {
       setLoading(true);
-      setPage(0);
       setSearchParams(current => {
         const next = new URLSearchParams(current);
         if (reportedOnly) next.delete("reported");
@@ -344,7 +346,6 @@ export default function AdminLists() {
     }}>{reportedOnly ? t("allVisibilityStates") : t("reportedOnly")}</button>
     <button type="button" aria-pressed={pendingOnly} disabled={reportedOnly} onClick={() => {
       setLoading(true);
-      setPage(0);
       setSearchParams(current => {
         const next = new URLSearchParams(current);
         if (pendingOnly) next.delete("pending");
@@ -433,7 +434,7 @@ export default function AdminLists() {
         pendingFocus.current = focus;
         internalClamp.current = { page: nextPage, lang, actor, focus };
         setLoading(true);
-        setPage(nextPage);
+        setPagination({ filter, page: nextPage });
       }} />
     </>}
     <dialog className={dialogStyles.deleteDialog} ref={deleteDialog} role="alertdialog" aria-labelledby="admin-list-delete-title" aria-describedby="admin-list-delete-description" onCancel={event => { event.preventDefault(); cancelDelete(); }}>
