@@ -39,3 +39,38 @@ test("mobile guest home reserves hero CTA space until auth is ready", async ({ p
 
   expect((await hero.boundingBox())!.height).toBe(initialHeight);
 });
+
+test("the mobile guest heading keeps its first layout when the web font arrives late", async ({ page }) => {
+  let releaseFont!: () => void;
+  const fontGate = new Promise<void>(resolve => { releaseFont = resolve; });
+  await page.route(url => url.pathname === "/fonts/inter/InterVariable-latin-cyrillic.woff2", async route => {
+    await fontGate;
+    await route.continue();
+  });
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/users/me" || path.startsWith("/api/auth/")) return route.fulfill({ status: 401, json: {} });
+    if (path === "/api/site/config") return route.fulfill({ json: { defaultLocale: "uk", siteTimezone: "Europe/London" } });
+    return route.fulfill({ json: { content: [], totalElements: 0, totalPages: 0 } });
+  });
+
+  await page.setViewportSize({ width: 412, height: 823 });
+  const title = page.locator("#home-title");
+  const explainer = page.locator("main > [class*='guestExplainer']");
+  let initialTop: number;
+  try {
+    await page.goto("/uk/home", { waitUntil: "domcontentloaded" });
+    await expect(title).toBeVisible();
+    // Model a wider platform fallback, which wraps the Ukrainian heading to an extra line.
+    await title.evaluate(element => {
+      const inter = getComputedStyle(element).fontFamily.split(",").find(family => family.includes("Inter"));
+      if (inter) element.style.fontFamily = `${inter}, Verdana, sans-serif`;
+    });
+    await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe("loading");
+    initialTop = (await explainer.boundingBox())!.y;
+  } finally {
+    releaseFont();
+  }
+  await page.evaluate(() => document.fonts.ready);
+  expect((await explainer.boundingBox())!.y).toBeCloseTo(initialTop, 0);
+});
