@@ -25,6 +25,9 @@ test("404 page follows the READY desktop Figma composition", async ({ page }) =>
   expect(headingBox?.y).toBeGreaterThan(580);
   expect(headingBox?.y).toBeLessThan(660);
   await expect(backToHome).toHaveAttribute("href", /\/en\/home\/?$/);
+  await backToHome.click();
+  await expect(page).toHaveURL(/\/en\/home\/?$/);
+  await expect(heading).toBeHidden();
 
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("en/this-route-does-not-exist");
@@ -33,7 +36,12 @@ test("404 page follows the READY desktop Figma composition", async ({ page }) =>
   await page.screenshot({ path: test.info().outputPath("not-found-mobile-393.png") });
 
   await page.goto("uk/this-route-does-not-exist");
-  await expect(page.getByRole("heading", { name: "Ой! Сторінку не знайдено", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "На головну", exact: true })).toBeVisible();
+  const ukrainianHeading = page.getByRole("heading", { name: "Ой! Сторінку не знайдено", exact: true });
+  const ukrainianHome = page.getByRole("link", { name: "На головну", exact: true });
+  await expect(ukrainianHeading).toBeVisible();
+  await expect(ukrainianHome).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await ukrainianHome.press("Enter");
+  await expect(page).toHaveURL(/\/uk\/home\/?$/);
+  await expect(ukrainianHeading).toBeHidden();
 });
