@@ -299,7 +299,7 @@ for (const lang of ["uk", "en"] as const) {
     const openReplySetting = async () => {
       const control = lang === "en"
         ? page.getByRole("combobox", { name: label, exact: true })
-        : page.getByRole("button", { name: label, exact: true });
+        : page.getByRole("button", { name: new RegExp(`^${label} `) });
       if (!(await control.isVisible().catch(() => false))) {
         const summary = page.locator("details > summary").filter({ hasText: lang === "en" ? "More profile settings" : "Додаткові налаштування профілю" });
         await summary.click();
@@ -309,7 +309,7 @@ for (const lang of ["uk", "en"] as const) {
     const choose = async (value: string) => {
       await openReplySetting();
       if (lang === "en") { await page.getByRole("combobox", { name: label, exact: true }).selectOption(value); return; }
-      await page.getByRole("button", { name: label, exact: true }).click();
+      await page.getByRole("button", { name: new RegExp(`^${label} `) }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("radio", { name: value === "ANYONE" ? "Усі" : "З налаштувань профілю", exact: true }).check();
       await dialog.getByRole("button", { name: "Налаштування", exact: true }).click();
@@ -345,7 +345,7 @@ for (const lang of ["uk", "en"] as const) {
     await page.reload();
     await expect(name).toHaveValue("Updated collection");
     if (lang === "en") { await openReplySetting(); await expect(page.getByRole("combobox", { name: label, exact: true })).toHaveValue("ANYONE"); }
-    else { await openReplySetting(); await expect(page.getByRole("button", { name: label, exact: true })).toContainText("Усі"); }
+    else { await openReplySetting(); await expect(page.getByRole("button", { name: new RegExp(`^${label} `) })).toContainText("Усі"); }
     await choose(""); await save.click();
     await expect.poll(() => state.writes.length).toBe(3);
     expect(state.writes.map(w => w.body.replyPreference)).toEqual(["ANYONE", "ANYONE", null]);
