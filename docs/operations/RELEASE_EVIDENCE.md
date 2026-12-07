@@ -2,6 +2,14 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Mobile Home stability and guest checks — 7 December 2026
+
+- On the two published sites, ten controlled Home scenarios passed across Chrome and WebKit. At 412 px and 1440 px, feed failures preserved layout and the retry remained available. Successful empty responses also kept the following sections in place. With live data at 393 px, both hosts opened Avengers: Doomsday from Home and returned to the feed with browser Back. [PR #261](https://github.com/anton5267/rewind-letterboxd/pull/261)
+- The mobile guest headline uses local fonts. All three PR Lighthouse samples measured Home CLS 0.00, compared with 0.05 in all three preceding master samples. After publication, the controlled late-font test passed in WebKit on Cloudflare Pages and Chrome on GitHub Pages. Each test checked the new computed font family and unchanged position of the section below the headline. [PR #263](https://github.com/anton5267/rewind-letterboxd/pull/263) · [Lighthouse reports](https://github.com/anton5267/rewind-letterboxd/actions/runs/47721501757/artifacts/16017378007)
+- At 320 px, all 18 public page checks loaded the expected locale and had zero horizontal overflow. Across both hosts, fresh guest sessions reached Login from Profile, Lists, Messages and Notifications, and reached Home from Admin. The English Avengers search and film 55 passed four automated axe checks at 393 px under the selected WCAG 2.0 and 2.1 A/AA rules. Using the film page's Search link restored the original query and focused its poster on both hosts.
+- The password visibility controls passed four published login checks and four recovery checks across both hosts and languages. The recovery tests used controlled sessions. No password form was submitted.
+- The primary site's public lists, featured lists and both Journal locales returned HTTP 200 with zero records. Published-content navigation for these routes remains dependent on live examples.
+
 ## Review retry and return navigation — 7 December 2026
 
 - On Cloudflare Pages and GitHub Pages, all 20 controlled checks passed in Chrome and WebKit. After a successful retry, focus returned to the like button in the review and rating dialog. A visitor who moved focus with Tab kept their new focus. The browser fixtures supplied the signed-in state and API responses. [PR #257](https://github.com/anton5267/rewind-letterboxd/pull/257) · [GitHub Pages deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/47715687555)
