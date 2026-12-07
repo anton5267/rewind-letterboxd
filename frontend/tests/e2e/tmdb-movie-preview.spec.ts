@@ -117,6 +117,8 @@ test("TMDB preview preserves keyboard focus through repeated failure and recover
   await retry.press("Enter");
   await expect.poll(() => attempts).toBe(2);
   await expect(page.getByRole("alert")).toHaveText(/This film was not found on TMDB/);
+  await expect(page.getByRole("heading", { level: 1, name: "This film was not found on TMDB." })).toBeVisible();
+  await expect(page).toHaveTitle("This film was not found on TMDB. | REWIND");
   await expect(retry).toBeFocused();
   await retry.press("Enter");
   const heading = page.getByRole("heading", { name: "Fight Club", exact: true });
