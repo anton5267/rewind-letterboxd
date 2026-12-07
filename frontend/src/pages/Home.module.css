@@ -774,7 +774,7 @@
   .page:has(.hero:not(.memberHero)) > .leadingSection { order: 1; }
   .page:has(.hero:not(.memberHero)) > .guestExplainer { order: 2; }
   .page:has(.hero:not(.memberHero)) > .guestRecentReviews { order: 3; }
-  .page:has(.hero:not(.memberHero)) > .guestPitch { order: 4; }
+  .page:has(.hero:not(.memberHero)) > :is(.guestPitch, .status) { order: 4; }
   .page:has(.hero:not(.memberHero)) > .grid { order: 5; }
   .page:has(.hero:not(.memberHero)) > .journalSection { order: 6; }
 
@@ -1142,11 +1142,10 @@
   }
 
   .page:has(.hero:not(.memberHero)) > .hero { order: 0; }
-  .page:has(.hero:not(.memberHero)) > .status { order: 1; }
   .page:has(.hero:not(.memberHero)) > .leadingSection { order: 2; }
   .page:has(.hero:not(.memberHero)) > .guestExplainer { order: 3; }
   .page:has(.hero:not(.memberHero)) > .guestRecentReviews { order: 4; }
-  .page:has(.hero:not(.memberHero)) > .guestPitch { order: 5; }
+  .page:has(.hero:not(.memberHero)) > :is(.guestPitch, .status) { order: 5; }
   .page:has(.hero:not(.memberHero)) > .grid { order: 6; }
   .page:has(.hero:not(.memberHero)) > .journalSection { order: 7; }
   .page:has(.hero:not(.memberHero)) .popularSection,
@@ -1174,6 +1173,8 @@
   .page:has(.hero:not(.memberHero)) .hero .actions .secondary { display: none; }
 
   .page:has(.hero:not(.memberHero)) .leadingSection {
+    --newest-poster-height: 260px;
+    --newest-poster-padding: 5px;
     width: min(1200px, calc(100% - 32px));
     margin-top: 224px;
   }
@@ -1182,10 +1183,11 @@
     gap: 31px;
     overflow: visible;
     margin-inline: -4px;
-    padding: 5px 0 0;
+    padding: var(--newest-poster-padding) 0 0;
   }
   .page:has(.hero:not(.memberHero)) .leadingSection .movieCard img,
-  .page:has(.hero:not(.memberHero)) .leadingSection .posterFallback { height: 260px; aspect-ratio: auto; }
+  .page:has(.hero:not(.memberHero)) .leadingSection .posterFallback { height: var(--newest-poster-height); aspect-ratio: auto; }
+  .page:has(.hero:not(.memberHero)) .leadingSection .sectionStatus { min-height: calc(var(--newest-poster-height) + var(--newest-poster-padding)); }
   .page:has(.hero:not(.memberHero)) .leadingSection .movieCard h3,
   .page:has(.hero:not(.memberHero)) .leadingSection .movieCard p { display: none; }
 

@@ -277,6 +277,9 @@ function HomeContent() {
   const newestVisible = showHomeSection("newest", newest.length);
   const errorCount = Object.keys(sectionErrors).length;
   const newestOnlyGuestError = !isAuth && sectionErrors.newest && errorCount === 1;
+  const retrySummary = errorCount > 0 && !newestOnlyGuestError
+    ? <p id="home-retry-summary" className={styles.status} role="alert" tabIndex={-1}>{t("loadHomeError")} <RetryButton label={t("retry")} onClick={() => retrySection(null)} /></p>
+    : null;
 
   return <main className={styles.page} aria-labelledby="home-title" data-document-title={t("homePageTitle")} data-member-home={isAuth ? "true" : undefined} aria-busy={allSectionsLoading}>
     {accountDeleted && <p ref={deletionNotice} className={styles.accountDeletionNotice} role="status" tabIndex={-1}>{t("accountDeletionComplete")}</p>}
@@ -291,7 +294,7 @@ function HomeContent() {
     </section>
 
     {allSectionsLoading && <p className="srOnly" role="status">{t("loadingHome")}</p>}
-    {errorCount > 0 && !newestOnlyGuestError && <p id="home-retry-summary" className={styles.status} role="alert" tabIndex={-1}>{t("loadHomeError")} <RetryButton label={t("retry")} onClick={() => retrySection(null)} /></p>}
+    {isAuth && retrySummary}
     <>
       {(newestVisible || !isAuth) && <section id="home-newest" tabIndex={-1} aria-labelledby="home-newest-heading" className={`${styles.section} ${styles.leadingSection} ${newestVisible ? "" : styles.guestNewestEmpty}`} aria-busy={sectionLoading.newest}>
         <div className={`${styles.sectionHeading} ${!isAuth ? styles.guestLeadingSectionHeading : ""}`}><h2 id="home-newest-heading" className={!isAuth ? "srOnly" : undefined} tabIndex={-1}>{t("homeNewOnRewind")}</h2><Link to={path("/films")}>{t(isAuth ? "homeYourActivity" : "viewAll")}</Link></div>
@@ -347,6 +350,7 @@ function HomeContent() {
           <p>{t("homeGuestPitchPrompt")} <Link to={path("/register")}>{t("homeGuestPitchSignup")}</Link> {t("homeGuestPitchSuffix")}</p>
         </div>
       </div>}
+      {!isAuth && retrySummary}
       {showViewportFeeds && showHomeSection("popular", popular.length) && <section id="home-popular" tabIndex={-1} className={`${styles.section} ${styles.popularSection}`} aria-busy={sectionLoading.popular}>
         <div className={styles.sectionHeading}><h2 tabIndex={-1}>{t(isAuth ? "homePopularOnRewind" : "popularThisWeek")}</h2><Link to={path("/films?sort=rating_desc")}>{t("viewAll")}</Link></div>
         {sectionLoading.popular ? <HomeLoading kind="popular" /> : sectionErrors.popular ? <RetryNotice className={styles.sectionStatus} message={t("loadHomeError")} retryLabel={t("retry")} role={null} onRetry={() => retrySection("popular", "home-popular")} /> : popular.length === 0 ? <p>{t("noFilms")}</p> : <MovieRow movies={popular} />}
