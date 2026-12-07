@@ -1067,6 +1067,8 @@ A read-only exact-ID pass classified the remaining 53 visibility-unknown rows. A
 
 The inventory has 161 visible and 6 hidden READY rows, plus 221 visible DRAFT rows. Row 490 (desktop 404, `361:778`) received a full-frame review on 27 November, recorded in the parity matrix. On 7 December the published Cloudflare and GitHub Pages builds passed the geometry, WebP image decode, localized recovery link, and mobile overflow checks in Chrome and WebKit. Continue by checking each visible READY/DRAFT screen or state against its local route, documenting match/adaptation/gap/ambiguity/not-applicable, then implement and locally recheck real product gaps. DRAFT approval/disposition must remain explicit. Do not count hidden references or reusable components as standalone product screens.
 
+On 7 December, the published Ukrainian [Oppenheimer TMDB page](https://rewind-site-preview.pages.dev/uk/films/tmdb/872585/) was compared with the exact source exports from READY frame `39:2`. The 500×750 TMDB poster retains the same composition as the 275×411 Figma poster, with a Ukrainian title. The 1280×720 TMDB background shows a silhouetted person against orange clouds, while Figma node `39:42` is a 1440×782 monochrome test scene. The artwork comparison covers the on-demand public route. The canonical REWIND film view remains covered with the source artwork only in isolated tests. TMDB's images endpoint lists alternative backdrops, but no matching provider asset was verified. [TMDB images reference](https://developer.themoviedb.org/reference/movie-images)
+
 
 ### READY/DRAFT coverage checkpoint — 27 November 2026
 
