@@ -2,6 +2,12 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Review likes and rating controls — 7 December 2026
+
+- The mobile review sheet matched the Figma position and size of the 51 × 51 like icon at 393 × 852 on Cloudflare Pages and GitHub Pages. Ukrainian and English passed geometry assertions and 14 applicable axe checks in Chromium and WebKit on each host. In Ukrainian, Enter and Space selected ratings 4 and 2, Escape returned focus to More options, and the like count updated from 500 to 501 and back. The tests intercepted writes. [Mobile review sheet](https://github.com/anton5267/rewind-letterboxd/pull/273)
+- In the mobile guest scenario, the sign-in link retained the review path, query and fragment in the login return state. All eight checks passed across both hosts, locales and engines with a test review and no credential submission. The Ukrainian mobile login form also passed 13 applicable axe checks in each engine on each host.
+- All 16 desktop cases passed on the published hosts across both locales, both engines and guest and signed-in states. The accessible name included the visible count, changed while saving and updated on success. A simulated failure while removing a like moved keyboard focus to Retry. Success on retry updated the count and returned focus to the like button. Signed-in sessions and API responses were controlled. GitHub Pages WebKit reported intermittent TLS connection errors before rendering and passed on a later run. [Desktop review controls](https://github.com/anton5267/rewind-letterboxd/pull/275)
+
 ## Tagged lists and film navigation — 7 December 2026
 
 - At 768 px and above, tagged lists use numbered pagination with the tag preserved across page changes. At mobile widths, the two arrow buttons use the Figma arrow and expose page status to assistive technology. Published pagination checks on both hosts used controlled list data. [Desktop pagination](https://github.com/anton5267/rewind-letterboxd/pull/266) · [Mobile pagination](https://github.com/anton5267/rewind-letterboxd/pull/267)
