@@ -102,8 +102,8 @@ export default function TmdbMoviePreview() {
   };
 
   if (loading) return <main className={styles.state} aria-label={t("tmdbPreviewLabel")} aria-busy="true"><p role="status">{t("loading")}</p></main>;
-  if (error || !movie) return <main className={styles.state} aria-label={t("tmdbPreviewLabel")}><div ref={errorCard} className={styles.stateCard} role="alert">
-    <p>{t(error?.missing ? "tmdbPreviewMissing" : "tmdbPreviewError")}</p>
+  if (error || !movie) return <main className={styles.state} aria-labelledby="tmdb-preview-error"><div ref={errorCard} className={styles.stateCard} role="alert">
+    <h1 id="tmdb-preview-error">{t(error?.missing ? "tmdbPreviewMissing" : "tmdbPreviewError")}</h1>
     {error?.rewindMovieId && <Link className={styles.primary} data-rewind-film-link to={path(`/films/${error.rewindMovieId}`)} state={{ catalogSearch: catalogQuery }}>{t("tmdbOpenInRewind")}</Link>}
     {validId && <RetryButton label={t("retry")} onClick={retryPreview} />}
     <Link to={backTarget} state={backState}>{backLabel}</Link>
