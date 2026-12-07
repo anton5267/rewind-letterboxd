@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { addCloudflareStartupCacheHeaders, createCloudflareCatalogBuildEnvironment } from "./cloudflare-pages-build-config.mjs";
+import { localizedDynamicPrefixes } from "./tmdb-share-worker.mjs";
 
 const frontendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoDir = path.dirname(frontendDir);
@@ -39,6 +40,10 @@ for (const name of ["assets", "fontawesome", "fonts", "images"]) {
 const headersPath = path.join(distDir, "_headers");
 const headers = readFileSync(headersPath, "utf8");
 const index = readFileSync(path.join(distDir, "index.html"), "utf8");
+const languages = ["uk", "en"];
+for (const language of languages) {
+  writeFileSync(path.join(distDir, language, "404.html"), index.replace(/<html\s+lang="[^"]*"/i, `<html lang="${language}"`));
+}
 writeFileSync(headersPath, addCloudflareStartupCacheHeaders(headers, index));
 
 // Pages static header rules do not cover responses returned by Functions.
@@ -56,5 +61,7 @@ const workerConfig = {
 const worker = readFileSync(new URL("./tmdb-share-worker.mjs", import.meta.url), "utf8");
 writeFileSync(path.join(distDir, "_worker.js"), `${worker}\nexport default createTmdbShareWorker(${JSON.stringify(workerConfig)});\n`);
 writeFileSync(path.join(distDir, "_routes.json"), JSON.stringify({
-  version: 1, include: ["/uk/films/tmdb/*", "/en/films/tmdb/*"], exclude: [],
+  version: 1,
+  include: languages.flatMap(language => localizedDynamicPrefixes.map(prefix => `/${language}/${prefix}/*`)),
+  exclude: [],
 }));

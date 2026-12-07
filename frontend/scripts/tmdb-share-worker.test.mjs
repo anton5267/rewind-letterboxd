@@ -53,10 +53,30 @@ test("returns 404 only for a confirmed missing movie without a REWIND alternativ
     [{ message: "Function not found" }, 200],
   ]) {
     const worker = createTmdbShareWorker(config, async () => Response.json(body, { status: 404 }));
-    const response = await worker.fetch(new Request(site + "en/films/tmdb/872585/"), assets);
-    assert.equal(response.status, status);
-    assert.equal(await response.text(), shell);
-    assert.equal(response.headers.get("X-Frame-Options"), "DENY");
-    if (status === 404) assert.equal(response.headers.get("Cache-Control"), "no-store");
+    for (const method of ["GET", "HEAD"]) {
+      const response = await worker.fetch(new Request(site + "en/films/tmdb/872585/", { method }), assets);
+      assert.equal(response.status, status);
+      assert.equal(await response.text(), method === "HEAD" ? "" : shell);
+      assert.equal(response.headers.get("X-Frame-Options"), "DENY");
+      if (status === 404) assert.equal(response.headers.get("Cache-Control"), "no-store");
+    }
   }
+});
+
+test("serves the localized app shell for known dynamic routes without changing real 404s", async () => {
+  const missingAsset = { ASSETS: { fetch: async () => new Response(shell, { status: 404, headers: { "Content-Type": "text/html" } }) } };
+  const worker = createTmdbShareWorker(config, async () => { throw new Error("Unavailable"); });
+  for (const language of ["uk", "en"]) {
+    for (const route of ["films/36", "films/tmdb/550", "users/42", "reviews/13", "lists/public/5", "people/writer/7", "journal/film-history"]) {
+      const response = await worker.fetch(new Request(`${site}${language}/${route}/`), missingAsset);
+      assert.equal(response.status, 200, route);
+      assert.equal(await response.text(), shell);
+    }
+    for (const route of ["films/typo", "users/0", "reviews/13/more", "people/unknown/7", "journal/film/history", "unknown"]) {
+      const response = await worker.fetch(new Request(`${site}${language}/${route}/`), missingAsset);
+      assert.equal(response.status, 404, route);
+    }
+  }
+  const post = await worker.fetch(new Request(`${site}en/films/36/`, { method: "POST" }), missingAsset);
+  assert.equal(post.status, 404);
 });
