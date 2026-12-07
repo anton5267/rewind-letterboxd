@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { installHostedAuthFixture, signInHostedFixture } from "./fixtures/hosted-auth";
 
 const film = {
@@ -7,6 +8,24 @@ const film = {
   directors: [], producers: [], externalRatings: [], similarMovies: [],
 };
 const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 12 };
+
+test("the desktop guest review like link exposes its visible count", async ({ page }) => {
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname === "/api/users/me") return route.fulfill({ status: 401 });
+    if (pathname === "/api/reviews/72") return route.fulfill({ json: {
+      id: 72, content: "Review fixture", rating: 4, createdAt: "2026-10-18T12:30:00Z",
+      movie: film, author: { id: 82, username: "writer-72", displayName: "Film Writer" },
+      likes: 500, likedBy: [],
+    } });
+    return route.fulfill({ json: emptyPage });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/reviews/72");
+  await expect(page.getByRole("link", { name: "Sign in to like, 500", exact: true })).toContainText("500");
+  const accessibility = await new AxeBuilder({ page }).include("main").withRules(["label-content-name-mismatch"]).analyze();
+  expect(accessibility.violations).toEqual([]);
+});
 
 test("the mobile language link keeps the film and sign-in return in the selected language", async ({ context, page }) => {
   await installHostedAuthFixture(context);
@@ -179,7 +198,7 @@ test("review reaction is refreshed for the next account while a previous like is
     await page.setViewportSize({ width: 1440, height: 900 });
     await signInHostedFixture(page, "en");
     await page.goto("/en/reviews/72");
-    await page.getByRole("button", { name: "Like (1)", exact: true }).click();
+    await page.getByRole("button", { name: "Like, 1", exact: true }).click();
     await expect.poll(() => writes).toEqual([7]);
 
     const other = await context.newPage();
@@ -189,7 +208,7 @@ test("review reaction is refreshed for the next account while a previous like is
     await other.getByRole("button", { name: "Confirm email", exact: true }).click();
     await expect(other).toHaveURL(/\/en\/films\/?$/);
     await expect.poll(() => statusReaders).toContain(6);
-    const unlike = page.getByRole("button", { name: "Unlike (1)", exact: true });
+    const unlike = page.getByRole("button", { name: "Unlike, 1", exact: true });
     await expect(unlike).toBeEnabled();
     await expect(unlike).toHaveAttribute("aria-pressed", "true");
 

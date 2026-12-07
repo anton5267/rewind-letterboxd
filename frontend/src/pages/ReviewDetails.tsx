@@ -262,6 +262,7 @@ export default function ReviewDetails() {
 
   const authorName = getUserName(review.author, t("someone"));
   const likes = viewerReaction?.likes ?? review.likes;
+  const likeCountLabel = likeBusy ? t("loading") : likes;
   let likedBy = review.likedBy;
   if (viewerReaction && user) {
     if (!liked) likedBy = likedBy.filter(member => member.id !== user.id);
@@ -309,10 +310,10 @@ export default function ReviewDetails() {
             <div className={styles.likeActions}>
               {isAuth && likeStatusLoading && <p className={styles.likeStatus} role="status">{t("loading")}</p>}
               {isAuth && likeStatusError && <p className={styles.likeError} data-review-like-status-error role="alert">{t("likeReviewError")} <RetryButton label={t("retry")} onClick={retryPageLikeStatus} /></p>}
-              {isAuth && viewerReaction && !likeStatusLoading && !likeStatusError && <button ref={likeActionButton} data-review-like-action className={`${styles.likeButton} ${liked ? styles.likeButtonActive : ""}`} type="button" aria-label={`${liked ? t("unlike") : t("like")} (${likes})`} aria-busy={likeBusy} aria-pressed={liked} disabled={likeBusy} onClick={event => startPageLikeMutation(event.currentTarget)}>
-                <img src="/images/review-like.png" width={36} height={36} alt="" aria-hidden="true" /><span className={styles.likeCount}>{likeBusy ? t("loading") : likes}</span>
+              {isAuth && viewerReaction && !likeStatusLoading && !likeStatusError && <button ref={likeActionButton} data-review-like-action className={`${styles.likeButton} ${liked ? styles.likeButtonActive : ""}`} type="button" aria-label={`${liked ? t("unlike") : t("like")}, ${likeCountLabel}`} aria-busy={likeBusy} aria-pressed={liked} disabled={likeBusy} onClick={event => startPageLikeMutation(event.currentTarget)}>
+                <img src="/images/review-like.png" width={36} height={36} alt="" aria-hidden="true" /><span className={styles.likeCount}>{likeCountLabel}</span>
               </button>}
-              {!isAuth && <Link className={styles.likeButton} to={path("/login")} state={{ returnTo: `${pathname}${search}${hash}` }} aria-label={`${t("loginToLikeReview")} (${review.likes})`}><img src="/images/review-like.png" width={36} height={36} alt="" aria-hidden="true" /><span className={styles.likeCount}>{review.likes}</span></Link>}
+              {!isAuth && <Link className={styles.likeButton} to={path("/login")} state={{ returnTo: `${pathname}${search}${hash}` }} aria-label={`${t("loginToLikeReview")}, ${review.likes}`}><img src="/images/review-like.png" width={36} height={36} alt="" aria-hidden="true" /><span className={styles.likeCount}>{review.likes}</span></Link>}
               {likeError && <p className={styles.likeError} data-review-like-mutation-error role="alert">{t("likeReviewError")} <RetryButton label={t("retry")} disabled={likeBusy} busy={likeBusy} onClick={retryPageLikeMutation} /></p>}
             </div>
             <div className={styles.reviewMeta}>
