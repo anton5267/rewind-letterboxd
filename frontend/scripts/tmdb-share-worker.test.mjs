@@ -22,6 +22,7 @@ test("adds escaped localized metadata to the original app shell", async () => {
     });
   });
   const response = await worker.fetch(new Request(site + "uk/films/tmdb/872585?ref=x"), assets);
+  assert.equal(response.status, 200);
   const html = await response.text();
   assert.equal(response.headers.get("X-Frame-Options"), "DENY");
   assert.match(html, /<html lang="uk">/);
@@ -39,7 +40,23 @@ test("preserves the app when the API fails and skips unrelated routes", async ()
   });
   for (const route of ["en/films/36/", "en/films/tmdb/872585/"]) {
     const response = await worker.fetch(new Request(site + route), assets);
+    assert.equal(response.status, 200);
     assert.equal(await response.text(), shell);
   }
   assert.equal(requests, 1);
+});
+
+test("returns 404 only for a confirmed missing movie without a REWIND alternative", async () => {
+  for (const [body, status] of [
+    [{ message: "TMDB movie not found" }, 404],
+    [{ message: "TMDB movie not found", rewindMovieId: 36 }, 200],
+    [{ message: "Function not found" }, 200],
+  ]) {
+    const worker = createTmdbShareWorker(config, async () => Response.json(body, { status: 404 }));
+    const response = await worker.fetch(new Request(site + "en/films/tmdb/872585/"), assets);
+    assert.equal(response.status, status);
+    assert.equal(await response.text(), shell);
+    assert.equal(response.headers.get("X-Frame-Options"), "DENY");
+    if (status === 404) assert.equal(response.headers.get("Cache-Control"), "no-store");
+  }
 });

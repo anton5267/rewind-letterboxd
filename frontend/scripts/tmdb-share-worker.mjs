@@ -57,6 +57,13 @@ export function createTmdbShareWorker(config, fetchMovie = fetch) {
           headers: { apikey: config.publishableKey },
           signal: AbortSignal.timeout(1800),
         });
+        if (response.status === 404) {
+          const error = await response.json();
+          if (error?.message === "TMDB movie not found" && error.rewindMovieId == null) {
+            headers.set("Cache-Control", "no-store");
+            return new Response(asset.body, { status: 404, headers });
+          }
+        }
         if (!response.ok) return fallback();
         movie = await response.json();
       } catch {
