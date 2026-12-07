@@ -12,14 +12,18 @@ test("reported list queue shows the Figma likes column for each report", async (
 
   await page.route(url => new URL(url).pathname.startsWith("/api/"), async route => {
     const request = route.request();
-    const { pathname } = new URL(request.url());
+    const { pathname, searchParams } = new URL(request.url());
     if (request.method() !== "GET") writes.push(`${request.method()} ${pathname}`);
     if (pathname === "/api/users/me") return route.fulfill({ json: { id: 970001, username: "admin-fixture", role: "ADMIN", displayName: "Admin Fixture", email: "admin@example.invalid", avatarUrl: null, isActive: true, isHq: false } });
     if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "reported-list-queue-figma" } });
     if (pathname.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
     if (pathname === "/api/admin/dashboard") return route.fulfill({ json: { users: 3, activeUsers: 3, hqUsers: 0, movies: 20, reviews: 0, hiddenReviews: 0 } });
     if (pathname === "/api/admin/lists") return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0, size: 50 } });
-    if (pathname === "/api/admin/reported-lists") return route.fulfill({ json: { content: reports, totalPages: 6, totalElements: 18, number: 0, size: 50 } });
+    if (pathname === "/api/admin/reported-lists") {
+      const number = Number(searchParams.get("page"));
+      const content = number === 1 ? [{ ...reports[0], name: "Report on page two" }] : reports;
+      return route.fulfill({ json: { content, totalPages: 6, totalElements: 18, number, size: 50 } });
+    }
     return route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0, size: 50 } });
   });
 
@@ -66,5 +70,17 @@ test("reported list queue shows the Figma likes column for each report", async (
   await expect(mobileLists.getByRole("listitem").first().getByTestId("reported-list-like-count")).toHaveText("0");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: resolve(process.cwd(), "../artifacts/visual-audit-20261126/admin-reported-list-queue/queue-en-mobile-393.png"), fullPage: true });
+
+  await pagination.getByRole("button", { name: "Page 2", exact: true }).press("Enter");
+  await expect(lists.getByText("Report on page two")).toBeVisible();
+  await expect(lists.getByRole("heading", { name: "All Lists", exact: true })).toBeFocused();
+  const [unfiltered] = await Promise.all([
+    page.waitForRequest(request => new URL(request.url()).pathname === "/api/admin/lists"),
+    page.goBack(),
+  ]);
+  expect(new URL(unfiltered.url()).searchParams.get("page")).toBe("0");
+  await page.goForward();
+  await expect(lists.getByText("Win Free iPhone Movies Collection")).toBeVisible();
+  await expect(lists.getByText("Report on page two")).toHaveCount(0);
   expect(writes).toEqual([]);
 });
