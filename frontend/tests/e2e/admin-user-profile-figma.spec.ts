@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mkdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { appApiPath, installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
@@ -51,7 +51,11 @@ test("READY Admin User Profile frame renders API-backed identity, actions, histo
   await page.evaluate(() => window.scrollTo(0, 0));
 
   const anchors = await page.evaluate(() => {
-    const rect = (element: Element | null) => { if (!element) return null; const box = element.getBoundingClientRect(); return { x: box.x, y: box.y, width: box.width, height: box.height }; };
+    const rect = (element: Element | null) => {
+      if (!element) return null;
+      const box = element.getBoundingClientRect();
+      return { x: box.x + scrollX, y: box.y + scrollY, width: box.width, height: box.height };
+    };
     const card = document.querySelector("#admin-user-profile");
     return {
       hero: rect(document.querySelector("main > header")),
@@ -77,10 +81,8 @@ test("READY Admin User Profile frame renders API-backed identity, actions, histo
     };
   });
   console.log("ADMIN_USER_PROFILE_FIGMA_GEOMETRY", JSON.stringify(anchors));
-  const evidence = resolve(process.cwd(), "../artifacts/visual-audit-20261125/admin-user-profile");
-  await mkdir(evidence, { recursive: true });
   await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); window.scrollTo(0, 0); });
-  await page.screenshot({ path: resolve(evidence, "admin-user-profile-en-1440-fixture.png"), fullPage: true });
+  await page.screenshot({ path: test.info().outputPath("admin-user-profile-en-1440-fixture.png"), fullPage: true });
   expect(anchors.width).toBe(1440);
   expect(anchors.hero?.height).toBe(1020);
   expect(anchors.avatar?.y).toBe(292);
@@ -139,7 +141,7 @@ test("READY Admin User Profile frame renders API-backed identity, actions, histo
   }
   await page.setViewportSize({ width: 393, height: 852 });
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: resolve(evidence, "admin-user-profile-en-393-fixture.png"), fullPage: true });
+  await page.screenshot({ path: test.info().outputPath("admin-user-profile-en-393-fixture.png"), fullPage: true });
 });
 
 test("admin user notice and permanent delete require confirmation and target the selected account", async ({ context, page }) => {
