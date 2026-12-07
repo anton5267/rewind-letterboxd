@@ -239,7 +239,17 @@ test("tagged Lists follows the phone READY toolbar, card and bottom navigation a
   const sourceTitleCardBox = await cards.nth(1).boundingBox();
   expect(sourceTitleCardBox?.height).toBeCloseTo(189, 0);
   await expect(main.locator("#lists-grid-heading")).toContainText("api");
-  await expect(main.locator('nav[class*="pagination"]')).toBeVisible();
+  const pagination = main.locator('nav[class*="pagination"]');
+  await expect(pagination).toBeVisible();
+  const [previous, next] = await pagination.getByRole("button").all();
+  await expect(previous).toBeDisabled();
+  await expect(next).toBeEnabled();
+  for (const button of [previous, next]) {
+    await expect(button).toHaveCSS("border-radius", "37px");
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  expect(await previous.evaluate(button => getComputedStyle(button, "::before").backgroundImage)).toContain("profile-pronoun-back.png");
+  expect(await next.evaluate(button => getComputedStyle(button, "::after").backgroundImage)).toContain("profile-pronoun-back.png");
   const back = toolbar.locator('a[class*="taggedBack"]');
   if (test.info().project.name.startsWith("Android")) {
     const focusStops: string[] = [];

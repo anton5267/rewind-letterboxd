@@ -715,5 +715,36 @@
     overflow: hidden;
     background: none;
   }
-  .taggedPage .pagination { margin-top: 34px; }
+  .taggedPage .pagination { width: calc(100% - 12px); justify-content: space-between; margin-top: 34px; }
+  .taggedPage .pagination > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 15px;
+    border: 0;
+    border-radius: 37px;
+    background: #282828;
+    font: inherit;
+    font-size: 11px;
+    line-height: 1.12;
+  }
+  .taggedPage .pagination > button:first-child::before,
+  .taggedPage .pagination > button:last-child::after {
+    content: "";
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    background: url("/images/profile-pronoun-back.png") center / contain no-repeat;
+  }
+  .taggedPage .pagination > button:last-child::after { transform: scaleX(-1); }
+  .taggedPage .pagination > [role="status"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
