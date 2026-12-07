@@ -53,8 +53,11 @@ export function useFilmResultReturn(ready: boolean, anchorPrefix?: string) {
 
   const rememberResult = (origin: FilmResultOrigin) => (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    openedResults.delete(key);
-    openedResults.set(key, origin);
+    // BrowserRouter updates history before the new location renders.
+    const historyState = window.history.state;
+    const entryKey = typeof historyState?.idx === "number" && typeof historyState.key === "string" ? historyState.key : key;
+    openedResults.delete(entryKey);
+    openedResults.set(entryKey, origin);
     if (openedResults.size > 40) {
       const oldest = openedResults.keys().next();
       if (!oldest.done) openedResults.delete(oldest.value);

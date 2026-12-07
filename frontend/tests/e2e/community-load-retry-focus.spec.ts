@@ -75,6 +75,30 @@ test("the reviewer directory back control restores the Community search and load
   await expect(second).toBeVisible();
 });
 
+test("Community restores member focus when a profile opens before the search rerenders", async ({ page }) => {
+  await mockCommunityDirectory(page, (_url, route) => route.fulfill({ json: {
+    ...directoryPage(0, "Cinema second"),
+    totalPages: 1,
+    totalElements: 1,
+    content: [{ id: 701, username: "reader-1", displayName: "Cinema second", avatarUrl: null }],
+  } }));
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/en/community");
+  const member = page.getByRole("link", { name: "Cinema second @reader-1", exact: true });
+  await expect(member).toBeVisible();
+  await page.getByRole("button", { name: "Search users", exact: true }).click();
+  await page.getByRole("textbox", { name: "Search users" }).fill("Cinema");
+  await member.evaluate(link => {
+    document.querySelector<HTMLFormElement>("#community-user-search-form")!.requestSubmit();
+    link.focus();
+    link.click();
+  });
+  await expect(page).toHaveURL(/\/users\/701\/?$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/community\/?\?q=Cinema$/);
+  await expect(member).toBeFocused();
+});
+
 test("Community restores the searched pages after visiting a profile and going back", async ({ page }) => {
   const requests: string[] = [];
   let failNextSecondPage = false;
