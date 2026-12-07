@@ -69,6 +69,8 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-24.04
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     permissions:
       pages: write
       id-token: write
@@ -78,3 +80,27 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  smoke:
+    name: Verify published TMDB catalogue
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chrome
+      - name: Check filters, pagination, and film preview on published Pages
+        env:
+          E2E_BASE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          test -n "$E2E_BASE_URL"
+          npx playwright test public-catalog-preview.spec.ts --grep "published TMDB filters" --reporter=list
