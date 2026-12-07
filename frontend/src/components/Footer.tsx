@@ -52,7 +52,7 @@ export default function Footer() {
 
       {/* BOTTOM */}
       <div className={styles.bottom}>
-        © {new Date().getFullYear()} Rewind. {t("footerMade")} {t("filmDataFrom")} <Link to={path("/about")}>{t("credits")}</Link>
+        © {new Date().getFullYear()} Rewind. {t("footerMade")} {t("filmDataFrom")} <Link to={path("/about#about-credits-title")}>{t("credits")}</Link>
       </div>
       <nav className={styles.secondaryNav} aria-label={t("footerInformation")}>
         <Link to={path("/privacy")}>{t("privacy")}</Link>

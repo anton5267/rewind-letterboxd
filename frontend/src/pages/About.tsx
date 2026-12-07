@@ -1,11 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useLocale } from "../i18n";
 import ServiceNavigation from "../components/ServiceNavigation";
 import styles from "./About.module.css";
 
 export default function About() {
   const { lang } = useLocale();
+  const { hash, key } = useLocation();
+  const creditsTitle = useRef<HTMLHeadingElement>(null);
   const [mobileViewport, setMobileViewport] = useState(() => window.matchMedia("(max-width: 767px)").matches);
+  useEffect(() => {
+    if (hash !== "#about-credits-title") return;
+    const heading = creditsTitle.current;
+    if (!heading) return;
+    heading.scrollIntoView({ block: "start", behavior: "instant" });
+    heading.focus({ preventScroll: true });
+  }, [hash, key]);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
     const syncViewport = () => setMobileViewport(media.matches);
@@ -45,7 +55,7 @@ export default function About() {
     <article className={styles.content} aria-labelledby="about-title">
       <div className={styles.story}>{sections.map(([title, body]) => <section key={title}><h2>{title}</h2><p>{body}</p></section>)}</div>
       <section className={styles.credits} aria-labelledby="about-credits-title">
-        <h2 className={styles.creditsTitle} id="about-credits-title">{lang === "uk" ? "Дані та зображення фільмів" : "Film data and images"}</h2>
+        <h2 className={styles.creditsTitle} id="about-credits-title" ref={creditsTitle} tabIndex={-1}>{lang === "uk" ? "Дані та зображення фільмів" : "Film data and images"}</h2>
         <a className={styles.tmdbLink} href="https://www.themoviedb.org" target="_blank" rel="noreferrer">
           <img
             src={`${import.meta.env.BASE_URL}tmdb-logo.svg`}
