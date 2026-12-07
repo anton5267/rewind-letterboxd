@@ -18,8 +18,9 @@ const routes = [
   "/uk/route-that-does-not-exist",
 ];
 
-test("release routes keep landmarks and no horizontal overflow across the viewport matrix", async ({ page }) => {
-  test.setTimeout(120_000);
+test("release routes keep landmarks and no horizontal overflow across the viewport matrix", async ({ page, baseURL }) => {
+  const hosted = baseURL?.startsWith("https://");
+  test.setTimeout(hosted ? 220_000 : 120_000);
 
   // 720 CSS px approximates the reflow width at 200% browser zoom on a
   // 1440 CSS-pixel desktop; this still does not simulate native device zoom.
@@ -32,7 +33,17 @@ test("release routes keep landmarks and no horizontal overflow across the viewpo
 
       // Relative navigation keeps the matrix runnable on both local root hosting
       // and the GitHub Pages project base path supplied through E2E_BASE_URL.
-      await page.goto(route.replace(/^\/+/, ""));
+      const path = route.replace(/^\/+/, "");
+      if (hosted) {
+        // A new document can cancel WebKit's pending site-config request.
+        // Verify the live response before moving to the next route.
+        await Promise.all([
+          page.waitForResponse(response => response.ok() && new URL(response.url()).pathname.endsWith("/api/site/config")),
+          page.goto(path),
+        ]);
+      } else {
+        await page.goto(path);
+      }
       await waitForPageContent(page);
       await expect(page.locator('main[aria-busy="true"], main [aria-busy="true"]')).toHaveCount(0);
       await page.evaluate(() => document.fonts.ready);
