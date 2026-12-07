@@ -11,6 +11,8 @@ import { formatDateTime, localizeAuditAction, localizeAuditTarget, localizeUserR
 import { getUserName } from "../utils/userIdentity";
 import styles from "./AdminShared.module.css";
 
+const maxAuditPage = 2_147_483_647;
+
 export default function AdminAuditLogs({ onOpenUserProfile, className, rowClassName }: { onOpenUserProfile: (adminId: number, logId: number, page: number) => void; className?: string; rowClassName?: string }) {
   const { lang, t } = useLocale();
   const { user } = useAuth();
@@ -22,7 +24,7 @@ export default function AdminAuditLogs({ onOpenUserProfile, className, rowClassN
   const [page, setPage] = useState(() => {
     const raw = searchParams.get("logPage");
     const value = raw && /^\d+$/.test(raw) ? Number(raw) : 0;
-    return Number.isSafeInteger(value) ? value : 0;
+    return Number.isInteger(value) && value <= maxAuditPage ? value : 0;
   });
   const [revision, setRevision] = useState(0);
   const [actorRevision, setActorRevision] = useState(0);

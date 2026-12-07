@@ -127,6 +127,14 @@ test("Closing an actor profile restores the audit log page and row focus", async
   await expect(page.getByRole("region", { name: "User profile" }).getByRole("heading", { name: actor.displayName, exact: true })).toBeVisible();
   await page.goBack();
   await expect(pagination.getByRole("status")).toContainText("Page 2 of 2");
+  await page.goto("/en/admin/?view=moderator-logs&logPage=99");
+  await expect(pagination.getByRole("status")).toContainText("Page 2 of 2");
+  const [firstPageRequest] = await Promise.all([
+    page.waitForRequest(request => new URL(request.url()).pathname === "/api/admin/audit-logs"),
+    page.goto("/en/admin/?view=moderator-logs&logPage=2147483648"),
+  ]);
+  expect(new URL(firstPageRequest.url()).searchParams.get("page")).toBe("0");
+  await expect(pagination.getByRole("status")).toContainText("Page 1 of 2");
 });
 
 test("Admin personal metrics Retry returns focus on repeated failure and recovered metrics", async ({ page }) => {
