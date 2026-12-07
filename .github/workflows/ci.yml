@@ -241,7 +241,7 @@ jobs:
           npx playwright test tests/e2e/accessibility.spec.ts tests/e2e/journal-design-flow.spec.ts tests/e2e/service-pages-responsive.spec.ts
           tests/e2e/review-rating-sheet-retry-focus.spec.ts
           tests/e2e/admin-users-layout.spec.ts
-          --grep "the first keyboard shortcut skips navigation|journal article keeps its cover|the mobile Journal article aligns|READY Rules of Use|READY Contact, Help and HQ Accounts|like-status Retry|Admin Users keeps its search"
+          --grep "the first keyboard shortcut skips navigation|journal article keeps its cover|the mobile Journal article aligns|READY (Rules of Use|Contact, Help and HQ Accounts|Conditions|Privacy Policy|Frequent Questions|About Us)|footer Credits opens|like-status Retry|Admin Users keeps its search"
           --reporter=line
       - name: Run focused user-flow and mobile browser regressions
         working-directory: frontend
