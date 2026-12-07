@@ -148,3 +148,74 @@ test("published home, public catalogue, and guest account routing", async ({ pag
   await expect(page.getByLabel("Email")).toBeVisible();
   await expect.poll(() => pageErrors).toEqual([]);
 });
+
+test("published TMDB filters, pagination, and return from a preview", async ({ page, baseURL }) => {
+  const site = new URL(baseURL!);
+  if (site.hostname === "anton5267.github.io" && site.pathname === "/") site.pathname = "/rewind-letterboxd/";
+  if (!site.pathname.endsWith("/")) site.pathname += "/";
+  const writes: string[] = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname.includes("/api/tmdb/") && !["GET", "HEAD", "OPTIONS"].includes(request.method())) {
+      writes.push(request.method());
+    }
+  });
+  const discover = (number: number, rating: number) => page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith("/api/tmdb/movies/discover") &&
+      url.searchParams.get("page") === String(number) &&
+      url.searchParams.get("genreId") === "18" &&
+      url.searchParams.get("year") === "2024" &&
+      url.searchParams.get("minRating") === String(rating);
+  });
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  const [first] = await Promise.all([
+    discover(1, 7),
+    page.goto(new URL("en/films/?tmdbGenreId=18&tmdbYear=2024&tmdbMinRating=7", site).href),
+  ]);
+  expect(first.status()).toBe(200);
+  const panel = page.locator("#tmdb-discovery-panel");
+  await expect(panel.locator("#tmdb-discover-genre")).toHaveValue("18");
+  await expect(panel.locator("#tmdb-discover-year")).toHaveValue("2024");
+  await expect(panel.locator("#tmdb-discover-rating")).toHaveValue("7");
+
+  const [second] = await Promise.all([
+    discover(2, 7),
+    panel.getByRole("navigation").getByRole("button", { name: "Next", exact: true }).press("Enter"),
+  ]);
+  expect(second.status()).toBe(200);
+  await expect(page).toHaveURL(/tmdbPage=2/);
+  const firstResults = (await first.json()).content as { tmdbId: number }[];
+  const secondResults = (await second.json()).content as { tmdbId: number; releaseDate: string; voteAverage: number }[];
+  expect(secondResults.length).toBeGreaterThan(0);
+  expect(secondResults.map(movie => movie.tmdbId)).not.toEqual(firstResults.map(movie => movie.tmdbId));
+  for (const movie of secondResults) {
+    expect(movie.releaseDate).toMatch(/^2024-/);
+    expect(movie.voteAverage).toBeGreaterThanOrEqual(7);
+  }
+
+  const result = panel.locator('article h3 a[href*="&tmdb="]').first();
+  await expect(result).toBeVisible();
+  const anchor = (await result.getAttribute("id"))!;
+  const title = await result.innerText();
+  const id = new URL((await result.getAttribute("href"))!, page.url()).searchParams.get("tmdb");
+  expect(id).toBeTruthy();
+  const [preview] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname.endsWith(`/api/tmdb/movies/${id}`)),
+    result.press("Enter"),
+  ]);
+  expect(preview.status()).toBe(200);
+  await expect(page.getByRole("main").getByRole("heading", { name: title, level: 1, exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/tmdbPage=2/);
+  await expect(page.locator(`#${anchor}`)).toBeFocused();
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 393);
+
+  const [updated] = await Promise.all([
+    discover(1, 8),
+    panel.locator("#tmdb-discover-rating").selectOption("8"),
+  ]);
+  expect(updated.status()).toBe(200);
+  await expect(page).not.toHaveURL(/tmdbPage=/);
+  expect(writes).toEqual([]);
+});
