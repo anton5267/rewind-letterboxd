@@ -78,6 +78,10 @@ for (const language of ["uk", "en"] as const) {
         await toolbar.getByRole("link").first().focus();
         await page.keyboard.press("Tab");
         await expect(action).toBeFocused();
+        await page.keyboard.press("Shift+Tab");
+        await expect(toolbar.getByRole("link").first()).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(action).toBeFocused();
       } else {
         await expect(action).toHaveAttribute("form", `settings-form-${tab}`);
         await toolbar.getByRole("link").first().focus();
