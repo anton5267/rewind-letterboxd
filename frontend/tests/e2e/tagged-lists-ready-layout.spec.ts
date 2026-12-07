@@ -146,6 +146,21 @@ for (const { lang, width, searchLabel, nextLabel, collectionsLabel } of [
   });
 }
 
+for (const source of ["toolbar", "empty message"] as const) {
+  test(`clearing a tagged filter from the ${source} focuses Recent lists`, async ({ page }) => {
+    await mockTaggedLists(page);
+    await page.route(url => url.pathname === "/api/lists/public" && url.searchParams.has("tag"), route =>
+      route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0, number: 0, size: 3 } }));
+    await page.setViewportSize({ width: source === "toolbar" ? 393 : 1440, height: 852 });
+    await page.goto("/en/lists/discover?feed=recent&tag=api");
+    await expect(page.getByText("There are no lists for this tag yet.", { exact: true })).toBeVisible();
+    const region = source === "toolbar" ? page.locator('[class*="taggedToolbar"]') : page.locator('section[aria-labelledby="lists-grid-heading"]');
+    await region.getByRole("link", { name: "Clear filter", exact: true }).press("Enter");
+    await expect(page).toHaveURL(url => url.search === "?feed=recent");
+    await expect(page.getByRole("heading", { name: "Recent lists", level: 1, exact: true })).toBeFocused();
+  });
+}
+
 test("tagged Lists follows the desktop READY hero and card anchors", async ({ page }) => {
   await mockTaggedLists(page);
   await page.setViewportSize({ width: 1440, height: 1000 });

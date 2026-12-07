@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { getPublicListFeed, type FeaturedListCategory, type PublicList } from "../api/lists.api";
 import { getPopularTags, type PopularTag } from "../api/tags.api";
@@ -88,6 +88,18 @@ export default function PublicLists() {
   const isTagged = Boolean(tag);
   const isFeedView = !isLanding && !isTagged;
   const isCompactFeed = feed === "popular" || feed === "recently-liked";
+  const feedHeading = useRef<HTMLHeadingElement>(null);
+  const focusAfterClear = useRef(false);
+  const rememberClearFilter = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button === 0 && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      focusAfterClear.current = true;
+    }
+  };
+  useEffect(() => {
+    if (isTagged || !focusAfterClear.current) return;
+    focusAfterClear.current = false;
+    if (isFeedView && feed === "recent" && document.activeElement === document.body) feedHeading.current?.focus();
+  }, [feed, isFeedView, isTagged]);
   const [mobileViewport, setMobileViewport] = useState(() => window.matchMedia("(max-width: 767px)").matches);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
@@ -372,7 +384,7 @@ export default function PublicLists() {
           <div className={`${styles.taggedToolbar} ${globalSearch ? styles.taggedSearchReturn : ""}`}>
             <Link className={styles.taggedBack} to={globalSearch ? { pathname: path("/search"), search: globalSearch } : path("/lists/discover")} state={globalSearchTagOrigin ? { restoreFilmResult: globalSearchTagOrigin } : undefined} aria-label={t(globalSearch ? "search" : "discoverLists")}><img src="/images/help-icon-back.png" width={25} height={25} alt="" aria-hidden="true" /></Link>
             <Link className={styles.taggedSearch} to={path("/search")} aria-label={t("globalSearch")}><span>{t("globalSearchPlaceholder")}</span><span aria-hidden="true">⌕</span></Link>
-            <Link className={styles.taggedFilter} to={path("/lists/discover?feed=recent")} aria-label={t("clearFilter")}><i className="fa-solid fa-xmark" aria-hidden="true" /></Link>
+            <Link className={styles.taggedFilter} to={path("/lists/discover?feed=recent")} onClick={rememberClearFilter} aria-label={t("clearFilter")}><i className="fa-solid fa-xmark" aria-hidden="true" /></Link>
           </div>
         </> : isFeedView ? <>
           <div className={styles.feedToolbar}>
@@ -382,7 +394,7 @@ export default function PublicLists() {
           </div>
           <div className={styles.feedHeroCopy}>
             {feed !== "featured" && <p className={styles.eyebrow}>{t("collectionsEyebrow")}</p>}
-            <h1 id="public-lists-title">{feed === "featured" ? <>{feedHeroTitle}<span> {feedHeroIntro}</span></> : feedHeroTitle}</h1>
+            <h1 id="public-lists-title" ref={feedHeading} tabIndex={-1}>{feed === "featured" ? <>{feedHeroTitle}<span> {feedHeroIntro}</span></> : feedHeroTitle}</h1>
             {feed !== "featured" && <p>{feedHeroIntro}</p>}
           </div>
         </> : <>
@@ -469,7 +481,7 @@ export default function PublicLists() {
           }} />}
           {!loading && !error && lists.length === 0 && <div className={styles.empty}>
             <p>{isTagged ? t("noTaggedLists") : t("noPublicLists")}</p>
-            {isTagged && <Link className={`${styles.heroSecondaryAction} ${styles.taggedEmptyClear}`} to={path("/lists/discover?feed=recent")}>{t("clearFilter")}</Link>}
+            {isTagged && <Link className={`${styles.heroSecondaryAction} ${styles.taggedEmptyClear}`} to={path("/lists/discover?feed=recent")} onClick={rememberClearFilter}>{t("clearFilter")}</Link>}
           </div>}
           {!loading && !error && lists.length > 0 && <div className={isTagged ? styles.taggedGrid : isCompactFeed ? styles.featuredGrid : styles.grid}>
             {lists.map(list => renderListCard(list, isTagged ? "tagged" : "feed"))}
