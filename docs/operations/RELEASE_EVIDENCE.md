@@ -2,6 +2,13 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Startup recovery, TMDB browsing, and mobile Journal — 7 December 2026
+
+- PR #305 shipped as `6c025056` to Cloudflare Pages and GitHub Pages. After a simulated failed startup module, the page reloaded once at the same localized URL. A persistent failure showed a reload control that worked from the keyboard. Eight recovery cases passed on each host in Chromium, WebKit and Firefox, including a missing route stylesheet and loading without an unnecessary reload. One GitHub Pages WebKit case passed after retrying a TLS connection error. [Startup recovery](https://github.com/anton5267/rewind-letterboxd/pull/305)
+- PR #306 added a read-only live TMDB browsing check. On both public hosts, filters for 2024 dramas rated at least 7 returned a different second page. Opening a film and using browser Back restored the result and keyboard focus. Raising the minimum rating to 8 returned to the first page. The mobile browser check used the published API. [Catalogue smoke](https://github.com/anton5267/rewind-letterboxd/pull/306)
+- Eight mobile Journal cases passed locally in each of Chromium, WebKit and Firefox, and in Chromium on each published host. Controlled responses covered a late archive request, a delayed footer logo, empty and error states, the filter toolbar during loading, and populated cards. The hosted checks adapted the fixture to the Edge API path. [Journal mobile scenarios](../../frontend/tests/e2e/journal-mobile-states-figma.spec.ts)
+- On both public hosts, Conditions, Privacy, FAQ and About passed a Chromium mobile check in both languages. At 320 and 393 CSS pixels the pages stayed within the viewport. The 320 px automated axe pass found no violations in the selected WCAG 2.0 and 2.1 A/AA rules. The Ukrainian About check on GitHub Pages passed after retrying an interrupted connection.
+
 ## Admin layouts and missing TMDB previews — 7 December 2026
 
 - On the published Cloudflare admin catalogue, the Ukrainian add-film editor opened above search and cards at 1907, 1536 and 393 px in Chromium, WebKit and Firefox with controlled data. The overlap in the reported session did not recur in those runs. Its cause in that session remains unconfirmed. [Admin catalogue](https://rewind-site-preview.pages.dev/uk/admin/?view=movies)
