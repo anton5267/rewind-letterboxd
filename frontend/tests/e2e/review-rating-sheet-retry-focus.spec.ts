@@ -92,14 +92,14 @@ for (const firstResponse of ["status", "details"] as const) {
     }
 
     const main = page.getByRole("main");
-    const unlike = main.getByRole("button", { name: "Unlike (8)", exact: true });
+    const unlike = main.getByRole("button", { name: "Unlike, 8", exact: true });
     const viewer = main.getByRole("link", { name: user.displayName, exact: true });
     const otherLiker = main.getByRole("link", { name: "Other liker", exact: true });
     await expect(unlike).toHaveAttribute("aria-pressed", "true");
     await expect(viewer).toBeVisible();
     await expect(otherLiker).toBeVisible();
     await unlike.click();
-    const like = main.getByRole("button", { name: "Like (7)", exact: true });
+    const like = main.getByRole("button", { name: "Like, 7", exact: true });
     await expect(like).toHaveAttribute("aria-pressed", "false");
     await expect(viewer).toHaveCount(0);
     await expect(otherLiker).toBeVisible();
@@ -141,7 +141,7 @@ test("retrying unavailable review details refreshes the viewer reaction too", as
   await firstStatus.finished();
   await page.getByRole("alert").getByRole("button", { name: "Retry" }).click();
   const main = page.getByRole("main");
-  await expect(main.getByRole("button", { name: "Unlike (8)", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(main.getByRole("button", { name: "Unlike, 8", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(detailReads).toBe(2);
   expect(statusReads).toBe(2);
 });
