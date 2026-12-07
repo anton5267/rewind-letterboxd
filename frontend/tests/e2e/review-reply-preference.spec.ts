@@ -78,7 +78,7 @@ async function choose(page: Page, lang: "uk" | "en", value: "ANYONE" | "FOLLOWED
     await page.getByRole("combobox", { name: copy.permission, exact: true }).selectOption(value);
     return;
   }
-  await page.getByRole("button", { name: copy.permission, exact: true }).click();
+  await page.getByRole("button", { name: new RegExp(`^${copy.permission} `) }).click();
   const name = value === "" ? copy.inherited : value === "ANYONE" ? copy.anyone : value === "FOLLOWED" ? copy.followed : copy.self;
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("radio", { name, exact: true }).check();
@@ -104,7 +104,7 @@ for (const lang of ["uk", "en"] as const) {
     await expect(edit).toBeFocused();
     await edit.press("Enter");
     if (lang === "en") await expect(page.getByRole("combobox", { name: copy.permission, exact: true })).toHaveValue("SELF");
-    else await expect(page.getByRole("button", { name: copy.permission, exact: true })).toContainText(copy.self);
+    else await expect(page.getByRole("button", { name: new RegExp(`^${copy.permission} `) })).toContainText(copy.self);
     await page.locator("#review-content").fill("Updated review draft");
     await choose(page, lang, "FOLLOWED");
     await page.screenshot({ path: testInfo.outputPath("review-reply-preference.png") });
@@ -121,13 +121,13 @@ for (const lang of ["uk", "en"] as const) {
     await page.reload();
     await page.getByRole("button", { name: copy.edit, exact: true }).click();
     if (lang === "en") await expect(page.getByRole("combobox", { name: copy.permission, exact: true })).toHaveValue("");
-    else await expect(page.getByRole("button", { name: copy.permission, exact: true })).toContainText(copy.inherited);
+    else await expect(page.getByRole("button", { name: new RegExp(`^${copy.permission} `) })).toContainText(copy.inherited);
     expect(patches.map(body => body.replyPreference)).toEqual(["FOLLOWED", "FOLLOWED", null]);
     await page.goto(`/${lang}/profile?settings=profile`);
     if (lang === "en") {
       await expect(page.getByRole("combobox", { name: copy.permission, exact: true }).getByRole("option")).toHaveCount(3);
     } else {
-      await page.getByRole("button", { name: copy.permission, exact: true }).click();
+      await page.getByRole("button", { name: new RegExp(`^${copy.permission} `) }).click();
       await expect(page.getByRole("dialog").getByRole("radio")).toHaveCount(3);
       await page.keyboard.press("Escape");
     }

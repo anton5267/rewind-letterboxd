@@ -122,7 +122,7 @@ export default function ProfileEmailField({ email, userId, disabled, onConfirmed
         id="settings-email"
         type="button"
         className={styles.trigger}
-        aria-label={t("changeEmail")}
+        aria-label={`${email}, ${t("changeEmail")}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         disabled={disabled || busy}

@@ -79,8 +79,8 @@ for (const lang of ["uk", "en"] as const) {
     await expect(select).toHaveValue("FOLLOWED");
 
     await page.setViewportSize({ width: 393, height: 852 });
-    const trigger = page.getByRole("button", { name: copy.label, exact: true });
-    await expect(trigger).toContainText(copy.followed);
+    const trigger = page.getByRole("button", { name: new RegExp(`^${copy.label} `) });
+    await expect(trigger).toHaveAccessibleName(`${copy.label} ${copy.followed}`);
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: copy.label, exact: true });
     const back = dialog.getByRole("button", { name: copy.settings, exact: true });
@@ -103,14 +103,14 @@ for (const lang of ["uk", "en"] as const) {
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
-    await expect(trigger).toContainText(copy.self);
+    await expect(trigger).toHaveAccessibleName(`${copy.label} ${copy.self}`);
     expect(patches).toHaveLength(1);
 
     await trigger.click();
     await dialog.getByRole("radio", { name: copy.anyone, exact: true }).check();
     await back.click();
     await expect(trigger).toBeFocused();
-    await expect(trigger).toContainText(copy.anyone);
+    await expect(trigger).toHaveAccessibleName(`${copy.label} ${copy.anyone}`);
     expect(patches).toHaveLength(1);
 
     await page.setViewportSize({ width: 767, height: 852 });
