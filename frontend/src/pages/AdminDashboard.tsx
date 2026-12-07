@@ -526,7 +526,10 @@ export default function AdminDashboard() {
       onOpenUserProfile={id => setSearchParams({ view: "user-profile", user: String(id), ...(moreUsersContext ? { from: "more-users" } : {}) })}
       onCloseUserProfile={() => {
         const logId = searchParams.get("focusLog");
-        if (searchParams.get("from") === "moderator-logs" && logId && /^\d+$/.test(logId)) setSearchParams({ view: "moderator-logs", focusLog: logId });
+        const logPage = searchParams.get("logPage");
+        if (searchParams.get("from") === "moderator-logs" && logId && /^\d+$/.test(logId)) {
+          setSearchParams({ view: "moderator-logs", focusLog: logId, ...(logPage ? { logPage } : {}) });
+        }
         else if (searchParams.get("from") === "more-users") setSearchParams({ view: "more-users" });
         else setSearchParams({ view: "users" });
       }}
@@ -542,7 +545,7 @@ export default function AdminDashboard() {
     {activeView === "conversations" && <AdminConversations />}
     {activeView === "notifications" && <AdminNotifications />}
     {activeView === "articles" && <AdminArticles key={user.id} onDirtyChange={setArticlesDirty} />}
-    {activeView === "moderator-logs" && <AdminAuditLogs className={styles.logFrameSection} rowClassName={styles.logFrameCard} onOpenUserProfile={(id, logId) => setSearchParams({ view: "user-profile", user: String(id), from: "moderator-logs", focusLog: String(logId) })} />}
+    {activeView === "moderator-logs" && <AdminAuditLogs className={styles.logFrameSection} rowClassName={styles.logFrameCard} onOpenUserProfile={(id, logId, page) => setSearchParams({ view: "user-profile", user: String(id), from: "moderator-logs", focusLog: String(logId), ...(page > 0 ? { logPage: String(page) } : {}) })} />}
     {activeView === "reported-comment" && <AdminReportedCommentDetail />}
     {activeView === "reported-review" && <AdminReportedReviewDetail />}
     {activeView === "reported-reviews" && <AdminReportedReviews />}

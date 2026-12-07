@@ -11,7 +11,7 @@ import { formatDateTime, localizeAuditAction, localizeAuditTarget, localizeUserR
 import { getUserName } from "../utils/userIdentity";
 import styles from "./AdminShared.module.css";
 
-export default function AdminAuditLogs({ onOpenUserProfile, className, rowClassName }: { onOpenUserProfile: (adminId: number, logId: number) => void; className?: string; rowClassName?: string }) {
+export default function AdminAuditLogs({ onOpenUserProfile, className, rowClassName }: { onOpenUserProfile: (adminId: number, logId: number, page: number) => void; className?: string; rowClassName?: string }) {
   const { lang, t } = useLocale();
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -19,7 +19,11 @@ export default function AdminAuditLogs({ onOpenUserProfile, className, rowClassN
   const [actors, setActors] = useState<Record<number, AdminUser | null>>({});
   const [actorsLoading, setActorsLoading] = useState(false);
   const [actorRetryIds, setActorRetryIds] = useState<number[]>([]);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(() => {
+    const raw = searchParams.get("logPage");
+    const value = raw && /^\d+$/.test(raw) ? Number(raw) : 0;
+    return Number.isSafeInteger(value) ? value : 0;
+  });
   const [revision, setRevision] = useState(0);
   const [actorRevision, setActorRevision] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -109,6 +113,7 @@ export default function AdminAuditLogs({ onOpenUserProfile, className, rowClassN
       (target ?? heading.current)?.focus();
       const next = new URLSearchParams(searchParams);
       next.delete("focusLog");
+      next.delete("logPage");
       setSearchParams(next, { replace: true });
     });
     return () => window.cancelAnimationFrame(frame);
@@ -176,7 +181,7 @@ export default function AdminAuditLogs({ onOpenUserProfile, className, rowClassN
           {actors[log.adminId] && <>
             <p>{actors[log.adminId]!.email}</p>
             <span className={styles.auditActorRole}>{localizeUserRole(actors[log.adminId]!.role, t)}</span>
-            <button className={styles.auditProfileButton} type="button" data-admin-log-profile={log.id} aria-label={`${t("viewUserProfile")}: ${getUserName(actors[log.adminId]!, t("someone"))}`} onClick={() => onOpenUserProfile(log.adminId, log.id)}>{t("viewUserProfile")}</button>
+            <button className={styles.auditProfileButton} type="button" data-admin-log-profile={log.id} aria-label={`${t("viewUserProfile")}: ${getUserName(actors[log.adminId]!, t("someone"))}`} onClick={() => onOpenUserProfile(log.adminId, log.id, page)}>{t("viewUserProfile")}</button>
           </>}
           <p className={`srOnly ${styles.auditTarget}`}>{localizeAuditTarget(log.targetType, lang)} #{log.targetId ?? "—"}</p>
         </div>

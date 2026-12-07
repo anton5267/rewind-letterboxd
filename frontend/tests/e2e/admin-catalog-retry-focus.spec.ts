@@ -88,6 +88,43 @@ test("Admin Audit Logs actor details Retry returns focus after repeated failure 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393);
 });
 
+test("Closing an actor profile restores the audit log page and row focus", async ({ page }) => {
+  const actor = { ...admin, createdAt: "2026-10-01T12:00:00Z" };
+  await installHostedAuthFixture(page.context());
+  await seedHostedAuthSession(page.context());
+  await page.route(/^https?:\/\/[^/]+\/api\//, route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/users/me" || url.pathname === `/api/admin/users/${actor.id}`) return route.fulfill({ json: actor });
+    if (url.pathname === `/api/admin/users/${actor.id}/overview`) {
+      return route.fulfill({ json: {
+        adminHistory: [], lastActivityAt: null,
+        stats: { watched: 0, reviews: 0, likesReceived: 0, comments: 0, customLists: 0 },
+      } });
+    }
+    if (url.pathname === "/api/admin/audit-logs") {
+      const number = Number(url.searchParams.get("page"));
+      return route.fulfill({ json: {
+        ...emptyPage, number, totalPages: 2, totalElements: 51,
+        content: [{ id: 91013 + number, adminId: actor.id, action: "USER_UPDATE", targetType: "USER", targetId: 91015, createdAt: actor.createdAt }],
+      } });
+    }
+    return route.fulfill({ json: emptyPage });
+  });
+
+  await page.goto("/en/admin/?view=moderator-logs");
+  const logs = page.getByRole("region", { name: "Moderator Logs", exact: true });
+  const pagination = logs.getByRole("navigation");
+  await pagination.getByRole("button", { name: "Next", exact: true }).press("Enter");
+  await expect(pagination.getByRole("status")).toContainText("Page 2 of 2");
+  const secondPageActor = logs.locator('[data-admin-log-profile="91014"]');
+  await secondPageActor.press("Enter");
+  await expect(page).toHaveURL(/view=user-profile/);
+  await expect(page.getByRole("region", { name: "User profile" }).getByRole("heading", { name: actor.displayName, exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).press("Enter");
+  await expect(pagination.getByRole("status")).toContainText("Page 2 of 2");
+  await expect(secondPageActor).toBeFocused();
+});
+
 test("Admin personal metrics Retry returns focus on repeated failure and recovered metrics", async ({ page }) => {
   let overviewAttempts = 0;
   let profileAttempts = 0;
