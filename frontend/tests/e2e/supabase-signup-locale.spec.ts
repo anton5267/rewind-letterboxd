@@ -12,7 +12,7 @@ for (const flow of signupFlows) {
     let signupUrl: URL | null = null;
     let signupBody: Record<string, unknown> | null = null;
 
-    await page.route("https://cuirmicbzspomijgkkwo.supabase.co/auth/v1/signup**", async route => {
+    await page.route(url => url.pathname === "/auth/v1/signup", async route => {
       signupUrl = new URL(route.request().url());
       signupBody = route.request().postDataJSON() as Record<string, unknown>;
       await route.fulfill({
