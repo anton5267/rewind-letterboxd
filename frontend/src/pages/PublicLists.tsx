@@ -483,7 +483,11 @@ export default function PublicLists() {
             : <button className={styles.popularPageNumber} key={item} type="button" aria-label={`${t("page")} ${item + 1}`} aria-current={item === page ? "page" : undefined} disabled={loading} onClick={() => goToPage(item)}>{item + 1}</button>)}
           <button className={styles.popularPageStep} type="button" disabled={loading || page + 1 >= totalPages} onClick={() => goToPage(page + 1)}>{t("next")}<span aria-hidden="true">›</span></button>
           <span className={styles.visuallyHidden} role="status">{t("page")} {page + 1} {t("of")} {totalPages}</span>
-        </nav> : <Pagination className={styles.pagination} page={page} totalPages={totalPages} label={t("publicListsPagination")} busy={loading} onPageChange={goToPage} />}
+        </nav> : <Pagination
+          className={`${styles.pagination} ${isTagged && !mobileViewport ? styles.taggedPageNumbers : ""}`}
+          variant={isTagged && !mobileViewport ? "numbers" : "standard"}
+          page={page} totalPages={totalPages} label={t("publicListsPagination")} busy={loading} onPageChange={goToPage}
+        />}
         {isFeedView && feed !== "featured" && tagsSection}
       </>}
 
