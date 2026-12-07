@@ -12,7 +12,9 @@ for (const [view, lang] of [["followers", "en"], ["following", "uk"]] as const) 
       displayName: `Reader ${index}`,
     }));
     const otherMember = { id: 660, username: "midnight-reels", displayName: "Midnight Reels" };
-    await page.route(url => url.pathname.startsWith("/api/"), route => {
+    let pageResponse: Promise<void> | undefined;
+    let failPage = false;
+    await page.route(url => url.pathname.startsWith("/api/"), async route => {
       const { pathname, searchParams } = new URL(route.request().url());
       if (pathname === "/api/users/me") return route.fulfill({ json: owner });
       if (pathname === "/api/profile/me") return route.fulfill({ json: {
@@ -23,6 +25,10 @@ for (const [view, lang] of [["followers", "en"], ["following", "uk"]] as const) 
       if (pathname === `/api/users/${owner.id}/${view}`) {
         const pageNumber = Number(searchParams.get("page"));
         const query = searchParams.get("q") ?? "";
+        if (pageNumber === 1) {
+          await pageResponse;
+          if (failPage) return route.fulfill({ status: 503, json: {} });
+        }
         const matches = [...firstPage, otherMember].filter(member => member.displayName.toLowerCase().includes(query.toLowerCase()));
         return route.fulfill({ json: {
           content: matches.slice(pageNumber * 16, (pageNumber + 1) * 16),
@@ -61,6 +67,25 @@ for (const [view, lang] of [["followers", "en"], ["following", "uk"]] as const) 
       await search.press("Escape");
       await expect(filterButton).toBeFocused();
       await expect(section.getByText("Reader 0", { exact: true })).toBeVisible();
+      if (width === 1440) {
+        let releasePage!: () => void;
+        pageResponse = new Promise(resolve => { releasePage = resolve; });
+        await next.press("Enter");
+        await expect(section).toHaveAttribute("aria-busy", "true");
+        await filterButton.focus();
+        releasePage();
+        await expect(result).toBeVisible();
+        await expect(filterButton).toBeFocused();
+        await previous.press("Enter");
+        await expect(section.getByText("Reader 0", { exact: true })).toBeVisible();
+        failPage = true;
+        await next.press("Enter");
+        const retry = section.getByRole("button", { name: lang === "uk" ? "Спробувати ще" : "Retry", exact: true });
+        await expect(retry).toBeFocused();
+        failPage = false;
+        await retry.press("Enter");
+        await expect(result).toBeVisible();
+      }
     }
   });
 }
