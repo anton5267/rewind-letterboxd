@@ -113,7 +113,6 @@ export default function AdminAuditLogs({ onOpenUserProfile, className, rowClassN
       (target ?? heading.current)?.focus();
       const next = new URLSearchParams(searchParams);
       next.delete("focusLog");
-      next.delete("logPage");
       setSearchParams(next, { replace: true });
     });
     return () => window.cancelAnimationFrame(frame);
@@ -200,6 +199,12 @@ export default function AdminAuditLogs({ onOpenUserProfile, className, rowClassN
         if (nextPage === page) return;
         pendingFocus.current = { origin: document.activeElement instanceof HTMLElement ? document.activeElement : null, generation: generation.current };
         setPage(nextPage);
+        setSearchParams(current => {
+          const next = new URLSearchParams(current);
+          if (nextPage === 0) next.delete("logPage");
+          else next.set("logPage", String(nextPage));
+          return next;
+        }, { replace: true });
       }} />
     </>}
   </section>;

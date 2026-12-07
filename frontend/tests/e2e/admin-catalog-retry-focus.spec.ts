@@ -123,6 +123,10 @@ test("Closing an actor profile restores the audit log page and row focus", async
   await page.getByRole("button", { name: "Close", exact: true }).press("Enter");
   await expect(pagination.getByRole("status")).toContainText("Page 2 of 2");
   await expect(secondPageActor).toBeFocused();
+  await secondPageActor.press("Enter");
+  await expect(page.getByRole("region", { name: "User profile" }).getByRole("heading", { name: actor.displayName, exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(pagination.getByRole("status")).toContainText("Page 2 of 2");
 });
 
 test("Admin personal metrics Retry returns focus on repeated failure and recovered metrics", async ({ page }) => {
