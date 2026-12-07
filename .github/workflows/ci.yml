@@ -63,7 +63,31 @@ jobs:
           fi
           npx playwright test --config playwright.lighthouse.config.ts tests/lighthouse/public-routes.spec.ts --reporter=line --output=lighthouse-route-test-results
           npx playwright test tests/e2e/stale-asset-recovery.spec.ts tests/e2e/auth-reload-return.spec.ts tests/e2e/filmography-reload-return.spec.ts tests/e2e/messages-reload-selection.spec.ts --reporter=line --output=lighthouse-route-test-results/production-reload
+          npx --yes --package=@lhci/cli@0.16.1 lighthouse http://127.0.0.1:5174/uk/home \
+            --chrome-flags="--no-sandbox --headless=new" --save-assets \
+            --output=json --output-path="$RUNNER_TEMP/rewind-home-layout.json"
+          node --input-type=module - <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const prefix = join(process.env.RUNNER_TEMP, 'rewind-home-layout');
+          const report = JSON.parse(readFileSync(prefix + '.json', 'utf8'));
+          const trace = JSON.parse(readFileSync(prefix + '-0.trace.json', 'utf8'));
+          const shifts = trace.traceEvents.filter(event => event.name === 'LayoutShift')
+            .map(({ ts, args }) => ({ timestamp: ts, ...args.data }));
+          writeFileSync(prefix + '-summary.json', JSON.stringify({
+            cls: report.audits['cumulative-layout-shift'].numericValue,
+            shifts,
+          }, null, 2));
+          JS
           npx --yes @lhci/cli@0.16.1 autorun
+      - name: Upload Home layout shift diagnostics
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: home-layout-shift-diagnostics
+          path: ${{ runner.temp }}/rewind-home-layout-summary.json
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Upload public-route browser diagnostics
         if: ${{ failure() }}
         uses: actions/upload-artifact@v6
