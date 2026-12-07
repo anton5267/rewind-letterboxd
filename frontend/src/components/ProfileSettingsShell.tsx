@@ -127,11 +127,11 @@ export default function ProfileSettingsShell({ activeTab, children, loading, loa
       <h1 ref={titleRef} id="account-settings-title" tabIndex={-1} className={styles.retryFocusHeading}>{t("accountSettings")}</h1>
       <p>{t("accountSettingsIntro")}</p>
       <div className={styles.mobileToolbar}>
-        <Link to={path(returnToProfileSettings ? "/profile?settings=profile" : "/profile")} aria-label={t(activeTab === "authentication" ? "back" : "cancel")} onClick={event => {
+        <Link to={path(returnToProfileSettings ? "/profile?settings=profile" : "/profile")} tabIndex={0} aria-label={t(activeTab === "authentication" ? "back" : "cancel")} onClick={event => {
           if (!returnToProfileSettings && event.button === 0 && !event.defaultPrevented && !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey) onCancel();
         }}>{activeTab === "authentication" ? <><span aria-hidden="true">‹</span><span>{t("back")}</span></> : t("cancel")}</Link>
         <h2 ref={mobileTitleRef} id="account-settings-mobile-title" tabIndex={-1} className={styles.retryFocusHeading}>{activeTab === "authentication" ? "Settings" : t("settings")}</h2>
-        {activeTab === "authentication" ? <span aria-hidden="true" /> : usesHostedSupabaseAuth && activeTab === "avatar" ? <Link to={path("/profile")}>{t("done")}</Link> : <button type="submit" form={saveFormId} disabled={busy || loading || loadError || saveDisabled}>{busy ? t("saving") : t("save")}</button>}
+        {activeTab === "authentication" ? <span aria-hidden="true" /> : usesHostedSupabaseAuth && activeTab === "avatar" ? <Link to={path("/profile")} tabIndex={0}>{t("done")}</Link> : <button type="submit" form={saveFormId} disabled={busy || loading || loadError || saveDisabled}>{busy ? t("saving") : t("save")}</button>}
       </div>
     </header>
     <div className={styles.content}>
