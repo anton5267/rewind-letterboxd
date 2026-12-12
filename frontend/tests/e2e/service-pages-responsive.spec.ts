@@ -4,6 +4,20 @@ import { resolve } from "node:path";
 import { installHostedAuthFixture, seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 for (const language of ["uk", "en"] as const) {
+  test(`footer Credits opens and focuses the attribution in ${language}`, async ({ page }) => {
+    const uk = language === "uk";
+    await page.setViewportSize({ width: uk ? 393 : 1440, height: 900 });
+    await page.goto(`/${language}/contact`);
+    const credits = page.getByRole("contentinfo").getByRole("link", { name: uk ? "Джерела" : "Credits", exact: true });
+    await credits.press("Enter");
+    const heading = page.getByRole("heading", { name: uk ? "Дані та зображення фільмів" : "Film data and images" });
+    await expect(page).toHaveURL(/\/about\/?#about-credits-title$/);
+    await expect(heading).toBeFocused();
+    await expect(heading).toBeInViewport();
+    await page.reload();
+    await expect(heading).toBeInViewport();
+  });
+
   test(`Contacts and FAQ link to each other in ${language}`, async ({ page }) => {
     const uk = language === "uk";
     await page.setViewportSize({ width: uk ? 320 : 1440, height: 900 });
