@@ -228,6 +228,36 @@ for (const { width, dateEditor } of [{ width: 393, dateEditor: false }, { width:
   });
 }
 
+test("Ukrainian film actions and long list names fit the tablet and desktop panels", async ({ page, baseURL }) => {
+  await installFixture(page);
+  await page.route(url => appApiPath(url.pathname) === "/api/lists/my", route =>
+    route.fulfill({ json: [{ id: 21, name: "Улюблені фільми на вихідні з друзями та родиною" }] }));
+  await page.goto(new URL("uk/films/35/", `${baseURL!.replace(/\/$/, "")}/`).href);
+  const toggle = page.locator('[aria-controls="desktop-movie-list-picker"]');
+  const panel = toggle.locator("..");
+  const picker = panel.locator("#desktop-movie-list-picker");
+  const select = picker.getByRole("combobox");
+  const add = picker.getByRole("button", { name: "Додати", exact: true });
+  for (const width of [768, 810, 980, 1100, 1101, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(toggle).toBeVisible();
+    const clipped = await panel.locator("button[aria-pressed]").evaluateAll(buttons =>
+      buttons.filter(b => b.scrollWidth > b.clientWidth).map(b => b.textContent));
+    expect.soft(clipped, `Action labels at ${width}px`).toEqual([]);
+    await toggle.press("Enter");
+    await select.selectOption("21");
+    await expect(add).toBeEnabled();
+    const bounds = (await panel.boundingBox())!;
+    for (const control of [select, add]) {
+      const box = (await control.boundingBox())!;
+      expect.soft(box.x + box.width, `List control at ${width}px`).toBeLessThanOrEqual(bounds.x + bounds.width);
+    }
+    expect.soft((await select.boundingBox())!.width).toBeGreaterThanOrEqual(180);
+    await toggle.press("Enter");
+    await expect(picker).toBeHidden();
+  }
+});
+
 for (const width of [393, 1440]) {
   test(`adding a film keeps feedback and selection with the list picker at ${width}px`, async ({ page }) => {
     await installFixture(page);
