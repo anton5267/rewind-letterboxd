@@ -419,7 +419,18 @@ test("saved and deleted ratings stay visible when the film details cannot refres
   await expect(adjacentRating).toHaveAttribute("aria-pressed", "false");
   await expect(rating).toHaveCSS("background-color", "rgb(242, 199, 119)");
 
-  await main.getByRole("button", { name: "Delete rating", exact: true }).click();
+  const removeRating = main.getByRole("button", { name: "Delete rating", exact: true });
+  const lists = main.getByRole("button", { name: "Add to lists", exact: true });
+  const review = main.getByRole("button", { name: "Review", exact: true });
+  for (const width of [1440, 1101, 1907]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [removeBox, listsBox, reviewBox] = await Promise.all(
+      [removeRating, lists, review].map(button => button.boundingBox()),
+    );
+    expect(listsBox!.y - removeBox!.y - removeBox!.height, `Delete rating clearance at ${width}px`).toBeGreaterThanOrEqual(8);
+    expect(reviewBox!.y - listsBox!.y - listsBox!.height, `List button clearance at ${width}px`).toBeGreaterThanOrEqual(8);
+  }
+  await removeRating.click();
   await expect(rating).toHaveAttribute("aria-pressed", "false");
   await expect(failedRefresh).toBeVisible();
   await expect(existingReview).toBeVisible();

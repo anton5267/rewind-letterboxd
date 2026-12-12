@@ -1129,7 +1129,7 @@
     grid-column: 3;
     align-self: start;
     width: 251px;
-    height: 170px;
+    min-height: 170px;
     box-sizing: border-box;
     margin: 115px 0 0 -17px;
     overflow: visible;
@@ -1222,8 +1222,8 @@
     font-weight: 500;
   }
 
-  .heroActionListToggle { top: 178px; }
-  .heroActionReview { top: 245px; }
+  .heroActionListToggle { top: calc(100% + 8px); }
+  .heroActionReview { top: calc(100% + 75px); }
 
   .heroActionListToggle:hover,
   .heroActionReview:hover { background: #343434; }
@@ -1424,7 +1424,7 @@
 
   .heroActions {
     width: auto;
-    height: auto;
+    min-height: 0;
     margin-left: 0;
     grid-column: 1 / -1;
     display: grid;
