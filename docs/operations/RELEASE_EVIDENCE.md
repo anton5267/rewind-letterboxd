@@ -2,6 +2,13 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Film actions and footer navigation — 12 December 2026
+
+- After [release #311](https://github.com/anton5267/rewind-letterboxd/pull/311), the footer Credits link focused the attribution heading and kept it visible after reload in Ukrainian and English on Cloudflare and GitHub Pages. Chrome, Firefox and WebKit passed all 12 combinations. Chrome needed a fresh navigation on GitHub Pages in English.
+- Both public catalogue scenarios passed against live data on both hosts in Chrome and WebKit. The [GitHub Pages workflow](https://github.com/anton5267/rewind-letterboxd/actions/runs/48983567214) also passed the TMDB check.
+- With simulated accounts and API responses, the published film editor kept its title, fields, search and cards separate. The selected star retained its highlight on hover. A wider screenshot exposed a separate 5.39px overlap between Delete rating and Add to lists at 1440px. The regression test measures gaps after saving a rating at 1440, 1101 and 1907px. The panel now grows with its contents.
+- The [11 December backup](https://github.com/anton5267/rewind-letterboxd/actions/runs/48844482805) passed the disposable restore and row comparison. The encrypted artifact was available on 12 December.
+
 ## Startup recovery, TMDB browsing, and mobile Journal — 7 December 2026
 
 - PR #305 shipped as `6c025056` to Cloudflare Pages and GitHub Pages. After a simulated failed startup module, the page reloaded once at the same localized URL. A persistent failure showed a reload control that worked from the keyboard. Eight recovery cases passed on each host in Chromium, WebKit and Firefox, including a missing route stylesheet and loading without an unnecessary reload. One GitHub Pages WebKit case passed after retrying a TLS connection error. [Startup recovery](https://github.com/anton5267/rewind-letterboxd/pull/305)
