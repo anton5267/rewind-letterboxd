@@ -1152,6 +1152,8 @@
 
   .heroActions .actionButton {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
     min-width: 0;
     min-height: 64px;
     justify-items: center;
@@ -1184,26 +1186,18 @@
   .heroActions .ratingButtons .ratingActive { background: #f2c777; color: #1b191c; }
 
   .heroActions .listPicker {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 3;
     box-sizing: border-box;
     width: 100%;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 7px;
     margin: 0;
-    padding: 14px;
-    border-radius: 20px;
-    background: #282828;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
     color: #fff;
     font-size: 12px;
   }
 
   .heroActions .listPicker[hidden] { display: none; }
 
-  .heroActions .listPicker select { min-height: 40px; border-radius: 12px; }
+  .heroActions .listPicker select { min-width: 0; width: 100%; min-height: 40px; border-radius: 12px; }
   .heroActions .listPicker .primaryButton { min-height: 40px; border-radius: 999px; }
   .heroActionListToggle,
   .heroActionReview {
@@ -1415,6 +1409,10 @@
   .similarFallback { border-radius: 20px; }
 }
 
+@media (width > 1100px) {
+  .heroActions:has(.listPicker:not([hidden])) :is(.actionButtons, .ratingRow) { display: none; }
+}
+
 @media (min-width: 768px) and (max-width: 1100px) {
   .heroGrid {
     grid-template-columns: minmax(170px, 220px) minmax(0, 1fr);
@@ -1428,7 +1426,7 @@
     margin-left: 0;
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(180px, 1fr) minmax(170px, .8fr) 140px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
     gap: 12px;
     margin-top: 0;
@@ -1436,9 +1434,7 @@
 
   .heroActions .heroActionListToggle,
   .heroActions .heroActionReview { position: static; width: auto; min-height: 44px; }
-  .heroActions .listPicker:not([hidden]) { position: static; width: auto; padding: 0; border-radius: 0; background: transparent; box-shadow: none; }
-  .heroActions .listPicker[hidden] { display: none; }
-  .heroActions .actionButtons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .heroActions .listPicker:not([hidden]) + .heroActionReview { grid-column: 1 / -1; }
   .heroActions .ratingRow,
   .heroActions .listPicker { margin-top: 0; }
   .heroActions .listPicker { grid-template-columns: minmax(0, 1fr) auto; }
