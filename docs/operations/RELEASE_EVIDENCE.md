@@ -2,10 +2,16 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Film discovery and return navigation — 13 December 2026
+
+- On the published Ukrainian page at 393px, Back moved focus to the document and left the sixth poster outside the viewport at x=556px. The regression checks the focused poster, its visible area, the three filters and the query after both browser Back and the film toolbar return. It also checks the filtered catalogue link and keyboard suggestion selection.
+- With simulated data, a 204 film response triggered the generic page error. The retry test now covers an empty response, another film's ID and missing cast data before a valid response restores title focus.
+
 ## Mobile film actions — 13 December 2026
 
 - [#314](https://github.com/anton5267/rewind-letterboxd/pull/314) passed nine film action scenarios per browser in Chrome, Firefox and WebKit on each host with simulated API responses. GitHub Pages needed retries for navigation failures and a timeout. The [replacement deployment](https://github.com/anton5267/rewind-letterboxd/actions/runs/49159821324) and live TMDB check succeeded.
 - Rotating from 393×852 to 852×393 while editing a watched date hid the title and placed Save over the rating controls. The regression checks the draft, visible heading, clickable last star and focus after closing. Separate local checks cover a delayed save and a delayed failure after reopening the editor, plus the list picker remaining open across film changes.
+- On [#315](https://github.com/anton5267/rewind-letterboxd/pull/315), all four scenarios passed in Chrome, Firefox and WebKit on both published hosts with simulated responses. One WebKit navigation on GitHub Pages needed a retry after an SSL connection error.
 - After [#312](https://github.com/anton5267/rewind-letterboxd/pull/312) and [#313](https://github.com/anton5267/rewind-letterboxd/pull/313), Chrome, WebKit and Firefox passed both the saved rating and long list scenarios on Cloudflare and GitHub Pages with simulated accounts and API responses. The published Ukrainian tablet selector grew from 55px to 257px at 768px.
 - At 667×320, the list error was present in the DOM but completely outside the visible panel. The regression now checks the visible area of the message, retry button and title, followed by the success message. The test uses a simulated failed save and retry, without writing to hosted lists.
 - The mobile panel now uses outlined and filled stars for legibility on a dark background. The watched-date editor retains cumulative fills and the main sheet marks the exact rating. The Ukrainian Like label has a dedicated spacing check at 320, 361 and 393px.

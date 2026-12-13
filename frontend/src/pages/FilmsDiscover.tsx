@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FocusEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useFilmResultReturn } from "../hooks/useFilmResultReturn";
 import { getGenres, searchMovies, type Genre, type MovieCard } from "../api/search.api";
 import { getPopularReviews, getRecentReviews, type RecentReview } from "../api/reviews.api";
 import { getPublicListFeed, type MoviePreview, type PublicList } from "../api/lists.api";
@@ -24,7 +25,10 @@ export default function FilmsDiscover() {
   const [genresLoading, setGenresLoading] = useState(true);
   const [genresError, setGenresError] = useState(false);
   const [genresRetry, setGenresRetry] = useState(0);
-  const [filmInput, setFilmInput] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Keep rapid control edits together while the router commits a replace navigation.
+  const [params, setParams] = useState(searchParams);
+  const filmInput = params.get("q") ?? "";
   const [filmSuggestions, setFilmSuggestions] = useState<MovieCard[]>([]);
   const [filmSuggestionsLoading, setFilmSuggestionsLoading] = useState(false);
   const [filmSuggestionsError, setFilmSuggestionsError] = useState(false);
@@ -32,9 +36,16 @@ export default function FilmsDiscover() {
   const [filmSearchFocused, setFilmSearchFocused] = useState(false);
   const [filmSearchDismissed, setFilmSearchDismissed] = useState(false);
   const [activeFilmSuggestion, setActiveFilmSuggestion] = useState(-1);
-  const [year, setYear] = useState("");
-  const [minRating, setMinRating] = useState("");
-  const [genreId, setGenreId] = useState("");
+  const year = params.get("year") ?? "";
+  const minRating = params.get("minRating") ?? "";
+  const genreId = params.get("genreId") ?? "";
+  function updateFilter(key: "year" | "genreId" | "minRating" | "q", value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next);
+    setSearchParams(next, { replace: true, preventScrollReset: true });
+  }
   const [recent, setRecent] = useState<RecentReview[]>([]);
   const [reviews, setReviews] = useState<RecentReview[]>([]);
   const [crewPicks, setCrewPicks] = useState<PublicList[]>([]);
@@ -188,9 +199,8 @@ export default function FilmsDiscover() {
 
   const submitFilmSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (activeFilmSuggestion >= 0 && filmSuggestions[activeFilmSuggestion]) {
-      navigate(path(`/films/${filmSuggestions[activeFilmSuggestion].id}`));
-      setFilmSearchFocused(false);
+    if (filmSuggestionsOpen && activeFilmSuggestion >= 0 && filmSuggestions[activeFilmSuggestion]) {
+      document.getElementById(`discover-film-suggestion-${filmSuggestions[activeFilmSuggestion].id}`)?.click();
       return;
     }
     const q = filmInput.trim();
@@ -214,6 +224,7 @@ export default function FilmsDiscover() {
       return;
     }
     if (filmSuggestions.length === 0) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") setFilmSearchDismissed(false);
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setActiveFilmSuggestion(index => Math.min(index + 1, filmSuggestions.length - 1));
@@ -224,6 +235,16 @@ export default function FilmsDiscover() {
   };
 
   const busy = Object.values(loading).some(Boolean);
+  const { resultLink, rememberResult } = useFilmResultReturn(!busy, "discover-");
+  const discoveryLink = (anchor: string) => ({
+    id: anchor,
+    ...resultLink({ anchor, discoverySearch: params.toString() }),
+  });
+  const reviewLink = (anchor: string) => ({ id: anchor, onClick: rememberResult({ anchor }) });
+  const allFilms = new URLSearchParams({ sort: "rating_desc" });
+  if (year) allFilms.set("year", year);
+  if (genreId) allFilms.set("genreId", genreId);
+  if (minRating) allFilms.set("minRating", minRating);
   const crewMovies: MoviePreview[] = [];
   const seenCrewMovies = new Set<number>();
   crewPicks.forEach(list => {
@@ -239,7 +260,7 @@ export default function FilmsDiscover() {
   return <main className={styles.page} aria-labelledby="films-discover-title" aria-busy={busy}>
     <nav className={styles.mobileToolbar} aria-label={t("browseFilms")}>
       <Link to={path("/films")} aria-label={t("browseFilms")}><span aria-hidden="true"><img src="/images/help-icon-back.png" width={25} height={25} alt="" /></span></Link>
-      <Link className={styles.mobileViewAll} to={path("/films?sort=rating_desc")} aria-label={t("viewAll")}>
+      <Link className={styles.mobileViewAll} to={path(`/films?${allFilms}`)} aria-label={t("viewAll")}>
         <span aria-hidden="true"><img src="/images/search-filter.png" width={20} height={20} alt="" /></span>
       </Link>
     </nav>
@@ -247,22 +268,22 @@ export default function FilmsDiscover() {
     <header className={styles.hero} aria-label={t("filters")}>
       <div className={styles.desktopToolbar}>
         <div className={styles.filterControls} role="group" aria-label={t("filters")} aria-busy={genresLoading}>
-          <label><select aria-label={t("year")} value={year} onChange={event => setYear(event.target.value)}><option value="">{t("year")}</option>{Array.from({ length: Math.max(0, new Date().getFullYear() - 1887) }, (_, index) => new Date().getFullYear() - index).map(value => <option key={value} value={value}>{value}</option>)}</select></label>
-          <label><select aria-label={t("minRating")} value={minRating} onChange={event => setMinRating(event.target.value)}><option value="">{t("rating")}</option>{[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value}+</option>)}</select></label>
-          <label><select ref={genreSelectRef} aria-label={t("genre")} value={genreId} disabled={genresLoading || genresError} onChange={event => setGenreId(event.target.value)}><option value="">{t("genre")}</option>{genres.map(genre => <option key={genre.id} value={genre.id}>{localizeGenreName(genre.name, lang)}</option>)}</select></label>
+          <label><select aria-label={t("year")} value={year} onChange={event => updateFilter("year", event.target.value)}><option value="">{t("year")}</option>{Array.from({ length: Math.max(0, new Date().getFullYear() - 1887) }, (_, index) => new Date().getFullYear() - index).map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+          <label><select aria-label={t("minRating")} value={minRating} onChange={event => updateFilter("minRating", event.target.value)}><option value="">{t("rating")}</option>{[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value}+</option>)}</select></label>
+          <label><select ref={genreSelectRef} aria-label={t("genre")} value={genreId} disabled={genresLoading || genresError} onChange={event => updateFilter("genreId", event.target.value)}><option value="">{t("genre")}</option>{genres.map(genre => <option key={genre.id} value={genre.id}>{localizeGenreName(genre.name, lang)}</option>)}</select></label>
         </div>
         <form className={styles.movieSearch} onSubmit={submitFilmSearch} onFocusCapture={() => setFilmSearchFocused(true)} onBlurCapture={event => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFilmSearchFocused(false);
         }}>
           <label className={styles.visuallyHidden} htmlFor="discover-film-query">{t("searchFilms")}</label>
-          <input id="discover-film-query" role="combobox" aria-autocomplete="list" aria-expanded={filmSuggestionsOpen} aria-controls="discover-film-suggestions" aria-activedescendant={activeFilmSuggestion >= 0 ? `discover-film-suggestion-${filmSuggestions[activeFilmSuggestion]?.id}` : undefined} value={filmInput} onKeyDown={handleFilmSearchKeyDown} onChange={event => { setFilmInput(event.target.value); setFilmSearchDismissed(false); }} placeholder={t("searchFilms")} />
+          <input id="discover-film-query" role="combobox" aria-autocomplete="list" aria-expanded={filmSuggestionsOpen} aria-controls="discover-film-suggestions" aria-activedescendant={filmSuggestionsOpen && activeFilmSuggestion >= 0 ? `discover-film-suggestion-${filmSuggestions[activeFilmSuggestion]?.id}` : undefined} value={filmInput} onKeyDown={handleFilmSearchKeyDown} onChange={event => { updateFilter("q", event.target.value); setFilmSearchDismissed(false); }} placeholder={t("searchFilms")} />
           <button type="submit" aria-label={t("search")}><img src="/images/figma-movie-search.svg" width={31} height={31} alt="" /></button>
           {filmSuggestionsOpen && <>
             {filmSuggestionsLoading && <p className={styles.movieSearchStatus} role="status">{t("loading")}</p>}
             {filmSuggestionsError && <div className={styles.movieSearchStatus} role="alert">{t("loadFilmsError")} <button type="button" onClick={() => setFilmSuggestionsRetry(value => value + 1)}>{t("retry")}</button></div>}
             {!filmSuggestionsLoading && !filmSuggestionsError && filmSuggestions.length > 0 && <ul className={styles.movieSuggestions} id="discover-film-suggestions" role="listbox" aria-label={t("searchFilms")}>
               {filmSuggestions.map((movie, index) => <li key={movie.id}>
-                <Link id={`discover-film-suggestion-${movie.id}`} role="option" aria-selected={activeFilmSuggestion === index} to={path(`/films/${movie.id}`)} onPointerDown={event => event.preventDefault()} onClick={() => setFilmSearchFocused(false)}>
+                <Link id={`discover-film-suggestion-${movie.id}`} role="option" aria-selected={activeFilmSuggestion === index} to={path(`/films/${movie.id}`)} onPointerDown={event => event.preventDefault()} {...resultLink({ anchor: "discover-film-query", discoverySearch: params.toString() })}>
                   {editorialText(movie.title, t("untitledFilm"))} ({formatMovieYear(movie.releaseDate, t("unknownYear"))})
                 </Link>
               </li>)}
@@ -278,7 +299,7 @@ export default function FilmsDiscover() {
 
     <div className={styles.content}>
       <section className={styles.section} data-films-feed="popular" aria-labelledby="popular-films-title" aria-busy={loading.popular}>
-        <div className={`${styles.heading} ${styles.popularHeading}`}><h2 id="popular-films-title" tabIndex={-1}>{t("popularFilms")}</h2><Link to={path("/films?sort=rating_desc")}>{t("viewAll")}</Link></div>
+        <div className={`${styles.heading} ${styles.popularHeading}`}><h2 id="popular-films-title" tabIndex={-1}>{t("popularFilms")}</h2><Link to={path(`/films?${allFilms}`)}>{t("viewAll")}</Link></div>
         {loading.popular && <><p className="srOnly" role="status">{t("loading")}</p><ol className={styles.popularGrid} aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(item => <li key={item}><div className={`${styles.poster} ${styles.skeleton}`} /></li>)}</ol></>}
         {errors.popular && <RetryNotice className={styles.status} message={filmErrorMessage} retryLabel={t("retry")} busy={loading.popular} onRetry={() => retryFeed("popular")} />}
         {!loading.popular && !errors.popular && popular.length === 0 && <p className={styles.empty}>{t("noFilms")}</p>}
@@ -286,12 +307,12 @@ export default function FilmsDiscover() {
           {popular.map((movie, index) => {
             const title = editorialText(movie.title, t("untitledFilm"));
             return <li key={movie.id}>
-              <Link className={styles.poster} to={path(`/films/${movie.id}`)} aria-label={`${index + 1}. ${title}`} title={title} onFocus={revealFocusedPoster}>
+              <Link {...discoveryLink(`discover-popular-poster-${movie.id}`)} className={styles.poster} to={path(`/films/${movie.id}`)} aria-label={`${index + 1}. ${title}`} title={title} onFocus={revealFocusedPoster}>
                 <span className={styles.rank} aria-hidden="true">{index + 1}</span>
                 <ResilientImage src={movie.photoUrl} alt="" fallback={<span className={styles.fallback} aria-hidden="true">{title}</span>} />
               </Link>
-              <Link className={styles.addFilm} to={path(`/films/${movie.id}`)} aria-label={`${t("openFilmDetails")}: ${title}`}><span aria-hidden="true">+</span></Link>
-              <h3><Link to={path(`/films/${movie.id}`)}>{title}</Link></h3>
+              <Link {...discoveryLink(`discover-popular-open-${movie.id}`)} className={styles.addFilm} to={path(`/films/${movie.id}`)} aria-label={`${t("openFilmDetails")}: ${title}`}><span aria-hidden="true">+</span></Link>
+              <h3><Link {...discoveryLink(`discover-popular-title-${movie.id}`)} to={path(`/films/${movie.id}`)}>{title}</Link></h3>
               <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}</p>
             </li>;
           })}
@@ -306,7 +327,7 @@ export default function FilmsDiscover() {
         {!loading.recent && !errors.recent && recent.length > 0 && <div className={styles.posterRail} role="group" aria-label={t("homeJustReviewed")}>
           {recent.map(review => {
             const title = editorialText(review.movieTitle, t("untitledFilm"));
-            return <Link className={styles.railPoster} key={review.movieId} to={path(`/films/${review.movieId}`)} aria-label={title} title={title} onFocus={revealFocusedPoster}>
+            return <Link {...discoveryLink(`discover-recent-${review.movieId}`)} className={styles.railPoster} key={review.movieId} to={path(`/films/${review.movieId}`)} aria-label={title} title={title} onFocus={revealFocusedPoster}>
               <ResilientImage src={review.moviePhotoUrl} alt="" loading="lazy" fallback={<span className={styles.railFallback} aria-hidden="true">{title}</span>} />
             </Link>;
           })}
@@ -322,16 +343,16 @@ export default function FilmsDiscover() {
           {reviews.map(review => {
             const title = editorialText(review.movieTitle, t("untitledFilm"));
             return <article className={styles.reviewCard} key={review.id}>
-              <Link className={styles.reviewAvatar} to={path(`/users/${review.userId}`)} aria-label={getUserName({ username: review.username }, t("someone"))}>
+              <Link {...reviewLink(`discover-review-avatar-${review.id}`)} className={styles.reviewAvatar} to={path(`/users/${review.userId}`)} aria-label={getUserName({ username: review.username }, t("someone"))}>
                 <ResilientImage src={review.userAvatarUrl} alt="" loading="lazy" fallback={<span aria-hidden="true">{getUserInitial({ username: review.username })}</span>} />
               </Link>
-              <Link className={styles.reviewPoster} to={path(`/films/${review.movieId}`)} aria-label={`${t("poster")} ${title}`}>
+              <Link {...discoveryLink(`discover-review-poster-${review.id}`)} className={styles.reviewPoster} to={path(`/films/${review.movieId}`)} aria-label={`${t("poster")} ${title}`}>
                 <ResilientImage src={review.moviePhotoUrl} alt="" loading="lazy" fallback={<span className={styles.fallback} aria-hidden="true">{title}</span>} />
               </Link>
               <div className={styles.reviewCopy}>
-                <h3><Link to={path(`/films/${review.movieId}`)}>{title}</Link></h3>
-                <p className={styles.byline}><Link to={path(`/users/${review.userId}`)}>{getUserName({ username: review.username }, t("someone"))}</Link><span aria-hidden="true"> · </span><time dateTime={review.createdAt}>{formatReviewDate(review.createdAt, lang)}</time></p>
-                <p className={styles.excerpt}><Link to={path(`/reviews/${review.id}`)}>{review.content}</Link></p>
+                <h3><Link {...discoveryLink(`discover-review-title-${review.id}`)} to={path(`/films/${review.movieId}`)}>{title}</Link></h3>
+                <p className={styles.byline}><Link {...reviewLink(`discover-review-author-${review.id}`)} to={path(`/users/${review.userId}`)}>{getUserName({ username: review.username }, t("someone"))}</Link><span aria-hidden="true"> · </span><time dateTime={review.createdAt}>{formatReviewDate(review.createdAt, lang)}</time></p>
+                <p className={styles.excerpt}><Link {...reviewLink(`discover-review-text-${review.id}`)} to={path(`/reviews/${review.id}`)}>{review.content}</Link></p>
               </div>
               {review.rating != null && <strong className={styles.reviewRating} role="img" aria-label={`${t("rating")}: ${review.rating}/5`}><img src="/images/movie-star.png" width={8} height={8} alt="" aria-hidden="true" />{review.rating.toFixed(1)}</strong>}
             </article>;
@@ -347,7 +368,7 @@ export default function FilmsDiscover() {
         {!loading.crew && !errors.crew && crewMovies.length > 0 && <div className={styles.posterRail} role="group" aria-label={t("crewPicks")}>
           {crewMovies.map(movie => {
             const title = editorialText(movie.title, t("untitledFilm"));
-            return <Link className={styles.railPoster} key={movie.id} to={path(`/films/${movie.id}`)} aria-label={title} title={title} onFocus={revealFocusedPoster}>
+            return <Link {...discoveryLink(`discover-crew-${movie.id}`)} className={styles.railPoster} key={movie.id} to={path(`/films/${movie.id}`)} aria-label={title} title={title} onFocus={revealFocusedPoster}>
               <ResilientImage src={movie.photoUrl} alt="" loading="lazy" fallback={<span className={styles.railFallback} aria-hidden="true">{title}</span>} />
             </Link>;
           })}

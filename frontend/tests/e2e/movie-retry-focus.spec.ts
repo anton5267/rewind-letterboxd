@@ -31,6 +31,30 @@ const emptyReviews = { content: [], number: 0, size: 10, totalElements: 0, total
 const review = { id: 771035, userId: 771001, username: "retry-reader", content: "A review loaded after recovery.", rating: 4, createdAt: "2026-10-20T12:00:00Z" };
 const reviewPage = { content: [review], number: 0, size: 10, totalElements: 1, totalPages: 1 };
 
+test("empty, mismatched and incomplete movie responses allow a retry without a page reload", async ({ page }) => {
+  let attempts = 0;
+  await installApi(page, {
+    "/api/movies/35/details": route => {
+      attempts++;
+      if (attempts === 1) return route.fulfill({ status: 204 });
+      if (attempts === 2) return route.fulfill({ json: { ...details, id: 36 } });
+      if (attempts === 3) return route.fulfill({ json: { ...details, actors: null } });
+      return route.fulfill({ json: details });
+    },
+    "/api/movies/35/reviews": route => route.fulfill({ json: emptyReviews }),
+  });
+  await page.goto("/en/films/35");
+  const retry = page.getByRole("button", { name: "Retry", exact: true });
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await expect.poll(() => attempts).toBe(attempt);
+    await expect(retry).toBeEnabled();
+    await expect(page.locator("#movie-title")).toHaveCount(0);
+    await retry.press("Enter");
+  }
+  await expect(page.locator("#movie-title")).toBeFocused();
+  expect(attempts).toBe(4);
+});
+
 test("movie details keyboard Retry returns to the error then focuses the loaded title", async ({ page }) => {
   let detailsAttempts = 0;
   await installApi(page, {
