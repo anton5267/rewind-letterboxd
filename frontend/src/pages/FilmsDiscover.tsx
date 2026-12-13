@@ -161,13 +161,18 @@ export default function FilmsDiscover() {
     let current = true;
     setFilmSuggestionsLoading(true);
     const timer = window.setTimeout(() => {
-      searchMovies({ q: query, sort: "newest", page: 0, size: 3 })
+      searchMovies({
+        q: query, sort: "newest", page: 0, size: 3,
+        year: year || undefined,
+        minRating: minRating || undefined,
+        genreId: genreId || undefined,
+      })
         .then(({ data }) => { if (current) setFilmSuggestions(data.content.slice(0, 3)); })
         .catch(() => { if (current) setFilmSuggestionsError(true); })
         .finally(() => { if (current) setFilmSuggestionsLoading(false); });
     }, 200);
     return () => { current = false; window.clearTimeout(timer); };
-  }, [filmInput, filmSuggestionsRetry]);
+  }, [filmInput, filmSuggestionsRetry, year, minRating, genreId]);
 
   useEffect(() => {
     const readyKeys = (Object.keys(retryFocus.current) as FeedKey[]).filter(key => retryFocus.current[key] && !loading[key]);

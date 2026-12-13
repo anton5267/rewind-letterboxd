@@ -71,7 +71,7 @@ export default function GlobalSearch() {
   const retryFocus = useRef<{ query: string; lang: string; origin: Element | null } | null>(null);
   const retrying = loading && retryFocus.current?.query === query && retryFocus.current.lang === lang;
   const searchRequestKey = JSON.stringify([query, lang, retry]);
-  const { result: returnedFilm, resultLink, rememberResult } = useFilmResultReturn(!loading && !error && resultsRequestKey === searchRequestKey);
+  const { result: returnedFilm, resultLink, rememberResult } = useFilmResultReturn(!query || (!loading && !error && resultsRequestKey === searchRequestKey));
   const expandedResults = expandedQuery === query || returnedFilm?.expanded === true;
 
   useLayoutEffect(() => {
@@ -355,7 +355,9 @@ export default function GlobalSearch() {
       {!query && <>
         <p className={styles.emptyIntro}>{t("globalSearchIntro")}</p>
         <nav className={styles.shortcuts} aria-label={t("searchShortcuts")}>
-          {searchShortcuts.map(shortcut => <Link key={shortcut.href} to={path(shortcut.href)}>
+          {searchShortcuts.map(shortcut => <Link key={shortcut.href} to={path(shortcut.href)}
+            id={`global-search-shortcut-${shortcut.label}`}
+            onClick={rememberResult({ anchor: `global-search-shortcut-${shortcut.label}` })}>
             <span>{t(shortcut.label)}</span><span aria-hidden="true">→</span>
           </Link>)}
         </nav>
