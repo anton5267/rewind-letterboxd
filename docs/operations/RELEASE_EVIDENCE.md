@@ -2,6 +2,11 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Search suggestions and mobile shortcuts — 14 December 2026
+
+- On the live Ukrainian Discovery page the 1999 filter applied to the popular rail, but searching for Avengers still suggested movies from 2012 and 2026. The suggestions request omitted year, minimum rating and genre. The new browser test checks the suggestions after typing, changing two filters and clearing the year without retyping.
+- All six mobile search shortcuts reached their destinations. Back left focus on the document each time. The regression checks focus and visibility after returning from each shortcut, including when the destination API is unavailable.
+
 ## Film discovery, return navigation and mobile Journal — 13 December 2026
 
 - At 320px the published Ukrainian Journal showed the browse button ending 8px below the card. The local test reproduced the overflow before the change. Chrome and WebKit now keep the action inside the card at 320, 360, 380 and 393px in both languages and retain the 112px frame at 393px.

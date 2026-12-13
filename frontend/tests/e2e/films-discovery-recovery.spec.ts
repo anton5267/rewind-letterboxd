@@ -13,6 +13,50 @@ const filmPage = (title: string) => ({
 
 const reviewPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 4 };
 
+test("Discovery suggestions follow all filters even when the query stays the same", async ({ page, baseURL }) => {
+  await page.route(url => Boolean(appApiPath(url.pathname)), route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/api/genres")) return route.fulfill({ json: [{ id: 2, name: "Drama" }] });
+    if (url.pathname.endsWith("/api/movies/search")) {
+      const label = ["q", "year", "minRating", "genreId"].map(key => url.searchParams.get(key) || "any").join("-");
+      return route.fulfill({ json: filmPage(label) });
+    }
+    return route.fulfill({ json: reviewPage });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(new URL("en/films/discover/", `${baseURL!.replace(/\/$/, "")}/`).href);
+  const filters = page.locator("main header select");
+  const query = page.locator("#discover-film-query");
+  await filters.nth(0).selectOption("2024");
+  await query.fill("Dune");
+  const suggestions = page.getByRole("listbox");
+  await expect(suggestions).toContainText("Dune-2024-any-any");
+  await filters.nth(1).selectOption("4");
+  await filters.nth(2).selectOption("2");
+  await query.focus();
+  await expect(suggestions).toContainText("Dune-2024-4-2");
+  await filters.nth(0).selectOption("");
+  await query.focus();
+  await expect(suggestions).toContainText("Dune-any-4-2");
+});
+
+test("Global search returns focus to each mobile shortcut after Back", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.route(url => Boolean(appApiPath(url.pathname)), route => route.fulfill({ status: 503, json: {} }));
+  await page.goto(new URL("uk/search/", `${baseURL!.replace(/\/$/, "")}/`).href);
+  const links = page.locator("main nav[class*='shortcuts'] a");
+  await expect(links).toHaveCount(6);
+  for (const link of await links.all()) {
+    const target = new URL((await link.getAttribute("href"))!, page.url());
+    await link.click();
+    await page.waitForURL(target.href);
+    await expect(links).toHaveCount(0);
+    await page.goBack();
+    await expect(link).toBeFocused();
+    await expect(link).toBeInViewport();
+  }
+});
+
 test("Discovery restores the filtered rail, search text and exact poster on return", async ({ page, baseURL }) => {
   const movies = Array.from({ length: 6 }, (_, index) => ({
     ...filmPage(`Discovery ${index + 1}`).content[0], id: 51001 + index,
