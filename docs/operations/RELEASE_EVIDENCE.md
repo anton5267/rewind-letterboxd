@@ -2,7 +2,9 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
-## Film discovery and return navigation — 13 December 2026
+## Film discovery, return navigation and mobile Journal — 13 December 2026
+
+- At 320px the published Ukrainian Journal showed the browse button ending 8px below the card. The local test reproduced the overflow before the change. Chrome and WebKit now keep the action inside the card at 320, 360, 380 and 393px in both languages and retain the 112px frame at 393px.
 
 - On the published Ukrainian page at 393px, Back moved focus to the document and left the sixth poster outside the viewport at x=556px. The regression checks the focused poster, its visible area, the three filters and the query after both browser Back and the film toolbar return. It also checks the filtered catalogue link and keyboard suggestion selection.
 - With simulated data, a 204 film response triggered the generic page error. The retry test now covers an empty response, another film's ID and missing cast data before a valid response restores title focus.
