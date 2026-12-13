@@ -2,6 +2,13 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Mobile film actions — 13 December 2026
+
+- After [#312](https://github.com/anton5267/rewind-letterboxd/pull/312) and [#313](https://github.com/anton5267/rewind-letterboxd/pull/313), Chrome, WebKit and Firefox passed both the saved rating and long list scenarios on Cloudflare and GitHub Pages with simulated accounts and API responses. The published Ukrainian tablet selector grew from 55px to 257px at 768px.
+- At 667×320, the list error was present in the DOM but completely outside the visible panel. The regression now checks the visible area of the message, retry button and title, followed by the success message. The test uses a simulated failed save and retry, without writing to hosted lists.
+- The mobile panel now uses outlined and filled stars for legibility on a dark background. The watched-date editor retains cumulative fills and the main sheet marks the exact rating. The Ukrainian Like label has a dedicated spacing check at 320, 361 and 393px.
+- The [13 December backup](https://github.com/anton5267/rewind-letterboxd/actions/runs/49131060418) succeeded and the encrypted artifact was available.
+
 ## Film actions and footer navigation — 12 December 2026
 
 - After [release #311](https://github.com/anton5267/rewind-letterboxd/pull/311), the footer Credits link focused the attribution heading and kept it visible after reload in Ukrainian and English on Cloudflare and GitHub Pages. Chrome, Firefox and WebKit passed all 12 combinations. Chrome needed a fresh navigation on GitHub Pages in English.
