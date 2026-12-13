@@ -809,9 +809,9 @@
   .emptyPage .intro > p:last-child { display: none; }
   .emptyPage .intro h1 { width: 150px; height: 38px; min-height: 38px; padding-inline: 18px; font-size: 24px; }
   .emptyPage .layout { margin-top: 0; }
-  .emptyState { box-sizing: border-box; height: 112px; gap: 10px; padding: 17px; border-radius: 12px; }
+  .emptyState { box-sizing: border-box; min-height: 112px; gap: 10px; padding: 17px 17px 15px; border-radius: 12px; }
   .emptyState p { font-size: 16px; line-height: 24px; color: var(--rewind-text); }
-  .emptyAction { width: 207px; box-sizing: border-box; justify-content: flex-start; padding-inline: 15px; border-radius: 8px; }
+  .emptyAction { width: min(207px, 100%); box-sizing: border-box; justify-content: flex-start; padding-inline: 15px; border-radius: 8px; }
 }
 
 @media (max-width: 380px) {

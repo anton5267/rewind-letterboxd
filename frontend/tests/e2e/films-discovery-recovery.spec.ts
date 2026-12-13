@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import { appApiPath } from "./fixtures/hosted-auth";
 
 const filmPage = (title: string) => ({
   content: [{ id: 51001, title, releaseDate: "2024-02-29", rating: 4.7, photoUrl: null }],
@@ -11,6 +12,61 @@ const filmPage = (title: string) => ({
 });
 
 const reviewPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 4 };
+
+test("Discovery restores the filtered rail, search text and exact poster on return", async ({ page, baseURL }) => {
+  const movies = Array.from({ length: 6 }, (_, index) => ({
+    ...filmPage(`Discovery ${index + 1}`).content[0], id: 51001 + index,
+  }));
+  await page.route(url => Boolean(appApiPath(url.pathname)), route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/api/movies/search")) return route.fulfill({ json: {
+      ...filmPage(""), content: movies, totalElements: movies.length,
+    } });
+    if (url.pathname.endsWith("/api/genres")) return route.fulfill({ json: [{ id: 2, name: "Drama" }] });
+    const movie = movies.find(item => url.pathname.endsWith(`/api/movies/${item.id}/details`));
+    if (movie) return route.fulfill({ json: {
+      ...movie, genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: [],
+    } });
+    if (url.pathname.includes("/reviews") || url.pathname.includes("/lists/")) return route.fulfill({ json: reviewPage });
+    return route.fulfill({ status: 204 });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(new URL("en/films/discover/", `${baseURL!.replace(/\/$/, "")}/`).href);
+  const filters = page.locator("main header select");
+  await filters.nth(0).selectOption("2024");
+  await filters.nth(1).selectOption("4");
+  await filters.nth(2).selectOption("2");
+  const search = page.locator("#discover-film-query");
+  await search.fill("Discovery");
+  await search.press("Escape");
+  await page.setViewportSize({ width: 393, height: 852 });
+  const poster = page.getByRole("link", { name: "6. Discovery 6", exact: true });
+  for (const back of ["history", "toolbar"]) {
+    await poster.press("Enter");
+    await expect(page.getByRole("heading", { name: "Discovery 6", level: 1 })).toBeVisible();
+    if (back === "history") await page.goBack();
+    else await page.getByRole("main").getByRole("link", { name: "Films", exact: true }).first().click();
+    await expect(poster).toBeFocused();
+    await expect(poster).toBeInViewport({ ratio: 0.95 });
+    await expect(search).toHaveValue("Discovery");
+    for (const [index, value] of ["2024", "4", "2"].entries()) await expect(filters.nth(index)).toHaveValue(value);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const allFilms = page.locator('[data-films-feed="popular"] h2 + a');
+  const url = new URL((await allFilms.getAttribute("href"))!, page.url());
+  expect(Object.fromEntries(url.searchParams)).toEqual({ sort: "rating_desc", year: "2024", minRating: "4", genreId: "2" });
+  await search.focus();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await search.press("Escape");
+  await search.press("ArrowDown");
+  await expect(search).toHaveAttribute("aria-expanded", "true");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/\/films\/51001\/?$/);
+  await expect(page.getByRole("heading", { name: "Discovery 1", level: 1 })).toBeVisible();
+  await page.goBack();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("Discovery");
+});
 
 test("Films Discovery recovers API failures, applies filters and keeps retry keyboard focus", async ({ page }, testInfo) => {
   let filmRequests = 0;
@@ -73,6 +129,7 @@ test("Films Discovery recovers API failures, applies filters and keeps retry key
   await expect(retry).toBeVisible();
   await retry.focus();
   await page.keyboard.press("Enter");
+  await expect.poll(() => filmRequests).toBe(2);
   await expect(popular).toHaveAttribute("aria-busy", "false");
   const repeatedRetry = popular.getByRole("button", { name: "Спробувати ще" });
   await expect(repeatedRetry).toBeFocused();

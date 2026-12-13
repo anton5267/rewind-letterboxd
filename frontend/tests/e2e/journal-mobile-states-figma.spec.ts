@@ -2,6 +2,25 @@ import { expect, test } from "@playwright/test";
 
 const emptyPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 };
 
+test("empty Journal keeps the browse action inside its card when text wraps", async ({ page }) => {
+  await page.route("**/api/journal/articles/archive?*", route => route.fulfill({ json: [] }));
+  await page.route("**/api/journal/articles?*", route => route.fulfill({ json: emptyPage }));
+  for (const locale of ["uk", "en"]) {
+    await page.goto(`/${locale}/journal`);
+    const card = page.locator("main [class*='emptyState']");
+    await expect(card).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 360, 380, 393]) {
+      await page.setViewportSize({ width, height: 852 });
+      const bounds = (await card.boundingBox())!;
+      const action = (await card.getByRole("link").boundingBox())!;
+      expect(action.y + action.height).toBeLessThanOrEqual(bounds.y + bounds.height - 16);
+      expect(action.x + action.width).toBeLessThanOrEqual(bounds.x + bounds.width - 16);
+      if (width === 393) expect(bounds.height).toBe(112);
+    }
+  }
+});
+
 test("mobile Journal keeps filters available while a changed feed loads", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   let releaseFilteredFeed!: () => void;

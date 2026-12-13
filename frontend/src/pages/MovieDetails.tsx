@@ -188,7 +188,9 @@ export default function MovieDetails() {
       search: typeof publicListSource.search === "string" ? publicListSource.search : "",
       hash: typeof publicListSource.hash === "string" ? publicListSource.hash : "",
     }
-    : globalSearch ? `${path("/search")}?${globalSearch}` : `${path("/films")}${catalogSearch ? `?${catalogSearch}` : ""}`;
+    : filmResultOrigin?.discoverySearch !== undefined
+      ? { pathname: path("/films/discover"), search: filmResultOrigin.discoverySearch }
+      : globalSearch ? `${path("/search")}?${globalSearch}` : `${path("/films")}${catalogSearch ? `?${catalogSearch}` : ""}`;
   const backState = fromSimilarFilm ? similarFilmSource.state : fromFilmography ? filmography.source : fromPublicList ? publicListSource.state
     : filmResultOrigin ? { restoreFilmResult: filmResultOrigin } : undefined;
   const backLabel = fromSimilarFilm ? "backToMovie" : fromFilmography ? "back" : fromPublicList ? "backToPublicList" : globalSearch ? "search" : "films";
@@ -507,6 +509,11 @@ export default function MovieDetails() {
     try {
       const details = await getMovieDetails(movieId);
       if (!isCurrentLoad()) return;
+      const data = details.data;
+      if (data?.id !== movieId || ![data.genres, data.actors, data.directors, data.producers,
+        data.externalRatings, data.similarMovies, data.writers ?? []].every(Array.isArray)) {
+        throw new Error("Missing or mismatched film details");
+      }
       loadedMovieActor.current = actorId;
       // The response can predate a flag change confirmed during this request.
       setMovie(Object.keys(confirmedFlags).length > 0

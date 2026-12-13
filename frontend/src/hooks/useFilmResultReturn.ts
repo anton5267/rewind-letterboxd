@@ -1,11 +1,12 @@
 import { useEffect, useRef, type MouseEvent } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
 
-type FilmResultOrigin = { anchor: string; expanded?: boolean };
+type FilmResultOrigin = { anchor: string; expanded?: boolean; discoverySearch?: string };
 
 // Match the exact history entry so a new search never inherits a prior visit's focus.
 const openedResults = new Map<string, FilmResultOrigin>();
 const filmAnchorPattern = /^(?:film-result-(?:film|review)|film-credit-(?:actor|director|producer|writer)|filmography-result-(?:person-films|person-(?:actor|director|producer|writer)-\d+-grid))-\d+$/;
+const discoveryAnchorPattern = /^discover-(?:film-query|(?:popular-(?:poster|open|title)|recent|crew|review-(?:poster|title|author|avatar|text))-[1-9]\d*)$/;
 const publicListAnchorPattern = /^public-list-(?:film-\d+|card-(?:recent|popular|recently-liked|team|featured)-(?:poster|title))-\d+$/;
 const tmdbFeaturedAnchorPattern = /^tmdb-featured-(?:poster|title|preview)-\d+$/;
 const tmdbCatalogAnchorPattern = /^tmdb-catalog-(?:search|discovery)-(?:poster|title)-\d+$/;
@@ -16,6 +17,11 @@ const globalSearchAnchorPattern = /^global-search-(?:profile|list|review|journal
 export function readFilmResultOrigin(value: unknown): FilmResultOrigin | undefined {
   if (!value || typeof value !== "object" || !("anchor" in value)) return;
   const { anchor } = value;
+  if (typeof anchor === "string" && discoveryAnchorPattern.test(anchor)) {
+    const discoverySearch = "discoverySearch" in value && typeof value.discoverySearch === "string"
+      ? new URLSearchParams(value.discoverySearch).toString() : "";
+    return { anchor, discoverySearch };
+  }
   if (typeof anchor !== "string"
     || ![filmAnchorPattern, publicListAnchorPattern, tmdbFeaturedAnchorPattern, tmdbCatalogAnchorPattern, communityDirectoryAnchorPattern, reviewFeedAnchorPattern, globalSearchAnchorPattern].some(pattern => pattern.test(anchor))) return;
   return { anchor, expanded: "expanded" in value && value.expanded === true };
@@ -39,7 +45,8 @@ export function useFilmResultReturn(ready: boolean, anchorPrefix?: string) {
       const target = document.getElementById(anchor)
         ?? [...document.querySelectorAll<HTMLAnchorElement>("a[data-return-anchor]")]
           .find(link => link.dataset.returnAnchor === anchor && link.getClientRects().length > 0);
-      if (!(target instanceof HTMLAnchorElement) || !target.getClientRects().length) return;
+      const searchInput = anchor === "discover-film-query" && target instanceof HTMLInputElement;
+      if (!(target instanceof HTMLAnchorElement || searchInput) || !target.getClientRects().length) return;
       restoredEntry.current = key;
       const active = document.activeElement;
       // A quick Back can keep WebKit's focus on the panel that contained the tapped result.
