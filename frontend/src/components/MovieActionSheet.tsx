@@ -86,6 +86,11 @@ export default function MovieActionSheet({
   const [watchedDateSaving, setWatchedDateSaving] = useState(false);
   const [dateEditorOpen, setDateEditorOpen] = useState(false);
   const [watchedDateAttempt, setWatchedDateAttempt] = useState(0);
+  const sheetSession = useRef(0);
+
+  useLayoutEffect(() => {
+    return () => { sheetSession.current++; };
+  }, [open]);
 
   useLayoutEffect(() => {
     const message = listFeedbackRef.current;
@@ -137,11 +142,19 @@ export default function MovieActionSheet({
   };
   const saveWatchedDate = async () => {
     if (!watchedOnDraft || watchedDateLoading || watchedDateSaving || busy) return;
+    const session = sheetSession.current;
     setWatchedDateSaving(true);
     try {
       await setWatchedDate(movie.id, watchedOnDraft);
+      if (session !== sheetSession.current) {
+        // A reopened sheet may have read the date before the save finished.
+        setWatchedDateAttempt(attempt => attempt + 1);
+        return;
+      }
       setWatchedOn(watchedOnDraft); onWatchedDateSaved(); onClose();
-    } catch { setWatchedDateSaveError(true); }
+    } catch {
+      if (session === sheetSession.current) setWatchedDateSaveError(true);
+    }
     finally { setWatchedDateSaving(false); }
   };
   const flagActions: { kind: MovieFlag; label: string; icon: string; enabled: boolean }[] = [

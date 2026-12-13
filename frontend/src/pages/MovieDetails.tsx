@@ -207,6 +207,8 @@ export default function MovieDetails() {
   const editReviewButtonRef = useRef<HTMLButtonElement>(null);
   const openReviewButtonRef = useRef<HTMLButtonElement>(null);
   const mobileActionsButtonRef = useRef<HTMLButtonElement>(null);
+  const desktopActionsRef = useRef<HTMLElement>(null);
+  const restoreDesktopActions = useRef(false);
   const shareInProgress = useRef(false);
   const [reviewRating, setReviewRating] = useState(0);
   const [lists, setLists] = useState<UserList[]>([]);
@@ -467,6 +469,7 @@ export default function MovieDetails() {
     setPendingReviewDeletion(null);
     setReviewDeletionResult(null);
     setMobileActionOpen(false);
+    setDesktopListPickerOpen(false);
   }, [movieId]);
 
   useEffect(() => {
@@ -479,6 +482,7 @@ export default function MovieDetails() {
     setError("");
     setMessage("");
     setMobileActionOpen(false);
+    setDesktopListPickerOpen(false);
     setEditingReview(false);
     setReviewComposerOpen(false);
     setReviewText("");
@@ -868,12 +872,22 @@ export default function MovieDetails() {
     }
   };
 
-  const closeMobileActions = useCallback(() => setMobileActionOpen(false), []);
+  const closeMobileActions = useCallback(() => {
+    restoreDesktopActions.current = window.matchMedia("(min-width: 768px)").matches;
+    setMobileActionOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (mobileActionOpen || !restoreDesktopActions.current) return;
+    restoreDesktopActions.current = false;
+    // The mobile trigger disappears when the phone rotates to a wide viewport.
+    if (document.activeElement === document.body) desktopActionsRef.current?.focus();
+  }, [mobileActionOpen]);
 
   const focusReview = () => {
     const actorId = currentActorId.current;
     const origin = document.activeElement;
-    closeMobileActions();
+    setMobileActionOpen(false);
     setReviewComposerOpen(true);
     // Run after the sheet's focus-return cleanup so the destination keeps focus.
     window.requestAnimationFrame(() => {
@@ -1026,7 +1040,7 @@ export default function MovieDetails() {
                 </div>}
               </div>
             </div>
-            {isAuth && <section className={`${styles.actionSection} ${styles.heroActions}`} aria-label={t("myActions")}>
+            {isAuth && <section ref={desktopActionsRef} tabIndex={-1} className={`${styles.actionSection} ${styles.heroActions}`} aria-label={t("myActions")}>
               <div className={styles.sectionHeading}><p className={styles.eyebrow}>{t("myActions")}</p><h2>{t("myActions")}</h2></div>
               <div className={styles.actionButtons}>
                 <button className={`${styles.actionButton} ${movie.myFlags?.watched ? styles.actionButtonActive : ""}`} type="button" disabled={mutationBusy !== null} aria-busy={mutationBusy === "watched"} onClick={() => void toggle("watched", movie.myFlags?.watched ?? false)} aria-pressed={movie.myFlags?.watched ?? false}><i className="fa-solid fa-eye" aria-hidden="true" />{mutationBusy === "watched" ? t("loading") : t("watched")}</button>
@@ -1078,6 +1092,7 @@ export default function MovieDetails() {
           </div> : <p className={styles.empty}>{t("movieCrewUnavailable")}</p>}
         </section>
         {isAuth && <MovieActionSheet
+          key={`${user?.id}:${movie.id}`}
           open={mobileActionOpen}
           movie={movie}
           rating={rating}

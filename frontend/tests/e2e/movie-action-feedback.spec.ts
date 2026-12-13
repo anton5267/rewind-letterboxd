@@ -709,6 +709,81 @@ test("watched date retry resubmits an unsaved date instead of reloading it", asy
   await expect(dialog.getByRole("button", { name: "Change watched date: 22 October 2021" })).toBeVisible();
 });
 
+test("rotating a phone keeps the watched date draft usable and restores desktop focus", async ({ page, baseURL }) => {
+  await installFixture(page, true);
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/watched-date", route =>
+    route.fulfill({ json: { watchedOn: "2021-10-20" } }));
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto(new URL("en/films/35/", `${baseURL!.replace(/\/$/, "")}/`).href);
+  await page.getByRole("button", { name: "My actions", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Change watched date: 20 October 2021" }).click();
+  const date = dialog.getByLabel("Date", { exact: true });
+  await date.fill("2021-10-22");
+  await page.setViewportSize({ width: 852, height: 393 });
+  await expect(date).toHaveValue("2021-10-22");
+  await expect.soft(dialog.getByRole("heading", { name: "Dune" })).toBeInViewport({ ratio: 0.99 });
+  await dialog.getByRole("button", { name: "Rate as 5" }).click({ trial: true, timeout: 3000 });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("region", { name: "My actions" })).toBeFocused();
+});
+
+test("the list picker closes when navigating to another film", async ({ page, baseURL }) => {
+  await installFixture(page);
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/36/details", route =>
+    route.fulfill({ json: { ...film, id: 36, title: "Arrival", similarMovies: [film] } }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(new URL("en/films/36/", `${baseURL!.replace(/\/$/, "")}/`).href);
+  const toggle = page.locator('[aria-controls="desktop-movie-list-picker"]');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("link", { name: "Dune", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Dune", level: 1 })).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+});
+
+for (const success of [true, false]) {
+  test(`a delayed watched date ${success ? "save" : "failure"} leaves the reopened editor intact`, async ({ page, baseURL }) => {
+    await installFixture(page, true);
+    let release = () => {};
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    let writes = 0;
+    let watchedOn = "2021-10-20";
+    await page.route(url => appApiPath(url.pathname) === "/api/movies/35/watched-date", async route => {
+      if (route.request().method() === "GET") return route.fulfill({ json: { watchedOn } });
+      writes++;
+      await pending;
+      if (!success) return route.fulfill({ status: 503, json: {} });
+      watchedOn = route.request().postDataJSON().watchedOn;
+      return route.fulfill({ status: 204 });
+    });
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto(new URL("en/films/35/", `${baseURL!.replace(/\/$/, "")}/`).href);
+    const dialog = page.getByRole("dialog", { name: "Dune" });
+    const date = dialog.getByLabel("Date", { exact: true });
+    const openEditor = async () => {
+      await page.getByRole("button", { name: "My actions", exact: true }).click();
+      await dialog.getByRole("button", { name: "Change watched date: 20 October 2021" }).click();
+    };
+    try {
+      await openEditor();
+      await date.fill("2021-10-22");
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
+      await expect.poll(() => writes).toBe(1);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await openEditor();
+    } finally {
+      release();
+    }
+    await expect(date).toBeEnabled();
+    await expect(date).toHaveValue(success ? "2021-10-22" : "2021-10-20");
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    expect(writes).toBe(1);
+  });
+}
+
 for (const scope of ["accounts", "films"] as const) test(`switching ${scope} discards a pending movie review deletion`, async ({ page, context }) => {
   await installFixture(page);
   const deletions: string[] = [];
@@ -735,6 +810,9 @@ for (const scope of ["accounts", "films"] as const) test(`switching ${scope} dis
   await page.goto(scope === "films" ? "/en/films/36" : "/en/films/35");
   if (scope === "films") await page.getByRole("link", { name: "Dune", exact: true }).click();
   await expect(page.getByText("Dune review from account 7", { exact: true })).toBeVisible();
+  const listToggle = page.locator('[aria-controls="desktop-movie-list-picker"]');
+  await listToggle.click();
+  await expect(listToggle).toHaveAttribute("aria-expanded", "true");
   const deleteReview = page.getByRole("button", { name: "Delete review", exact: true });
   await deleteReview.click();
   const confirmation = page.getByRole("alertdialog", { name: "Delete review", exact: true });
@@ -751,6 +829,7 @@ for (const scope of ["accounts", "films"] as const) test(`switching ${scope} dis
     await expect(page.getByText("Arrival review from account 7", { exact: true })).toBeVisible();
   }
   await expect(confirmation).toBeHidden();
+  await expect(listToggle).toHaveAttribute("aria-expanded", "false");
   expect(deletions).toEqual([]);
 
   await deleteReview.click();
