@@ -269,6 +269,12 @@
     box-shadow: none;
   }
 
+  .sheet:not(.dateEditor) {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100% - 12px - env(safe-area-inset-top));
+  }
+
   .heading {
     display: block;
     flex: 0 0 auto;
@@ -280,6 +286,10 @@
   .heading h2 {
     max-width: none;
     font-size: 18px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
   .heading p { margin-top: 3px; }
@@ -332,10 +342,11 @@
     border-bottom: 1px solid rgba(255, 255, 255, .12);
   }
 
-  .blockLabel { margin-bottom: 3px; font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  .blockLabel { margin-bottom: 3px; font-size: 14px; font-weight: 500; line-height: 20px; letter-spacing: 0; text-transform: none; }
+  .removeRating { display: block; min-height: 26px; padding: 0 8px; margin: 0 auto; line-height: 18px; }
   .stars { gap: 0; }
-  .star { width: 44px; height: 44px; color: #171717; font-size: 38px; }
-  .starActive { color: #d99b4d; }
+  .star { width: 44px; height: 44px; padding: 0; color: #aaa5af; }
+  .starActive { color: #f2c777; }
 
   .sheetRow {
     flex: 0 0 auto;
@@ -380,7 +391,11 @@
   .listPicker:not(.listPickerOpen) { display: none; }
 
   .sheetRow > .inlineStatus,
-  .sheetRow > .inlineError { padding: 0 20px 16px; text-align: center; }
+  .sheetRow > .inlineError,
+  .listPicker > .inlineStatus,
+  .listPicker > .inlineError { padding: 0 20px 16px; text-align: center; }
+
+  .listPicker > p { margin: 0; scroll-margin-block-end: 4px; }
 
   .listControl {
     padding: 0 16px 16px;
@@ -425,7 +440,6 @@
   .backdrop { padding-inline: 8px; }
   .sheet { padding-inline: 14px; }
   .flagButton { min-height: 78px; font-size: 10px; }
-  .star { width: 40px; }
   .listControl { grid-template-columns: 1fr; }
   .listControl button { width: 100%; }
 }
@@ -461,14 +475,18 @@
 .dateRow .dateRowValue { overflow: hidden; color: var(--rewind-muted); font-size: 14px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .dateRow input { position: absolute; right: 30px; width: 145px; height: 44px; border: 0; background: transparent; opacity: 0; cursor: pointer; }
 .dateRow input:focus-visible { opacity: 1; outline: 2px solid var(--rewind-cyan); outline-offset: 3px; }
-.dateRatingRow { display: flex; min-height: 105px; align-items: flex-start; justify-content: space-between; padding: 17px 36px 0; border-bottom: 1px solid rgba(255,255,255,.12); }
+.dateRatingRow { display: flex; min-height: 105px; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 17px clamp(16px, calc(50vw - 160px), 36px) 0; border-bottom: 1px solid rgba(255,255,255,.12); }
+.dateRating { min-width: 0; }
 .dateRating > span,.dateLike > span { display: block; color: var(--rewind-muted); font-size: 14px; font-weight: 700; }
 .dateRating > div { display: flex; gap: 4px; margin-top: 3px; }
-.dateRating button { width: 43px; height: 46px; padding: 0; border: 0; background: transparent; color: #191919; cursor: pointer; font-size: 42px; line-height: 1; }
-.dateRating .dateRatingActive { color: #858585; }
-.dateLike { display: grid; justify-items: center; }
-.dateLike button { width: 40px; height: 46px; padding: 0; border: 0; background: transparent; color: #1a1a1a; cursor: pointer; font-size: 38px; line-height: 1; }
-.dateLike button[aria-pressed="true"] { color: #1a1a1a; }
+.dateRating button { width: 43px; min-width: 0; height: 46px; padding: 0; border: 0; background: transparent; color: #aaa5af; cursor: pointer; }
+.dateRating .dateRatingActive { color: #f2c777; }
+.star svg, .dateRating svg { display: block; width: min(100%, 36px); height: 36px; margin: auto; fill: none; }
+.starActive svg, .dateRatingActive svg { fill: currentColor; }
+.dateLike { display: grid; justify-items: center; flex-shrink: 0; }
+.dateLike button { width: 44px; height: 46px; padding: 0; border: 0; background: transparent; color: #aaa5af; cursor: pointer; font-size: 38px; line-height: 1; }
+.dateLike button[aria-pressed="true"] { color: #f2c777; }
+.dateEditorContent > :is(.inlineError, .inlineStatus) { padding: 0 16px 12px; }
 .dateSynopsis { margin: 23px 34px 28px; color: var(--rewind-muted); font-size: 16px; line-height: 1.2; }
 .dateEditorActions { position: absolute; right: 16px; bottom: calc(42px + env(safe-area-inset-bottom)); left: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .dateEditorActions button { min-height: 50px; border: 0; border-radius: 37px; background: #191919; color: #fff; cursor: pointer; font: inherit; font-size: 14px; }

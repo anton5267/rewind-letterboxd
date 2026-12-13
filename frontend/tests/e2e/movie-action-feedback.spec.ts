@@ -220,8 +220,10 @@ for (const { width, dateEditor } of [{ width: 393, dateEditor: false }, { width:
     await expect(retry).toBeFocused();
     await retry.press("Enter");
     await expect(surface.locator("[data-movie-rating-focus]")).toBeFocused();
+    if (mobile) await expect(rate.locator("svg")).toHaveCSS("fill", "none");
     await rate.click();
     await expect(rate).toHaveAttribute("aria-pressed", "true");
+    if (mobile) await expect(rate.locator("svg")).toHaveCSS("fill", "rgb(242, 199, 119)");
     if (mobile) await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { name: "Your review · 5/5" })).toBeVisible();
     expect(writes).toEqual(["PATCH"]);
@@ -258,14 +260,14 @@ test("Ukrainian film actions and long list names fit the tablet and desktop pane
   }
 });
 
-for (const width of [393, 1440]) {
+for (const [width, height] of [[320, 568], [393, 852], [667, 320], [1440, 900]]) {
   test(`adding a film keeps feedback and selection with the list picker at ${width}px`, async ({ page }) => {
     await installFixture(page);
     const writes: number[] = [];
     let release = () => {};
     const delayed = new Promise<void>(resolve => { release = resolve; });
     await page.route(url => appApiPath(url.pathname) === "/api/lists/my", route => route.fulfill({ json: [
-      { id: 21, name: "Weekend picks" }, { id: 22, name: "Science fiction" },
+      { id: 21, name: "Weekend picks for a long evening with family and friends" }, { id: 22, name: "Science fiction" },
     ] }));
     await page.route(url => /^\/api\/lists\/\d+\/movies$/.test(appApiPath(url.pathname)), async route => {
       writes.push(Number(appApiPath(new URL(route.request().url()).pathname).split("/")[3]));
@@ -277,9 +279,9 @@ for (const width of [393, 1440]) {
       return route.fulfill({ status: 204 });
     });
 
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height });
     await page.goto("/en/films/35");
-    const mobile = width === 393;
+    const mobile = width < 768;
     if (mobile) await page.getByRole("button", { name: "My actions", exact: true }).click();
     const surface = mobile ? page.getByRole("dialog", { name: "Dune" }) : page.getByRole("region", { name: "My actions" });
     await surface.getByRole("button", { name: "Add to lists", exact: true }).click();
@@ -301,10 +303,16 @@ for (const width of [393, 1440]) {
     }
 
     await expect(error).toBeVisible();
+    if (mobile) {
+      await expect(surface.getByRole("heading", { name: "Dune" })).toBeInViewport({ ratio: 0.99 });
+      await expect(error).toBeInViewport({ ratio: 0.99 });
+      await expect(add).toBeInViewport({ ratio: 0.99 });
+    }
     await expect(selection).toHaveValue("21");
     await expect(add).toBeFocused();
     await add.press("Enter");
     await expect(receipt).toBeVisible();
+    if (mobile) await expect(receipt).toBeInViewport({ ratio: 0.99 });
     await expect(error).toHaveCount(0);
 
     await selection.selectOption("22");
@@ -313,7 +321,9 @@ for (const width of [393, 1440]) {
     await expect(receipt).toBeVisible();
     expect(writes).toEqual([21, 21, 22]);
   });
+}
 
+for (const width of [393, 1440]) {
   test(`watchlist errors and success stay with the current action at ${width}px`, async ({ page }) => {
     const api = await installFixture(page);
     await page.setViewportSize({ width, height: 900 });
@@ -608,6 +618,25 @@ test("a failed review publication keeps the draft ready for keyboard retry", asy
       expect.objectContaining({ content: draft, rating: 4 }),
     ]);
   } finally { release(); }
+});
+
+test("the Ukrainian watched-date editor leaves space for the Like label", async ({ page, baseURL }) => {
+  await installFixture(page, true);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(new URL("uk/films/35/", `${baseURL!.replace(/\/$/, "")}/`).href);
+  await page.getByRole("button", { name: "Мої дії", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: /^Змінити дату перегляду:/ }).click();
+  const label = dialog.getByText("Вподобати", { exact: true });
+  const lastStar = dialog.getByRole("button", { name: "Оцінити на 5" });
+  await expect(label).toBeVisible();
+  for (const width of [320, 361, 393]) {
+    await page.setViewportSize({ width, height: 568 });
+    const star = (await lastStar.boundingBox())!;
+    const like = (await label.boundingBox())!;
+    expect(star.x + star.width).toBeLessThanOrEqual(like.x);
+    expect(like.x + like.width).toBeLessThanOrEqual(width - 16);
+  }
 });
 
 test("the watched-date editor keeps its controls usable in a small viewport", async ({ page, baseURL }) => {

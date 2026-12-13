@@ -9,6 +9,14 @@ import styles from "./MovieActionSheet.module.css";
 
 type MovieFlag = "watched" | "watchlist" | "favorite";
 
+function RatingStar() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+      <path d="M12 2 15 9H22L16.5 13.7 18.5 21 12 16.8 5.5 21 7.5 13.7 2 9H9Z" />
+    </svg>
+  );
+}
+
 interface MovieActionSheetProps {
   open: boolean;
   movie: MovieDetails;
@@ -66,6 +74,7 @@ export default function MovieActionSheet({
 }: MovieActionSheetProps) {
   const { lang, t } = useLocale();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const listFeedbackRef = useRef<HTMLParagraphElement>(null);
   const dateEditorHeadingRef = useRef<HTMLHeadingElement>(null);
   const sheetRef = useDialogFocusTrap<HTMLElement>(open, onClose, { initialFocusRef: closeButtonRef });
   const [listPickerOpen, setListPickerOpen] = useState(false);
@@ -77,6 +86,14 @@ export default function MovieActionSheet({
   const [watchedDateSaving, setWatchedDateSaving] = useState(false);
   const [dateEditorOpen, setDateEditorOpen] = useState(false);
   const [watchedDateAttempt, setWatchedDateAttempt] = useState(0);
+
+  useLayoutEffect(() => {
+    const message = listFeedbackRef.current;
+    if (!message || !listFeedback || !listPickerOpen || mutationBusy !== null) return;
+    if (message.parentElement?.contains(document.activeElement)) {
+      message.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
+  }, [listFeedback, listPickerOpen, mutationBusy]);
 
   useLayoutEffect(() => {
     if (open && dateEditorOpen) dateEditorHeadingRef.current?.focus({ preventScroll: true });
@@ -154,7 +171,7 @@ export default function MovieActionSheet({
         <label className={styles.dateRow}><span>{t("watchedDateLabel")}</span><span className={styles.dateRowValue}>{displayWatchedDate(watchedOnDraft || null)}</span><input type="date" aria-label={t("watchedDateLabel")} value={watchedOnDraft} max={localToday} disabled={watchedDateLoading || watchedDateSaving} onChange={event => setWatchedOnDraft(event.target.value)} /></label>
         {feedback}
         <div className={styles.dateRatingRow}>
-          <div className={styles.dateRating}><span>{t("rated")}</span><div role="group" aria-label={t("myRating")} data-movie-rating-focus="true" tabIndex={-1}>{[1,2,3,4,5].map(value => <button className={value <= rating ? styles.dateRatingActive : ""} key={value} type="button" aria-label={`${t("rateAs")} ${value}`} aria-pressed={rating === value} disabled={ratingBlocked} onClick={() => onSaveRating(value)}>★</button>)}</div></div>
+          <div className={styles.dateRating}><span>{t("rated")}</span><div role="group" aria-label={t("myRating")} data-movie-rating-focus="true" tabIndex={-1}>{[1,2,3,4,5].map(value => <button className={value <= rating ? styles.dateRatingActive : ""} key={value} type="button" aria-label={`${t("rateAs")} ${value}`} aria-pressed={rating === value} disabled={ratingBlocked} onClick={() => onSaveRating(value)}><RatingStar /></button>)}</div></div>
           <div className={styles.dateLike}><span>{t("like")}</span><button type="button" aria-label={`${movie.myFlags?.favorites ? t("unlike") : t("like")} ${movieTitle}`} aria-pressed={movie.myFlags?.favorites ?? false} disabled={busy} onClick={() => onToggle("favorite", movie.myFlags?.favorites ?? false)}>{movie.myFlags?.favorites ? "♥" : "♡"}</button></div>
         </div>
         {ratingFeedback}
@@ -206,7 +223,7 @@ export default function MovieActionSheet({
               aria-pressed={rating === value}
               aria-label={`${t("rateAs")} ${value}`}
               onClick={() => onSaveRating(value)}
-            >★</button>)}
+            ><RatingStar /></button>)}
           </div>
           {ratingFeedback}
           {onDeleteRating && rating > 0 && !ratingLoading && !busy && <button className={styles.removeRating} type="button" onClick={onDeleteRating}>{t("deleteRating")}</button>}
@@ -232,10 +249,13 @@ export default function MovieActionSheet({
                 <option value="">{t("chooseList")}</option>
                 {lists.map(list => <option key={list.id} value={list.id}>{editorialText(list.name, t("lists"))}</option>)}
               </select>
-              <button type="button" disabled={!selectedList} aria-disabled={busy} aria-busy={mutationBusy === "list"} onClick={onAddToList}>{mutationBusy === "list" ? t("saving") : t("add")}</button>
+              <button type="button" disabled={!selectedList} aria-disabled={busy} aria-busy={mutationBusy === "list"} onClick={event => {
+                event.currentTarget.focus({ preventScroll: true });
+                onAddToList();
+              }}>{mutationBusy === "list" ? t("saving") : t("add")}</button>
             </div>}
-            {listFeedback === "added" && <p className={styles.inlineStatus} role="status">{t("filmAdded")}</p>}
-            {listFeedback === "failed" && <p className={styles.inlineError} role="alert">{t("addFilmError")}</p>}
+            {listFeedback === "added" && <p ref={listFeedbackRef} className={styles.inlineStatus} role="status">{t("filmAdded")}</p>}
+            {listFeedback === "failed" && <p ref={listFeedbackRef} className={styles.inlineError} role="alert">{t("addFilmError")}</p>}
           </div>
         </div>
 
