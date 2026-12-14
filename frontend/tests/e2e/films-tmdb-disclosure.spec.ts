@@ -23,6 +23,39 @@ const tmdbPage = {
   totalResults: 20,
 };
 
+for (const width of [393, 1440]) {
+  test(`opening TMDB from a scrolled catalog starts at the title and returns to the result at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.route(url => url.pathname.startsWith("/api/"), route => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+      if (pathname === "/api/movies/search") return route.fulfill({ json: catalog });
+      if (pathname === "/api/tmdb/movies/discover") return route.fulfill({ json: tmdbPage });
+      if (pathname === "/api/tmdb/movies/101") return route.fulfill({ json: {
+        ...tmdbPage.content[0], overview: "A long journey across the ocean. ".repeat(120),
+        genres: [], cast: [], directors: [], producers: [],
+      } });
+      return route.fulfill({ json: [] });
+    });
+    await page.goto("/en/films");
+    const result = page.getByRole("heading", { name: "TMDB fixture", level: 3 }).getByRole("link");
+    for (const back of ["history", "link"]) {
+      await result.scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => scrollY)).toBeGreaterThan(300);
+      await result.press("Enter");
+      const title = page.locator("#tmdb-preview-title");
+      await expect(title).toBeFocused();
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      const returnLink = page.getByRole("link", { name: /back to film catalog/i });
+      await expect(returnLink).toBeInViewport();
+      if (back === "history") await page.goBack();
+      else await returnLink.click();
+      await expect(result).toBeFocused();
+      await expect(result).toBeInViewport();
+    }
+  });
+}
+
 test("desktop film details return to the filtered catalogue from success and error states", async ({ page }) => {
   const film = catalog.content[0];
   const filteredCatalogue = "/en/films?q=Catalog&year=2025&sort=rating_desc&page=1";

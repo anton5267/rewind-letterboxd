@@ -305,6 +305,8 @@ for (const delayed of [false, true]) {
       }
       await ready(page, "#movie-title");
       await expect(page.locator("main")).toHaveAttribute("data-rewind-route", `/en/films/${movies[1].id}`);
+      await expect(page.locator(`#film-similar-${movies[1].id}`)).toHaveCount(0);
+      await expect(page.locator(`#film-similar-${movies[0].id}`)).toBeVisible();
       await expect(page.locator("#movie-title")).toHaveText("The same film title");
       await startsAtContent(page, "#movie-title");
       expect(writes).toEqual([]);

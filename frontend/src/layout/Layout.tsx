@@ -23,7 +23,7 @@ export default function Layout({
 }: {
   children: ReactNode;
 }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { t } = useLocale();
   useLayoutEffect(() => {
     const markScreen = () => {
@@ -40,7 +40,7 @@ export default function Layout({
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-busy", "hidden", "style"] });
     const frame = requestAnimationFrame(markScreen);
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };
-  }, [pathname]);
+  }, [pathname, search]);
   return (
     <>
       <RouteDocumentTitle />
