@@ -421,6 +421,28 @@ jobs:
           VITE_API_BASE_URL: /api
           VITE_API_PROXY_TARGET: http://127.0.0.1:8081
         run: npx playwright test tests/e2e/password-validation.spec.ts --reporter=line
+      - name: Verify registration and tagged lists with the disposable Spring and MySQL service
+        env:
+          SERVER_PORT: '8081'
+          SERVER_ADDRESS: 127.0.0.1
+          COOKIE_SECURE: 'false'
+          E2E_BASE_URL: http://127.0.0.1:5173
+          VITE_SUPABASE_AUTH_ENABLED: "false"
+          VITE_API_BASE_URL: /api
+          VITE_API_PROXY_TARGET: http://127.0.0.1:8081
+        run: |
+          MYSQL_PWD="$DB_PASSWORD" mysql -h 127.0.0.1 -u "$DB_USERNAME" rewind -e \
+            "INSERT INTO movies (id,title) SELECT 5,'CI list fixture' WHERE NOT EXISTS (SELECT 1 FROM movies WHERE id=5)"
+          (cd backend && exec sh ./mvnw -B spring-boot:run) > /tmp/rewind-tag-api.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          if ! curl --fail --silent --retry 45 --retry-delay 2 --retry-connrefused --retry-all-errors \
+            http://127.0.0.1:8081/api/auth/csrf > /dev/null; then
+            tail -80 /tmp/rewind-tag-api.log
+            exit 1
+          fi
+          cd frontend
+          npx playwright test list-discovery-controls.spec.ts --grep 'tag conflicts use the real recent feed' --reporter=line --retries=0
       - name: Validate HTTPS proxy configuration
         run: |
           docker run --rm \
