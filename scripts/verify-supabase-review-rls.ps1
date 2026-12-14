@@ -361,7 +361,7 @@ Deno.serve({ port: 8001 }, (request) => {
         -e 'PUBLIC_BASE_URL=http://localhost:5173/' `
         -e 'TMDB_API_KEY=local-review-tmdb-fixture' `
         -e "TMDB_API_BASE_URL=http://${authMockName}:8001/3" `
-        -e "REWIND_ALLOWED_ORIGINS=$pagesOrigin" `
+        -e "REWIND_ALLOWED_ORIGINS=$pagesOrigin,http://127.0.0.1:5176" `
         @denoCacheMount `
         $denoImage deno run --frozen-lockfile --allow-net --allow-env=SUPABASE_DB_URL,SUPABASE_URL,SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY,PUBLIC_BASE_URL,REWIND_ALLOWED_ORIGINS,TMDB_API_KEY,TMDB_API_BASE_URL index.ts | Out-Null
     Assert-DockerSuccess 'local Edge Function start'
@@ -535,8 +535,9 @@ FROM rewind.lists WHERE id=$publicListId;
         throw "Public list publish/unpublish lifecycle failed: unpublish=$($unpublishList.StatusCode); timestamp=$unpublishedTimestamp; hidden=$($hiddenPublicList.StatusCode); republish=$($republishList.StatusCode); public=$($republishedList.Content)"
     }
     Write-Output 'Public list publication timestamp API and publish/unpublish lifecycle passed.'
+    $expectedAdminListCount = 6
     if ($CheckTaggedLists) {
-        # Use the isolated Edge owner. Browsers browse as guests and never receive the owner token.
+        # Only disposable Edge identities are used here.
         $tag = "tag$runId".PadRight(50, 'x')
         $fixtureIds = @()
         foreach ($list in @(
@@ -561,13 +562,16 @@ FROM rewind.lists WHERE id=$publicListId;
         try {
             $env:E2E_EDGE_LIST_TAG = $tag
             $env:E2E_BASE_URL = 'http://127.0.0.1:5176'
-            $env:VITE_SUPABASE_AUTH_ENABLED = 'false'
+            $env:E2E_EDGE_PRIVATE_LIST_ID = [string]$fixtureIds[2]
+            $env:VITE_SUPABASE_AUTH_ENABLED = 'true'
+            $env:VITE_SUPABASE_URL = $env:E2E_BASE_URL
+            $env:VITE_SUPABASE_PUBLISHABLE_KEY = 'ci-local-fixture-key'
             $env:VITE_API_BASE_URL = '/api'
             $env:VITE_API_PROXY_TARGET = $script:edgeUrl
             foreach ($browser in 'chrome', 'webkit') {
                 $env:E2E_BROWSER = $browser
-                node node_modules/@playwright/test/cli.js test list-discovery-controls.spec.ts edge-guest-reading.spec.ts --grep 'isolated Edge' --reporter=line --retries=0
-                if ($LASTEXITCODE -ne 0) { throw "Edge guest browser test failed in $browser." }
+                node node_modules/@playwright/test/cli.js test list-discovery-controls.spec.ts edge-guest-reading.spec.ts edge-list-visibility.spec.ts --grep 'isolated Edge' --reporter=line --retries=0
+                if ($LASTEXITCODE -ne 0) { throw "Edge browser test failed in $browser." }
             }
         } finally {
             Pop-Location
@@ -576,6 +580,10 @@ FROM rewind.lists WHERE id=$publicListId;
             $deleted = Invoke-Edge 'DELETE' "/api/lists/$fixtureId" 'owner-token'
             if ($deleted.StatusCode -ne 204) { throw "Tagged list cleanup failed for $fixtureId." }
         }
+        # Loading the reader's account creates the three default lists on first use.
+        $readerLists = Invoke-Postgres "SELECT string_agg(list_type::text, ',' ORDER BY list_type::text) FROM rewind.lists WHERE user_id=2 AND list_type <> 'CUSTOM' AND NOT is_public;" 'Check reader system lists'
+        if ($readerLists -ne 'FAVORITES,WATCHED,WATCHLIST') { throw "Unexpected reader system lists: $readerLists" }
+        $expectedAdminListCount += 3
     }
     $likedReviewsResponse = Invoke-Edge 'GET' '/api/users/2/liked-reviews?page=0&size=10' ''
     $likedReviews = $likedReviewsResponse.Content | ConvertFrom-Json
@@ -1180,7 +1188,7 @@ SELECT
     $adminListDeleteState = Invoke-Postgres "SELECT (SELECT COUNT(*) FROM rewind.lists WHERE id=5)::text||'|'||(SELECT COUNT(*) FROM rewind.list_items WHERE list_id=5)::text||'|'||(SELECT COUNT(*) FROM rewind.lists WHERE id=1)::text;" 'admin list delete cascade and system guard'
     $adminListAudit = Invoke-Postgres "SELECT COUNT(*) FROM rewind.admin_audit_logs WHERE admin_id=3 AND target_type='LIST' AND target_id IN (4,5) AND action IN ('LIST_PUBLISHED','LIST_HIDDEN','LIST_DELETED');" 'admin list audit events'
     if ($adminListsUnauthenticated.StatusCode -ne 401 -or $adminListsForbidden.StatusCode -ne 403 -or
-        $adminListsResponse.StatusCode -ne 200 -or $adminListsPage.totalElements -ne 6 -or $adminListsPage.content.Count -ne 2 -or
+        $adminListsResponse.StatusCode -ne 200 -or $adminListsPage.totalElements -ne $expectedAdminListCount -or $adminListsPage.content.Count -ne 2 -or
         $adminListHide.StatusCode -ne 200 -or ($adminListHide.Content | ConvertFrom-Json).isPublic -ne $false -or
         $adminListRepublish.StatusCode -ne 200 -or ($adminListRepublish.Content | ConvertFrom-Json).itemCount -ne 1 -or
         $adminSystemListDelete.StatusCode -ne 400 -or $adminCustomListDelete.StatusCode -ne 204 -or

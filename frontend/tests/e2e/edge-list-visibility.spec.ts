@@ -1,0 +1,61 @@
+import { expect, test, type Page } from "@playwright/test";
+import { seedHostedAuthSession } from "./fixtures/hosted-auth";
+
+test("isolated Edge respects list visibility across separate signed-in browsers", async ({ page, browser, baseURL }) => {
+  test.skip(!process.env.E2E_EDGE_LIST_TAG, "Requires the disposable Edge harness");
+  expect(baseURL).toBe("http://127.0.0.1:5176");
+  expect(process.env.VITE_SUPABASE_URL).toBe(baseURL);
+  expect(process.env.VITE_API_BASE_URL).toBe("/api");
+  expect(process.env.VITE_API_PROXY_TARGET).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/functions\/v1\/rewind-api$/);
+  const id = process.env.E2E_EDGE_PRIVATE_LIST_ID;
+  expect(id).toMatch(/^[1-9]\d*$/);
+  const title = "Private film picks";
+  const reader = await browser.newContext({ baseURL, viewport: { width: 393, height: 852 } });
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await seedHostedAuthSession(page.context(), "owner-token", {
+      id: "11111111-1111-4111-8111-111111111111", email: "owner@example.invalid",
+    });
+    await seedHostedAuthSession(reader, "actor-token", {
+      id: "22222222-2222-4222-8222-222222222222", email: "actor@example.invalid",
+    });
+    const mobile = await reader.newPage();
+    const response = (tab: Page, path: string, method = "GET") =>
+      tab.waitForResponse(r => r.url() === baseURL + path && r.request().method() === method);
+    const owner = response(page, "/api/users/me");
+    await page.goto("/en/lists?list=" + id + "&mode=edit");
+    expect(await (await owner).json()).toMatchObject({ username: "review-owner" });
+    const visibility = page.locator("#edit-list-visibility");
+    await expect(visibility).toHaveValue("private");
+    const changeVisibility = async (value: "public" | "private") => {
+      await visibility.selectOption(value);
+      const saved = response(page, "/api/lists/" + id, "PATCH");
+      await page.locator("form").filter({ has: visibility }).locator('button[type="submit"]').click();
+      expect(await (await saved).json()).toMatchObject({ name: title, isPublic: value === "public" });
+      await expect(visibility).toBeEnabled();
+    };
+    const publicResponse = () => response(mobile, "/api/lists/public/" + id);
+    const denied = async (navigate: () => Promise<unknown>) => {
+      const result = publicResponse();
+      await navigate();
+      expect((await result).status()).toBe(404);
+      expect(await (await result).text()).not.toContain(title);
+      await expect(mobile.locator("main [role=alert]")).toContainText("Цей список недоступний.");
+      await expect(mobile.getByText(title)).toHaveCount(0);
+    };
+    const actor = response(mobile, "/api/users/me");
+    await denied(() => mobile.goto("/uk/lists/public/" + id));
+    expect(await (await actor).json()).toMatchObject({ username: "review-actor" });
+    await changeVisibility("public");
+    const published = publicResponse();
+    await mobile.locator("main [data-retry-button]").click();
+    expect((await published).status()).toBe(200);
+    await expect(mobile.locator("#public-list-heading")).toHaveText(title);
+    await changeVisibility("private");
+    await denied(() => mobile.reload());
+    await page.reload();
+    await expect(visibility).toHaveValue("private");
+  } finally {
+    await reader.close();
+  }
+});
