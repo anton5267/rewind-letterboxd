@@ -15,7 +15,7 @@ import { addMovieToList, getUserLists, type UserList } from "../api/lists.api";
 import { deleteRating as deleteMovieRating, getUserRating, setRating as setMovieRating } from "../api/ratings.api";
 import { createMovieReview, deleteReview as deleteReviewRequest, getMovieReviews, getMyMovieReview, getReviewLikeStatus, getReviewLikes, likeReview, unlikeReview, updateReview, type MovieReview } from "../api/reviews.api";
 import { useAuth } from "../context/AuthContext";
-import { editorialText, formatMovieYear, localizeGenreName, useLocale } from "../i18n";
+import { editorialText, formatMovieDuration, formatMovieYear, localizeGenreName, useLocale } from "../i18n";
 import Pagination from "../components/Pagination";
 import { imdbRatingsUrl, safeHttpUrl } from "../utils/externalUrl";
 import { readFilmResultOrigin, useFilmResultReturn } from "../hooks/useFilmResultReturn";
@@ -121,10 +121,10 @@ function ReviewLikeButton({ reviewId }: { reviewId: number }) {
 }
 
 export default function MovieDetails() {
-  const [compactBackdrop, setCompactBackdrop] = useState(() => window.matchMedia("(max-width: 767px)").matches);
+  const [compactLayout, setCompactLayout] = useState(() => window.matchMedia("(max-width: 767px)").matches);
   useEffect(() => {
     const query = window.matchMedia("(max-width: 767px)");
-    const update = () => setCompactBackdrop(query.matches);
+    const update = () => setCompactLayout(query.matches);
     query.addEventListener("change", update);
     update();
     return () => query.removeEventListener("change", update);
@@ -968,7 +968,7 @@ export default function MovieDetails() {
     </article>;
   };
   const backdrop = safeHttpUrl(movie?.backdropUrl);
-  const heroImage = backdrop ? getTmdbPreviewBackdrop(backdrop, compactBackdrop ? 780 : 1280) : movie?.photoUrl;
+  const heroImage = backdrop ? getTmdbPreviewBackdrop(backdrop, compactLayout ? 780 : 1280) : movie?.photoUrl;
   const trailerUrl = safeHttpUrl(movie?.trailerUrl);
   const imdbId = movie?.imdbId?.trim();
   // The Dune reference layout follows the film across catalogue imports.
@@ -1030,7 +1030,7 @@ export default function MovieDetails() {
               <h1 id="movie-title" ref={movieTitleRef} tabIndex={-1} data-document-title={documentTitle}>{movieTitle}</h1>
               <ul className={styles.meta} aria-label={t("filmData")}>
                 <li>{formatMovieYear(movie.releaseDate, t("unknownYear"))}</li>
-                {movie.durationMinutes ? <li>{movie.durationMinutes} {t("minutes")}</li> : null}
+                {movie.durationMinutes ? <li>{compactLayout ? formatMovieDuration(movie.durationMinutes, lang) : `${movie.durationMinutes} ${t("minutes")}`}</li> : null}
                 {movie.ageRating ? <li className={styles.desktopMeta}>{movie.ageRating}</li> : null}
                 {movie.rating != null ? <li className={`${styles.desktopMeta} ${styles.desktopRating}`}>★ {movie.rating}</li> : null}
               </ul>
@@ -1097,7 +1097,7 @@ export default function MovieDetails() {
         <section className={styles.mobileDetailSection} aria-labelledby="mobile-crew-title">
           <div className={styles.mobileSectionHeading}><h2 id="mobile-crew-title">{t("castAndCrew")}</h2></div>
           {mobileCrew.length > 0 ? <div className={styles.crewRail} onFocus={revealFocusedRailCard}>
-            {mobileCrew.map(item => <Link className={styles.crewCard} key={item.id} {...creditLink(item.type, item.personId)}>
+            {mobileCrew.map(item => <Link className={styles.crewCard} tabIndex={0} key={item.id} {...creditLink(item.type, item.personId)}>
               <span className={styles.crewAvatar} aria-hidden="true"><ResilientImage src={item.photoUrl} alt="" fallback={<span>{item.name.slice(0, 1).toUpperCase()}</span>} /></span>
               <strong>{item.name}</strong>
               <small>{item.role}</small>
@@ -1219,7 +1219,7 @@ export default function MovieDetails() {
           </div> : <div className={styles.similarGrid} onFocus={revealFocusedRailCard}>{movie.similarMovies.map(item => {
             const similarTitle = editorialText(item.title, t("untitledFilm"));
             const anchor = `film-similar-${item.id}`;
-            return <Link className={styles.similarCard} key={item.id} id={anchor} onClick={rememberResult({ anchor })}
+            return <Link className={styles.similarCard} tabIndex={0} key={item.id} id={anchor} onClick={rememberResult({ anchor })}
               to={path(`/films/${item.id}`)} state={similarFilmLinkState} aria-label={similarTitle}>
               <span className={styles.similarPoster}><ResilientImage src={item.photoUrl} alt="" fallback={<span className={styles.similarFallback} aria-hidden="true">{similarTitle.slice(0, 1)}</span>} /></span>
               <span className={styles.similarTitle}>{similarTitle}</span>

@@ -1,3 +1,7 @@
+### Mobile film heading and poster — 14 December 2026
+
+The [393px Dune frame](https://www.figma.com/design/BDO9GO1oscOeUTcu4VXVKA/?node-id=560-1003) places the 26px title at y=205, metadata at y=246, synopsis at y=271 and poster at y=471. These measurements supersede earlier title coordinates. In the frontend, the trailer retains a 44px touch target centered at y=179. The poster follows the full synopsis by 24px, so its vertical position varies with the content. The fixture checks the source geometry and localized duration. The long-text test checks the spacing and keyboard access through both horizontal rows.
+
 ### Mobile film cast — 14 December 2026
 
 The [mobile Dune frame](https://www.figma.com/design/BDO9GO1oscOeUTcu4VXVKA/?node-id=560-1003) specifies 69.21px circular portraits in 87px columns with a 4px gap (cast grid `5327:5133`). The live Avengers page showed oval photos. A 200×300 test image reproduced the problem at 68×102px. The mobile row now crops photos to the same circle as initials and keeps the existing horizontally scrollable links for additional credits. The test checks portrait geometry, long names and keyboard access to the last credit at 320, 393 and 600px. Production photos remain API-driven.

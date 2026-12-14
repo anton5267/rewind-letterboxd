@@ -179,7 +179,14 @@ test("Dune phone composition grows with plot and storyline content", async ({ pa
       expect(metrics.plotLineClamp).toBe("none");
       expect(metrics.storylineLineClamp).toBe("none");
       expect(metrics.storylineScrollHeight).toBeLessThanOrEqual(metrics.storyline.height + 1);
-      if (width <= 767) expect(metrics.poster.y).toBeGreaterThan(metrics.plot.bottom);
+      if (width <= 767) {
+        expect(metrics.poster.y - metrics.plot.bottom).toBeCloseTo(24, 0);
+        expect(metrics.title.y).toBeCloseTo(205, 0);
+        await expect(page.locator("#movie-title")).toHaveCSS("font-size", "26px");
+        await expect(page.locator("ul[aria-label]").filter({ hasText: "2021" }).first())
+          .toContainText(locale === "uk" ? "2 год 35 хв" : "2h 35m");
+        if (width === 393) expect(metrics.plot.y).toBeCloseTo(271, 0);
+      }
       if (locale === "en" && width === 393) {
         const sections = metrics.sectionOrder;
         expect(sections.indexOf("mobile-rating-title")).toBeLessThan(sections.indexOf("mobile-crew-title"));
@@ -192,14 +199,14 @@ test("Dune phone composition grows with plot and storyline content", async ({ pa
         await expect(storylineCard.locator("h4[class*='storylineMobileCategory']")).toHaveText("Бойовик");
         await expect(storylineCard.locator("h4[class*='storylineMobileCategory']")).toBeVisible();
         await expect(storylineCard.locator("h4[class*='storylineDesktopCategory']")).toBeHidden();
-        expect(metrics.title.y).toBeCloseTo(152, 0);
         expect(metrics.hero.height).toBeCloseTo(691, 0);
         expect(metrics.poster.y).toBeCloseTo(471, 0);
         expect(metrics.ratings.y).toBeCloseTo(724, 0);
         expect(metrics.crew.y).toBeCloseTo(849, 0);
         expect(metrics.reviews.y).toBeGreaterThanOrEqual(1077);
         expect(metrics.reviews.y).toBeLessThanOrEqual(1085);
-        expect(metrics.reviewCard?.y).toBeCloseTo(1118, 0);
+        // Figma 5327:5160 sits 37px into the reviews section at 390.21px below the hero.
+        expect(metrics.reviewCard?.y).toBeCloseTo(691 + 390.21 + 37, 0);
         expect(metrics.reviewCard?.height).toBeGreaterThanOrEqual(194);
         expect(metrics.reviewCard?.height).toBeLessThanOrEqual(200);
         expect(metrics.similar.y).toBeGreaterThanOrEqual(1588);
