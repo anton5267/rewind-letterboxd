@@ -78,7 +78,7 @@ export default function Search() {
   const { resultLink } = useFilmResultReturn(!loading && !error && results !== null, "film-result-film-");
   const [retry, setRetry] = useState(0);
   const [tmdbResults, setTmdbResults] = useState<TmdbMovieCandidate[]>([]);
-  const [tmdbLoading, setTmdbLoading] = useState(false);
+  const [tmdbLoading, setTmdbLoading] = useState(hasTitleQuery);
   const [tmdbError, setTmdbError] = useState(false);
   const { importingId: tmdbImportId, importError: tmdbImportError, addToWatchlist } = useTmdbWatchlistImport();
   const [tmdbSearchRetry, setTmdbSearchRetry] = useState(0);
@@ -90,7 +90,7 @@ export default function Search() {
   const [tmdbDiscoverRetry, setTmdbDiscoverRetry] = useState(0);
   const [tmdbDiscoveryOpen, setTmdbDiscoveryOpen] = useState(true);
   const tmdbResultsReady = hasTitleQuery
-    ? !tmdbLoading && !tmdbError && tmdbResults.length > 0
+    ? !loading && !tmdbLoading && !tmdbError && tmdbResults.length > 0
     : tmdbDiscoveryOpen && !tmdbDiscoverLoading && !tmdbDiscoverError && tmdbDiscoverResults.length > 0;
   const { result: tmdbReturn, resultLink: tmdbResultLink } = useFilmResultReturn(tmdbResultsReady, "tmdb-catalog-");
   const tmdbDiscoveryToggleRef = useRef<HTMLButtonElement>(null);
@@ -525,7 +525,13 @@ export default function Search() {
       </form>
 
       {genreError && <div data-search-retry="genres"><RetryNotice className={styles.alert} message={t("loadGenresError")} retryLabel={t("retry")} busy={genresLoading} onRetry={() => retrySearchRequest("genres")} /></div>}
-      {(loading || (!error && results?.content.length === 0)) && <div className={`${styles.searchResultState} ${loading ? "" : styles.searchResultStateEmpty}`}>
+      {hasTitleQuery && (loading || (!error && results?.content.length === 0)) && <div className={styles.catalogLookup}>
+        {loading ? <p role="status">{t("loadingFilms")}</p> : <>
+          <p>{t("noRewindMatches")}</p>
+          <button className={styles.clearSearch} type="button" onClick={clearFilmQuery}>{t("clearSearch")}</button>
+        </>}
+      </div>}
+      {!hasTitleQuery && (loading || (!error && results?.content.length === 0)) && <div className={`${styles.searchResultState} ${loading ? "" : styles.searchResultStateEmpty}`}>
         {loading && <p className="srOnly" role="status">{t("loadingFilms")}</p>}
         {(loading || (!error && results?.content.length === 0)) && <div className={`${styles.resultsBar} ${styles.skeletonResultsBar}`} aria-hidden="true"><p>{t("resultsCount")}: 0</p><span>1 / 1</span></div>}
         <div className={styles.grid} aria-hidden="true">{Array.from({ length: pageSize }, (_, item) => <div className={styles.card} key={item}>
@@ -596,9 +602,16 @@ export default function Search() {
         </section>
       </>}
 
-      {hasTitleQuery && <section className={styles.tmdbSection} aria-labelledby="tmdb-film-results-title" aria-busy={tmdbLoading}>
+      {/* Keep both requests parallel, but don't expose cards until the preceding grid has its height. */}
+      {hasTitleQuery && <section className={styles.tmdbSection} aria-labelledby="tmdb-film-results-title" aria-busy={tmdbLoading}
+        hidden={loading && (tmdbLoading || tmdbResults.length > 0)}>
         <div className={styles.tmdbHeading}>
-          <div><h2 id="tmdb-film-results-title" ref={tmdbSearchHeadingRef} tabIndex={-1}>{t("tmdbSearchTitle")}</h2><p>{t("tmdbSearchHint")}</p></div>
+          <div className={styles.queryHeading}>
+            <h2 id="tmdb-film-results-title" ref={tmdbSearchHeadingRef} tabIndex={-1}>
+              {lang === "uk" ? <>Результати TMDB за запитом «<bdi>{tmdbQuery}</bdi>»</> : <>TMDB results for “<bdi>{tmdbQuery}</bdi>”</>}
+            </h2>
+            <p className={styles.tmdbHint}>{t("tmdbSearchHint")}</p>
+          </div>
           <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" aria-label="TMDB">TMDB</a>
         </div>
         {tmdbLoading && <p role="status" className={styles.tmdbStatus}>{t("loading")}</p>}

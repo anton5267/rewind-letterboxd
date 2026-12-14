@@ -146,9 +146,11 @@ export default function TmdbMoviePreview() {
             <ResilientImage className={styles.poster} src={poster} alt={`${t("poster")}: ${title}`} fallback={<span className={styles.posterFallback}>{title.slice(0, 1)}</span>} />
           </div>
           <div className={styles.details}>
-            <p className={styles.eyebrow}>TMDB · {t("tmdbPreviewLabel")}</p>
-            <h1 id="tmdb-preview-title" ref={titleRef} tabIndex={-1}>{title}</h1>
-            <p className={styles.meta}>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.runtime ? ` · ${formatMovieDuration(movie.runtime, lang)}` : ""}{movie.voteAverage && movie.voteAverage > 0 ? ` · ★ ${movie.voteAverage.toFixed(1)}` : ""}</p>
+            <div className={styles.summary}>
+              <p className={styles.eyebrow}>TMDB · {t("tmdbPreviewLabel")}</p>
+              <h1 id="tmdb-preview-title" ref={titleRef} tabIndex={-1}>{title}</h1>
+              <p className={styles.meta}>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.runtime ? ` · ${formatMovieDuration(movie.runtime, lang)}` : ""}{movie.voteAverage && movie.voteAverage > 0 ? ` · ★ ${movie.voteAverage.toFixed(1)}` : ""}</p>
+            </div>
             {movie.genres.length > 0 && <ul className={styles.genres}>{movie.genres.map(genre => <li key={genre.tmdbId}>{localizeGenreName(genre.name, lang)}</li>)}</ul>}
             {movie.overview?.trim() && <p className={styles.overview}>{movie.overview}</p>}
             <div className={styles.actions}>

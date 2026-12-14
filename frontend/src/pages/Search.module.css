@@ -42,6 +42,9 @@
 .feedback,
 .empty { padding: 34px 20px; color: var(--rewind-muted); text-align: center; }
 .searchResultState { position: relative; display: flow-root; }
+.catalogLookup { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 108px; padding-top: 16px; color: var(--rewind-muted); }
+.catalogLookup p { margin: 0; }
+.catalogLookup ~ .tmdbSection { margin-top: 12px; }
 .skeletonResultsBar { visibility: hidden; }
 .emptyState { display: flex; flex-direction: column; align-items: center; padding-bottom: 30px; }
 .searchResultStateEmpty > .grid { visibility: hidden; }
@@ -96,6 +99,8 @@
 .tmdbSection { margin-top: 44px; border-top: 1px solid var(--rewind-line); padding-top: 24px; scroll-margin-top: 24px; }
 .tmdbHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
 .tmdbHeading h2 { display: block; margin: 0; font-size: 23px; font-weight: 700; }
+.queryHeading { min-width: 0; overflow-wrap: anywhere; }
+.queryHeading .tmdbHint { line-height: 1.5; }
 .tmdbHint { display: block; margin: 7px 0 0; color: var(--rewind-muted); font-size: 14px; }
 .tmdbHeading > a,
 .tmdbHeading > span:last-child { color: #8ac6df; font-weight: 700; text-decoration: none; }
