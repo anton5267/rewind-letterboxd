@@ -49,7 +49,7 @@ test("an empty global Films search continues to TMDB without importing a movie",
   await page.goto("/en/search?q=The%20Godfather&tab=films");
 
   await expect(page).toHaveURL("/en/films?q=The%20Godfather");
-  await expect(page.getByRole("heading", { name: "Search all TMDB films" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "TMDB results for “The Godfather”" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "The Godfather" })).toBeVisible();
   await expect(page.getByRole("link", { name: "The Godfather · TMDB", exact: true })).toHaveAttribute("href", "/en/films?q=The+Godfather&tmdb=872585");
   expect(importRequests).toBe(0);
@@ -100,7 +100,7 @@ test("keyboard users can cross an empty Films tab without leaving global search"
   await expect(films).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/en/films?q=Godfather");
-  await expect(page.getByRole("heading", { name: "Search all TMDB films" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "TMDB results for “Godfather”" })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("tabpanel", { name: "Users", exact: true }).getByText("Film Fan", { exact: true })).toBeVisible();
 });
@@ -123,7 +123,7 @@ test("TMDB search retries the requested page and returns to it from the film pre
   await page.route("**/api/tmdb/movies/240?**", route => route.fulfill({ json: { ...secondMovie, genres: [], cast: [], directors: [], producers: [] } }));
 
   await page.goto("/en/films?q=The+Godfather&year=1974");
-  const results = page.getByRole("region", { name: "Search all TMDB films" });
+  const results = page.getByRole("region", { name: "TMDB results for “The Godfather”" });
   const next = results.getByRole("button", { name: "Next", exact: true });
   await next.press("Enter");
   try {
@@ -137,7 +137,7 @@ test("TMDB search retries the requested page and returns to it from the film pre
   await results.getByRole("button", { name: "Retry", exact: true }).press("Enter");
   const preview = results.getByRole("link", { name: "The Godfather Part II · TMDB", exact: true });
   await expect(preview).toBeVisible();
-  await expect(results.getByRole("heading", { name: "Search all TMDB films", exact: true })).toBeFocused();
+  await expect(results.getByRole("heading", { name: "TMDB results for “The Godfather”", exact: true })).toBeFocused();
   expect(requests).toEqual([1, 2, 2]);
   const secondPage = "/en/films?q=The+Godfather&year=1974&tmdbSearchPage=2";
   await expect(page).toHaveURL(secondPage);
@@ -229,21 +229,23 @@ test("a delayed TMDB page cannot overwrite results for a newer title", async ({ 
   });
   try {
     await page.goto("/en/films?q=The+Godfather");
-    const results = page.getByRole("region", { name: "Search all TMDB films" });
+    const results = page.getByRole("region", { name: "TMDB results for “The Godfather”" });
     const nextPage = page.waitForRequest(request => new URL(request.url()).pathname.endsWith("/tmdb/movies/search") && new URL(request.url()).searchParams.get("page") === "2");
     await results.getByRole("button", { name: "Next", exact: true }).click();
     const oldRequest = await nextPage;
     const query = page.getByRole("textbox", { name: "Search films", exact: true });
     await query.fill("Arrival");
     await query.press("Enter");
-    const currentResult = results.getByRole("heading", { name: "Arrival", exact: true });
+    const updatedResults = page.getByRole("region", { name: "TMDB results for “Arrival”" });
+    const currentResult = updatedResults.getByRole("heading", { name: "Arrival", exact: true });
     await expect(currentResult).toBeVisible();
     releasePage();
     const response = await oldRequest.response();
     if (response) await response.finished();
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await expect(currentResult).toBeVisible();
-    await expect(results.getByText("Stale Godfather result", { exact: true })).toHaveCount(0);
+    await expect(updatedResults.getByText("Stale Godfather result", { exact: true })).toHaveCount(0);
+    await expect(results).toHaveCount(0);
   } finally {
     releasePage();
   }
@@ -506,7 +508,7 @@ test("empty film search shows zero results without an impossible page counter", 
       : { content: [matchingMovie], totalElements: 1, totalPages: 1, number: 0, size: 12 } });
   });
   await page.goto("/uk/films?q=empty-result");
-  await expect(page.getByText("Фільмів не знайдено.", { exact: true })).toBeVisible();
+  await expect(page.getByText("У REWIND збігів немає.", { exact: true })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Знайдено фільмів: 0" })).toBeVisible();
   await expect(page.getByText("1 / 0", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Сторінки фільмів" })).toHaveCount(0);

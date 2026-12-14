@@ -10,6 +10,31 @@ const movie = {
   directors: [{ tmdbId: 7467, name: "David Fincher", photoUrl: null }], producers: [], similarTmdbIds: [],
 };
 
+test("phone TMDB synopsis and trailer use the full space below the poster", async ({ page }) => {
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/tmdb/movies/550") return route.fulfill({ json: {
+      ...movie, title: "AnExceptionallyLongUnbrokenMovieTitle", overview: movie.overview.repeat(6),
+      posterUrl: null, backdropUrl: null,
+    } });
+    if (path === "/api/users/me" || path === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
+    return route.fulfill({ json: {} });
+  });
+  await page.goto("/uk/films/?q=Fight&tmdb=550");
+  for (const width of [320, 393, 600]) {
+    await page.setViewportSize({ width, height: 852 });
+    const overview = await page.getByText(movie.overview.repeat(6), { exact: true }).boundingBox();
+    const poster = await page.locator('article [class*="posterWrap"]').boundingBox();
+    expect(overview!.width).toBeGreaterThanOrEqual(width - 76);
+    expect(overview!.y).toBeGreaterThan(poster!.y + poster!.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const trailer = page.locator('article a[href*="youtube.com"]');
+    await trailer.click({ trial: true });
+    expect((await trailer.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.evaluate(() => scrollTo(0, 0));
+  }
+});
+
 test("TMDB preview opens from a shareable catalog URL for static hosts", async ({ page }) => {
   await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: { message: "Unauthenticated" } }));
   await page.route("**/api/site/config", route => route.fulfill({ json: { defaultLocale: "uk", journalEnabled: true, maintenanceMode: false, siteName: "REWIND" } }));

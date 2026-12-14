@@ -88,12 +88,12 @@ for (const width of [320, 412, 767, 768, 820, 821, 1100, 1101, 1280, 1600]) test
   await page.goto("/uk/films?q=Interstellar");
   try {
     await catalogRequested;
-    const tmdbSection = page.getByRole("region", { name: "Шукати серед фільмів TMDB" });
+    const tmdbSection = page.getByRole("region", { name: "Результати TMDB за запитом «Interstellar»" });
     await expect(tmdbSection.getByText("TMDB не знайшла фільмів за цим запитом.", { exact: true })).toBeVisible();
     const topWhileLoading = await tmdbSection.evaluate(element => element.getBoundingClientRect().top + window.scrollY);
     await page.evaluate(() => (window as Window & { __rewindSearchLayoutShifts: unknown[] }).__rewindSearchLayoutShifts.splice(0));
     releaseCatalog();
-    await expect(page.getByText("Фільмів не знайдено.", { exact: true })).toBeVisible();
+    await expect(page.getByText("У REWIND збігів немає.", { exact: true })).toBeVisible();
     await page.waitForTimeout(100);
     const topAfterLoading = await tmdbSection.evaluate(element => element.getBoundingClientRect().top + window.scrollY);
     const shifts = await page.evaluate(() => (window as Window & { __rewindSearchLayoutShifts: { value: number }[] }).__rewindSearchLayoutShifts);
@@ -167,6 +167,36 @@ for (const width of [412, 1024]) test(`delayed catalog results keep TMDB discove
   }
 });
 
+test("fast TMDB cards wait for the local results before becoming interactive", async ({ page }) => {
+  let releaseCatalog!: () => void;
+  const catalogGate = new Promise<void>(resolve => { releaseCatalog = resolve; });
+  await page.route(url => url.pathname.startsWith("/api/"), async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/users/me" || path === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
+    if (path === "/api/movies/search") {
+      await catalogGate;
+      const content = Array.from({ length: 6 }, (_, index) => ({ id: index + 1, title: `Local ${index}`, photoUrl: null }));
+      return route.fulfill({ json: { ...emptyMoviePage, content, totalElements: content.length, totalPages: 1 } });
+    }
+    if (path === "/api/tmdb/movies/search") return route.fulfill({ json: {
+      content: tmdbResults, page: 1, totalPages: 1, totalResults: tmdbResults.length,
+    } });
+    return route.fulfill({ json: [] });
+  });
+  await page.setViewportSize({ width: 393, height: 852 });
+  const first = page.locator("#tmdb-catalog-search-poster-971000");
+  try {
+    await page.goto("/uk/films?q=Dune");
+    await expect(first).toBeAttached();
+    await expect(first).toBeHidden();
+  } finally {
+    releaseCatalog();
+  }
+  await expect(page.locator("#film-result-film-1")).toBeVisible();
+  await expect(first).toBeVisible();
+  await first.click({ trial: true });
+});
+
 test("mobile TMDB search results do not shift when delayed results arrive", async ({ page }) => {
   let releaseTmdb!: () => void;
   let notifyTmdbRequest!: () => void;
@@ -202,10 +232,11 @@ test("mobile TMDB search results do not shift when delayed results arrive", asyn
   await page.goto("/uk/films?q=Dune");
   try {
     await tmdbRequested;
-    await expect(page.getByText("Фільмів не знайдено.", { exact: true })).toBeVisible();
+    await expect(page.getByText("У REWIND збігів немає.", { exact: true })).toBeVisible();
     await page.evaluate(() => (window as Window & { __rewindSearchLayoutShifts: unknown[] }).__rewindSearchLayoutShifts.splice(0));
     releaseTmdb();
     await expect(page.getByRole("heading", { name: "Dune result 1" })).toBeVisible();
+    await expect(page.locator('[id^="tmdb-catalog-search-poster-"]').first()).toBeInViewport({ ratio: 0.6 });
     await page.waitForTimeout(150);
     const shifts = await page.evaluate(() => (window as Window & { __rewindSearchLayoutShifts: { value: number }[] }).__rewindSearchLayoutShifts);
     expect(shifts.reduce((total, shift) => total + shift.value, 0), JSON.stringify(shifts)).toBeLessThan(0.1);
