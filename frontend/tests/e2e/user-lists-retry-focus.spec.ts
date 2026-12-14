@@ -250,6 +250,24 @@ for (const width of [1440, 393]) {
     await expect(next).toBeFocused();
     await expect(query).toHaveValue("Recovered");
     expect(attempts).toBe(2);
+    if (width === 393) {
+      await page.getByRole("button", { name: /Recovered film/ }).click();
+      await page.getByRole("button", { name: "Готово", exact: true }).click();
+      await expect(page.getByText("1 фільм", { exact: true })).toBeVisible();
+      const title = page.locator('[data-list-item-id="98316"] strong');
+      await expect(title).toBeVisible();
+      for (const phoneWidth of [320, 360, 380, 393]) {
+        await page.setViewportSize({ width: phoneWidth, height: 900 });
+        const label = page.getByText("Ранжований", { exact: true });
+        expect(await label.evaluate(text => {
+          const right = text.closest("label")!.parentElement!.getBoundingClientRect().right;
+          return right - text.getBoundingClientRect().right;
+        })).toBeGreaterThanOrEqual(4);
+        expect(await title.evaluate(text => text.nextElementSibling!.getBoundingClientRect().top
+          - text.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(3);
+        await expect(page.locator("html")).toHaveJSProperty("scrollWidth", phoneWidth);
+      }
+    }
   });
 }
 

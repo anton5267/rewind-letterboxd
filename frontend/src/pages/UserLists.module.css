@@ -510,7 +510,15 @@
   .draftFilmsHeading { order: 5; margin-top: -11px; margin-bottom: -13px; font-size: 12px; line-height: 15px; }
   .draftFilmsHeading h2 { letter-spacing: .04em; text-transform: uppercase; }
   .createPage .draftFilmPoster { display: none; }
-  .createPage .draftFilmDetails { display: flex; }
+  .createPage .draftFilmDetails { display: flex; flex-direction: column; gap: 4px; }
+  .createPage .draftFilmDetails > span:last-child { color: var(--rewind-gold); font-size: 14px; }
+  .createPage .createSettings .rankedSetting { padding-inline: 8px; }
+  .createPage .createSettings .rankedSetting > label {
+    gap: 6px;
+    color: #fff;
+    text-transform: none;
+    letter-spacing: 0;
+  }
   .createPage .form .draftAddFilms { order: 6; width: 100%; min-height: 52px; border: 1px solid #3a3a3a; border-radius: 16px; background: #191919; color: #fff; font-size: 14px; font-weight: 600; }
   .createPage .draftFilmSearch:not([hidden]) { order: 7; }
   .createPage .draftEmpty, .createPage .draftSelection { order: 8; }
@@ -524,9 +532,12 @@
   .createPage .listPicker .listButtons > button { border: 1px solid #3a3a3a; border-radius: 16px; background: #191919; color: #fff; }
 }
 
+@media (max-width: 379px) {
+  .createSettings { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 359px) {
   .createPage { padding-inline: 16px; }
-  .createSettings { grid-template-columns: 1fr; }
 }
 
 .rankingField { grid-column: 1 / -1; }

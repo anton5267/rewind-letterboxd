@@ -16,7 +16,7 @@ import MobileListSettings from "../components/MobileListSettings";
 import ListEntrySearch from "../components/ListEntrySearch";
 import { getUserRating, setRating as saveUserRating } from "../api/ratings.api";
 import { useAuth } from "../context/AuthContext";
-import { editorialText, formatMovieYear, useLocale } from "../i18n";
+import { editorialText, formatMovieCount, formatMovieYear, useLocale } from "../i18n";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { quotaText } from "../utils/quotaText";
 import styles from "./UserLists.module.css";
@@ -886,7 +886,7 @@ export default function UserLists() {
         <div className={styles.rankedSetting}><ListRankingField checked={isRanked} disabled={createBusy} icon="/images/list-create-ranked.svg" label={lang === "en" ? "Ranked" : "Ранжований"} onChange={setIsRanked} /></div>
       </fieldset>
       <section className={styles.draftFilms} aria-labelledby="draft-films-title">
-        <div className={styles.draftFilmsHeading}><h2 id="draft-films-title">{t("films")}</h2><span>{draftFilms.length} {t("listEntries")}</span></div>
+        <div className={styles.draftFilmsHeading}><h2 id="draft-films-title">{t("films")}</h2><span>{formatMovieCount(draftFilms.length, lang)}</span></div>
         <button ref={draftAddFilmsRef} className={styles.draftAddFilms} type="button" disabled={createBusy} aria-expanded={filmSearchOpen} aria-controls={phoneLayout ? filmSearchOpen ? "draft-film-search-mobile" : undefined : "draft-film-search"} onClick={focusFilmSearch}><img src="/images/list-create-film-add.svg" alt="" width="18" height="18" />{t("addFilm")}</button>
         <div id="draft-film-search" className={styles.draftFilmSearch} hidden={!filmSearchOpen}>
           <label htmlFor="draft-film-query">{t("searchFilms")}</label>
