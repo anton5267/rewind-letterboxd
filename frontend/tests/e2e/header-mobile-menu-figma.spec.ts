@@ -141,8 +141,15 @@ for (const width of [393, 1440]) test(`navigation locks sign-out while pending a
   const mobile = width === 393;
   await page.setViewportSize({ width, height: 852 });
   await page.goto("/en/journal");
-  await page.getByRole("banner").getByRole("button", { name: mobile ? "Menu" : "Account", exact: true }).click();
+  const toggle = page.getByRole("banner").getByRole("button", { name: mobile ? "Menu" : "Account", exact: true });
+  await toggle.click();
   const menu = page.locator(mobile ? "#mobile-more-menu" : "#desktop-account-links");
+  if (!mobile) {
+    await expect(menu).toBeVisible();
+    await toggle.click();
+    await expect(menu).toBeHidden();
+    await toggle.click();
+  }
   const logout = menu.getByRole("button", { name: "Log out", exact: true });
   try {
     await logout.click();
