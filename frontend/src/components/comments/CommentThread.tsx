@@ -48,6 +48,7 @@ function CommentThreadContent(props: ThreadTarget & { resumeOpen: boolean; onEar
   const isList = props.listId !== undefined;
   const { isAuth, user } = useAuth();
   const { lang, path, t } = useLocale();
+  const unavailableMessage = t(isList ? "publicListUnavailable" : "reviewNotFound");
   const { pathname, search, hash } = useLocation();
   const threadAnchor = `${isList ? "list" : "review"}-comments-${targetId}`;
   const [expanded, setExpanded] = useState(false);
@@ -161,7 +162,7 @@ function CommentThreadContent(props: ThreadTarget & { resumeOpen: boolean; onEar
       setTotalPages(data.totalPages);
     } catch (error) {
       if (currentRequest !== requestId.current || currentReviewId.current !== targetId) return;
-      const unavailable = isList && isAxiosError(error) && error.response?.status === 404;
+      const unavailable = isAxiosError(error) && error.response?.status === 404;
       if (unavailable) {
         clearUnavailableThread();
         setActionError("");
@@ -250,15 +251,15 @@ function CommentThreadContent(props: ThreadTarget & { resumeOpen: boolean; onEar
       if (!isCurrentMutation(currentMutation)) return;
       setPendingAction({ type: "save", commentId, text: value });
       const createStatus = commentId === null && isAxiosError(error) ? error.response?.status : undefined;
-      if (isList && createStatus === 404) {
-        // A list can become private while the reader is composing a reply.
+      if (createStatus === 404) {
+        // A list or review can become unavailable while the reader is composing.
         // Invalidate any older page load without discarding the unsent text.
         requestId.current += 1;
         pendingLoadFocus.current = null;
         setLoading(false);
         setLoadFailure(null);
         clearUnavailableThread();
-        setActionError(t("publicListUnavailable"));
+        setActionError(unavailableMessage);
         return;
       }
       const policyError = getSitePolicyErrorKey(error);
@@ -286,6 +287,7 @@ function CommentThreadContent(props: ThreadTarget & { resumeOpen: boolean; onEar
   const deleteCommentAction = async (id: number) => {
     const currentMutation = startMutation("delete");
     if (currentMutation === null) return;
+    rememberActionFocus();
     setActionError("");
     setPendingAction(null);
     try {
@@ -323,7 +325,7 @@ function CommentThreadContent(props: ThreadTarget & { resumeOpen: boolean; onEar
     <button type="button" onClick={toggle} aria-expanded={expanded}>{expanded ? t("hideComments") : t("showComments")}</button>
     {expanded && <div className={styles.panel} ref={panelRef} tabIndex={-1} data-comments-panel>
       {loading && <p className={styles.loading} role="status">{t("loading")}</p>}
-      {loadFailure && <CommentErrorNotice kind="load" message={t(loadFailure.unavailable ? "publicListUnavailable" : "loadCommentsError")} compactType={lang === "en" ? "load" : undefined} retryLabel={t("retry")} disabled={loading} busy={loading} onRetry={retryLoad} />}
+      {loadFailure && <CommentErrorNotice kind="load" message={loadFailure.unavailable ? unavailableMessage : t("loadCommentsError")} compactType={lang === "en" ? "load" : undefined} retryLabel={t("retry")} disabled={loading} busy={loading} onRetry={retryLoad} />}
       {actionError && <CommentErrorNotice kind="action" message={actionError} compactType={lang === "en" && actionError !== t("listCommentRepliesRestricted") ? "add" : undefined} retryLabel={mutationBusy ? t("loading") : t("retry")} disabled={mutationBusy !== null} busy={mutationBusy !== null} onRetry={retryAction} />}
       {sendConfirmed && <p role="status">{t("commentSent")}</p>}
       {!loading && failedPage === null && !actionError && comments.length === 0 && <p>{t("noComments")}</p>}
