@@ -1,5 +1,21 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { adminMovieFixture } from "./fixtures/admin-movie";
+
+async function expectStacked(page: Page, width: number, blocks: Locator[]) {
+  // Resizing can scroll the focused field between separate boundingBox calls.
+  // Read every edge in one layout snapshot, including the first catalog row.
+  const handles = await Promise.all(blocks.map(block => block.elementHandle()));
+  const boxes = await page.evaluate(elements => elements.map(element => {
+    const { top, bottom, height } = element.getBoundingClientRect();
+    return { top, bottom, height };
+  }), handles);
+  for (const [index, box] of boxes.entries()) {
+    expect(box.height, `Block ${index} must be visible at ${width}px`).toBeGreaterThan(0);
+    if (index > 0) {
+      expect(box.top - boxes[index - 1].bottom, `Gap before block ${index} at ${width}px`).toBeGreaterThan(0);
+    }
+  }
+}
 
 for (const published of [true, false]) {
   test(`Ukrainian film card fits narrow screens (published=${published})`, async ({ page }) => {
@@ -108,10 +124,7 @@ test("the Ukrainian add-film editor fits the catalog at desktop zoom", async ({ 
   await expect(tmdbIds).toBeHidden();
   for (const width of [1536, 393]) {
     await page.setViewportSize({ width, height: 768 });
-    await expect.poll(async () => {
-      const [panelBox, searchBox, cardsBox] = await Promise.all([panel, search, cards].map(element => element.boundingBox()));
-      return searchBox!.y - panelBox!.y - panelBox!.height > 0 && cardsBox!.y - searchBox!.y - searchBox!.height > 0;
-    }, { message: `The add-film panel, search, and cards must stay in order at ${width}px` }).toBe(true);
+    await expectStacked(page, width, [panel, search, cards]);
     await expect(title).toHaveValue("Тестова назва");
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
   }
@@ -127,9 +140,7 @@ test("the Ukrainian add-film editor fits the catalog at desktop zoom", async ({ 
   await expect(title).toHaveValue("");
   for (const width of [320, 393, 768, 1199, 1200, 1536]) {
     await page.setViewportSize({ width, height: 768 });
-    const [manualBox, importBox, searchBox] = await Promise.all([panel, importPanel, search].map(element => element.boundingBox()));
-    expect(manualBox!.y + manualBox!.height).toBeLessThan(importBox!.y);
-    expect(importBox!.y + importBox!.height).toBeLessThan(searchBox!.y);
+    await expectStacked(page, width, [panel, importPanel, search, cards]);
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
   }
   await tmdbIds.fill("550");
