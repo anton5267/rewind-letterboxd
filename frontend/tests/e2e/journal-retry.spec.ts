@@ -59,6 +59,8 @@ for (const width of [393, 1440]) {
     await page.goBack();
     await expect(page).toHaveURL(filteredFeed);
     await expect(pagination.getByRole("status")).toHaveText("Page 2 of 2");
+    await expect(story).toBeFocused();
+    await expect(story).toBeInViewport();
     await story.click();
     await expect(main.getByRole("heading", { level: 1, name: article.title })).toBeVisible();
     await page.reload();
