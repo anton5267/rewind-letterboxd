@@ -217,9 +217,22 @@ function CommentThreadContent(props: ThreadTarget) {
     } catch (error) {
       if (!isCurrentMutation(currentMutation)) return;
       setPendingAction({ type: "save", commentId, text: value });
-      const repliesRestricted = commentId === null && isAxiosError(error) && error.response?.status === 403;
+      const createStatus = commentId === null && isAxiosError(error) ? error.response?.status : undefined;
+      if (isList && createStatus === 404) {
+        // A list can become private while the reader is composing a reply.
+        // Invalidate any older page load without discarding the unsent text.
+        requestId.current += 1;
+        pendingLoadFocus.current = null;
+        setLoading(false);
+        setFailedPage(null);
+        setComments([]);
+        setPage(0);
+        setTotalPages(0);
+        setActionError(t("publicListUnavailable"));
+        return;
+      }
       const policyError = getSitePolicyErrorKey(error);
-      const message = policyError ? t(policyError) : repliesRestricted ? t(isList ? "listCommentRepliesRestricted" : "commentRepliesRestricted")
+      const message = policyError ? t(policyError) : createStatus === 403 ? t(isList ? "listCommentRepliesRestricted" : "commentRepliesRestricted")
         : commentId !== null ? t("updateCommentError") : t("createCommentError");
       setActionError(message);
     } finally {
@@ -283,7 +296,7 @@ function CommentThreadContent(props: ThreadTarget) {
       {failedPage !== null && <CommentErrorNotice kind="load" message={t("loadCommentsError")} compactType={lang === "en" ? "load" : undefined} retryLabel={t("retry")} disabled={loading} busy={loading} onRetry={retryLoad} />}
       {actionError && <CommentErrorNotice kind="action" message={actionError} compactType={lang === "en" && actionError !== t("listCommentRepliesRestricted") ? "add" : undefined} retryLabel={mutationBusy ? t("loading") : t("retry")} disabled={mutationBusy !== null} busy={mutationBusy !== null} onRetry={retryAction} />}
       {sendConfirmed && <p role="status">{t("commentSent")}</p>}
-      {!loading && failedPage === null && comments.length === 0 && <p>{t("noComments")}</p>}
+      {!loading && failedPage === null && !actionError && comments.length === 0 && <p>{t("noComments")}</p>}
       <ul className={styles.list}>
         {comments.map(comment => {
           const canEdit = isAuth && comment.userId === user?.id;

@@ -140,6 +140,26 @@ async function login(page: Page, lang = "en") {
   await expect(page).toHaveURL(new RegExp(`/${lang}/films/?$`));
 }
 
+test("a list becomes private during composition and the reader can recover the draft", async ({ context, page }) => {
+  await fixture(context, { commentFailure: 404 });
+  await login(page);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/en/lists/public/8");
+  const thread = page.getByRole("region", { name: "Comments", exact: true });
+  await thread.getByRole("button", { name: "Show comments" }).click();
+  await expect(thread.getByText("Existing reply")).toBeVisible();
+  const draft = thread.getByLabel("Your comment");
+  await draft.fill("Keep my draft");
+  await thread.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(thread.getByRole("alert")).toContainText("This list is unavailable.");
+  await expect(draft).toHaveValue("Keep my draft");
+  await expect(thread.getByText("Existing reply")).toHaveCount(0);
+  await thread.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(thread.getByText("Existing reply")).toBeVisible();
+  await expect(thread.getByText("Keep my draft", { exact: true })).toBeVisible();
+  await expect(draft).toHaveValue("");
+});
+
 test("public list comments preserve a denied draft and support retry, edit and delete", async ({ context, page }) => {
   const state = await fixture(context);
   await login(page);

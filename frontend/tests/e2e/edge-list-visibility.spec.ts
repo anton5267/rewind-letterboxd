@@ -3,6 +3,7 @@ import { seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 test("isolated Edge respects list visibility across separate signed-in browsers", async ({ page, browser, baseURL }) => {
   test.skip(!process.env.E2E_EDGE_LIST_TAG, "Requires the disposable Edge harness");
+  test.setTimeout(75_000);
   expect(baseURL).toBe("http://127.0.0.1:5176");
   expect(process.env.VITE_SUPABASE_URL).toBe(baseURL);
   expect(process.env.VITE_API_BASE_URL).toBe("/api");
@@ -41,11 +42,18 @@ test("isolated Edge respects list visibility across separate signed-in browsers"
     await page.reload();
     await expect.poll(ownerOrder).toEqual(expected);
     await expect(rows.locator("[data-list-rank]")).toHaveText(["1", "2", "3"]);
-    const changeVisibility = async (value: "public" | "private") => {
+    const changeVisibility = async (value: "public" | "private", replies?: "SELF" | "ANYONE") => {
+      if (replies) {
+        const preference = page.getByRole("combobox", { name: "Allow replies from", exact: true });
+        if (!await preference.isVisible()) await page.locator("details > summary").filter({ hasText: "More profile settings" }).click();
+        await preference.selectOption(replies);
+      }
       await visibility.selectOption(value);
       const saved = response(page, "/api/lists/" + id, "PATCH");
       await page.locator("form").filter({ has: visibility }).locator('button[type="submit"]').click();
-      expect(await (await saved).json()).toMatchObject({ name: title, isPublic: value === "public" });
+      expect(await (await saved).json()).toMatchObject({
+        name: title, isPublic: value === "public", ...(replies ? { replyPreference: replies } : {}),
+      });
       await expect(visibility).toBeEnabled();
     };
     const publicResponse = () => response(mobile, "/api/lists/public/" + id);
@@ -60,7 +68,7 @@ test("isolated Edge respects list visibility across separate signed-in browsers"
     const actor = response(mobile, "/api/users/me");
     await denied(() => mobile.goto("/uk/lists/public/" + id));
     expect(await (await actor).json()).toMatchObject({ username: "review-actor" });
-    await changeVisibility("public");
+    await changeVisibility("public", "SELF");
     const published = publicResponse();
     await mobile.locator("main [data-retry-button]").click();
     expect((await published).status()).toBe(200);
@@ -69,6 +77,57 @@ test("isolated Edge respects list visibility across separate signed-in browsers"
     await expect(ranks).toHaveText(["1", "2", "3"]);
     expect(await ranks.evaluateAll(nodes => nodes.map(node => node.id))).toEqual(
       expected.map(movieId => `list-${id}-rank-${movieId}`));
+
+    const thread = mobile.getByRole("region", { name: "Коментарі", exact: true });
+    await thread.getByRole("button", { name: "Показати коментарі" }).click();
+    const draft = thread.getByLabel("Ваш коментар");
+    const text = "Моя добірка на вихідні";
+    await draft.fill(text);
+    const send = async (button: string, status: number) => {
+      const saved = response(mobile, "/api/lists/public/" + id + "/comments", "POST");
+      await thread.getByRole("button", { name: button, exact: true }).click();
+      const result = await saved;
+      expect(result.status()).toBe(status);
+      return result.json();
+    };
+    await send("Надіслати", 403);
+    await expect(thread.getByRole("alert")).toContainText("Власник списку обмежив коментування");
+    await expect(draft).toHaveValue(text);
+    await changeVisibility("private");
+    await send("Спробувати ще", 404);
+    await expect(thread.getByRole("alert")).toContainText("Цей список недоступний.");
+    await expect(draft).toHaveValue(text);
+    await changeVisibility("public", "ANYONE");
+    const comment = await send("Спробувати ще", 200);
+    expect(comment).toMatchObject({ text, username: "review-actor", listId: Number(id) });
+    await expect(draft).toHaveValue("");
+    await expect(thread.getByText(text, { exact: true })).toBeVisible();
+    await thread.getByRole("button", { name: "Редагувати коментар" }).click();
+    const revised = text + "!";
+    await thread.getByRole("textbox", { name: "Редагувати коментар" }).fill(revised);
+    await thread.getByRole("button", { name: "Зберегти", exact: true }).click();
+    await expect(thread.getByText(revised, { exact: true })).toBeVisible();
+    await expect(thread.getByRole("button", { name: "Поскаржитися на коментар" })).toHaveCount(0);
+
+    const ownerView = await page.context().newPage();
+    await ownerView.goto("/en/lists/public/" + id);
+    const discussion = ownerView.getByRole("region", { name: "Comments", exact: true });
+    await discussion.getByRole("button", { name: "Show comments" }).click();
+    await expect(discussion.getByText(revised, { exact: true })).toBeVisible();
+    await expect(discussion.getByRole("button", { name: /^(Edit|Delete) comment$/ })).toHaveCount(0);
+    await discussion.getByRole("button", { name: "Report comment" }).click();
+    await discussion.getByRole("combobox").selectOption("SPAM");
+    const report = response(ownerView, "/api/comments/" + comment.id + "/report", "POST");
+    await discussion.getByRole("button", { name: "Submit report" }).click();
+    expect((await report).status()).toBe(200);
+    await expect(discussion.getByText("Report submitted.")).toBeVisible();
+    await ownerView.close();
+
+    await thread.getByRole("button", { name: "Видалити коментар" }).click();
+    const removed = response(mobile, "/api/comments/" + comment.id, "DELETE");
+    await mobile.getByRole("alertdialog").getByRole("button", { name: "Видалити коментар" }).click();
+    expect((await removed).status()).toBe(204);
+    await expect(thread.getByText(revised, { exact: true })).toHaveCount(0);
     await changeVisibility("private");
     await denied(() => mobile.reload());
     await page.reload();
