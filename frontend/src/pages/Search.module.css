@@ -128,7 +128,9 @@
 .tmdbAdd:hover:not(:disabled) { background: #d4a85f; color: #1f1f1f; }
 .tmdbAdd:focus-visible,
 .tmdbPagination button:focus-visible { outline: 3px solid var(--rewind-cyan); outline-offset: 3px; }
-.tmdbAdd:disabled { cursor: wait; opacity: .55; }
+.tmdbAdd:disabled, .tmdbAdd[aria-busy="true"] { cursor: wait; opacity: .55; }
+.importAction { margin-top: auto; scroll-margin-block: 120px; }
+.importError { margin: 8px 0 0; color: #ffc7c7; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
 .tmdbStatus { padding: 14px 0; color: var(--rewind-muted); }
 .tmdbPagination { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 24px; }
 .tmdbPagination button { min-height: 40px; border: 1px solid var(--rewind-line); border-radius: 20px; padding: 0 14px; background: transparent; color: #fff; cursor: pointer; }

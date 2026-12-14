@@ -7,6 +7,7 @@ import styles from "./Login.module.css";
 import { useLocale } from "../i18n";
 import { useAuthFieldValidation } from "./useAuthFieldValidation";
 import { getAuthReturnTo } from "./authReturnTo";
+import { readFilmResultOrigin } from "../hooks/useFilmResultReturn";
 import { PENDING_PKCE_SIGNUP_CALLBACK } from "./authCallbackState";
 
 export default function Login() {
@@ -17,6 +18,7 @@ export default function Login() {
   const { path, t, lang } = useLocale();
   const validation = useAuthFieldValidation();
   const returnLocation = getAuthReturnTo(location.state, path);
+  const cancelLocation = getAuthReturnTo({ returnTo: location.state?.cancelTo }, path);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -136,7 +138,12 @@ export default function Login() {
   return (
     <main className={`${styles.page} ${styles.loginPage}`} data-rewind-auth-page aria-labelledby="login-page-title" aria-busy={loading}>
       <div className={styles.card}>
-        <button type="button" className={styles.mobileBack} aria-label={t("return")} onClick={() => navigate(path("/home"))}>←</button>
+        <button type="button" className={styles.mobileBack} aria-label={t("return")} onClick={() => {
+          if (!cancelLocation) return navigate(path("/home"));
+          navigate(cancelLocation, { replace: true, state: {
+            restoreFilmResult: readFilmResultOrigin(location.state?.filmResultOrigin),
+          } });
+        }}>←</button>
         <p className={styles.eyebrow}>{t("accountEyebrow")}</p>
         <h1 className={styles.title} id="login-page-title">{t("welcome")}</h1>
         {searchParams.get("passwordChanged") === "1" && <p className={styles.success} role="status">{t("passwordChangedSignIn")}</p>}

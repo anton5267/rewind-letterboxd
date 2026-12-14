@@ -233,6 +233,66 @@ for (const [locale, label] of [["uk", "Відкрити в REWIND"], ["en", "Ope
   });
 }
 
+for (const source of ["search", "discovery"] as const) {
+  test(`TMDB ${source} keeps the chosen film through login and a failed watchlist addition`, async ({ page, context }) => {
+    await installHostedAuthFixture(context);
+    let signedIn = false;
+    const writes: unknown[] = [];
+    const candidates = Array.from({ length: 10 }, (_, index) => ({
+      ...movie, title: `Film ${index}`, tmdbId: 541 + index, posterUrl: null, backdropUrl: null,
+    }));
+    await page.route(url => appApiPath(url.pathname) !== "", route => {
+      const request = route.request();
+      const path = appApiPath(new URL(request.url()).pathname);
+      if (path === "/api/auth/login") {
+        signedIn = true;
+        return route.fulfill({ status: 204 });
+      }
+      if (path === "/api/auth/csrf") return route.fulfill({ json: { token: "fixture" } });
+      if (path === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
+      if (path === "/api/users/me") return signedIn || request.headers().authorization
+        ? route.fulfill({ json: { id: 7, username: "fixture", role: "USER" } })
+        : route.fulfill({ status: 401, json: {} });
+      if (path === "/api/movies/search") return route.fulfill({ json: { content: [], number: 0, totalPages: 0, totalElements: 0 } });
+      if (path === "/api/tmdb/movies/search" || path === "/api/tmdb/movies/discover")
+        return route.fulfill({ json: { content: candidates, page: 1, totalPages: 1, totalResults: candidates.length } });
+      if (path === "/api/tmdb/movies/550") return route.fulfill({ json: candidates[9] });
+      if (path === "/api/tmdb/movies/import") {
+        writes.push(request.postDataJSON());
+        return writes.length === 1 ? route.fulfill({ status: 503, json: {} })
+          : route.fulfill({ json: { movieId: 77, title: "Film 9" } });
+      }
+      return route.fulfill({ json: [] });
+    });
+    await page.setViewportSize({ width: 393, height: 760 });
+    const catalog = source === "search" ? "/en/films?q=Film&year=1999" : "/en/films?tmdbYear=1999";
+    await page.goto(catalog);
+    const card = page.locator("article").filter({ has: page.locator(`#tmdb-catalog-${source}-poster-550`) });
+    await card.getByRole("link", { name: "Log in" }).click();
+    await page.getByRole("button", { name: "Return", exact: true }).click();
+    await expect(page).toHaveURL(catalog);
+    await expect(card.locator("h3 a")).toBeFocused();
+    await card.getByRole("link", { name: "Log in" }).click();
+    await page.getByLabel("Email", { exact: true }).fill("fixture@example.invalid");
+    await page.getByLabel("Password", { exact: true }).fill("fixture-password-only");
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
+    await expect(page).toHaveURL(catalog + "&tmdb=550");
+    await expect(page.locator("#tmdb-preview-title")).toHaveText("Film 9");
+    expect(writes).toEqual([]);
+    await page.getByRole("link", { name: /back to film catalog/i }).click();
+    await expect(page).toHaveURL(catalog);
+    await expect(card.locator("h3 a")).toBeFocused();
+    const add = card.getByRole("button", { name: "Add to my Watchlist" });
+    await add.press("Enter");
+    await expect(card.getByRole("alert")).toBeInViewport();
+    await expect(add).toBeFocused();
+    await expect(add).toBeInViewport();
+    await add.press("Enter");
+    await expect(page).toHaveURL(/\/en\/films\/77\/?$/);
+    expect(writes).toEqual([{ tmdbId: 550, addToWatchlist: true }, { tmdbId: 550, addToWatchlist: true }]);
+  });
+}
+
 test("signed-in user can retry an explicit TMDB import with the keyboard", async ({ page }) => {
   await installHostedAuthFixture(page.context());
   await seedHostedAuthSession(page.context());
