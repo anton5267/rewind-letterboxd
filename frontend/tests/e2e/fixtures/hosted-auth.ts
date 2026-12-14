@@ -12,19 +12,20 @@ export function hostedAuthStorageKey() {
   return `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`;
 }
 
-export async function seedHostedAuthSession(context: BrowserContext, accessToken = "fixture-access-admin") {
+export async function seedHostedAuthSession(context: BrowserContext, accessToken = "fixture-access-admin",
+  identity = { id: "b1f5872a-148b-4878-8581-06b809b29927", email: "fixture@example.invalid" }) {
   const storageKey = hostedAuthStorageKey();
-  await context.addInitScript(({ sessionAccessToken, storageKey }) => {
+  await context.addInitScript(({ sessionAccessToken, storageKey, identity }) => {
     localStorage.setItem(storageKey, JSON.stringify({
       access_token: sessionAccessToken, refresh_token: `fixture-refresh-${sessionAccessToken}`,
       token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
       user: {
-        id: "b1f5872a-148b-4878-8581-06b809b29927", email: "fixture@example.invalid",
+        ...identity,
         aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" },
         user_metadata: {}, created_at: "2026-11-14T00:00:00Z",
       },
     }));
-  }, { sessionAccessToken: accessToken, storageKey });
+  }, { sessionAccessToken: accessToken, storageKey, identity });
   return storageKey;
 }
 

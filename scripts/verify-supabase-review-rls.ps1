@@ -361,7 +361,7 @@ Deno.serve({ port: 8001 }, (request) => {
         -e 'PUBLIC_BASE_URL=http://localhost:5173/' `
         -e 'TMDB_API_KEY=local-review-tmdb-fixture' `
         -e "TMDB_API_BASE_URL=http://${authMockName}:8001/3" `
-        -e "REWIND_ALLOWED_ORIGINS=$pagesOrigin" `
+        -e "REWIND_ALLOWED_ORIGINS=$pagesOrigin,http://127.0.0.1:5176" `
         @denoCacheMount `
         $denoImage deno run --frozen-lockfile --allow-net --allow-env=SUPABASE_DB_URL,SUPABASE_URL,SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY,PUBLIC_BASE_URL,REWIND_ALLOWED_ORIGINS,TMDB_API_KEY,TMDB_API_BASE_URL index.ts | Out-Null
     Assert-DockerSuccess 'local Edge Function start'
@@ -536,7 +536,7 @@ FROM rewind.lists WHERE id=$publicListId;
     }
     Write-Output 'Public list publication timestamp API and publish/unpublish lifecycle passed.'
     if ($CheckTaggedLists) {
-        # Use the isolated Edge owner. Browsers browse as guests and never receive the owner token.
+        # Only disposable Edge identities are used here.
         $tag = "tag$runId".PadRight(50, 'x')
         $fixtureIds = @()
         foreach ($list in @(
@@ -561,13 +561,16 @@ FROM rewind.lists WHERE id=$publicListId;
         try {
             $env:E2E_EDGE_LIST_TAG = $tag
             $env:E2E_BASE_URL = 'http://127.0.0.1:5176'
-            $env:VITE_SUPABASE_AUTH_ENABLED = 'false'
+            $env:E2E_EDGE_PRIVATE_LIST_ID = [string]$fixtureIds[2]
+            $env:VITE_SUPABASE_AUTH_ENABLED = 'true'
+            $env:VITE_SUPABASE_URL = $env:E2E_BASE_URL
+            $env:VITE_SUPABASE_PUBLISHABLE_KEY = 'ci-local-fixture-key'
             $env:VITE_API_BASE_URL = '/api'
             $env:VITE_API_PROXY_TARGET = $script:edgeUrl
             foreach ($browser in 'chrome', 'webkit') {
                 $env:E2E_BROWSER = $browser
-                node node_modules/@playwright/test/cli.js test list-discovery-controls.spec.ts edge-guest-reading.spec.ts --grep 'isolated Edge' --reporter=line --retries=0
-                if ($LASTEXITCODE -ne 0) { throw "Edge guest browser test failed in $browser." }
+                node node_modules/@playwright/test/cli.js test list-discovery-controls.spec.ts edge-guest-reading.spec.ts edge-list-visibility.spec.ts --grep 'isolated Edge' --reporter=line --retries=0
+                if ($LASTEXITCODE -ne 0) { throw "Edge browser test failed in $browser." }
             }
         } finally {
             Pop-Location
