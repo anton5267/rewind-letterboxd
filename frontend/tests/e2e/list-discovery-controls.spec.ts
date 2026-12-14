@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { cleanupDisposableAccount } from "./helpers";
 
 test("tag conflicts use the real recent feed and preserve browser history", async ({ page, baseURL }) => {
@@ -30,40 +30,57 @@ test("tag conflicts use the real recent feed and preserve browser history", asyn
       })).ok()).toBe(true);
     }
 
-    const feedRequests: URL[] = [];
-    page.on("request", request => {
-      const url = new URL(request.url());
-      if (/^\/api\/lists\/public(?:\/(?:popular|recently-liked|team))?$/.test(url.pathname)) feedRequests.push(url);
-    });
-
-    for (const [feed, lang, width] of [["popular", "uk", 320], ["recently-liked", "en", 393], ["team", "uk", 768]] as const) {
-      await page.setViewportSize({ width, height: 900 });
-      const previousUrl = `/${lang}/lists/discover?feed=${feed}`;
-      await page.goto(previousUrl);
-      await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
-      const before = feedRequests.length;
-      const taggedResponse = page.waitForResponse(response => {
-        const url = new URL(response.url());
-        return url.pathname === "/api/lists/public" && url.searchParams.get("tag") === tag;
-      });
-      await page.goto(`/${lang}/lists/discover?feed=${feed}&tag=${tag}&source=external#lists-grid-heading`);
-      expect((await taggedResponse).ok()).toBe(true);
-      await expect(page).toHaveURL(new RegExp(`/${lang}/lists/discover\\?feed=recent&tag=${tag}&source=external#lists-grid-heading$`));
-      await expect(page.getByRole("heading", { name: listName })).toBeVisible();
-      await expect(page.getByRole("heading", { name: otherListName })).toHaveCount(0);
-      expect(feedRequests.slice(before).length).toBeGreaterThan(0);
-      expect(feedRequests.slice(before).every(url => url.pathname === "/api/lists/public" && url.searchParams.get("tag") === tag)).toBe(true);
-      await page.getByRole("heading", { name: listName }).getByRole("link").click();
-      await expect(page).toHaveURL(/\/lists\/public\/\d+$/);
-      await page.goBack();
-      await expect(page).toHaveURL(new RegExp(`feed=recent&tag=${tag}&source=external#lists-grid-heading$`));
-      await page.goBack();
-      await expect(page).toHaveURL(new RegExp(`${previousUrl.replace("?", "\\?")}$`));
-    }
+    await checkTaggedHistory(page, tag, listName, otherListName);
   } finally {
     await cleanupDisposableAccount(baseURL, email, password);
   }
 });
+
+test("isolated Edge tagged lists keep private lists out of guest results and preserve history", async ({ page }) => {
+  const tag = process.env.E2E_EDGE_LIST_TAG;
+  test.skip(!tag, "Run verify-supabase-review-rls.ps1 -CheckTaggedLists with the disposable Edge stack.");
+  test.setTimeout(60_000);
+  await checkTaggedHistory(page, tag!, "Tagged film picks", "Unrelated film picks");
+});
+
+async function checkTaggedHistory(page: Page, tag: string, listName: string, otherListName: string) {
+  const feedRequests: URL[] = [];
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (/^\/api\/lists\/public(?:\/(?:popular|recently-liked|team))?$/.test(url.pathname)) feedRequests.push(url);
+  });
+
+  for (const [feed, lang, width] of [["popular", "uk", 320], ["recently-liked", "en", 393], ["team", "uk", 768]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    const previousUrl = `/${lang}/lists/discover?feed=${feed}`;
+    await page.goto(previousUrl);
+    await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
+    const before = feedRequests.length;
+    const taggedResponse = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname === "/api/lists/public" && url.searchParams.get("tag") === tag;
+    });
+    await page.goto(`/${lang}/lists/discover?feed=${feed}&tag=${tag}&source=external#lists-grid-heading`);
+    const response = await taggedResponse;
+    expect(response.ok()).toBe(true);
+    const results = await response.json();
+    expect(results.totalElements).toBe(1);
+    expect(results.content.map((list: { name: string }) => list.name)).toEqual([listName]);
+    await expect(page).toHaveURL(new RegExp(`/${lang}/lists/discover\\?feed=recent&tag=${tag}&source=external#lists-grid-heading$`));
+    await expect(page.getByRole("heading", { name: listName })).toBeVisible();
+    await expect(page.getByRole("heading", { name: otherListName })).toHaveCount(0);
+    expect(feedRequests.slice(before).length).toBeGreaterThan(0);
+    expect(feedRequests.slice(before).every(url => url.pathname === "/api/lists/public" && url.searchParams.get("tag") === tag)).toBe(true);
+    const title = page.getByRole("heading", { name: listName }).getByRole("link");
+    await title.click();
+    await expect(page).toHaveURL(/\/lists\/public\/\d+$/);
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`feed=recent&tag=${tag}&source=external#lists-grid-heading$`));
+    await expect(title).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`${previousUrl.replace("?", "\\?")}$`));
+  }
+}
 
 test("long public list tags fit mobile and desktop widths", async ({ page }) => {
   const tag = "a".repeat(50);

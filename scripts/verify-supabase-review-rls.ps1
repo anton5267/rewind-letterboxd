@@ -1,3 +1,5 @@
+param([switch]$CheckTaggedLists)
+
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -533,6 +535,48 @@ FROM rewind.lists WHERE id=$publicListId;
         throw "Public list publish/unpublish lifecycle failed: unpublish=$($unpublishList.StatusCode); timestamp=$unpublishedTimestamp; hidden=$($hiddenPublicList.StatusCode); republish=$($republishList.StatusCode); public=$($republishedList.Content)"
     }
     Write-Output 'Public list publication timestamp API and publish/unpublish lifecycle passed.'
+    if ($CheckTaggedLists) {
+        # Use the isolated Edge owner. Browsers browse as guests and never receive the owner token.
+        $tag = "tag$runId".PadRight(50, 'x')
+        $fixtureIds = @()
+        foreach ($list in @(
+            @{ name = 'Tagged film picks'; isPublic = $true; tags = @($tag) }
+            @{ name = 'Unrelated film picks'; isPublic = $true; tags = @() }
+            @{ name = 'Private film picks'; isPublic = $false; tags = @($tag) }
+        )) {
+            $list.movieIds = @(5)
+            $created = Invoke-Edge 'POST' '/api/lists' 'owner-token' $list
+            if ($created.StatusCode -ne 200) { throw "Tagged list setup failed: $($created.StatusCode) $($created.Content)" }
+            $saved = $created.Content | ConvertFrom-Json
+            if (-not $saved.id -or $saved.isPublic -ne $list.isPublic -or
+                ($list.tags.Count -gt 0 -and $saved.tags -notcontains $tag)) {
+                throw "Unexpected tagged list fixture: $($created.Content)"
+            }
+            $fixtureIds += $saved.id
+            $guest = Invoke-Edge 'GET' "/api/lists/public/$($saved.id)" ''
+            $expectedStatus = if ($list.isPublic) { 200 } else { 404 }
+            if ($guest.StatusCode -ne $expectedStatus) { throw "Guest list visibility failed for $($saved.id): $($guest.StatusCode)" }
+        }
+        Push-Location (Join-Path $repoRoot 'frontend')
+        try {
+            $env:E2E_EDGE_LIST_TAG = $tag
+            $env:E2E_BASE_URL = 'http://127.0.0.1:5176'
+            $env:VITE_SUPABASE_AUTH_ENABLED = 'false'
+            $env:VITE_API_BASE_URL = '/api'
+            $env:VITE_API_PROXY_TARGET = $script:edgeUrl
+            foreach ($browser in 'chrome', 'webkit') {
+                $env:E2E_BROWSER = $browser
+                node node_modules/@playwright/test/cli.js test list-discovery-controls.spec.ts --grep 'isolated Edge tagged lists' --reporter=line --retries=0
+                if ($LASTEXITCODE -ne 0) { throw "Tagged lists browser test failed in $browser." }
+            }
+        } finally {
+            Pop-Location
+        }
+        foreach ($fixtureId in $fixtureIds) {
+            $deleted = Invoke-Edge 'DELETE' "/api/lists/$fixtureId" 'owner-token'
+            if ($deleted.StatusCode -ne 204) { throw "Tagged list cleanup failed for $fixtureId." }
+        }
+    }
     $likedReviewsResponse = Invoke-Edge 'GET' '/api/users/2/liked-reviews?page=0&size=10' ''
     $likedReviews = $likedReviewsResponse.Content | ConvertFrom-Json
     if ($likedReviewsResponse.StatusCode -ne 200 -or $likedReviews.totalElements -ne 2 -or $likedReviews.content.Count -ne 2) {
