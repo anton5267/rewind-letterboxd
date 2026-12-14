@@ -10,6 +10,56 @@ const movie = {
   directors: [{ tmdbId: 7467, name: "David Fincher", photoUrl: null }], producers: [], similarTmdbIds: [],
 };
 
+for (const lang of ["uk", "en"] as const) test(`TMDB credits keep full names, roles and filmography links in ${lang}`, async ({ page }) => {
+  const cast = Array.from({ length: 20 }, (_, i) => ({
+    ...movie.cast[0], tmdbId: i === 19 ? 0 : 819 + i, castOrder: i,
+    name: i === 0 ? "Edward Norton" : `VeryLongUnbrokenPerformerName${i}`,
+    characterName: "The Narrator and a second credited character",
+  }));
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/tmdb/movies/550") return route.fulfill({ json: {
+      ...movie, cast, posterUrl: null, backdropUrl: null,
+      producers: [{ tmdbId: 7, name: "Test producer" }],
+    } });
+    if (path === "/api/users/me" || path === "/api/auth/refresh") return route.fulfill({ status: 401, json: {} });
+    return route.fulfill({ json: [] });
+  });
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto(`/${lang}/films/?tmdb=550`);
+  const section = page.locator('section[aria-labelledby="tmdb-cast-title"]');
+  const cards = section.getByRole("listitem");
+  await expect(cards).toHaveCount(12);
+  const toggle = section.getByRole("button");
+  await expect(toggle).toHaveAccessibleName(/20/);
+  await toggle.press("Enter");
+  await expect(cards).toHaveCount(20);
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press("Tab");
+  const actor = cards.first().getByRole("link", { name: /Edward Norton/ });
+  await expect(actor).toBeFocused();
+  const locale = lang === "uk" ? "uk-UA" : "en-US";
+  for (const [link, id] of [[actor, 819], [page.getByRole("link", { name: /David Fincher/ }), 7467],
+    [page.getByRole("link", { name: /Test producer/ }), 7]] as const) {
+    await expect(link).toHaveAttribute("href", `https://www.themoviedb.org/person/${id}?language=${locale}`);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", /noopener/);
+  }
+  await expect(cards.last().getByRole("link")).toHaveCount(0);
+  await expect(cards.last()).toContainText(cast[19].name);
+  for (const width of [320, 393, 768, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await section.locator('span[class*="personName"], span[class*="character"]').evaluateAll(nodes =>
+      nodes.filter(node => node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1)
+        .map(node => node.textContent))).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.press("Space");
+  await expect(cards).toHaveCount(12);
+  await expect(toggle).toBeFocused();
+});
+
 test("phone TMDB synopsis and trailer use the full space below the poster", async ({ page }) => {
   await page.route(url => url.pathname.startsWith("/api/"), route => {
     const path = new URL(route.request().url()).pathname;

@@ -1,5 +1,5 @@
 import { isAxiosError } from "axios";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { getTmdbMoviePreview, type TmdbMoviePreview as TmdbMoviePreviewData } from "../api/movies.api";
 import ResilientImage from "../components/ResilientImage";
@@ -12,6 +12,24 @@ import { imdbRatingsUrl, safeHttpUrl } from "../utils/externalUrl";
 import { shareLink } from "../utils/shareLink";
 import { getTmdbPreviewBackdrop } from "../utils/tmdbResponsiveImage";
 import styles from "./TmdbMoviePreview.module.css";
+
+const initialCastSize = 12;
+
+function PersonCredit({ id, children }: { id: number; children: ReactNode }) {
+  const { lang, t } = useLocale();
+  // Provider IDs do not identify people in the local REWIND catalogue.
+  if (!Number.isSafeInteger(id) || id <= 0) return <>{children}</>;
+  return <a className={styles.personLink} tabIndex={0} target="_blank" rel="noopener noreferrer"
+    href={`https://www.themoviedb.org/person/${id}?language=${lang === "uk" ? "uk-UA" : "en-US"}`}>
+    {children}<span className="srOnly"> · {t("tmdbFilmographyLink")}</span>
+  </a>;
+}
+
+function CrewCredits({ people }: { people: TmdbMoviePreviewData["directors"] }) {
+  return <dd><ul className={styles.crewNames}>{people.map(person =>
+    <li key={person.tmdbId}><PersonCredit id={person.tmdbId}>{person.name}</PersonCredit></li>
+  )}</ul></dd>;
+}
 
 export default function TmdbMoviePreview() {
   const { tmdbId: pathTmdbId } = useParams();
@@ -42,6 +60,7 @@ export default function TmdbMoviePreview() {
     : filmResultOrigin ? { restoreFilmResult: filmResultOrigin } : undefined;
   const backLabel = t(fromDiscovery ? "discoverLists" : "backToFilms");
   const [movie, setMovie] = useState<TmdbMoviePreviewData | null>(null);
+  const [allCast, setAllCast] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ missing: boolean; rewindMovieId: number | null } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -56,6 +75,7 @@ export default function TmdbMoviePreview() {
   useEffect(() => {
     let current = true;
     setMovie(null);
+    setAllCast(false);
     setLoading(true);
     setError(null);
     if (!validId) {
@@ -169,17 +189,27 @@ export default function TmdbMoviePreview() {
 
       <div className={styles.lower}>
         <section aria-labelledby="tmdb-cast-title" className={styles.castSection}>
-          <h2 id="tmdb-cast-title">{t("tmdbPreviewCast")}</h2>
-          {movie.cast.length > 0 ? <ul className={styles.cast}>{movie.cast.slice(0, 12).map(person => <li key={`${person.tmdbId}-${person.castOrder}`}>
-            <ResilientImage className={styles.castPhoto} src={safeHttpUrl(person.photoUrl)} alt="" fallback={<span className={styles.castFallback}>{person.name.slice(0, 1)}</span>} />
-            <span className={styles.personName}>{person.name}</span>
-            {person.characterName && <span className={styles.character}>{person.characterName}</span>}
+          <div className={styles.castHeading}>
+            <h2 id="tmdb-cast-title">{t("tmdbPreviewCast")}</h2>
+            {movie.cast.length > initialCastSize && <button type="button" className={styles.secondary}
+              aria-expanded={allCast} aria-controls="tmdb-cast-list" onClick={() => setAllCast(value => !value)}>
+              {allCast ? t("tmdbCollapseCast") : `${t("tmdbShowCast")} (${movie.cast.length})`}
+            </button>}
+          </div>
+          {movie.cast.some(person => Number.isSafeInteger(person.tmdbId) && person.tmdbId > 0) &&
+            <p className={styles.castHint}>{t("tmdbCastHint")} <span aria-hidden="true">↗</span></p>}
+          {movie.cast.length > 0 ? <ul id="tmdb-cast-list" className={styles.cast}>{(allCast ? movie.cast : movie.cast.slice(0, initialCastSize)).map(person => <li key={`${person.tmdbId}-${person.castOrder}`}>
+            <PersonCredit id={person.tmdbId}>
+              <ResilientImage className={styles.castPhoto} src={safeHttpUrl(person.photoUrl)} alt="" loading="lazy" fallback={<span className={styles.castFallback} aria-hidden="true">{person.name.slice(0, 1)}</span>} />
+              <span className={styles.personName}>{person.name}</span>
+              {person.characterName && <span className={styles.character}>{person.characterName}</span>}
+            </PersonCredit>
           </li>)}</ul> : <p className={styles.muted}>{t("tmdbPreviewNoCast")}</p>}
         </section>
         <aside className={styles.credits}>
           <h2>{t("tmdbPreviewCredits")}</h2>
-          <dl>{movie.directors.length > 0 && <><dt>{t("directors")}</dt><dd>{movie.directors.map(person => person.name).join(", ")}</dd></>}
-            {movie.producers.length > 0 && <><dt>{t("producers")}</dt><dd>{movie.producers.map(person => person.name).join(", ")}</dd></>}
+          <dl>{movie.directors.length > 0 && <><dt>{t("directors")}</dt><CrewCredits people={movie.directors} /></>}
+            {movie.producers.length > 0 && <><dt>{t("producers")}</dt><CrewCredits people={movie.producers} /></>}
             <dt>{t("tmdbPreviewOriginalLanguage")}</dt><dd>{movie.originalLanguage?.toUpperCase() || "—"}</dd>
             <dt>{t("tmdbPreviewVotes")}</dt><dd>{movie.voteCount?.toLocaleString(lang === "uk" ? "uk-UA" : "en-US") ?? "—"}</dd>
           </dl>
