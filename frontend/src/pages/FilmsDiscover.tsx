@@ -13,6 +13,11 @@ import styles from "./FilmsDiscover.module.css";
 
 type FeedKey = "popular" | "recent" | "reviews" | "crew";
 
+function feedItems<T>(data: { content: T[] }): T[] {
+  if (!Array.isArray(data?.content)) throw new Error("Missing feed items");
+  return data.content;
+}
+
 function revealFocusedPoster(event: FocusEvent<HTMLAnchorElement>) {
   event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
@@ -61,7 +66,6 @@ export default function FilmsDiscover() {
   useEffect(() => {
     let current = true;
     setLoading(value => ({ ...value, popular: true }));
-    setErrors(value => { const next = { ...value }; delete next.popular; return next; });
     setPopular([]);
     searchMovies({
       sort: "rating_desc", page: 0, size: 6,
@@ -69,7 +73,11 @@ export default function FilmsDiscover() {
       minRating: minRating || undefined,
       genreId: genreId || undefined,
     })
-      .then(({ data }) => { if (current) setPopular(data.content); })
+      .then(({ data }) => {
+        if (!current) return;
+        setPopular(feedItems(data));
+        setErrors(value => ({ ...value, popular: false }));
+      })
       .catch(() => { if (current) setErrors(value => ({ ...value, popular: true })); })
       .finally(() => { if (current) setLoading(value => ({ ...value, popular: false })); });
     return () => { current = false; };
@@ -78,8 +86,12 @@ export default function FilmsDiscover() {
   useEffect(() => {
     let current = true;
     setGenresLoading(true);
-    setGenresError(false);
-    getGenres().then(({ data }) => { if (current) setGenres(data); })
+    getGenres().then(({ data }) => {
+      if (!current) return;
+      if (!Array.isArray(data)) throw new Error("Missing genres");
+      setGenres(data);
+      setGenresError(false);
+    })
       .catch(() => { if (current) setGenresError(true); })
       .finally(() => { if (current) setGenresLoading(false); });
     return () => { current = false; };
@@ -103,13 +115,13 @@ export default function FilmsDiscover() {
   useEffect(() => {
     let current = true;
     setLoading(value => ({ ...value, recent: true }));
-    setErrors(value => { const next = { ...value }; delete next.recent; return next; });
     setRecent([]);
     getRecentReviews(0, 20).then(({ data }) => {
       if (!current) return;
       const movies = new Map<number, RecentReview>();
-      data.content.forEach(review => { if (!movies.has(review.movieId)) movies.set(review.movieId, review); });
+      feedItems(data).forEach(review => { if (!movies.has(review.movieId)) movies.set(review.movieId, review); });
       setRecent([...movies.values()].slice(0, 8));
+      setErrors(value => ({ ...value, recent: false }));
     }).catch(() => { if (current) setErrors(value => ({ ...value, recent: true })); })
       .finally(() => { if (current) setLoading(value => ({ ...value, recent: false })); });
     return () => { current = false; };
@@ -118,10 +130,13 @@ export default function FilmsDiscover() {
   useEffect(() => {
     let current = true;
     setLoading(value => ({ ...value, reviews: true }));
-    setErrors(value => { const next = { ...value }; delete next.reviews; return next; });
     setReviews([]);
     getPopularReviews(0, 4)
-      .then(({ data }) => { if (current) setReviews(data.content); })
+      .then(({ data }) => {
+        if (!current) return;
+        setReviews(feedItems(data));
+        setErrors(value => ({ ...value, reviews: false }));
+      })
       .catch(() => { if (current) setErrors(value => ({ ...value, reviews: true })); })
       .finally(() => { if (current) setLoading(value => ({ ...value, reviews: false })); });
     return () => { current = false; };
@@ -130,10 +145,13 @@ export default function FilmsDiscover() {
   useEffect(() => {
     let current = true;
     setLoading(value => ({ ...value, crew: true }));
-    setErrors(value => { const next = { ...value }; delete next.crew; return next; });
     setCrewPicks([]);
     getPublicListFeed("team", 0, undefined, 6)
-      .then(({ data }) => { if (current) setCrewPicks(data.content); })
+      .then(({ data }) => {
+        if (!current) return;
+        setCrewPicks(feedItems(data));
+        setErrors(value => ({ ...value, crew: false }));
+      })
       .catch(() => { if (current) setErrors(value => ({ ...value, crew: true })); })
       .finally(() => { if (current) setLoading(value => ({ ...value, crew: false })); });
     return () => { current = false; };
@@ -199,8 +217,21 @@ export default function FilmsDiscover() {
   const retryFeed = (key: FeedKey) => {
     const origin = document.activeElement;
     if (origin instanceof HTMLElement) retryFocus.current[key] = { origin, lang };
+    setLoading(value => ({ ...value, [key]: true }));
     setRetry(value => ({ ...value, [key]: value[key] + 1 }));
   };
+
+  const feedError = (key: FeedKey, message: string) => (
+    <RetryNotice
+      className={styles.status}
+      message={loading[key] ? t("loading") : message}
+      role={loading[key] ? "status" : "alert"}
+      retryLabel={t("retry")}
+      busy={loading[key]}
+      keepFocusWhileBusy
+      onRetry={() => retryFeed(key)}
+    />
+  );
 
   const submitFilmSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -296,8 +327,9 @@ export default function FilmsDiscover() {
           </>}
         </form>
       </div>
-      {genresError && <div ref={genreFeedbackRef}><RetryNotice className={styles.genreRetry} message={t("loadGenresError")} retryLabel={t("retry")} busy={genresLoading} onRetry={() => {
+      {genresError && <div ref={genreFeedbackRef}><RetryNotice className={styles.genreRetry} message={genresLoading ? t("loading") : t("loadGenresError")} role={genresLoading ? "status" : "alert"} keepFocusWhileBusy retryLabel={t("retry")} busy={genresLoading} onRetry={() => {
         genreRetryFocus.current = { origin: document.activeElement, lang };
+        setGenresLoading(true);
         setGenresRetry(value => value + 1);
       }} /></div>}
     </header>
@@ -305,8 +337,8 @@ export default function FilmsDiscover() {
     <div className={styles.content}>
       <section className={styles.section} data-films-feed="popular" aria-labelledby="popular-films-title" aria-busy={loading.popular}>
         <div className={`${styles.heading} ${styles.popularHeading}`}><h2 id="popular-films-title" tabIndex={-1}>{t("popularFilms")}</h2><Link to={path(`/films?${allFilms}`)}>{t("viewAll")}</Link></div>
-        {loading.popular && <><p className="srOnly" role="status">{t("loading")}</p><ol className={styles.popularGrid} aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(item => <li key={item}><div className={`${styles.poster} ${styles.skeleton}`} /></li>)}</ol></>}
-        {errors.popular && <RetryNotice className={styles.status} message={filmErrorMessage} retryLabel={t("retry")} busy={loading.popular} onRetry={() => retryFeed("popular")} />}
+        {loading.popular && !errors.popular && <><p className="srOnly" role="status">{t("loading")}</p><ol className={styles.popularGrid} aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(item => <li key={item}><div className={`${styles.poster} ${styles.skeleton}`} /></li>)}</ol></>}
+        {errors.popular && feedError("popular", filmErrorMessage)}
         {!loading.popular && !errors.popular && popular.length === 0 && <p className={styles.empty}>{t("noFilms")}</p>}
         {!loading.popular && !errors.popular && popular.length > 0 && <ol className={styles.popularGrid}>
           {popular.map((movie, index) => {
@@ -326,8 +358,8 @@ export default function FilmsDiscover() {
 
       <section className={styles.section} data-films-feed="recent" data-empty-feed={!loading.recent && !errors.recent && recent.length === 0 ? "true" : undefined} aria-labelledby="recent-films-title" aria-busy={loading.recent}>
         <div className={`${styles.heading} ${styles.recentHeading}`}><h2 id="recent-films-title" tabIndex={-1}>{t("homeJustReviewed")}</h2>{watchedFilmCount !== null && <span className={styles.watchedFilmCount} data-testid="films-watched-count">{formatWatchedFilmCount(watchedFilmCount, lang)}</span>}</div>
-        {loading.recent && <><p className="srOnly" role="status">{t("loading")}</p><div className={styles.posterRail} aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map(item => <div className={`${styles.railPoster} ${styles.skeleton}`} key={item} />)}</div></>}
-        {errors.recent && <RetryNotice className={styles.status} message={reviewErrorMessage} retryLabel={t("retry")} busy={loading.recent} onRetry={() => retryFeed("recent")} />}
+        {loading.recent && !errors.recent && <><p className="srOnly" role="status">{t("loading")}</p><div className={styles.posterRail} aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map(item => <div className={`${styles.railPoster} ${styles.skeleton}`} key={item} />)}</div></>}
+        {errors.recent && feedError("recent", reviewErrorMessage)}
         {!loading.recent && !errors.recent && recent.length === 0 && <p className={styles.empty}>{t("noRecentReviews")}</p>}
         {!loading.recent && !errors.recent && recent.length > 0 && <div className={styles.posterRail} role="group" aria-label={t("homeJustReviewed")}>
           {recent.map(review => {
@@ -341,8 +373,8 @@ export default function FilmsDiscover() {
 
       <section className={styles.section} data-films-feed="reviews" data-empty-feed={!loading.reviews && !errors.reviews && reviews.length === 0 ? "true" : undefined} aria-labelledby="popular-reviews-title" aria-busy={loading.reviews}>
         <div className={styles.heading}><h2 id="popular-reviews-title" tabIndex={-1}>{t("homePopularReviewsThisWeek")}</h2><Link to={path("/reviews")}>{t("viewAll")}</Link></div>
-        {loading.reviews && <><p className="srOnly" role="status">{t("loading")}</p><div className={styles.reviewGrid} aria-hidden="true">{[0, 1, 2, 3].map(item => <div className={`${styles.reviewCard} ${styles.skeleton}`} key={item} />)}</div></>}
-        {errors.reviews && <RetryNotice className={styles.status} message={reviewErrorMessage} retryLabel={t("retry")} busy={loading.reviews} onRetry={() => retryFeed("reviews")} />}
+        {loading.reviews && !errors.reviews && <><p className="srOnly" role="status">{t("loading")}</p><div className={styles.reviewGrid} aria-hidden="true">{[0, 1, 2, 3].map(item => <div className={`${styles.reviewCard} ${styles.skeleton}`} key={item} />)}</div></>}
+        {errors.reviews && feedError("reviews", reviewErrorMessage)}
         {!loading.reviews && !errors.reviews && reviews.length === 0 && <p className={styles.empty}>{t("noRecentReviews")}</p>}
         {!loading.reviews && !errors.reviews && reviews.length > 0 && <div className={styles.reviewGrid}>
           {reviews.map(review => {
@@ -367,8 +399,8 @@ export default function FilmsDiscover() {
 
       <section className={`${styles.section} ${styles.crewSection}`} data-films-feed="crew" data-after-empty-reviews={!loading.recent && !errors.recent && recent.length === 0 && !loading.reviews && !errors.reviews && reviews.length === 0 ? "true" : undefined} aria-labelledby="crew-picks-title" aria-busy={loading.crew}>
         <div className={styles.heading}><h2 id="crew-picks-title" tabIndex={-1}>{t("crewPicks")}</h2><Link to={path("/lists/discover?feed=team")}>{t("homeMore")}</Link></div>
-        {loading.crew && <><p className="srOnly" role="status">{t("loading")}</p><div className={styles.posterRail} aria-hidden="true">{[0, 1, 2, 3].map(item => <div className={`${styles.railPoster} ${styles.skeleton}`} key={item} />)}</div></>}
-        {errors.crew && <RetryNotice className={styles.status} message={t("loadCrewPicksError")} retryLabel={t("retry")} busy={loading.crew} onRetry={() => retryFeed("crew")} />}
+        {loading.crew && !errors.crew && <><p className="srOnly" role="status">{t("loading")}</p><div className={styles.posterRail} aria-hidden="true">{[0, 1, 2, 3].map(item => <div className={`${styles.railPoster} ${styles.skeleton}`} key={item} />)}</div></>}
+        {errors.crew && feedError("crew", t("loadCrewPicksError"))}
         {!loading.crew && !errors.crew && crewMovies.length === 0 && <p className={styles.empty}>{t("noCrewPicks")}</p>}
         {!loading.crew && !errors.crew && crewMovies.length > 0 && <div className={styles.posterRail} role="group" aria-label={t("crewPicks")}>
           {crewMovies.map(movie => {

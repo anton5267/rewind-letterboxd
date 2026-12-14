@@ -112,6 +112,42 @@ test("Discovery restores the filtered rail, search text and exact poster on retu
   await expect(search).toHaveValue("Discovery");
 });
 
+test("Discovery retries keep the active control during a slow response and isolate incomplete feeds", async ({ page }) => {
+  const attempts = new Map<string, number>();
+  const endpoints = ["/api/movies/search", "/api/reviews/recent", "/api/reviews/popular", "/api/lists/public/team"];
+  let release = () => {};
+  const slow = new Promise<void>(resolve => { release = resolve; });
+  await page.route(url => url.pathname.startsWith("/api/"), async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (!endpoints.includes(path)) return route.fulfill({ json: [] });
+    const attempt = (attempts.get(path) ?? 0) + 1;
+    attempts.set(path, attempt);
+    if (attempt === 1) return route.fulfill({ json: { totalElements: 2 } });
+    if (path === endpoints[0]) await slow;
+    return route.fulfill({ json: path === endpoints[0] ? filmPage("Dune") : reviewPage });
+  });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/en/films/discover");
+  const retry = (key: string) => page.locator(`[data-films-feed="${key}"] [data-retry-button]`);
+  try {
+    await expect(page.locator("[data-films-feed] [data-retry-button]")).toHaveCount(4);
+    await retry("popular").press("Enter");
+    await expect.poll(() => attempts.get(endpoints[0])).toBe(2);
+    await expect(retry("popular")).toHaveAttribute("aria-busy", "true");
+    await expect(retry("popular")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await retry("recent").focus();
+  } finally { release(); }
+  await expect(page.getByRole("link", { name: "1. Dune" })).toBeVisible();
+  await expect(retry("recent")).toBeFocused();
+  for (const key of ["recent", "reviews", "crew"]) {
+    await retry(key).press("Enter");
+    await expect(page.locator(`[data-films-feed="${key}"] h2`)).toBeFocused();
+  }
+  expect(endpoints.map(path => attempts.get(path))).toEqual([2, 2, 2, 2]);
+});
+
 test("Films Discovery recovers API failures, applies filters and keeps retry keyboard focus", async ({ page }, testInfo) => {
   let filmRequests = 0;
   let genreRequests = 0;
