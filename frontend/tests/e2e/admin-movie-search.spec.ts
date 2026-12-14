@@ -38,13 +38,18 @@ for (const [locale, text] of Object.entries(locales) as [keyof typeof locales, (
 
       const search = section.getByRole("search", { name: text.searchRegion });
       const query = search.getByLabel(text.searchRegion);
+      const submit = search.getByRole("button", { name: text.search, exact: true });
+      await query.click();
+      const initialX = (await submit.boundingBox())!.x;
       await query.fill(firstTitle);
-      await search.getByRole("button", { name: text.search, exact: true }).click();
+      await expect(search.getByRole("button", { name: text.clear, exact: true })).toBeVisible();
+      if (width === 1440) expect((await submit.boundingBox())!.x).toBeCloseTo(initialX, 0);
+      await submit.click();
       await expect(results.getByRole("listitem")).toHaveCount(1);
       await expect(results.getByRole("heading", { name: firstTitle, exact: true })).toBeVisible();
 
       await query.fill("No matching Rewind film 928374");
-      await search.getByRole("button", { name: text.search, exact: true }).click();
+      await submit.click();
       await expect(section.getByText(text.empty, { exact: true })).toBeVisible();
 
       await search.getByRole("button", { name: text.clear, exact: true }).click();

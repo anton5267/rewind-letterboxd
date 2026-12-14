@@ -639,8 +639,24 @@
   :global(main[data-admin-movie-page=true]) .sectionHeader > .tmdbDisclosure[open] { grid-area: 2 / 1 / auto / -1; }
   :global(main[data-admin-movie-page=true]) .sectionHeader > .editor[open] + .tmdbDisclosure[open] { grid-row: 3; }
   :global(main[data-admin-movie-page=true]) .tmdbDisclosure > summary { margin-inline: 0 auto; }
-  :global(main[data-admin-movie-page=true]) .catalogSearch { position: relative; left: -9px; width: min(402px, 100%); flex-wrap: nowrap; align-items: center; gap: 0; margin: 0 auto 85px; }
-  :global(main[data-admin-movie-page=true]) .catalogSearchField { display: block; min-width: 0; flex: 1 1 auto; }
+  :global(main[data-admin-movie-page=true]) .catalogSearch {
+    display: grid;
+    position: relative;
+    left: -9px;
+    grid-template-columns: minmax(0, 1fr) 41px;
+    width: min(402px, 100%);
+    align-items: center;
+    gap: 8px 0;
+    margin: 0 auto 85px;
+  }
+  :global(main[data-admin-movie-page=true]) .catalogSearch:has(> button[type="button"]) { margin-bottom: 33px; }
+  :global(main[data-admin-movie-page=true]) .catalogSearchField { display: block; min-width: 0; }
+  :global(main[data-admin-movie-page=true]) .catalogSearch > button[type="button"] {
+    grid-column: 1 / -1;
+    justify-self: end;
+    padding: 6px 12px;
+    border-radius: 22px;
+  }
   :global(main[data-admin-movie-page=true]) .catalogSearchField input { height: 41px; min-height: 41px; border-radius: 21px 0 0 21px; }
   :global(main[data-admin-movie-page=true]) .catalogSearch > button[type="submit"] { display: grid; width: 41px; height: 41px; min-height: 41px; flex: 0 0 41px; place-items: center; padding: 0; border-radius: 0 21px 21px 0; }
   :global(main[data-admin-movie-page=true]) .movieRow { gap: 36px; }
