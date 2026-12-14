@@ -14,15 +14,19 @@ function visible(element: HTMLElement) {
 export default function RouteTransition() {
   const location = useLocation();
   const navigationType = useNavigationType();
-  const previousPath = useRef(location.pathname);
+  // The catalog and TMDB detail screen share a pathname. Filters stay on the same screen.
+  const tmdbId = /\/films\/?$/.test(location.pathname)
+    ? new URLSearchParams(location.search).get("tmdb") : null;
+  const previous = useRef({ pathname: location.pathname, tmdbId });
   const hasReadyScreen = useRef(false);
 
   useEffect(() => {
-    const pathnameChanged = previousPath.current !== location.pathname;
-    previousPath.current = location.pathname;
+    const newScreen = previous.current.pathname !== location.pathname
+      || (tmdbId !== null && previous.current.tmdbId !== tmdbId);
+    previous.current = { pathname: location.pathname, tmdbId };
     // Initial redirects are still an initial page load. A user PUSH is a new
     // screen even if the first screen's data request has not finished yet.
-    const focusNewScreen = pathnameChanged && navigationType !== "POP" && !location.hash
+    const focusNewScreen = newScreen && navigationType !== "POP" && !location.hash
       && (hasReadyScreen.current || navigationType === "PUSH");
     const navigationFocus = document.activeElement;
     let frame = 0;
@@ -74,7 +78,7 @@ export default function RouteTransition() {
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [location.key, location.pathname, location.hash, navigationType]);
+  }, [location.key, location.pathname, location.hash, navigationType, tmdbId]);
 
   return null;
 }

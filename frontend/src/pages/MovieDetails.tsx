@@ -521,9 +521,13 @@ export default function MovieDetails() {
       }
       loadedMovieActor.current = actorId;
       // The response can predate a flag change confirmed during this request.
-      setMovie(Object.keys(confirmedFlags).length > 0
-        ? { ...details.data, myFlags: { ...emptyMovieFlags, ...details.data.myFlags, ...confirmedFlags } }
-        : details.data);
+      setMovie({
+        ...data,
+        similarMovies: data.similarMovies.filter(item => item.id !== movieId),
+        myFlags: Object.keys(confirmedFlags).length > 0
+          ? { ...emptyMovieFlags, ...data.myFlags, ...confirmedFlags }
+          : data.myFlags,
+      });
     } catch {
       if (!isCurrentLoad()) return;
       if (loadedMovieActor.current !== actorId) setMovie(null);
