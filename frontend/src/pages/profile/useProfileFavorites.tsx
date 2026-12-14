@@ -84,7 +84,14 @@ export function useProfileFavorites({ feedback, identity }: {
     const isCurrentRequest = () => current && activeUserId.current === requestUserId;
     setFavoritePreviewLoading(true);
     getProfileCollection("favorites", 0)
-      .then(({ data }) => { if (isCurrentRequest()) setFavoritePreview(data); })
+      .then(({ data }) => {
+        if (!isCurrentRequest()) return;
+        if (!Array.isArray(data?.content) || data.content.some(movie => !Number.isSafeInteger(movie?.id))) {
+          setFavoritePreviewError(true);
+          return;
+        }
+        setFavoritePreview(data);
+      })
       .catch(() => { if (isCurrentRequest()) setFavoritePreviewError(true); })
       .finally(() => { if (isCurrentRequest()) setFavoritePreviewLoading(false); });
     return () => { current = false; };

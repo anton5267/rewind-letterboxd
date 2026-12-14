@@ -1,3 +1,9 @@
+### Public profile images — 14 December 2026
+
+The avatar and banner settings retain the desktop and phone layouts from frames `251:660` and `1043:2125`. The confirmation dialog is an additional interaction. The browser prepares a local JPEG or PNG and shows a circular avatar or wide banner preview. Publish saves immediately, independently of the profile form. Escape or Cancel closes the preview without uploading. Removal requires confirmation as well. A change of viewer discards the preview.
+
+The [profile media tests](../../frontend/tests/e2e/profile-media.spec.ts) cover both languages, narrow screens, cancellation, retry, removal and account changes with a test API. These tests do not write to hosted Storage.
+
 ### Mobile film heading and poster — 14 December 2026
 
 The [393px Dune frame](https://www.figma.com/design/BDO9GO1oscOeUTcu4VXVKA/?node-id=560-1003) places the 26px title at y=205, metadata at y=246, synopsis at y=271 and poster at y=471. These measurements supersede earlier title coordinates. In the frontend, the trailer retains a 44px touch target centered at y=179. The poster follows the full synopsis by 24px, so its vertical position varies with the content. The fixture checks the source geometry and localized duration. The long-text test checks the spacing and keyboard access through both horizontal rows.

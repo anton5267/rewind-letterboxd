@@ -100,7 +100,42 @@ async function picture(page: Page, type = "image/png") {
   }, type);
   return { name: type === "image/png" ? "avatar.png" : "banner.jpg", mimeType: type, buffer: Buffer.from(encoded, "base64") };
 }
+async function publish(page: Page, lang = "en") {
+  const dialog = page.getByRole("dialog");
+  await expect.poll(() => dialog.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(32);
+  await dialog.getByRole("button", { name: lang === "uk" ? "Опублікувати" : "Publish", exact: true }).click();
+}
+
 for (const lang of ["uk", "en"] as const) {
+  test(`profile image preview stays local until confirmed in ${lang}`, async ({ context, page }) => {
+    const state = await fixture(context);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await login(page, lang);
+    for (const kind of ["avatar", "banner"]) {
+      const panel = page.locator(`[data-profile-media-panel="${kind}"]`);
+      const select = panel.getByRole("button").first();
+      const input = panel.locator("input");
+      const file = await picture(page);
+      expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await input.setInputFiles(file);
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toContainText(lang === "uk" ? "публічному профілі" : "public profile");
+      await expect(dialog.locator("img")).toHaveAttribute("src", /^blob:/);
+      await expect(dialog.getByRole("button").last()).toBeEnabled();
+      await page.screenshot({ path: test.info().outputPath(`preview-${kind}-${lang}.png`) });
+      await expect(dialog.getByRole("button", { name: lang === "uk" ? "Скасувати" : "Cancel" })).toBeFocused();
+      expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      for (const button of await dialog.getByRole("button").all()) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(select).toBeFocused();
+      expect(state.writes).toHaveLength(0);
+    }
+  });
+
   test(`profile images validate, retry, persist and clear in ${lang}`, async ({ context, page }) => {
     const state = await fixture(context, { failFirst: true });
     await page.setViewportSize({ width: lang === "uk" ? 393 : 1440, height: 900 });
@@ -114,12 +149,14 @@ for (const lang of ["uk", "en"] as const) {
     await expect(page.getByRole("alert")).toBeVisible();
     expect(state.writes).toHaveLength(0);
     await chooser.setFiles(await picture(page));
+    await publish(page, lang);
     await expect(page.getByRole("button", { name: lang === "uk" ? "Спробувати ще" : "Retry", exact: true })).toBeVisible();
     await page.getByRole("button", { name: lang === "uk" ? "Спробувати ще" : "Retry", exact: true }).click();
     const removeAvatar = page.getByRole("button", { name: lang === "uk" ? "Прибрати аватар" : "Remove avatar", exact: true });
     await expect(removeAvatar).toBeVisible();
     await expect(selectAvatar).toBeFocused();
     await banner.setInputFiles(await picture(page, "image/jpeg"));
+    await publish(page, lang);
     const removeBanner = page.getByRole("button", { name: lang === "uk" ? "Прибрати банер" : "Remove banner", exact: true });
     await expect(removeBanner).toBeVisible();
     await expect.poll(() => page.locator('img[src="https://images.invalid/7/banner.png"]').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(32);
@@ -160,6 +197,12 @@ for (const lang of ["uk", "en"] as const) {
     await expect(removeAvatar).toHaveCSS("outline-style", "solid");
     await page.screenshot({ path: test.info().outputPath(`profile-media-${lang}.png`), fullPage: true });
     await removeAvatar.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: lang === "uk" ? "Скасувати" : "Cancel" }).click();
+    await expect(removeAvatar).toBeFocused();
+    expect(state.writes).toHaveLength(3);
+    await removeAvatar.press("Enter");
+    await dialog.getByRole("button", { name: lang === "uk" ? "Прибрати аватар" : "Remove avatar" }).click();
     await expect(removeAvatar).toHaveCount(0);
     await expect(selectAvatar).toBeFocused();
     await page.keyboard.press("Tab");
@@ -168,6 +211,7 @@ for (const lang of ["uk", "en"] as const) {
     await page.keyboard.press("Tab");
     await expect(removeBanner).toBeFocused();
     await removeBanner.press("Enter");
+    await dialog.getByRole("button", { name: lang === "uk" ? "Прибрати банер" : "Remove banner" }).click();
     await expect(removeBanner).toHaveCount(0);
     await expect(selectBanner).toBeFocused();
     expect(state.writes.map(write => [write.expectedUserId, write.kind, write.method, write.type])).toEqual([
@@ -185,6 +229,7 @@ test("upload preserves the mobile metadata draft and locks simultaneous saves", 
     const name = page.locator("#profile-display-name");
     await name.fill("Unsaved name");
     await page.locator('input[type="file"]').first().setInputFiles(await picture(page));
+    await publish(page);
     await expect.poll(() => state.writes.length).toBe(1);
     await expect(page.locator('button[form="settings-form-profile"]')).toBeDisabled();
     const cancel = page.getByRole("link", { name: "Cancel", exact: true });
@@ -201,6 +246,7 @@ test("saved banner renders in own and public profiles across tablet and phone la
   await page.setViewportSize({ width: 900, height: 900 });
   await login(page);
   await page.locator('input[type="file"]').nth(1).setInputFiles(await picture(page));
+  await publish(page);
   await expect(page.getByRole("button", { name: "Remove banner", exact: true })).toBeVisible();
   const preview = page.locator('img[src="https://images.invalid/7/banner.png"]');
   await expect.poll(() => preview.evaluate(image => image.getBoundingClientRect().height)).toBe(320);
@@ -214,11 +260,50 @@ test("saved banner renders in own and public profiles across tablet and phone la
   await page.setViewportSize({ width: 393, height: 900 });
   await expect(page.locator('section[aria-labelledby="public-profile-title"]')).toHaveCSS("background-image", /images\.invalid\/7\/banner\.png/);
 });
+test("malformed favorites do not prevent profile photo selection or retry", async ({ context, page }) => {
+  const state = await fixture(context);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await login(page);
+  let attempts = 0;
+  await page.route("**/api/profile/me/favorites**", route => {
+    attempts++;
+    return route.fulfill({ json: attempts === 1 ? [] : empty });
+  });
+  await page.goto("/en/profile?settings=profile");
+  const favorites = page.locator("[data-profile-favorites]");
+  const retry = favorites.getByRole("button", { name: "Retry" });
+  await expect(retry).toBeVisible();
+  await page.locator('input[type="file"]').first().setInputFiles(await picture(page));
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  expect(state.writes).toEqual([]);
+  await retry.click();
+  await expect.poll(() => attempts).toBe(2);
+  await expect(favorites.getByRole("alert")).toHaveCount(0);
+  await expect(favorites.getByText("There are no films in this collection yet.")).toBeVisible();
+});
+
+test("switching accounts discards an unconfirmed profile photo", async ({ context, page }) => {
+  const state = await fixture(context);
+  await login(page);
+  await page.locator('input[type="file"]').first().setInputFiles(await picture(page));
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Publish" })).toBeEnabled();
+  const other = await context.newPage();
+  await other.goto("/en/email-action/#rewind_action=signup&type=email&token_hash=fixture-next-account");
+  await other.getByRole("button", { name: "Confirm email", exact: true }).click();
+  await expect(other).toHaveURL(/\/en\/films\/?$/);
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('input[type="file"]').first()).toBeEnabled();
+  await expect(page.locator('img[src^="blob:"]')).toHaveCount(0);
+  expect(state.writes).toEqual([]);
+});
+
 test("a delayed upload from the previous account cannot replace the current account images", async ({ context, page }) => {
   const state = await fixture(context, { hold: true });
   try {
     await login(page);
     await page.locator('input[type="file"]').first().setInputFiles(await picture(page));
+    await publish(page);
     await expect.poll(() => state.writes.length).toBe(1);
     const other = await context.newPage();
     await other.goto("/en/email-action/#rewind_action=signup&type=email&token_hash=fixture-next-account");
