@@ -181,7 +181,7 @@ test("reopening an unavailable discussion removes previous replies and keeps the
 test("a list becomes private during composition and the reader can recover the draft", async ({ context, page }) => {
   await fixture(context, { commentFailure: 404 });
   await login(page);
-  await page.setViewportSize({ width: 393, height: 852 });
+  await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/en/lists/public/8");
   const thread = page.getByRole("region", { name: "Comments", exact: true });
   await thread.getByRole("button", { name: "Show comments" }).click();
@@ -190,6 +190,7 @@ test("a list becomes private during composition and the reader can recover the d
   await draft.fill("Keep my draft");
   await thread.getByRole("button", { name: "Send", exact: true }).click();
   await expect(thread.getByRole("alert")).toContainText("This list is unavailable.");
+  await expect.poll(() => thread.getByRole("alert").boundingBox()).toMatchObject({ x: 20, width: 280 });
   await expect(draft).toHaveValue("Keep my draft");
   await expect(thread.getByText("Existing reply")).toHaveCount(0);
   await thread.getByRole("button", { name: "Retry", exact: true }).click();
