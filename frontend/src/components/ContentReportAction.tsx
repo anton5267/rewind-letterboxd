@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { getMyCommentReport, reportComment } from "../api/comments.api";
 import { getMyListReport, reportList } from "../api/lists.api";
 import type { ReviewReportReason } from "../api/reviews.api";
+import { readReportReceipt, readReportStatus } from "../api/reportResponse";
 import { useLocale } from "../i18n";
 import styles from "./ContentReportAction.module.css";
 
@@ -19,6 +20,7 @@ export default function ContentReportAction({ type, id }: Target) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreTriggerFocus = useRef(false);
+  const statusRequest = useRef(0);
 
   useLayoutEffect(() => {
     if (open) panelRef.current?.focus();
@@ -29,15 +31,18 @@ export default function ContentReportAction({ type, id }: Target) {
   }, [open]);
 
   const checkStatus = async () => {
+    if (busy) return;
+    const request = ++statusRequest.current;
+    panelRef.current?.focus();
     setLoading(true);
     setError(false);
     try {
       const response = type === "comment" ? await getMyCommentReport(id) : await getMyListReport(id);
-      setReported(response.data.reported);
+      if (request === statusRequest.current) setReported(readReportStatus(response.data).reported);
     } catch {
-      setError(true);
+      if (request === statusRequest.current) setError(true);
     } finally {
-      setLoading(false);
+      if (request === statusRequest.current) setLoading(false);
     }
   };
 
@@ -47,8 +52,8 @@ export default function ContentReportAction({ type, id }: Target) {
     setBusy(true);
     setError(false);
     try {
-      if (type === "comment") await reportComment(id, reason);
-      else await reportList(id, reason);
+      const response = type === "comment" ? await reportComment(id, reason) : await reportList(id, reason);
+      readReportReceipt(response.data);
       setReported(true);
     } catch {
       setError(true);
@@ -75,6 +80,8 @@ export default function ContentReportAction({ type, id }: Target) {
       </>}
       <button type="button" className={styles.close} onClick={() => {
         restoreTriggerFocus.current = true;
+        statusRequest.current += 1;
+        setLoading(false);
         setOpen(false);
         setError(false);
       }}>{t("cancel")}</button>

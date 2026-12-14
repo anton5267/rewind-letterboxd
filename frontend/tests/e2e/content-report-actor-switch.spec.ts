@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import path from "node:path";
 
-test("a delayed list report status cannot affect the next viewer", async ({ page }) => {
+for (const destination of ["next viewer", "reopened panel"]) test(`a delayed list report status cannot affect the ${destination}`, async ({ page }) => {
   const bundle = await build({
     absWorkingDir: process.cwd(),
     stdin: {
@@ -53,6 +53,7 @@ test("a delayed list report status cannot affect the next viewer", async ({ page
             export const getMyCommentReport = getMyListReport;
             export const reportList = async () => ({});
             export const reportComment = reportList;
+            export const commentPageSize = 20;
             export const addComment = async () => ({ data: {} });
             export const addListComment = async () => ({ data: {} });
             export const deleteComment = async () => ({ data: {} });
@@ -74,12 +75,16 @@ test("a delayed list report status cannot affect the next viewer", async ({ page
   await form.getByRole("button", { name: "Report list", exact: true }).click();
   await expect(form).toHaveAttribute("data-content-report-type", "list");
   await expect.poll(() => page.evaluate(() => typeof (window as any).releaseOldReportStatus)).toBe("function");
-  await page.evaluate(() => (window as any).switchReportViewer());
+  if (destination === "next viewer") await page.evaluate(() => (window as any).switchReportViewer());
+  else await form.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(form.getByRole("button", { name: "Report list", exact: true })).toBeVisible();
   await form.getByRole("button", { name: "Report list", exact: true }).click();
   const submit = form.getByRole("button", { name: "Submit report", exact: true });
   await expect(submit).toBeEnabled();
-  await page.evaluate(() => (window as any).releaseOldReportStatus());
+  await page.evaluate(async () => {
+    (window as any).releaseOldReportStatus();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
   await expect(submit).toBeEnabled();
   await expect(form.getByText("Report submitted.", { exact: true })).toHaveCount(0);
 });

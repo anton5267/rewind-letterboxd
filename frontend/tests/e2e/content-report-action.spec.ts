@@ -12,9 +12,10 @@ const commentId = 940104;
 const listId = 940105;
 const emptyPage = { content: [], number: 0, size: 12, totalElements: 0, totalPages: 0 };
 
-for (const locale of ["uk", "en"] as const) {
-  test(`members can report another user's comment and public list in ${locale}`, async ({ page }) => {
+for (const locale of ["uk", "en"] as const) for (const uncertain of [false, true]) {
+  test(`members can report another user's comment and public list in ${locale}${uncertain ? " with uncertain status" : ""}`, async ({ page }) => {
     const submitted: Array<{ path: string; body: unknown }> = [];
+    let commentChecks = 0;
     await installHostedAuthFixture(page.context());
     await page.route(url => url.pathname.startsWith("/api/"), async (route: Route) => {
       const request = route.request();
@@ -43,10 +44,15 @@ for (const locale of ["uk", "en"] as const) {
         content: [{ id: commentId, reviewId, userId: 940107, username: "another-member", userAvatarUrl: null, text: "Comment to report", createdAt: "2026-11-02T12:00:00Z", updatedAt: "2026-11-02T12:00:00Z" }],
         number: 0, size: 20, totalElements: 1, totalPages: 1,
       } });
-      if (pathname === `/api/comments/${commentId}/report` && request.method() === "GET") return route.fulfill({ json: { reported: false } });
-      if (pathname === `/api/lists/public/${listId}/report` && request.method() === "GET") return route.fulfill({ json: { reported: false } });
+      if (pathname === `/api/comments/${commentId}/report` && request.method() === "GET") {
+        return route.fulfill({ json: uncertain && ++commentChecks === 1 ? {} : { reported: false } });
+      }
+      if (pathname === `/api/lists/public/${listId}/report` && request.method() === "GET") {
+        return route.fulfill({ json: { reported: submitted.some(item => item.path === pathname) } });
+      }
       if (pathname === `/api/comments/${commentId}/report` || pathname === `/api/lists/public/${listId}/report`) {
         submitted.push({ path: pathname, body: request.postDataJSON() });
+        if (uncertain && pathname.includes("/lists/")) return route.fulfill({ json: {} });
         return route.fulfill({ json: { id: 940108 + submitted.length, reason: request.postDataJSON().reason, createdAt: "2026-11-03T12:00:00Z" } });
       }
       if (pathname === `/api/lists/public/${listId}`) return route.fulfill({ json: {
@@ -70,6 +76,12 @@ for (const locale of ["uk", "en"] as const) {
     await comments.getByRole("button", { name: labels.showComments }).click();
     const comment = comments.getByRole("listitem").filter({ hasText: "Comment to report" });
     await comment.getByRole("button", { name: labels.reportComment, exact: true }).click();
+    if (uncertain) {
+      await expect(comment.getByRole("alert")).toBeVisible();
+      await expect(comment.getByLabel(labels.reason)).toHaveCount(0);
+      await comment.getByRole("alert").getByRole("button").press("Enter");
+      await expect(comment.getByRole("group", { name: labels.reportComment })).toBeFocused();
+    }
     await comment.getByLabel(labels.reason).selectOption("BULLYING");
     await comment.getByRole("button", { name: labels.send, exact: true }).click();
     await expect(comment.getByRole("status")).toContainText(labels.submitted);
@@ -91,6 +103,7 @@ for (const locale of ["uk", "en"] as const) {
     await page.keyboard.press("Enter");
     await listReportArea.getByLabel(labels.reason).selectOption("INAPPROPRIATE_CONTENT");
     await listReportArea.getByRole("button", { name: labels.send, exact: true }).press("Enter");
+    if (uncertain) await listReportArea.getByRole("alert").getByRole("button").press("Enter");
     await expect(listReportArea.getByRole("status")).toContainText(labels.submitted);
     await page.keyboard.press("Tab");
     await expect(listReportArea.getByRole("button", { name: labels.cancel, exact: true })).toBeFocused();
