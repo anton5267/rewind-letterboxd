@@ -128,6 +128,8 @@
 }
 
 .reportBlock .ratingLabel { margin: 0; color: var(--rewind-muted); font-size: 14px; }
+.reportBlock .error { display: grid; justify-items: start; gap: 10px; margin: 0; }
+.reportBlock .error button:not([class]) { margin-left: 0; }
 .reportBlock:focus-visible { outline: 2px solid var(--rewind-cyan); outline-offset: 3px; }
 .reportLabel { color: #ddd6e3; font-size: 13px; }
 .reportSelect,

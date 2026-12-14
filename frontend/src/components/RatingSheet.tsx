@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getUserRating, setRating as setMovieRating } from "../api/ratings.api";
 import { getMyReviewReport, reportReview, type ReviewReportReason } from "../api/reviews.api";
+import { readReportReceipt, readReportStatus } from "../api/reportResponse";
 import RetryButton from "./RetryButton";
 import { useLocale } from "../i18n";
 import { useDialogFocusTrap } from "../hooks/useDialogFocusTrap";
@@ -50,7 +51,7 @@ export default function RatingSheet({
   const [ratingBusy, setRatingBusy] = useState(false);
   const [reportReason, setReportReason] = useState<ReviewReportReason>("SPAM");
   const [reportStatus, setReportStatus] = useState<{ reported: boolean; reason: ReviewReportReason | null } | null>(null);
-  const [reportLoading, setReportLoading] = useState(false);
+  const [reportLoading, setReportLoading] = useState(reportReviewId !== undefined);
   const [reportAttempt, setReportAttempt] = useState(0);
   const [reportBusy, setReportBusy] = useState(false);
   const [reportError, setReportError] = useState(false);
@@ -141,7 +142,7 @@ export default function RatingSheet({
     setReportLoading(true);
     setReportError(false);
     getMyReviewReport(reportReviewId)
-      .then(({ data }) => { if (current) setReportStatus({ reported: data.reported, reason: data.report?.reason ?? null }); })
+      .then(({ data }) => { if (current) setReportStatus(readReportStatus(data)); })
       .catch(() => { if (current) setReportError(true); })
       .finally(() => { if (current) setReportLoading(false); });
     return () => { current = false; };
@@ -164,13 +165,13 @@ export default function RatingSheet({
   };
 
   const submitReport = async () => {
-    if (!reportReviewId || reportBusy || reportLoading || reportError || reportStatus?.reported) return;
+    if (!reportReviewId || reportBusy || reportLoading || reportError || reportStatus?.reported !== false) return;
     reportBlockRef.current?.focus();
     setReportBusy(true);
     setReportError(false);
     try {
       const { data } = await reportReview(reportReviewId, reportReason);
-      setReportStatus({ reported: true, reason: data.reason });
+      setReportStatus({ reported: true, reason: readReportReceipt(data).reason });
     } catch {
       setReportError(true);
     } finally {
@@ -252,12 +253,15 @@ export default function RatingSheet({
       {subtitle && reportReviewId !== undefined && <div ref={reportBlockRef} className={styles.reportBlock} role="group" aria-labelledby="review-report-title" tabIndex={-1} aria-busy={reportBusy || reportLoading}>
         <p className={styles.ratingLabel} id="review-report-title">{t("reportReview")}</p>
         {reportLoading && <p className={styles.status} role="status">{t("loading")}</p>}
-        {reportError && <p className={styles.error} role="alert">{t("reportReviewError")} <button type="button" onClick={() => {
+        {reportError && <p className={styles.error} role="alert">{t("contentReportError")} <button type="button" onClick={() => {
           reportBlockRef.current?.focus();
+          setReportLoading(true);
+          setReportError(false);
+          setReportStatus(null);
           setReportAttempt(value => value + 1);
         }}>{t("retry")}</button></p>}
         {!reportLoading && !reportError && reportStatus?.reported && <p className={styles.status} role="status">{t("reviewReported")}{reportStatus.reason ? ` · ${t(`reviewReportReason_${reportStatus.reason}`)}` : ""}</p>}
-        {!reportLoading && !reportError && !reportStatus?.reported && <>
+        {!reportLoading && !reportError && reportStatus?.reported === false && <>
           <label className={styles.reportLabel} htmlFor="review-report-reason">{t("reportedReason")}</label>
           <select id="review-report-reason" className={styles.reportSelect} value={reportReason} disabled={reportBusy} onChange={event => setReportReason(event.target.value as ReviewReportReason)}>
             <option value="SPAM">{t("reviewReportReason_SPAM")}</option>
