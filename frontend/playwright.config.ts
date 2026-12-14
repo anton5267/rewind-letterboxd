@@ -30,6 +30,11 @@ if (isLocalHost(e2eHost) && remoteServices.length > 0 && process.env.REWIND_ALLO
 }
 
 export default defineConfig({
+  webServer: process.env.E2E_EDGE_LIST_TAG ? {
+    command: "npm run dev -- --host 127.0.0.1 --port 5176 --strictPort",
+    url: "http://127.0.0.1:5176",
+    reuseExistingServer: false,
+  } : undefined,
   testDir: "./tests/e2e",
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
