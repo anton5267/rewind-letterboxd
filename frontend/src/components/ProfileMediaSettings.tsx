@@ -31,6 +31,47 @@ interface Props {
 }
 type Action = { kind: ProfileMediaKind; image: Blob | null };
 
+function MediaConfirmation({ action, onCancel, onConfirm }: {
+  action: Action;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useLocale();
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const preview = useRef<HTMLImageElement>(null);
+  const [ready, setReady] = useState(!action.image);
+  const [failed, setFailed] = useState(false);
+  const avatar = action.kind === "avatar";
+  const title = t(avatar ? "profileAvatar" : "profileBanner");
+  const remove = t(avatar ? "removeAvatar" : "removeBanner");
+  useEffect(() => {
+    const element = dialog.current!;
+    const url = action.image && URL.createObjectURL(action.image);
+    if (url && preview.current) preview.current.src = url;
+    element.showModal();
+    return () => {
+      element.close();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [action.image]);
+  return <dialog ref={dialog} className={styles.confirm} aria-labelledby={id} aria-describedby={id + "-hint"}
+    onCancel={event => { event.preventDefault(); onCancel(); }}>
+    <h2 id={id}>{action.image ? title : remove}</h2>
+    {action.image && <img ref={preview} alt={title} className={avatar ? styles.avatarCrop : styles.bannerCrop}
+      onLoad={() => setReady(true)} onError={() => setFailed(true)} />}
+    <p id={id + "-hint"}>{t(action.image ? "profileMediaPublishHint" : "profileMediaRemoveHint")}</p>
+    {failed && <p role="alert">{t("profileMediaFormatError")}</p>}
+    <div className={styles.confirmActions}>
+      <button type="button" onClick={onCancel}>{t("cancel")}</button>
+      <button type="button" disabled={!ready || failed} onClick={onConfirm}
+        className={action.image ? styles.publish : styles.confirmRemove}>
+        {action.image ? t("profileMediaPublish") : remove}
+      </button>
+    </div>
+  </dialog>;
+}
+
 export default function ProfileMediaSettings(props: Props) {
   const { user } = useAuth();
   const { t } = useLocale();
@@ -46,6 +87,8 @@ export default function ProfileMediaSettings(props: Props) {
   const [error, setError] = useState("");
   const [savedKind, setSavedKind] = useState<ProfileMediaKind | null>(null);
   const [retry, setRetry] = useState<Action | null>(null);
+  const [pending, setPending] = useState<Action | null>(null);
+  const removeTrigger = useRef<HTMLButtonElement | null>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const origin = useRef<Element | null>(null);
   const active = () => mounted.current && viewerId.current === props.userId;
@@ -102,11 +145,10 @@ export default function ProfileMediaSettings(props: Props) {
     if (token === null) return;
     try {
       const image = await prepareProfileImage(file);
-      if (!active()) {
-        props.finishChange(props.userId, token);
-        return;
-      }
-      await send({ kind, image }, token);
+      props.finishChange(props.userId, token);
+      if (!active()) return;
+      setBusy(null);
+      setPending({ kind, image });
     } catch (error) {
       props.finishChange(props.userId, token);
       if (!active()) return;
@@ -169,7 +211,6 @@ export default function ProfileMediaSettings(props: Props) {
             : <p role="alert">{error}</p>}
         </div>
       )}
-      {savedKind && <p role="status">{t(savedKind === "avatar" ? "profileAvatarSaved" : "profileBannerSaved")}</p>}
       {panels.map((panel) => (
         <section
           key={panel.kind}
@@ -226,16 +267,33 @@ export default function ProfileMediaSettings(props: Props) {
                 type="button"
                 className={styles.remove}
                 disabled={disabled}
-                onClick={() => run({ kind: panel.kind, image: null })}
+                onClick={event => {
+                  removeTrigger.current = event.currentTarget;
+                  setPending({ kind: panel.kind, image: null });
+                }}
               >
                 {panel.remove}
               </button>
             )}
           </div>
+          {savedKind === panel.kind && <p role="status">{t(savedKind === "avatar" ? "profileAvatarSaved" : "profileBannerSaved")}</p>}
           <p className={styles.hint}>{t("profileMediaLimits")}</p>
         </section>
       ))}
       <p className={styles.privacy}>{t("profileMediaPublicHint")}</p>
+      {pending && <MediaConfirmation action={pending}
+        onCancel={() => {
+          const trigger = pending.image
+            ? (pending.kind === "avatar" ? avatarSelect : bannerSelect).current
+            : removeTrigger.current;
+          setPending(null);
+          requestAnimationFrame(() => { if (trigger?.isConnected) trigger.focus(); });
+        }}
+        onConfirm={() => {
+          setPending(null);
+          run(pending);
+        }}
+      />}
     </div>
   );
 }
