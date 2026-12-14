@@ -639,8 +639,24 @@
   :global(main[data-admin-movie-page=true]) .sectionHeader > .tmdbDisclosure[open] { grid-area: 2 / 1 / auto / -1; }
   :global(main[data-admin-movie-page=true]) .sectionHeader > .editor[open] + .tmdbDisclosure[open] { grid-row: 3; }
   :global(main[data-admin-movie-page=true]) .tmdbDisclosure > summary { margin-inline: 0 auto; }
-  :global(main[data-admin-movie-page=true]) .catalogSearch { position: relative; left: -9px; width: min(402px, 100%); flex-wrap: nowrap; align-items: center; gap: 0; margin: 0 auto 85px; }
-  :global(main[data-admin-movie-page=true]) .catalogSearchField { display: block; min-width: 0; flex: 1 1 auto; }
+  :global(main[data-admin-movie-page=true]) .catalogSearch {
+    display: grid;
+    position: relative;
+    left: -9px;
+    grid-template-columns: minmax(0, 1fr) 41px;
+    width: min(402px, 100%);
+    align-items: center;
+    gap: 8px 0;
+    margin: 0 auto 85px;
+  }
+  :global(main[data-admin-movie-page=true]) .catalogSearch:has(> button[type="button"]) { margin-bottom: 33px; }
+  :global(main[data-admin-movie-page=true]) .catalogSearchField { display: block; min-width: 0; }
+  :global(main[data-admin-movie-page=true]) .catalogSearch > button[type="button"] {
+    grid-column: 1 / -1;
+    justify-self: end;
+    padding: 6px 12px;
+    border-radius: 22px;
+  }
   :global(main[data-admin-movie-page=true]) .catalogSearchField input { height: 41px; min-height: 41px; border-radius: 21px 0 0 21px; }
   :global(main[data-admin-movie-page=true]) .catalogSearch > button[type="submit"] { display: grid; width: 41px; height: 41px; min-height: 41px; flex: 0 0 41px; place-items: center; padding: 0; border-radius: 0 21px 21px 0; }
   :global(main[data-admin-movie-page=true]) .movieRow { gap: 36px; }
@@ -681,56 +697,6 @@
   .movieList {
     grid-template-columns: 1fr;
     gap: 18px;
-  }
-}
-
-@media (max-width: 480px) {
-  .movieRow {
-    min-height: 0;
-    gap: 14px;
-    padding: 14px;
-    border-radius: 22px;
-  }
-
-  .posterColumn { flex-basis: 88px; }
-
-  .poster {
-    flex-basis: 88px;
-    width: 88px;
-    height: 132px;
-    min-height: 132px;
-    border-radius: 10px;
-  }
-
-  .poster img {
-    min-height: 0;
-  }
-
-  .movieCardHeading {
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .movieCardHeading h3 {
-    font-size: 16px;
-  }
-
-  .movieRating {
-    font-size: 15px;
-  }
-
-  .movieStat { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-  .movieStat > span { min-width: 0; overflow-wrap: anywhere; }
-
-  .movieCardActions > button {
-    min-width: 0;
-  }
-
-  .movieActionsPanel {
-    right: auto;
-    left: 0;
-    width: min(260px, calc(100vw - 72px));
-    min-width: 0;
   }
 }
 
@@ -895,13 +861,74 @@
 }
 
 @media (min-width: 768px) and (max-width: 1100px) {
-  .movieRow { gap: 20px; }
-  .poster { flex-basis: 120px; width: 120px; height: 180px; min-height: 180px; }
-  .movieStat { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-  .movieStat > span { min-width: 0; overflow-wrap: anywhere; }
-  .movieStat > strong { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
   .editing .movieForm { max-width: none; grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); gap: 18px 24px; }
   .editing .editorFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .editing .editorWideField { grid-column: 1 / -1; }
   .editing .editorPoster { width: 100%; height: auto; aspect-ratio: 275 / 411; }
+}
+
+@media (max-width: 560px), (min-width: 768px) and (max-width: 1100px) {
+  .movieRow {
+    display: grid;
+    container-type: inline-size;
+    grid-template-columns: 88px minmax(0, 1fr) max-content;
+    grid-template-areas:
+      "poster heading heading"
+      "poster metadata metadata"
+      "stats stats stats"
+      "edit edit actions";
+    grid-template-rows: auto 1fr auto auto;
+    min-height: 0;
+    gap: 14px;
+    padding: 14px;
+    border-radius: 22px;
+  }
+
+  .posterColumn, .movieCardContent { display: contents; }
+  .posterColumn > button, .movieActions > summary { padding-inline: 8px; font-size: 15px; }
+  .posterColumn > button { grid-area: edit; min-width: 0; align-self: start; }
+  .movieMetadata { grid-area: metadata; align-content: start; gap: 6px; }
+  .movieStats { grid-area: stats; }
+  .movieCardActions { grid-area: actions; }
+
+  .poster {
+    grid-area: poster;
+    width: 88px;
+    height: 132px;
+    min-height: 132px;
+    border-radius: 10px;
+  }
+
+  .poster img {
+    min-height: 0;
+  }
+
+  .movieCardHeading {
+    grid-area: heading;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .movieCardHeading h3 {
+    font-size: 16px;
+  }
+
+  .movieRating {
+    font-size: 15px;
+  }
+
+  .movieStat { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .movieStat > span { min-width: 0; overflow-wrap: anywhere; }
+
+  .movieActions { width: min-content; }
+  .movieActions > summary { white-space: nowrap; }
+  .movieActionsPanel {
+    position: static;
+    box-sizing: border-box;
+    width: 100cqi;
+    margin-left: calc(100% - 100cqi);
+    margin-top: 12px;
+    min-width: 0;
+    box-shadow: none;
+  }
 }

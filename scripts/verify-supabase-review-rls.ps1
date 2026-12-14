@@ -574,7 +574,7 @@ FROM rewind.lists WHERE id=$publicListId;
             $env:VITE_API_PROXY_TARGET = $script:edgeUrl
             foreach ($browser in 'chrome', 'webkit') {
                 $env:E2E_BROWSER = $browser
-                node node_modules/@playwright/test/cli.js test list-discovery-controls.spec.ts edge-guest-reading.spec.ts edge-list-visibility.spec.ts --grep 'isolated Edge' --reporter=line --retries=0
+                node node_modules/@playwright/test/cli.js test list-discovery-controls.spec.ts edge-guest-reading.spec.ts edge-list-visibility.spec.ts admin-movie-search.spec.ts --grep 'isolated Edge' --reporter=line --retries=0
                 if ($LASTEXITCODE -ne 0) { throw "Edge browser test failed in $browser." }
             }
         } finally {
@@ -585,9 +585,12 @@ FROM rewind.lists WHERE id=$publicListId;
             if ($deleted.StatusCode -ne 204) { throw "Tagged list cleanup failed for $fixtureId." }
         }
         # Loading the reader's account creates the three default lists on first use.
-        $readerLists = Invoke-Postgres "SELECT string_agg(list_type::text, ',' ORDER BY list_type::text) FROM rewind.lists WHERE user_id=2 AND list_type <> 'CUSTOM' AND NOT is_public;" 'Check reader system lists'
-        if ($readerLists -ne 'FAVORITES,WATCHED,WATCHLIST') { throw "Unexpected reader system lists: $readerLists" }
-        $expectedAdminListCount += 3
+        # Opening the app as the reader and the catalog admin initializes their private lists.
+        foreach ($browserUserId in 2, 3) {
+            $systemLists = Invoke-Postgres "SELECT string_agg(list_type::text, ',' ORDER BY list_type::text) FROM rewind.lists WHERE user_id=$browserUserId AND list_type <> 'CUSTOM' AND NOT is_public;" 'Check private system lists'
+            if ($systemLists -ne 'FAVORITES,WATCHED,WATCHLIST') { throw "Unexpected system lists for user ${browserUserId}: $systemLists" }
+            $expectedAdminListCount += 3
+        }
     }
     $likedReviewsResponse = Invoke-Edge 'GET' '/api/users/2/liked-reviews?page=0&size=10' ''
     $likedReviews = $likedReviewsResponse.Content | ConvertFrom-Json
