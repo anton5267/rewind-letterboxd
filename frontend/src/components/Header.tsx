@@ -258,7 +258,12 @@ function HeaderContent() {
             setAccountOpen(false);
             accountToggleRef.current?.focus();
           }}>
-          <button ref={accountToggleRef} className={styles.accountToggle} type="button" aria-expanded={accountOpen} aria-controls={accountOpen ? "desktop-account-links" : undefined} onClick={() => setAccountOpen(open => !open)}>
+          <button ref={accountToggleRef} className={styles.accountToggle} type="button" aria-expanded={accountOpen} aria-controls={accountOpen ? "desktop-account-links" : undefined}
+            onClick={event => {
+              // WebKit can leave focus on the document after a pointer click.
+              event.currentTarget.focus({ preventScroll: true });
+              setAccountOpen(open => !open);
+            }}>
             <span>{t("account")}</span>
             {isAuth && unreadMessages + unreadNotifications > 0 && <span className={styles.badge} aria-label={`${t("unread")}: ${unreadMessages + unreadNotifications}`}>{unreadMessages + unreadNotifications > 99 ? "99+" : unreadMessages + unreadNotifications}</span>}
           </button>

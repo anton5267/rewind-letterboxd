@@ -2,6 +2,12 @@
 
 This page records production checks and what each check covered. Detailed historical results are in the [archive](../archive/README.md).
 
+## Film recommendations and fast navigation — 14 December 2026
+
+- On the live 393px Ukrainian Avengers page, opening the sixth recommendation and going back moved its left edge from 274px to 559px and lost focus. Browser tests cover repeated history and toolbar returns, delayed reviews, nested film navigation and a removed recommendation. If the film disappears the section heading receives focus.
+- A WebKit run showed that clicking Account during a slow film transition left the menu open without keyboard focus. The test now checks Escape and focus after closing as well.
+- Rapid tab selection restored a stale global query. A synchronous submit and tab click reproduced the issue independently of API timing. Tab changes now use the submitted URL, and an obsolete empty response cannot trigger a TMDB redirect after the query or tab changes.
+
 ## Search suggestions and mobile shortcuts — 14 December 2026
 
 - On the live Ukrainian Discovery page the 1999 filter applied to the popular rail, but searching for Avengers still suggested movies from 2012 and 2026. The suggestions request omitted year, minimum rating and genre. The new browser test checks the suggestions after typing, changing two filters and clearing the year without retyping.

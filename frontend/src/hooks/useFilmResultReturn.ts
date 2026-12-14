@@ -5,7 +5,7 @@ type FilmResultOrigin = { anchor: string; expanded?: boolean; discoverySearch?: 
 
 // Match the exact history entry so a new search never inherits a prior visit's focus.
 const openedResults = new Map<string, FilmResultOrigin>();
-const filmAnchorPattern = /^(?:film-result-(?:film|review)|film-credit-(?:actor|director|producer|writer)|filmography-result-(?:person-films|person-(?:actor|director|producer|writer)-\d+-grid))-\d+$/;
+const filmAnchorPattern = /^(?:film-result-(?:film|review)|film-similar|film-credit-(?:actor|director|producer|writer)|filmography-result-(?:person-films|person-(?:actor|director|producer|writer)-\d+-grid))-\d+$/;
 const discoveryAnchorPattern = /^discover-(?:film-query|(?:popular-(?:poster|open|title)|recent|crew|review-(?:poster|title|author|avatar|text))-[1-9]\d*)$/;
 const publicListAnchorPattern = /^public-list-(?:film-\d+|card-(?:recent|popular|recently-liked|team|featured)-(?:poster|title))-\d+$/;
 const tmdbFeaturedAnchorPattern = /^tmdb-featured-(?:poster|title|preview)-\d+$/;
@@ -35,18 +35,23 @@ export function useFilmResultReturn(ready: boolean, anchorPrefix?: string) {
   const result = saved ?? readFilmResultOrigin(state?.restoreFilmResult);
   const anchor = result?.anchor;
 
+  // Two film URLs can share one mounted page. Back may revisit the same key more than once.
+  useEffect(() => { restoredEntry.current = null; }, [key]);
+
   useEffect(() => {
     if (!ready || !anchor || restoredEntry.current === key) return;
     if (anchorPrefix && !anchor.startsWith(anchorPrefix)) return;
     const returningToTmdbDiscovery = hash === "#tmdb-discovery-panel" && anchor.startsWith("tmdb-catalog-discovery-");
-    if (hash && !anchor.startsWith("film-credit-") && !anchor.startsWith("filmography-result-")
+    if (hash && !anchor.startsWith("film-credit-") && !anchor.startsWith("film-similar-") && !anchor.startsWith("filmography-result-")
       && !anchor.startsWith("public-list-") && !anchor.startsWith("tmdb-featured-") && !returningToTmdbDiscovery) return;
     const frame = window.requestAnimationFrame(() => {
       const target = document.getElementById(anchor)
-        ?? [...document.querySelectorAll<HTMLAnchorElement>("a[data-return-anchor]")]
-          .find(link => link.dataset.returnAnchor === anchor && link.getClientRects().length > 0);
+        ?? (anchor.startsWith("film-similar-") ? document.getElementById("similar-title")
+          : [...document.querySelectorAll<HTMLAnchorElement>("a[data-return-anchor]")]
+            .find(link => link.dataset.returnAnchor === anchor && link.getClientRects().length > 0));
       const searchInput = anchor === "discover-film-query" && target instanceof HTMLInputElement;
-      if (!(target instanceof HTMLAnchorElement || searchInput) || !target.getClientRects().length) return;
+      const similarHeading = target instanceof HTMLHeadingElement && target.id === "similar-title";
+      if (!(target instanceof HTMLAnchorElement || searchInput || similarHeading) || !target.getClientRects().length) return;
       restoredEntry.current = key;
       const active = document.activeElement;
       // A quick Back can keep WebKit's focus on the panel that contained the tapped result.
