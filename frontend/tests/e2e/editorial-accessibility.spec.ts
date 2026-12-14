@@ -24,8 +24,8 @@ function silentWav() {
   return buffer;
 }
 
-for (const fixture of fallbackCases) {
-  test(`journal marks ${fixture.articleLang} fallback text inside ${fixture.routeLang} UI and retries a media load failure`, async ({ page, baseURL }) => {
+for (const fixture of fallbackCases) for (const moveFocus of [false, true]) {
+  test(`journal marks ${fixture.articleLang} fallback text inside ${fixture.routeLang} UI and retries a media load failure${moveFocus ? " after focus moves" : ""}`, async ({ page, baseURL }) => {
     const audioUrl = new URL("/__e2e/journal-podcast.wav", baseURL).href;
     const article = {
       id: 920001, slug: "editorial-language-fixture", language: fixture.articleLang,
@@ -38,13 +38,23 @@ for (const fixture of fallbackCases) {
     let audioRequests = 0;
     let releaseRetry = () => {};
     const retryReady = new Promise<void>(resolve => { releaseRetry = resolve; });
+    let releaseSuccess = () => {};
+    const successReady = new Promise<void>(resolve => { releaseSuccess = resolve; });
     await page.route(audioUrl, async route => {
       audioRequests += 1;
       const requestNumber = audioRequests;
       if (requestNumber === 2) await retryReady;
-      return requestNumber < 3
-        ? route.fulfill({ status: 503, body: "Media temporarily unavailable" })
-        : route.fulfill({ contentType: "audio/wav", body: silentWav() });
+      if (requestNumber < 3) return route.fulfill({ status: 503, body: "Media temporarily unavailable" });
+      await successReady;
+      const wav = silentWav();
+      const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range ?? "");
+      if (!range) return route.fulfill({ contentType: "audio/wav", body: wav });
+      const start = Number(range[1]);
+      const end = Math.min(Number(range[2] || wav.length - 1), wav.length - 1);
+      return route.fulfill({
+        status: 206, contentType: "audio/wav", body: wav.subarray(start, end + 1),
+        headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${end}/${wav.length}` },
+      });
     });
 
     await page.goto(`/${fixture.routeLang}/journal`);
@@ -63,6 +73,10 @@ for (const fixture of fallbackCases) {
     await expect(audio).toHaveAttribute("src", audioUrl);
     await expect(page.getByRole("alert")).toContainText(fixture.audioError);
     const retry = page.getByRole("button", { name: fixture.retry, exact: true });
+    await audio.evaluate(node => {
+      node.dataset.loads = "0";
+      node.addEventListener("loadstart", () => { node.dataset.loads = String(Number(node.dataset.loads) + 1); });
+    });
     await retry.focus();
     try {
       await retry.press("Enter");
@@ -77,13 +91,21 @@ for (const fixture of fallbackCases) {
     const repeatedRetry = page.getByRole("button", { name: fixture.retry, exact: true });
     await expect(repeatedRetry).toHaveAttribute("aria-busy", "false");
     await expect(repeatedRetry).toBeFocused();
-    await repeatedRetry.press("Enter");
-    await expect.poll(() => audioRequests).toBe(3);
-    await expect(audio).toBeFocused();
+    const nextLink = page.getByRole("contentinfo").getByRole("link").first();
+    try {
+      await repeatedRetry.press("Enter");
+      await expect.poll(() => audioRequests).toBe(3);
+      if (moveFocus) await nextLink.focus();
+    } finally {
+      releaseSuccess();
+    }
     await expect.poll(() => audio.evaluate(element => (element as HTMLAudioElement).readyState)).toBeGreaterThanOrEqual(1);
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(audio).toHaveAttribute("src", audioUrl);
-    expect(audioRequests).toBe(3);
+    await expect(moveFocus ? nextLink : audio).toBeFocused();
+    // Count media loads rather than the number of byte ranges requested.
+    await expect(audio).toHaveAttribute("data-loads", "2");
+    await expect(audio).toHaveJSProperty("paused", true);
   });
 }
 

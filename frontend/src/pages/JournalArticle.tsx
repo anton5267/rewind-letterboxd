@@ -53,23 +53,6 @@ export default function JournalArticle() {
     return () => window.cancelAnimationFrame(frame);
   }, [article, error, lang, slug]);
 
-  useEffect(() => {
-    const pending = audioRetryFocus.current;
-    if (!pending || audioLoading) return;
-    if (audioError) {
-      audioRetryFocus.current = null;
-      return;
-    }
-    const frame = window.requestAnimationFrame(() => {
-      if (audioRetryFocus.current !== pending) return;
-      audioRetryFocus.current = null;
-      const active = document.activeElement;
-      if (active !== document.body && active !== pending.origin) return;
-      audioRef.current?.focus();
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [audioError, audioLoading]);
-
   const retryArticle = () => {
     retryOrigin.current = document.activeElement;
     focusAfterRetry.current = true;
@@ -139,8 +122,15 @@ export default function JournalArticle() {
           {audioUrl && <div className={styles.audioBlock} role="group" aria-label={t("podcastAudio")} aria-busy={audioLoading}>
             <audio ref={audioRef} className={styles.audio} controls preload="metadata" src={audioUrl} aria-label={t("podcastAudio")}
               onLoadStart={() => setAudioLoading(true)}
-              onLoadedMetadata={() => { setAudioLoading(false); setAudioError(false); }}
-              onError={() => { setAudioLoading(false); setAudioError(true); }}
+              onLoadedMetadata={event => {
+                // Transfer focus before the retry button disappears and route focus can run.
+                const pending = audioRetryFocus.current;
+                audioRetryFocus.current = null;
+                if (pending && document.activeElement === pending.origin) event.currentTarget.focus();
+                setAudioLoading(false);
+                setAudioError(false);
+              }}
+              onError={() => { audioRetryFocus.current = null; setAudioLoading(false); setAudioError(true); }}
             >{t("podcastAudioUnavailable")}</audio>
             {audioLoading && !audioError && <p className={`${styles.status} ${styles.audioFeedback}`} role="status">{t("loading")}</p>}
             {audioError && <RetryNotice className={`${audioLoading ? styles.status : styles.error} ${styles.audioFeedback}`}
