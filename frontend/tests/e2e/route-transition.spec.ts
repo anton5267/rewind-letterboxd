@@ -61,6 +61,52 @@ async function startsAtContent(page: Page, selector: string) {
   expect(await heading.evaluate(element => getComputedStyle(element).outlineStyle)).toBe("solid");
 }
 
+test("returning to a changed recommendation list falls back to its heading", async ({ page }) => {
+  const writes = await fixture(page);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto(`/en/films/${movies[0].id}`);
+  await page.getByRole("link", { name: movies[7].title, exact: true }).click();
+  await expect(page.locator("#movie-title")).toHaveText(movies[7].title);
+  await page.route(`**/api/movies/${movies[0].id}/details`, route => route.fulfill({ json: {
+    ...movies[0], genres: [], actors: [], directors: [], producers: [], externalRatings: [], similarMovies: [],
+  } }));
+  await page.goBack();
+  await expect(page.locator("#movie-title")).toHaveText(movies[0].title);
+  await expect(page.locator("#similar-title")).toBeFocused();
+  await expect(page.locator("#similar-title")).toBeInViewport();
+  expect(writes).toEqual([]);
+});
+
+test("returning to similar films restores the selected card through history and the film toolbar", async ({ page }) => {
+  const writes = await fixture(page);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto(`/en/films/${movies[0].id}`);
+  const card = page.getByRole("link", { name: movies[7].title, exact: true });
+  for (const back of ["history", "toolbar", "history"]) {
+    await card.focus();
+    await card.press("Enter");
+    await expect(page.locator("#movie-title")).toHaveText(movies[7].title);
+    if (back === "history") await page.goBack();
+    else {
+      const gate = deferred();
+      await page.route(`**/api/movies/${movies[0].id}/reviews?*`, async route => {
+        await gate.promise;
+        await route.fulfill({ json: emptyPage });
+      }, { times: 1 });
+      try {
+        await page.getByRole("main").getByRole("link", { name: "Back to film", exact: true }).click();
+        await expect(page.locator("#movie-title")).toHaveText(movies[0].title);
+        await expect(page.locator('section[aria-labelledby="reviews-title"]')).toHaveAttribute("aria-busy", "true");
+      } finally { gate.resolve(); }
+    }
+    await ready(page, "#movie-title");
+    await expect(page.locator("#movie-title")).toHaveText(movies[0].title);
+    await expect(card).toBeFocused();
+    await expect(card).toBeInViewport({ ratio: 0.95 });
+  }
+  expect(writes).toEqual([]);
+});
+
 test("initial route readiness avoids forced layout reads while Home is loading", async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 823 });
   await page.addInitScript(() => {
@@ -214,6 +260,9 @@ test("a slow route does not close an account menu the visitor just opened", asyn
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await expect(account).toBeFocused();
     await expect(account).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(account).toHaveAttribute("aria-expanded", "false");
+    await expect(account).toBeFocused();
   } finally { gate.resolve(); }
 });
 

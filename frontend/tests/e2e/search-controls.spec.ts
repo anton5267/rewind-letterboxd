@@ -279,6 +279,22 @@ test("a failed Films search stays in global search", async ({ page }) => {
   await expect(page.getByRole("tabpanel", { name: "Films", exact: true }).getByRole("alert")).toContainText("Could not complete the search.");
 });
 
+test("immediate tab selection uses the just-submitted query", async ({ page }) => {
+  await page.route("**/api/search/global?**", route => route.fulfill({ json: {
+    ...emptyGlobalResults,
+    films: { content: [{ id: 42, title: "Dune", releaseDate: "2021-10-22", rating: 4, photoUrl: null }], number: 0, totalElements: 1, totalPages: 1, size: 6 },
+  } }));
+  await page.goto("/uk/search?q=Old");
+  const search = page.locator("#global-search-query");
+  await search.fill("Dune");
+  await search.evaluate(element => {
+    (element as HTMLInputElement).form!.requestSubmit();
+    document.getElementById("global-search-tab-films")!.click();
+  });
+  await expect(page).toHaveURL("/uk/search?q=Dune&tab=films");
+  await expect(search).toHaveValue("Dune");
+});
+
 test("a stale empty Films response cannot redirect a newer search", async ({ page }) => {
   let releaseOldResponse = () => {};
   let signalOldRequest = () => {};
@@ -819,10 +835,10 @@ test("the mobile film detail back button restores catalog filters and the result
     await page.getByRole("link", { name: movie.title, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: movie.title })).toBeVisible();
   }
-  for (const movie of [secondMovie, catalogMovie]) {
+  for (const [movie, selected] of [[secondMovie, thirdMovie], [catalogMovie, secondMovie]]) {
     await page.getByRole("main").getByRole("link", { name: "Back to film", exact: true }).click({ timeout: 5000 });
     await expect(page).toHaveURL(`/en/films/${movie.id}#similar-title`);
-    await expect(page.locator("#similar-title")).toBeFocused();
+    await expect(page.getByRole("link", { name: selected.title, exact: true })).toBeFocused();
   }
   await page.getByRole("main").getByRole("link", { name: "Films", exact: true }).click();
   await expect(page).toHaveURL(catalog);

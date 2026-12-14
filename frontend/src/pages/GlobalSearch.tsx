@@ -195,11 +195,14 @@ export default function GlobalSearch() {
 
   useEffect(() => {
     if (!shouldFallbackToTmdb) return;
+    const current = new URLSearchParams(window.location.search);
+    if (current.get("q")?.trim() !== query || current.get("tab") !== "films") return;
     navigate(path(`/films?q=${encodeURIComponent(query)}`), { replace: true });
   }, [navigate, path, query, shouldFallbackToTmdb]);
 
   const selectTab = (nextTab: SearchTab) => {
-    const next = new URLSearchParams(searchParams);
+    // BrowserRouter commits the submitted URL before React renders the next query.
+    const next = new URLSearchParams(window.location.search);
     if (nextTab === "all") next.delete("tab");
     else next.set("tab", nextTab);
     setSearchParams(next);

@@ -191,7 +191,8 @@ export default function MovieDetails() {
     : filmResultOrigin?.discoverySearch !== undefined
       ? { pathname: path("/films/discover"), search: filmResultOrigin.discoverySearch }
       : globalSearch ? `${path("/search")}?${globalSearch}` : `${path("/films")}${catalogSearch ? `?${catalogSearch}` : ""}`;
-  const backState = fromSimilarFilm ? similarFilmSource.state : fromFilmography ? filmography.source : fromPublicList ? publicListSource.state
+  const backState = fromSimilarFilm ? { ...similarFilmSource.state, restoreFilmResult: { anchor: `film-similar-${movieId}` } }
+    : fromFilmography ? filmography.source : fromPublicList ? publicListSource.state
     : filmResultOrigin ? { restoreFilmResult: filmResultOrigin } : undefined;
   const backLabel = fromSimilarFilm ? "backToMovie" : fromFilmography ? "back" : fromPublicList ? "backToPublicList" : globalSearch ? "search" : "films";
   const hasContextualBack = backLabel !== "films" || Boolean(catalogSearch || filmResultOrigin);
@@ -230,7 +231,11 @@ export default function MovieDetails() {
   const [loadError, setLoadError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
-  const { resultLink } = useFilmResultReturn(!loading && movie?.id === movieId);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  // The recommendations move when the review placeholders above them disappear.
+  const reviewsSettled = !reviewsLoading && (!isAuth || myReviewReady);
+  const { result: returnTarget, resultLink, rememberResult } = useFilmResultReturn(!loading && movie?.id === movieId && reviewsSettled);
+  const returnAnchor = returnTarget?.anchor;
   const creditLink = (type: FilmographyType, personId: number) => {
     const anchor = `film-credit-${type}-${personId}`;
     return {
@@ -239,7 +244,6 @@ export default function MovieDetails() {
       ...resultLink({ anchor }, personSource, "personFromFilmCredit"),
     };
   };
-  const [reviewsLoading, setReviewsLoading] = useState(true);
   const [reviewsLoadError, setReviewsLoadError] = useState(false);
   const [reviewsAttempt, setReviewsAttempt] = useState(0);
   const [mutationBusy, setMutationBusy] = useState<string | null>(null);
@@ -301,10 +305,11 @@ export default function MovieDetails() {
 
   useEffect(() => {
     if ((hash !== "#reviews-title" && hash !== "#similar-title") || loading || movie?.id !== movieId) return;
+    if (returnAnchor?.startsWith("film-similar-")) return;
     const heading = document.getElementById(hash.slice(1));
     heading?.focus({ preventScroll: true });
     heading?.scrollIntoView({ block: "center" });
-  }, [hash, loading, movie?.id, movieId]);
+  }, [hash, loading, movie?.id, movieId, returnAnchor]);
 
   useEffect(() => {
     movieRetryFocus.current = null;
@@ -985,7 +990,8 @@ export default function MovieDetails() {
   const discoveryGenreId = movie?.genres.find(({ tmdbId }) => tmdbId != null && Number.isSafeInteger(tmdbId) && tmdbId > 0)?.tmdbId;
   const movieYear = formatMovieYear(movie?.releaseDate, "");
   const documentTitle = movieYear ? `${movieTitle} (${movieYear})` : movieTitle;
-  const pageBusy = loading || reviewsLoading || listsLoading || ratingLoading || (isAuth && !myReviewReady) || mutationBusy !== null;
+  const pageBusy = (movie !== null && movie.id !== movieId) || loading || reviewsLoading || listsLoading || ratingLoading
+    || (isAuth && !myReviewReady) || mutationBusy !== null;
 
   if (!validMovieId) return <main className={styles.state} aria-labelledby="movie-state-title" aria-busy={false}><h1 id="movie-state-title" className="srOnly">{t("films")}</h1><p role="alert">{t("invalidMovieId")}</p></main>;
   return <main ref={movieStateRef} className={styles.page} data-movie-id={movie?.id} data-film-layout={isDune ? "dune" : undefined} aria-labelledby={movie ? "movie-title" : "movie-state-title"} aria-busy={pageBusy}>
@@ -1212,7 +1218,9 @@ export default function MovieDetails() {
             }}>{t("tmdbDiscoverOpen")}</Link>
           </div> : <div className={styles.similarGrid} onFocus={revealFocusedRailCard}>{movie.similarMovies.map(item => {
             const similarTitle = editorialText(item.title, t("untitledFilm"));
-            return <Link className={styles.similarCard} key={item.id} to={path(`/films/${item.id}`)} state={similarFilmLinkState} aria-label={similarTitle}>
+            const anchor = `film-similar-${item.id}`;
+            return <Link className={styles.similarCard} key={item.id} id={anchor} onClick={rememberResult({ anchor })}
+              to={path(`/films/${item.id}`)} state={similarFilmLinkState} aria-label={similarTitle}>
               <span className={styles.similarPoster}><ResilientImage src={item.photoUrl} alt="" fallback={<span className={styles.similarFallback} aria-hidden="true">{similarTitle.slice(0, 1)}</span>} /></span>
               <span className={styles.similarTitle}>{similarTitle}</span>
               <span className={styles.similarMeta}>{formatMovieYear(item.releaseDate, t("unknownYear"))}{item.rating !== null ? ` · ★ ${item.rating}` : ""}</span>
