@@ -912,14 +912,13 @@
   .ratingSummaryRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #bcb8c1; font-size: 12px; }
   .movieRating { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-size: 24px; white-space: nowrap; }
   .externalRatingPill { padding: 5px 8px; border: 1px solid #555; border-radius: 999px; background: #000; font-size: 10px; line-height: normal; }
-  .crewRail { display: flex; gap: 0; overflow-x: auto; overscroll-behavior-inline: contain; padding: 0 0 2px; scroll-snap-type: x proximity; }
-  .crewCard { display: grid; min-width: 0; flex: 0 0 90px; justify-items: center; align-content: start; gap: 8px; color: #fff; text-align: center; text-decoration: none; scroll-snap-align: start; }
+  .crewRail { display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-inline: contain; padding: 0 0 2.5px; scroll-snap-type: x proximity; }
+  .crewCard { display: grid; min-width: 0; flex: 0 0 87px; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 3px; color: #fff; text-align: center; text-decoration: none; scroll-snap-align: start; }
   .crewCard:focus-visible { outline-offset: -3px; }
-  .crewAvatar { display: grid; width: 68px; aspect-ratio: 1; place-items: center; border-radius: 50%; background: #333; color: #fff; font-weight: 800; }
+  .crewAvatar { display: flex; width: 69.21px; height: 69.21px; margin-bottom: 5px; align-items: center; justify-content: center; overflow: hidden; border-radius: 50%; background: #333; color: #fff; font-weight: 800; }
   .crewCard strong,
-  .crewCard small { max-width: 90px; overflow-wrap: anywhere; }
-  .crewCard strong { font-size: 11px; line-height: 1.2; }
-  .crewCard small { color: var(--rewind-muted); font-size: 11px; line-height: 1.2; }
+  .crewCard small { max-width: 100%; overflow-wrap: anywhere; font-size: 11px; font-weight: 500; line-height: 14px; }
+  .crewCard small { color: #adadad; }
   .section { border-color: #36363a; background: #242426; color: #fff; box-shadow: none; }
   .similarSection,
   .reviewsSection { background: #1f1f1f; }

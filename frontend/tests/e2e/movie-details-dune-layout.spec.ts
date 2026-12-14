@@ -43,6 +43,42 @@ const reviewPage = {
   ], number: 0, size: 10, totalElements: 2, totalPages: 1,
 };
 
+test("phone cast portraits stay circular with tall images, missing photos and long names", async ({ page }) => {
+  await page.route("https://dune-movie-fixture.invalid/**", route => route.fulfill({
+    contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"/>',
+  }));
+  await page.route("**/api/movies/435/details", route => route.fulfill({ json: {
+    ...details, tmdbId: 1, title: "Test film",
+    actors: [{ ...details.actors[0], name: "Long".repeat(12), photoUrl: null }, ...details.actors.slice(1)],
+  } }));
+  await page.route("**/api/movies/435/reviews**", route => route.fulfill({ json: reviewPage }));
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/uk/films/435");
+  const cards = page.locator('section[aria-labelledby="mobile-crew-title"] a');
+  await expect(cards).toHaveCount(7);
+  const photo = cards.first().locator("img");
+  await expect.poll(() => photo.evaluate(img => (img as HTMLImageElement).naturalHeight)).toBe(300);
+  const initial = cards.nth(1).locator("span[aria-hidden]");
+  await expect(initial).toHaveText("L");
+  for (const width of [393, 320, 600]) {
+    await page.setViewportSize({ width, height: 852 });
+    for (const portrait of [photo, initial]) {
+      const box = (await portrait.boundingBox())!;
+      expect(box.height).toBeCloseTo(box.width, 1);
+      expect(box.width).toBeCloseTo(69.21, 1);
+      await expect(portrait).toHaveCSS("border-radius", "50%");
+    }
+    await expect(photo).toHaveCSS("object-fit", "cover");
+    const first = (await cards.first().boundingBox())!;
+    const second = (await cards.nth(1).boundingBox())!;
+    expect(first.width).toBe(87);
+    expect(second.x - first.x - first.width).toBe(4);
+    expect(await cards.nth(1).evaluate(card => card.scrollWidth <= card.clientWidth)).toBe(true);
+    await cards.last().focus();
+    await expect(cards.last()).toBeInViewport({ ratio: 0.95 });
+  }
+});
+
 test("Dune phone composition grows with plot and storyline content", async ({ page }) => {
   await page.route("https://dune-movie-fixture.invalid/**", async route => {
     const filename = new URL(route.request().url()).pathname.slice(1);
