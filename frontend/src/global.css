@@ -76,6 +76,8 @@ body { font-family: var(--rewind-font-sans); background: var(--rewind-black); co
 body:has(main[data-rewind-route$="/admin"]) .footer.hqAccountsDesktopParity .nav { font-family: var(--rewind-font-sans); }
 img { max-width: 100%; }
 button, input, select, textarea { font: inherit; }
+/* Native selects in WebKit otherwise paint a light surface behind our light text. */
+select { color-scheme: dark; }
 a { color: inherit; }
 
 .skipToContent {

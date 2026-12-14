@@ -59,7 +59,8 @@ test("Person filmography adapts across widths and can return to the original sea
       const filters = page.getByRole("button", { name: locale === "uk" ? /фільтри/i : /filters/i });
       await filters.click();
       await expect(filters).toHaveAttribute("aria-expanded", "true");
-      await expect(filters).toBeFocused();
+      const sort = page.locator("#person-filters select").first();
+      await expect(sort).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(filters).toHaveAttribute("aria-expanded", "false");
       await expect(filters).toBeFocused();
@@ -75,6 +76,35 @@ test("Person filmography adapts across widths and can return to the original sea
   await page.getByRole("main").getByRole("link", { name: "Назад до пошуку", exact: true }).click();
   await expect(page).toHaveURL(searchPath);
   await expect(result).toBeVisible();
+});
+
+test("Person filmography adapts to short screens when filters open below a biography", async ({ page }) => {
+  await page.route(url => url.pathname.startsWith("/api/"), route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (path === "/api/actors/85") return route.fulfill({ json: {
+      id: 85, name: "Test performer", type: "ACTOR", biography: "A long biography. ".repeat(80), films: films(13),
+    } });
+    if (path === "/api/genres") return route.fulfill({ json: [{ id: 16, name: "Science Fiction" }] });
+    return route.fulfill({ json: pageOf });
+  });
+  for (const [width, height] of [[320, 568], [667, 320]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/uk/people/actor/85");
+    const toggle = page.getByRole("button", { name: "Фільтри", exact: true });
+    await toggle.click();
+    const controls = page.locator("#person-filters");
+    await expect(controls).toBeInViewport({ ratio: 1 });
+    const sort = controls.getByRole("combobox").first();
+    await expect(sort).toBeFocused();
+    await expect(sort).toHaveCSS("color-scheme", "dark");
+    await page.keyboard.press("Tab");
+    await expect(controls.getByRole("combobox").nth(1)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(controls).toBeHidden();
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test("Person filmography Retry stays available after repeated failure and focuses its heading after recovery", async ({ page }) => {

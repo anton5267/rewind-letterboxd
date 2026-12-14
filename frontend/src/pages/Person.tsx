@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { getPersonFilmography, type FilmographyType, type PersonFilmography } from "../api/people.api";
 import { getMovieDetails } from "../api/movies.api";
@@ -79,6 +79,17 @@ export default function Person() {
   const filmographyHeadingRef = useRef<HTMLHeadingElement>(null);
   const focusPersonAfterRetry = useRef<{ origin: Element | null } | null>(null);
   const focusGenresAfterRetry = useRef<{ origin: Element | null } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!filtersOpen) return;
+    const controls = document.getElementById("person-filters");
+    if (!controls) return;
+    controls.querySelector("select")?.focus({ preventScroll: true });
+    const bounds = controls.getBoundingClientRect();
+    if (bounds.top < 0 || bounds.bottom > window.innerHeight) {
+      controls.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }, [filtersOpen]);
 
   useEffect(() => {
     focusPersonAfterRetry.current = null;
@@ -229,7 +240,13 @@ export default function Person() {
     : person.films.filter(film => getFilmDecade(film.releaseDate) === Number(decade));
   const compactDirectorFilmography = type === "director" && !loading && !error && films.length > 0 && films.length <= 12;
 
-  return <main className={`${styles.page} ${type === "director" ? styles.directorPage : ""}`} aria-labelledby="person-title" aria-busy={loading || genresLoading} onKeyDown={event => { if (event.key === "Escape" && filtersOpen) { event.preventDefault(); setFiltersOpen(false); filterButton.current?.focus(); } }}>
+  return <main className={`${styles.page} ${type === "director" ? styles.directorPage : ""}`} aria-labelledby="person-title" aria-busy={loading || genresLoading} onKeyDown={event => {
+    if (event.key !== "Escape" || !filtersOpen) return;
+    event.preventDefault();
+    setFiltersOpen(false);
+    filterButton.current?.focus({ preventScroll: true });
+    filterButton.current?.scrollIntoView({ block: "center", behavior: "instant" });
+  }}>
     <section className={`${styles.hero} ${person.biography?.trim() ? styles.heroWithBiography : ""}`}>
       {personBackdropUrl ? <ResilientImage className={styles.heroBackdrop} src={personBackdropUrl} alt="" aria-hidden="true" loading="eager" fallback={null} /> : null}
       {desktopBack}
