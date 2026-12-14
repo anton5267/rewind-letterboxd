@@ -66,6 +66,9 @@ for (const { width, lang } of [{ width: 320, lang: "en" }, { width: 393, lang: "
     expect(posterBox!.x + posterBox!.width / 2).toBeCloseTo(width / 2, 0);
     const titleBox = await page.locator("#movie-title").boundingBox();
     expect(titleBox!.y).toBeLessThan(posterBox!.y);
+    await expect(page.locator("#movie-title")).toHaveCSS("font-size", "26px");
+    const synopsis = await hero.locator('p[class*="plot"]').boundingBox();
+    expect(posterBox!.y - (synopsis!.y + synopsis!.height)).toBeCloseTo(24, 0);
     const backBox = await hero.getByRole("link", { name: lang === "uk" ? "Фільми" : "Films", exact: true }).boundingBox();
     expect(backBox!.y).toBeGreaterThanOrEqual(0);
     expect(backBox!.y).toBeLessThan(100);
@@ -76,7 +79,6 @@ for (const { width, lang } of [{ width: 320, lang: "en" }, { width: 393, lang: "
     const fullPlot = storyline.getByText(plot, { exact: true });
     await expect(storyline).toBeVisible();
     await expect(fullPlot).toHaveText(plot);
-    expect(await page.locator("#movie-title").evaluate(element => getComputedStyle(element).fontSize)).toBe("18px");
     const previewGeometry = await preview.evaluate(element => ({
       fontSize: getComputedStyle(element).fontSize,
       lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),

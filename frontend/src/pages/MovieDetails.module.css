@@ -846,24 +846,24 @@
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
     align-content: start;
-    gap: 105px;
+    gap: 24px;
     min-height: 0;
-    padding: calc(100px + env(safe-area-inset-top)) 16px 40px;
+    padding: calc(157px + env(safe-area-inset-top)) 16px 40px;
   }
 
   .state { background: var(--rewind-surface); color: #f5f5f5; }
   .posterFrame { grid-column: 1; grid-row: 2; justify-self: center; width: 120px; }
   .poster, .posterFallback { border-radius: 10px; }
   .heroCopy { position: relative; grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: 0; }
-  .mobileTitleControls { display: flex; min-width: 0; min-height: 44px; align-items: center; gap: 16px; margin-bottom: 8px; }
+  .mobileTitleControls { display: flex; min-width: 0; min-height: 44px; align-items: center; gap: 16px; margin-bottom: 4px; }
   .mobileAgeRating { border: 1px solid var(--rewind-muted); border-radius: 37px; padding: 0 4px; color: var(--rewind-muted); font-size: 10px; line-height: 12px; white-space: nowrap; }
   .mobileTitleControls a { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; margin-inline-start: auto; padding: 6px 12px; border-radius: 37px; background: #fff; color: #000; font-size: 12px; text-align: center; text-decoration: none; }
   .mobileTitleControls a:focus-visible { outline: 3px solid var(--rewind-cyan); outline-offset: 3px; }
   .mobileTrailerUnavailable { margin-left: auto; color: var(--rewind-muted); font-size: 12px; text-align: right; }
-  .heroCopy h1 { margin: 0; overflow-wrap: anywhere; font-size: 18px; line-height: 1.12; letter-spacing: 0; }
-  .meta { margin: 0; color: var(--rewind-muted); font-size: 12px; line-height: 1.2; }
+  .heroCopy h1 { margin: 0; overflow-wrap: anywhere; font-size: 26px; font-weight: 700; line-height: calc(29 / 26); letter-spacing: 0; }
+  .meta { margin: 12px 0; color: var(--rewind-muted); font-size: 12px; line-height: calc(13 / 12); }
   .meta .desktopMeta { display: none; }
-  .meta li + li::before { margin: 0 5px; }
+  .meta li + li::before { content: "|"; margin: 0 4px; }
   .genres { display: none; }
   .plot {
     display: block;
@@ -872,7 +872,7 @@
     margin: 0;
     color: #fff;
     font-size: 14px;
-    line-height: 1.6;
+    line-height: calc(22 / 14);
     white-space: pre-line;
   }
   .credits { display: none; }
@@ -912,7 +912,7 @@
   .ratingSummaryRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #bcb8c1; font-size: 12px; }
   .movieRating { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-size: 24px; white-space: nowrap; }
   .externalRatingPill { padding: 5px 8px; border: 1px solid #555; border-radius: 999px; background: #000; font-size: 10px; line-height: normal; }
-  .crewRail { display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-inline: contain; padding: 0 0 2.5px; scroll-snap-type: x proximity; }
+  .crewRail { display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-inline: contain; padding: 0 0 2px; scroll-snap-type: x proximity; }
   .crewCard { display: grid; min-width: 0; flex: 0 0 87px; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 3px; color: #fff; text-align: center; text-decoration: none; scroll-snap-align: start; }
   .crewCard:focus-visible { outline-offset: -3px; }
   .crewAvatar { display: flex; width: 69.21px; height: 69.21px; margin-bottom: 5px; align-items: center; justify-content: center; overflow: hidden; border-radius: 50%; background: #333; color: #fff; font-weight: 800; }
