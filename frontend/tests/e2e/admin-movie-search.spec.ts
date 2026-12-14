@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { seedHostedAuthSession } from "./fixtures/hosted-auth";
 
 const locales = {
   uk: { email: "Електронна пошта", password: "Пароль", signIn: "Увійти", database: "База фільмів", searchRegion: "Пошук фільму в каталозі", search: "Пошук", clear: "Очистити пошук", results: "Фільми каталогу", empty: "Фільмів не знайдено." },
@@ -7,17 +8,27 @@ const locales = {
 
 for (const [locale, text] of Object.entries(locales) as [keyof typeof locales, (typeof locales)[keyof typeof locales]][]) {
   for (const width of [393, 1440]) {
-    test(`Admin Movies server search ${locale} at ${width}px`, async ({ page }) => {
-      const email = process.env.E2E_ADMIN_EMAIL;
-      const password = process.env.E2E_ADMIN_PASSWORD;
-      test.skip(!email || !password, "Run scripts/verify-admin-browser.ps1 for the disposable ADMIN fixture.");
-
+    const isolated = Boolean(process.env.E2E_EDGE_LIST_TAG);
+    test(`${isolated ? "isolated Edge " : ""}Admin Movies server search ${locale} at ${width}px`, async ({ page, baseURL }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(`/${locale}/login`);
-      await page.getByLabel(text.email).fill(email!);
-      await page.getByLabel(text.password, { exact: true }).fill(password!);
-      await page.getByRole("button", { name: text.signIn }).click();
-      await expect(page).toHaveURL(new RegExp(`/${locale}/films$`));
+      if (isolated) {
+        expect(baseURL).toBe("http://127.0.0.1:5176");
+        expect(process.env.VITE_SUPABASE_URL).toBe(baseURL);
+        expect(process.env.VITE_API_BASE_URL).toBe("/api");
+        expect(process.env.VITE_API_PROXY_TARGET).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/functions\/v1\/rewind-api$/);
+        await seedHostedAuthSession(page.context(), "admin-token", {
+          id: "33333333-3333-4333-8333-333333333333", email: "admin@example.invalid",
+        });
+      } else {
+        const email = process.env.E2E_ADMIN_EMAIL;
+        const password = process.env.E2E_ADMIN_PASSWORD;
+        test.skip(!email || !password, "Run scripts/verify-admin-browser.ps1 for the disposable ADMIN fixture.");
+        await page.goto(`/${locale}/login`);
+        await page.getByLabel(text.email).fill(email!);
+        await page.getByLabel(text.password, { exact: true }).fill(password!);
+        await page.getByRole("button", { name: text.signIn }).click();
+        await expect(page).toHaveURL(new RegExp(`/${locale}/films$`));
+      }
 
       await page.goto(`/${locale}/admin?view=movies`);
       const section = page.getByRole("region", { name: text.database });

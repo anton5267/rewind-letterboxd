@@ -1,6 +1,54 @@
 import { expect, test } from "@playwright/test";
 import { adminMovieFixture } from "./fixtures/admin-movie";
 
+for (const published of [true, false]) {
+  test(`Ukrainian film card fits narrow screens (published=${published})`, async ({ page }) => {
+    const { movies, movie, writes } = await adminMovieFixture(page, { lang: "uk", published });
+    const card = movies.getByRole("listitem").filter({ hasText: movie.title });
+    const status = card.getByText("Статус", { exact: true });
+    const edit = card.locator("[data-admin-movie-edit-id]");
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 393, 480, 481, 560, 768, 900, 1024, 1101, 1200, 1536]) {
+      await page.setViewportSize({ width, height: 820 });
+      expect(await status.evaluate(label => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        return range.getClientRects().length;
+      }), String(width)).toBe(1);
+      expect(await edit.evaluate(button => button.scrollWidth - button.clientWidth), String(width)).toBeLessThanOrEqual(1);
+      expect(await card.evaluate(row => row.scrollWidth - row.clientWidth), String(width)).toBeLessThanOrEqual(1);
+      await card.locator("summary").click();
+      const change = card.locator("[data-admin-movie-publication-id]");
+      await expect(change).toBeVisible();
+      if (width <= 560 || (width >= 768 && width <= 1100)) {
+        expect(await card.evaluate(row => {
+          const panel = row.querySelector("details[open] > div")!.getBoundingClientRect();
+          const bounds = row.getBoundingClientRect();
+          const editBounds = row.querySelector("[data-admin-movie-edit-id]")!.getBoundingClientRect();
+          return panel.left >= bounds.left && panel.right <= bounds.right && panel.bottom <= bounds.bottom
+            && panel.top >= editBounds.bottom + 8;
+        }), String(width)).toBe(true);
+      }
+      expect(await change.evaluate(button => {
+        const rect = button.getBoundingClientRect();
+        return rect.left >= 0 && rect.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
+      }), String(width)).toBe(true);
+      await card.locator("summary").click();
+    }
+    expect(writes).toEqual([]);
+  });
+}
+
+test("incomplete TMDB statistics can be retried without losing the film catalog", async ({ page }) => {
+  const { movies, movie, writes } = await adminMovieFixture(page, { incompleteQualityOnce: true });
+  await movies.getByText("Import films from TMDB", { exact: true }).click();
+  await expect(movies.getByText("Could not load TMDB catalog quality.")).toBeVisible();
+  await movies.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(movies.getByText("Linked films / full catalog: 0/1", { exact: false })).toBeVisible();
+  await expect(movies.getByRole("heading", { name: movie.title, exact: true })).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
 test("Admin can change a film publication status", async ({ page }) => {
   const { movie, movies, writes } = await adminMovieFixture(page);
   const card = movies.getByRole("listitem").filter({ hasText: movie.title });

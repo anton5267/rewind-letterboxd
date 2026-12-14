@@ -291,8 +291,21 @@ export default function AdminMovies({ onTotalChange }: Props) {
     setQualityLoading(true);
     setQualityError(false);
     getAdminTmdbQuality()
-      .then(({ data: response }) => { if (current) setTmdbQuality(response); })
-      .catch(() => { if (current) setQualityError(true); })
+      .then(({ data: report }) => {
+        if (!current) return;
+        if (!report || ![
+          report.totalMovies, report.tmdbLinkedMovies, report.linkedCoveragePercent,
+          report.metadataCompletenessPercent, report.missingPoster, report.missingBackdrop,
+          report.missingPlot, report.missingRuntime, report.missingTrailer,
+          report.missingTmdbRating, report.missingOriginalLanguage,
+        ].every(Number.isFinite)) throw new Error("Incomplete TMDB quality report");
+        setTmdbQuality(report);
+      })
+      .catch(() => {
+        if (!current) return;
+        setTmdbQuality(null);
+        setQualityError(true);
+      })
       .finally(() => { if (current) setQualityLoading(false); });
     return () => { current = false; };
   }, [qualityRevision, user?.id, user?.role]);

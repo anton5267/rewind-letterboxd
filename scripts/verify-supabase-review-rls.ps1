@@ -574,7 +574,7 @@ FROM rewind.lists WHERE id=$publicListId;
             $env:VITE_API_PROXY_TARGET = $script:edgeUrl
             foreach ($browser in 'chrome', 'webkit') {
                 $env:E2E_BROWSER = $browser
-                node node_modules/@playwright/test/cli.js test list-discovery-controls.spec.ts edge-guest-reading.spec.ts edge-list-visibility.spec.ts --grep 'isolated Edge' --reporter=line --retries=0
+                node node_modules/@playwright/test/cli.js test list-discovery-controls.spec.ts edge-guest-reading.spec.ts edge-list-visibility.spec.ts admin-movie-search.spec.ts --grep 'isolated Edge' --reporter=line --retries=0
                 if ($LASTEXITCODE -ne 0) { throw "Edge browser test failed in $browser." }
             }
         } finally {

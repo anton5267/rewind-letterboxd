@@ -3,7 +3,8 @@ import type { MovieDetails } from "../../../src/api/movies.api";
 import { appApiPath, installHostedAuthFixture, seedHostedAuthSession } from "./hosted-auth";
 
 // These controlled API responses test UI validation and focus, never TMDB or a database.
-export async function adminMovieFixture(page: Page, options: { published?: boolean; candidateStatus?: number; details?: Partial<MovieDetails>; hostedBaseURL?: string; lang?: "uk" | "en" } = {}) {
+export async function adminMovieFixture(page: Page, options: { published?: boolean; candidateStatus?: number; details?: Partial<MovieDetails>; hostedBaseURL?: string; lang?: "uk" | "en"; incompleteQualityOnce?: boolean } = {}) {
+  let incompleteQuality = options.incompleteQualityOnce;
   const configuredBaseURL = process.env.E2E_BASE_URL;
   const hostedBaseURL = options.hostedBaseURL ?? (configuredBaseURL?.startsWith("https:") ? configuredBaseURL : undefined);
   if (hostedBaseURL) {
@@ -43,6 +44,10 @@ export async function adminMovieFixture(page: Page, options: { published?: boole
     if (path.endsWith("/unread-count")) return route.fulfill({ json: { count: 0 } });
     if (path === "/api/admin/dashboard") return route.fulfill({ json: { users: 0, activeUsers: 0, hqUsers: 0, movies: 1, reviews: 0, hiddenReviews: 0 } });
     if (path === "/api/admin/settings") return route.fulfill({ json: [] });
+    if (path === "/api/admin/movies/tmdb-quality" && incompleteQuality) {
+      incompleteQuality = false;
+      return route.fulfill({ json: { totalMovies: 1 } });
+    }
     if (path === "/api/admin/movies/tmdb-quality") return route.fulfill({ json: { totalMovies: 1, tmdbLinkedMovies: 0, completeTmdbMovies: 0, missingPoster: 1, missingBackdrop: 1, missingPlot: 1, missingRuntime: 1, missingTrailer: 1, missingTmdbRating: 1, missingOriginalLanguage: 1, linkedCoveragePercent: 0, metadataCompletenessPercent: 0 } });
     if (path === "/api/genres") return route.fulfill({ json: [{ id: 7, name: "Drama" }, { id: 8, name: "Comedy" }] });
     if (path === "/api/people/search") {
