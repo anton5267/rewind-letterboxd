@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { getJournal, getJournalArchive, type JournalArticle, type JournalArchiveEntry } from "../api/journal.api";
 import Pagination from "../components/Pagination";
+import { useFilmResultReturn } from "../hooks/useFilmResultReturn";
 import ResilientImage from "../components/ResilientImage";
 import JournalCover from "../components/journal/JournalCover";
 import RetryNotice from "../components/RetryNotice";
@@ -35,6 +36,7 @@ export default function Journal() {
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [archiveLoading, setArchiveLoading] = useState(true);
+  const { result: historyStory, rememberResult } = useFilmResultReturn(!loading && !archiveLoading, "journal-story-");
   const [archiveError, setArchiveError] = useState(false);
   const [archiveAttempt, setArchiveAttempt] = useState(0);
   const contentRef = useRef<HTMLElement>(null);
@@ -87,7 +89,7 @@ export default function Journal() {
   }, [lang]);
 
   useEffect(() => {
-    if (!returnSlug || loading || archiveLoading || restoredLocation.current === locationKey) return;
+    if (historyStory || !returnSlug || loading || archiveLoading || restoredLocation.current === locationKey) return;
     const frame = window.requestAnimationFrame(() => {
       restoredLocation.current = locationKey;
       const link = returnArticleRef.current;
@@ -98,7 +100,7 @@ export default function Journal() {
       link.scrollIntoView({ block: "center", behavior: "instant" });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [returnSlug, loading, archiveLoading, locationKey]);
+  }, [historyStory, returnSlug, loading, archiveLoading, locationKey]);
 
   useEffect(() => {
     if (!focusFeedAfterRetry.current || loading || !feedResultReady.current) return;
@@ -224,6 +226,8 @@ export default function Journal() {
           {!loading && !error && articles.length > 0 && <div className={styles.grid}>
             {articles.map((article, index) => {
               const articlePath = path(`/journal/${encodeURIComponent(article.slug)}`);
+              const anchor = `journal-story-${article.id}`;
+              const articleLink = { to: articlePath, state: journalReturn, onClick: rememberResult({ anchor }) };
               const title = editorialText(article.title, t("untitledArticle"));
               const articleLang = article.language === "uk" || article.language === "en" ? article.language : lang;
               const titleLang = article.title?.trim() ? articleLang : lang;
@@ -231,7 +235,7 @@ export default function Journal() {
               const articleContributors = article.contributors ?? [];
               const posterImages = (article.posterImages ?? []).slice(0, 3);
               return <article className={`${styles.card} ${posterImages.length ? styles.hasPosterStack : ""} ${index === 0 ? styles.feature : ""} ${index === 0 && article.category !== "INTERVIEW" && featureCover?.key === featureCoverKey && featureCover.wide ? styles.wideFeature : ""} ${index === 0 && article.category === "PLATFORM" ? styles.platformFeature : ""} ${index === 0 && article.category === "CINEMASCOPE" ? styles.cinemascopeFeature : ""}`} key={article.id}>
-                <Link className={styles.cover} to={articlePath} state={journalReturn} aria-label={title} lang={titleLang}>
+                <Link className={styles.cover} {...articleLink} aria-label={title} lang={titleLang}>
                   <JournalCover coverUrl={article.coverUrl} images={article.coverImages} label={title} loading={index === 0 ? "eager" : "lazy"} fallback={<span aria-hidden="true">REWIND</span>}
                     onLoad={index === 0 ? event => {
                       if (currentFeatureCoverKey.current !== featureCoverKey) return;
@@ -255,10 +259,10 @@ export default function Journal() {
                     <span>{localizeJournalCategory(article.category, t)}</span>
                     {article.publishedAt && <time dateTime={article.publishedAt}>{formatJournalFeedDate(article.publishedAt, lang)}</time>}
                   </div>
-                  <h3 lang={titleLang}><Link ref={article.slug === returnSlug ? returnArticleRef : undefined} to={articlePath} state={journalReturn}>{title}</Link></h3>
+                  <h3 lang={titleLang}><Link id={anchor} ref={article.slug === returnSlug ? returnArticleRef : undefined} {...articleLink}>{title}</Link></h3>
                   {article.excerpt?.trim() && <p lang={articleLang}>{article.excerpt.trim()}</p>}
                   <div className={styles.cardFooter}>
-                    <Link className={styles.readLink} to={articlePath} state={journalReturn}><span className={styles.desktopReadText}>{t("journalRead")}</span><span className={styles.mobileReadText}>{t("journalReadStory")}</span></Link>
+                    <Link className={styles.readLink} {...articleLink}><span className={styles.desktopReadText}>{t("journalRead")}</span><span className={styles.mobileReadText}>{t("journalReadStory")}</span></Link>
                     <span className={styles.byline}>{articleContributors.length === 1
                       ? articleContributors[0].displayName?.trim() || articleContributors[0].username
                       : articleContributors.length > 1 ? articleContributors.map(person => person.displayName?.trim() || person.username).join(", ")
@@ -270,8 +274,7 @@ export default function Journal() {
                 </Link>
                 {posterImages.length > 0 && <Link
                   className={styles.posterStack}
-                  to={articlePath}
-                  state={journalReturn}
+                  {...articleLink}
                   aria-hidden="true"
                   tabIndex={-1}
                   data-journal-poster-stack
