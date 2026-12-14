@@ -16,7 +16,7 @@ import MobileListSettings from "../components/MobileListSettings";
 import ListEntrySearch from "../components/ListEntrySearch";
 import { getUserRating, setRating as saveUserRating } from "../api/ratings.api";
 import { useAuth } from "../context/AuthContext";
-import { editorialText, formatMovieYear, useLocale } from "../i18n";
+import { editorialText, formatMovieCount, formatMovieYear, useLocale } from "../i18n";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { quotaText } from "../utils/quotaText";
 import styles from "./UserLists.module.css";
@@ -333,10 +333,16 @@ export default function UserLists() {
     }
     let active = true;
     setFilmSearchLoading(true);
-    setFilmSearchError(false);
+    const pending = retryFocus.current;
+    if (pending?.kind !== "films" || pending.query !== filmQuery) setFilmSearchError(false);
     const timer = window.setTimeout(() => {
       searchMovies({ q: filmQuery.trim(), sort: "newest", page: 0, size: 8 })
-        .then(({ data }) => { if (active) setFilmResults(data.content); })
+        .then(({ data }) => {
+          if (!active) return;
+          if (!Array.isArray(data?.content)) throw new Error("Missing film results");
+          setFilmResults(data.content);
+          setFilmSearchError(false);
+        })
         .catch(() => { if (active) { setFilmResults([]); setFilmSearchError(true); } })
         .finally(() => { if (active) setFilmSearchLoading(false); });
     }, 200);
@@ -644,8 +650,15 @@ export default function UserLists() {
   };
   const retryDraftFilmSearch = () => {
     rememberRetry("films", document.activeElement as HTMLElement);
+    setFilmSearchLoading(true);
     setFilmSearchRetry(value => value + 1);
   };
+  const filmSearchFeedback = filmSearchError ? (
+    <p className={styles.filmSearchFeedback} role={filmSearchLoading ? "status" : "alert"}>
+      {t(filmSearchLoading ? "loading" : "loadFilmsError")}{" "}
+      <RetryButton label={t("retry")} onClick={retryDraftFilmSearch} busy={filmSearchLoading} keepFocusWhileBusy />
+    </p>
+  ) : filmSearchLoading ? <p role="status">{t("loading")}</p> : null;
   const moveDraftFilm = (sourceId: number, targetId: number) => setDraftFilms(current => {
     const sourceIndex = current.findIndex(film => film.id === sourceId);
     const targetIndex = current.findIndex(film => film.id === targetId);
@@ -840,8 +853,7 @@ export default function UserLists() {
     {!selectedList && filmSearchOpen && phoneLayout && <section id="draft-film-search-mobile" className={styles.mobileFilmPicker} aria-label={t("addFilm")}>
       <header><button type="button" aria-label={t("backToListDraft")} onClick={closeDraftFilmSearch}><img src="/images/list-create-back.svg" alt="" width="18" height="18" /></button><h1>{t("newList")}</h1></header>
       <label className={styles.mobileFilmSearch} htmlFor="draft-film-query-mobile"><span aria-hidden="true">⌕</span><input ref={mobileFilmQueryRef} id="draft-film-query-mobile" type="search" aria-label={t("searchFilms")} placeholder={t("addFilm")} value={filmQuery} disabled={createBusy} onChange={event => setFilmQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); if (event.key === "Escape") { event.preventDefault(); closeDraftFilmSearch(); } }} /></label>
-      {filmSearchLoading && <p role="status">{t("loading")}</p>}
-      {filmSearchError && <p role="alert">{t("loadFilmsError")} <RetryButton label={t("retry")} onClick={retryDraftFilmSearch} /></p>}
+      {filmSearchFeedback}
       {!filmSearchLoading && !filmSearchError && filmQuery.trim() && filmResults.length === 0 && <p>{t("noFilms")}</p>}
       {!filmSearchLoading && filmResults.length > 0 && <ul className={styles.mobileFilmResults}>{filmResults.map(film => <li key={film.id}><button type="button" disabled={draftFilms.some(item => item.id === film.id)} onClick={() => setDraftFilms(current => current.some(item => item.id === film.id) ? current : [...current, film])}>{film.photoUrl && <ResilientImage className={styles.mobileResultPoster} src={film.photoUrl} alt="" fallback={<span className={styles.mobileResultPoster} aria-hidden="true" />} />}{editorialText(film.title, t("untitledFilm"))}<span>{formatMovieYear(film.releaseDate, t("unknownYear"))}</span></button></li>)}</ul>}
       <p className="srOnly" id="mobile-draft-reorder-help">{t("listReorderHelp")}</p>
@@ -874,13 +886,12 @@ export default function UserLists() {
         <div className={styles.rankedSetting}><ListRankingField checked={isRanked} disabled={createBusy} icon="/images/list-create-ranked.svg" label={lang === "en" ? "Ranked" : "Ранжований"} onChange={setIsRanked} /></div>
       </fieldset>
       <section className={styles.draftFilms} aria-labelledby="draft-films-title">
-        <div className={styles.draftFilmsHeading}><h2 id="draft-films-title">{t("films")}</h2><span>{draftFilms.length} {t("listEntries")}</span></div>
+        <div className={styles.draftFilmsHeading}><h2 id="draft-films-title">{t("films")}</h2><span>{formatMovieCount(draftFilms.length, lang)}</span></div>
         <button ref={draftAddFilmsRef} className={styles.draftAddFilms} type="button" disabled={createBusy} aria-expanded={filmSearchOpen} aria-controls={phoneLayout ? filmSearchOpen ? "draft-film-search-mobile" : undefined : "draft-film-search"} onClick={focusFilmSearch}><img src="/images/list-create-film-add.svg" alt="" width="18" height="18" />{t("addFilm")}</button>
         <div id="draft-film-search" className={styles.draftFilmSearch} hidden={!filmSearchOpen}>
           <label htmlFor="draft-film-query">{t("searchFilms")}</label>
             <input ref={filmQueryRef} id="draft-film-query" type="search" placeholder={t("searchFilmPlaceholder")} value={filmQuery} disabled={createBusy} onChange={event => setFilmQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); if (event.key === "Escape") { event.preventDefault(); closeDraftFilmSearch(); } }} />
-          {filmSearchLoading && <p role="status">{t("loading")}</p>}
-          {filmSearchError && <p role="alert">{t("loadFilmsError")} <RetryButton label={t("retry")} onClick={retryDraftFilmSearch} /></p>}
+          {filmSearchFeedback}
           {!filmSearchLoading && !filmSearchError && filmQuery.trim() && filmResults.length === 0 && <p>{t("noFilms")}</p>}
             {!filmSearchLoading && !filmSearchError && filmResults.length > 0 && <ul className={styles.draftResults}>{filmResults.map(film => <li key={film.id}><button type="button" disabled={createBusy || draftFilms.some(item => item.id === film.id)} onClick={() => setDraftFilms(current => current.some(item => item.id === film.id) ? current : [...current, film])}>{editorialText(film.title, t("untitledFilm"))} · {formatMovieYear(film.releaseDate, t("unknownYear"))}</button></li>)}</ul>}
         </div>

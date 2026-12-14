@@ -387,6 +387,7 @@
 .draftEmpty strong { display: block; font-size: 14px; line-height: 1.25; }
 .draftEmpty p { margin: 8px 0 0; color: #b9b9b9; font-size: 13px; line-height: 1.5; }
 .draftFilmSearch { margin-top: 12px; }
+.filmSearchFeedback { display: grid; justify-items: start; gap: 12px; }
 .draftFilmSearch label { display: block; margin-bottom: 8px; }
 .draftResults, .draftSelection { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
 .form .draftResults button { width: 100%; padding: 10px 12px; text-align: left; overflow-wrap: anywhere; }
@@ -509,7 +510,15 @@
   .draftFilmsHeading { order: 5; margin-top: -11px; margin-bottom: -13px; font-size: 12px; line-height: 15px; }
   .draftFilmsHeading h2 { letter-spacing: .04em; text-transform: uppercase; }
   .createPage .draftFilmPoster { display: none; }
-  .createPage .draftFilmDetails { display: flex; }
+  .createPage .draftFilmDetails { display: flex; flex-direction: column; gap: 4px; }
+  .createPage .draftFilmDetails > span:last-child { color: var(--rewind-gold); font-size: 14px; }
+  .createPage .createSettings .rankedSetting { padding-inline: 8px; }
+  .createPage .createSettings .rankedSetting > label {
+    gap: 6px;
+    color: #fff;
+    text-transform: none;
+    letter-spacing: 0;
+  }
   .createPage .form .draftAddFilms { order: 6; width: 100%; min-height: 52px; border: 1px solid #3a3a3a; border-radius: 16px; background: #191919; color: #fff; font-size: 14px; font-weight: 600; }
   .createPage .draftFilmSearch:not([hidden]) { order: 7; }
   .createPage .draftEmpty, .createPage .draftSelection { order: 8; }
@@ -523,9 +532,12 @@
   .createPage .listPicker .listButtons > button { border: 1px solid #3a3a3a; border-radius: 16px; background: #191919; color: #fff; }
 }
 
+@media (max-width: 379px) {
+  .createSettings { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 359px) {
   .createPage { padding-inline: 16px; }
-  .createSettings { grid-template-columns: 1fr; }
 }
 
 .rankingField { grid-column: 1 / -1; }
@@ -592,9 +604,9 @@
   .mobileDraftActions { display: flex; align-items: center; gap: 5px; }
   .mobileDraftActions button { display: grid; width: 35px; height: 35px; place-items: center; border: 0; border-radius: 50%; background: #1f1f1f; color: white; font-size: 21px; font-weight: 600; }
   .mobileDraftActions button:first-child { background: #c03c3c; }
-  .mobileFilmResults { display: grid; gap: 8px; margin: -20px 34px 20px; padding: 0; list-style: none; }
+  .mobileFilmResults { display: grid; gap: 8px; margin: -8px 34px 20px; padding: 0; list-style: none; }
   .mobileFilmResults button { width: 100%; min-height: 56px; border: 1px solid #3a3a3a; border-radius: 12px; padding: 8px 12px; background: #282828; color: white; text-align: left; }
-  .mobileFilmResults button span { margin-left: 8px; color: #7e7e7e; }
+  .mobileFilmResults button span { margin-left: 8px; color: #b9b9b9; }
   .mobileFilmPicker > p { margin: 0 34px 12px; color: #b9b9b9; }
   .mobileFilmDone {
     align-self: center;

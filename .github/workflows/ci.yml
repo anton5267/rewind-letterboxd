@@ -415,6 +415,7 @@ jobs:
           VITE_API_PROXY_TARGET: http://127.0.0.1:8081
         run: |
           npx playwright test tests/e2e/profile-media.spec.ts --reporter=line
+          npx playwright test tests/e2e/user-lists-retry-focus.spec.ts --grep 'draft film search retry' --reporter=line --retries=0
           npx playwright test tests/e2e/header-mobile-menu-figma.spec.ts tests/e2e/messages-background-updates.spec.ts --grep 'signing in from Account|navigation locks sign-out|losing access during send|delayed poll cannot populate|unconfirmed delivery' --reporter=line
       - name: Run local password-boundary browser regressions
         working-directory: frontend
