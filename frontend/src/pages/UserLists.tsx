@@ -182,6 +182,15 @@ export default function UserLists() {
   const [contentUsage, setContentUsage] = useState<MyContentUsage | null>(null);
   const [usageAttempt, setUsageAttempt] = useState(0);
   const [draftFilms, setDraftFilms] = useState<MovieCard[]>([]);
+  const draftFocus = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    const handle = draftFocus.current;
+    draftFocus.current = null;
+    if (handle?.isConnected && (document.activeElement === document.body || document.activeElement === handle)) {
+      handle.focus({ preventScroll: true });
+      handle.scrollIntoView({ block: "nearest" });
+    }
+  }, [draftFilms]);
   const [filmSearchOpen, setFilmSearchOpen] = useState(false);
   const [filmQuery, setFilmQuery] = useState("");
   const [filmResults, setFilmResults] = useState<MovieCard[]>([]);
@@ -646,6 +655,24 @@ export default function UserLists() {
     next.splice(targetIndex, 0, film);
     return next;
   });
+  const draftHandle = (film: MovieCard, index: number, mobile: boolean) => {
+    const changePosition = (targetId?: number) => {
+      if (!targetId || film.id === targetId || createBusy) return;
+      if (document.activeElement instanceof HTMLButtonElement && document.activeElement.dataset.listReorderItem === String(film.id)) {
+        draftFocus.current = document.activeElement;
+      }
+      moveDraftFilm(film.id, targetId);
+    };
+    return <ListReorderHandle className={styles.draftHandle} itemId={film.id}
+      label={`${t("reorderItem")} ${editorialText(film.title, t("untitledFilm"))}`}
+      instructionsId={mobile ? "mobile-draft-reorder-help" : "draft-reorder-help"}
+      disabled={createBusy || draftFilms.length < 2}
+      onStep={direction => changePosition(draftFilms[index + direction]?.id)}
+      onDrop={changePosition}
+      onActivate={() => changePosition(draftFilms[(index + 1) % draftFilms.length]?.id)}>
+      <img src="/images/list-create-film-drag.svg" alt="" width="18" height="18" />
+    </ListReorderHandle>;
+  };
   const clearSelection = () => {
     setStatus("");
     if (requestedListValue !== null) navigate(path("/lists"));
@@ -817,10 +844,11 @@ export default function UserLists() {
       {filmSearchError && <p role="alert">{t("loadFilmsError")} <RetryButton label={t("retry")} onClick={retryDraftFilmSearch} /></p>}
       {!filmSearchLoading && !filmSearchError && filmQuery.trim() && filmResults.length === 0 && <p>{t("noFilms")}</p>}
       {!filmSearchLoading && filmResults.length > 0 && <ul className={styles.mobileFilmResults}>{filmResults.map(film => <li key={film.id}><button type="button" disabled={draftFilms.some(item => item.id === film.id)} onClick={() => setDraftFilms(current => current.some(item => item.id === film.id) ? current : [...current, film])}>{film.photoUrl && <ResilientImage className={styles.mobileResultPoster} src={film.photoUrl} alt="" fallback={<span className={styles.mobileResultPoster} aria-hidden="true" />} />}{editorialText(film.title, t("untitledFilm"))}<span>{formatMovieYear(film.releaseDate, t("unknownYear"))}</span></button></li>)}</ul>}
-      <ul className={styles.mobileDraftFilms}>{draftFilms.map((film, index) => <li key={film.id} draggable onDragStart={event => event.dataTransfer.setData("text/plain", String(film.id))} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); moveDraftFilm(Number(event.dataTransfer.getData("text/plain")), film.id); }}>
+      <p className="srOnly" id="mobile-draft-reorder-help">{t("listReorderHelp")}</p>
+      <ul className={styles.mobileDraftFilms}>{draftFilms.map((film, index) => <li key={film.id} data-list-item-id={film.id} draggable onDragStart={event => event.dataTransfer.setData("text/plain", String(film.id))} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); moveDraftFilm(Number(event.dataTransfer.getData("text/plain")), film.id); }}>
         {film.photoUrl ? <ResilientImage className={styles.mobileDraftPoster} src={film.photoUrl} alt="" fallback={<span className={styles.mobileDraftPosterFallback} aria-hidden="true" />} /> : <span className={styles.mobileDraftPosterFallback} aria-hidden="true" />}
         <span className={styles.mobileDraftInfo}><strong>{editorialText(film.title, t("untitledFilm"))}</strong><small>{formatMovieYear(film.releaseDate, t("unknownYear"))}</small><DraftFilmRating rating={film.rating} ratingSource={film.ratingSource} /></span>
-        <span className={styles.mobileDraftActions}><button type="button" aria-label={`${t("remove")} ${editorialText(film.title, t("untitledFilm"))}`} onClick={() => setDraftFilms(current => current.filter(item => item.id !== film.id))}>−</button><button type="button" aria-label={`${t("reorderItem")} ${editorialText(film.title, t("untitledFilm"))}`} onClick={() => moveDraftFilm(film.id, draftFilms[(index + 1) % draftFilms.length]?.id ?? film.id)}>✣</button></span>
+        <span className={styles.mobileDraftActions}><button type="button" aria-label={`${t("remove")} ${editorialText(film.title, t("untitledFilm"))}`} onClick={() => setDraftFilms(current => current.filter(item => item.id !== film.id))}>−</button>{draftHandle(film, index, true)}</span>
       </li>)}</ul>
       <button className={styles.mobileFilmDone} type="button" onClick={closeDraftFilmSearch}>{t("done")}</button>
     </section>}
@@ -856,11 +884,12 @@ export default function UserLists() {
           {!filmSearchLoading && !filmSearchError && filmQuery.trim() && filmResults.length === 0 && <p>{t("noFilms")}</p>}
             {!filmSearchLoading && !filmSearchError && filmResults.length > 0 && <ul className={styles.draftResults}>{filmResults.map(film => <li key={film.id}><button type="button" disabled={createBusy || draftFilms.some(item => item.id === film.id)} onClick={() => setDraftFilms(current => current.some(item => item.id === film.id) ? current : [...current, film])}>{editorialText(film.title, t("untitledFilm"))} · {formatMovieYear(film.releaseDate, t("unknownYear"))}</button></li>)}</ul>}
         </div>
-        {draftFilms.length === 0 ? <div className={styles.draftEmpty}><strong>{t("listNoFilmsTitle")}</strong><p>{t("listNoFilmsHint")}</p></div> : <ul className={styles.draftSelection}>{draftFilms.map((film, index) => <li key={film.id} draggable onDragStart={event => event.dataTransfer.setData("text/plain", String(film.id))} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); moveDraftFilm(Number(event.dataTransfer.getData("text/plain")), film.id); }}>
+        <p className="srOnly" id="draft-reorder-help">{t("listReorderHelp")}</p>
+        {draftFilms.length === 0 ? <div className={styles.draftEmpty}><strong>{t("listNoFilmsTitle")}</strong><p>{t("listNoFilmsHint")}</p></div> : <ul className={styles.draftSelection}>{draftFilms.map((film, index) => <li key={film.id} data-list-item-id={film.id} draggable onDragStart={event => event.dataTransfer.setData("text/plain", String(film.id))} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); moveDraftFilm(Number(event.dataTransfer.getData("text/plain")), film.id); }}>
           <span className={styles.draftFilmPoster}>{film.photoUrl ? <ResilientImage src={film.photoUrl} alt="" fallback={<span aria-hidden="true" />} /> : <span aria-hidden="true" />}</span>
           <span className={styles.draftFilmDetails}>{isRanked && <span data-list-rank="true">{index + 1}</span>}<strong>{editorialText(film.title, t("untitledFilm"))}</strong><span>{film.rating == null ? "☆☆☆☆☆" : <>★ {film.rating.toFixed(1)}{film.ratingSource && ` ${film.ratingSource}`}</>}</span></span>
           <button type="button" disabled={createBusy} aria-label={`${t("remove")} ${editorialText(film.title, t("untitledFilm"))}`} onClick={() => setDraftFilms(current => current.filter(item => item.id !== film.id))}><img src="/images/list-create-film-remove.svg" alt="" width="18" height="18" /></button>
-          <button type="button" disabled={createBusy} aria-label={`${t("reorderItem")} ${editorialText(film.title, t("untitledFilm"))}`} onClick={() => moveDraftFilm(film.id, draftFilms[(index + 1) % draftFilms.length]?.id ?? film.id)}><img src="/images/list-create-film-drag.svg" alt="" width="18" height="18" /></button>
+          {draftHandle(film, index, false)}
         </li>)}</ul>}
         <div className={styles.createActions}>
           <Link className={styles.createCancel} to={path("/profile?view=lists")} aria-disabled={createBusy || undefined} onClick={event => { if (createBusy) event.preventDefault(); }}>{t("cancel")}</Link>
