@@ -301,7 +301,7 @@ jobs:
           tests/e2e/films-tmdb-disclosure.spec.ts
           tests/e2e/tmdb-movie-preview.spec.ts
           --reporter=line
-      - name: Verify filmography filters and search return focus in WebKit
+      - name: Verify discovery retries, filmography filters and search return focus in WebKit
         working-directory: frontend
         env:
           E2E_BASE_URL: http://127.0.0.1:5173
@@ -314,7 +314,8 @@ jobs:
           tests/e2e/person-filmography-responsive.spec.ts
           tests/e2e/person-related-filmographies.spec.ts
           tests/e2e/search-controls.spec.ts
-          --grep "person decade filters compose|Person filmography adapts|verified person roles|quick browser Back|a delayed return to global search"
+          tests/e2e/films-discovery-recovery.spec.ts
+          --grep "person decade filters compose|Person filmography adapts|verified person roles|quick browser Back|a delayed return to global search|Discovery retries keep|Films Discovery recovers API"
           --reporter=line
       - name: Run public-route accessibility regressions
         working-directory: frontend
