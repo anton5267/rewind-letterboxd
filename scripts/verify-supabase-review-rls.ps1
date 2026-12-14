@@ -546,6 +546,10 @@ FROM rewind.lists WHERE id=$publicListId;
             @{ name = 'Private film picks'; isPublic = $false; tags = @($tag) }
         )) {
             $list.movieIds = @(5)
+            if (-not $list.isPublic) {
+                $list.movieIds = @(5, 1, 2)
+                $list.isRanked = $true
+            }
             $created = Invoke-Edge 'POST' '/api/lists' 'owner-token' $list
             if ($created.StatusCode -ne 200) { throw "Tagged list setup failed: $($created.StatusCode) $($created.Content)" }
             $saved = $created.Content | ConvertFrom-Json

@@ -113,6 +113,9 @@
 .itemActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .itemActions button { min-width: 44px; min-height: 44px; padding: 8px 10px; border-color: rgba(255, 255, 255, .18); background: transparent; color: #fff; }
 .itemActions button:hover { border-color: #d4a85f; color: #d4a85f; }
+.draftHandle { touch-action: none; cursor: grab; scroll-margin-block: 100px; }
+.draftHandle img { pointer-events: none; }
+.draftHandle:focus-visible, .draftHandle[data-reordering="true"] { outline: 3px solid var(--rewind-cyan); outline-offset: 3px; }
 .mobileMoveHandle { display: none; }
 .browseFilms { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; margin-top: 22px; border: 1px solid var(--rewind-line); border-radius: 999px; padding: 9px 16px; background: #1f1f1f; color: #fff; font-size: 14px; text-decoration: none; }
 .browseFilms i { display: none; }
@@ -593,5 +596,20 @@
   .mobileFilmResults button { width: 100%; min-height: 56px; border: 1px solid #3a3a3a; border-radius: 12px; padding: 8px 12px; background: #282828; color: white; text-align: left; }
   .mobileFilmResults button span { margin-left: 8px; color: #7e7e7e; }
   .mobileFilmPicker > p { margin: 0 34px 12px; color: #b9b9b9; }
-  .mobileFilmDone { display: none; }
+  .mobileFilmDone {
+    align-self: center;
+    flex-shrink: 0;
+    min-height: 44px;
+    min-width: 144px;
+    margin: 20px auto env(safe-area-inset-bottom);
+    padding: 10px 24px;
+    border: 0;
+    border-radius: 999px;
+    background: #f2c777;
+    color: #191919;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mobileFilmDone:focus-visible { outline: 3px solid var(--rewind-cyan); outline-offset: 3px; }
 }

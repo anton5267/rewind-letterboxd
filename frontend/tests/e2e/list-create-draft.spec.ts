@@ -69,6 +69,51 @@ async function mockListDraft(page: Page, failFirstCreate = false, useReadyFilms 
   return { mutations, items };
 }
 
+for (const width of [393, 1440]) test(`draft order follows keyboard moves and is submitted once at ${width}px`, async ({ page, browserName }) => {
+  const { mutations } = await mockListDraft(page, false, true);
+  const mobile = width === 393;
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto("/en/lists");
+  await page.locator("#new-list-name").fill("Ordered films");
+  await page.getByRole("button", { name: "Add a film", exact: true }).click();
+  const query = page.locator(mobile ? "#draft-film-query-mobile" : "#draft-film-query");
+  const choices = page.locator(mobile ? 'ul[class*="mobileFilmResults"]' : 'ul[class*="draftResults"]');
+  for (const film of readyFilms.slice(0, 3)) {
+    await query.fill(film.title);
+    await choices.getByRole("button").filter({ hasText: film.title }).click();
+  }
+  await query.fill("");
+  const rows = page.locator(mobile ? 'ul[class*="mobileDraftFilms"] > li' : 'ul[class*="draftSelection"] > li');
+  const first = rows.getByRole("button", { name: "Reorder: Babylon", exact: true });
+  const titles = rows.locator("strong");
+  await first.press("ArrowUp");
+  await expect(titles).toHaveText(["Babylon", "The Holiday", "Whiplash"]);
+  await first.press("ArrowDown");
+  await expect(titles).toHaveText(["The Holiday", "Babylon", "Whiplash"]);
+  await expect(first).toBeFocused();
+  if (mobile && browserName === "chromium") {
+    const touch = await page.context().newCDPSession(page);
+    const center = async (target: Locator) => {
+      const box = (await target.boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    await rows.first().evaluate(row => row.scrollIntoView({ block: "center" }));
+    const start = await center(first);
+    const end = await center(rows.first());
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [end] });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(titles).toHaveText(["Babylon", "The Holiday", "Whiplash"]);
+    await first.press("ArrowDown");
+  }
+  if (mobile) await page.getByRole("button", { name: "Done", exact: true }).click();
+  expect(mutations).toEqual([]);
+  const save = page.waitForRequest(r => r.method() === "POST" && new URL(r.url()).pathname === "/api/lists");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await save).postDataJSON().movieIds).toEqual([98101, 98100, 98102]);
+  await expect.poll(() => mutations).toEqual(["create"]);
+});
+
 test("Create List keeps film selection local until Save, then opens the returned list", async ({ page }, testInfo) => {
   const { mutations } = await mockListDraft(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -248,10 +293,11 @@ test("Create List mobile film selection matches READY posters and row geometry",
   await expect(rows.nth(2)).toContainText("2014");
   await expect(rows.nth(3)).toContainText("Dead Poets Society");
   await expect(rows.nth(3)).toContainText("1989");
-  const firstPoster = rows.nth(0).locator("img");
+  const posters = rows.locator('img[class*="mobileDraftPoster"]');
+  const firstPoster = posters.first();
   await expect(firstPoster).toBeVisible();
   await expect.poll(() => firstPoster.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  const posterBoxes = await rows.locator("img").evaluateAll(images => images.map(image => {
+  const posterBoxes = await posters.evaluateAll(images => images.map(image => {
     const { x, y, width, height } = image.getBoundingClientRect();
     return { x, y, width, height };
   }));
@@ -262,7 +308,10 @@ test("Create List mobile film selection matches READY posters and row geometry",
     expect(box.height).toBeCloseTo(116, 0);
     expect(Math.abs(box.y - (217 + 160 * index))).toBeLessThanOrEqual(2);
   }
-  const fixturePosterUrls = await rows.locator("img").evaluateAll(images => images.map(image => new URL((image as HTMLImageElement).src).pathname));
+  const fixturePosterUrls = await posters.evaluateAll(images => images.map(image => new URL((image as HTMLImageElement).src).pathname));
+  const done = page.getByRole("button", { name: "Done", exact: true });
+  const lastRow = (await rows.last().boundingBox())!;
+  expect((await done.boundingBox())!.y).toBeGreaterThanOrEqual(lastRow.y + lastRow.height);
   expect(fixturePosterUrls).toEqual(readyFilms.slice(0, 4).map((_, index) => `/poster-0${index + 1}.png`));
   const captureDir = path.resolve(process.cwd(), "../artifacts/visual-audit-20261126/create-list-mobile");
   mkdirSync(captureDir, { recursive: true });

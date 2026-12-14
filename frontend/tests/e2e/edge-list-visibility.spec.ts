@@ -27,6 +27,20 @@ test("isolated Edge respects list visibility across separate signed-in browsers"
     expect(await (await owner).json()).toMatchObject({ username: "review-owner" });
     const visibility = page.locator("#edit-list-visibility");
     await expect(visibility).toHaveValue("private");
+    const rows = page.locator("[data-list-item-id]");
+    const ownerOrder = () => rows.evaluateAll(items => items.map(item =>
+      Number(item.querySelector("a")!.getAttribute("href")!.split("/").filter(Boolean).pop())));
+    await expect(rows).toHaveCount(3);
+    const before = await ownerOrder();
+    expect([...before].sort()).toEqual([1, 2, 5]);
+    const expected = [before[1], before[0], before[2]];
+    const reordered = response(page, "/api/lists/" + id + "/items/reorder", "PUT");
+    await rows.first().getByRole("button", { name: /^Reorder:/ }).press("ArrowDown");
+    expect((await reordered).status()).toBe(200);
+    await expect.poll(ownerOrder).toEqual(expected);
+    await page.reload();
+    await expect.poll(ownerOrder).toEqual(expected);
+    await expect(rows.locator("[data-list-rank]")).toHaveText(["1", "2", "3"]);
     const changeVisibility = async (value: "public" | "private") => {
       await visibility.selectOption(value);
       const saved = response(page, "/api/lists/" + id, "PATCH");
@@ -51,6 +65,10 @@ test("isolated Edge respects list visibility across separate signed-in browsers"
     await mobile.locator("main [data-retry-button]").click();
     expect((await published).status()).toBe(200);
     await expect(mobile.locator("#public-list-heading")).toHaveText(title);
+    const ranks = mobile.locator("[data-list-rank]");
+    await expect(ranks).toHaveText(["1", "2", "3"]);
+    expect(await ranks.evaluateAll(nodes => nodes.map(node => node.id))).toEqual(
+      expected.map(movieId => `list-${id}-rank-${movieId}`));
     await changeVisibility("private");
     await denied(() => mobile.reload());
     await page.reload();
