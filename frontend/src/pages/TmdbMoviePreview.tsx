@@ -45,8 +45,10 @@ export default function TmdbMoviePreview() {
   const { isAuth, ready } = useAuth();
   const location = useLocation();
   const { state } = location;
-  const filmResultOrigin = readFilmResultOrigin(state?.filmResultOrigin);
   const fromDiscovery = typeof state?.publicListsSearch === "string";
+  const catalogSection = (catalogParams.get("q")?.trim().length ?? 0) >= 2 ? "search" : "discovery";
+  const filmResultOrigin = readFilmResultOrigin(state?.filmResultOrigin)
+    ?? (validId && !fromDiscovery ? { anchor: `tmdb-catalog-${catalogSection}-title-${tmdbId}` } : undefined);
   const backTarget = fromDiscovery ? {
     pathname: path("/lists/discover"),
     search: new URLSearchParams(state.publicListsSearch).toString(),
@@ -69,7 +71,7 @@ export default function TmdbMoviePreview() {
   const retryFocus = useRef<{ origin: Element | null; locationKey: string } | null>(null);
   const errorCard = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const { importingId, importError, addToWatchlist } = useTmdbWatchlistImport();
+  const { importingId, failedId, addToWatchlist } = useTmdbWatchlistImport();
   const importing = importingId !== null;
 
   useEffect(() => {
@@ -175,14 +177,14 @@ export default function TmdbMoviePreview() {
             {movie.overview?.trim() && <p className={styles.overview}>{movie.overview}</p>}
             <div className={styles.actions}>
               {isAuth
-                ? <button className={styles.primary} type="button" disabled={!ready} aria-disabled={importing} aria-busy={importing} onClick={() => void addToWatchlist(movie.tmdbId, catalogQuery, true)}>{importing ? t("loading") : t("tmdbAddToWatchlist")}</button>
-                : <Link className={styles.primary} to={path("/login")} state={{ returnTo }}>{t("loginToAddFilm")}</Link>}
+                ? <button className={styles.primary} type="button" disabled={!ready} aria-disabled={importing} aria-busy={importing} onClick={() => void addToWatchlist(movie.tmdbId, catalogQuery, { replace: true, filmResultOrigin })}>{importing ? t("loading") : t("tmdbAddToWatchlist")}</button>
+                : <Link className={styles.primary} to={path("/login")} state={{ returnTo, cancelTo: returnTo }}>{t("loginToAddFilm")}</Link>}
               {trailer && <a className={styles.secondary} href={trailer} target="_blank" rel="noreferrer">{t("watchTrailer")}</a>}
               <button className={styles.secondary} type="button" onClick={() => void sharePreview()}>{t("share")}</button>
               <a className={styles.secondary} href={`https://www.themoviedb.org/movie/${movie.tmdbId}`} target="_blank" rel="noreferrer">TMDB ↗</a>
             </div>
             <div role="status">{shareFeedback?.routeKey === location.key && <p className={shareFeedback.result === "failed" ? styles.error : styles.muted}>{t(shareFeedback.result === "copied" ? "linkCopied" : "shareFailed")}</p>}</div>
-            {importError && <p className={styles.error} role="alert">{t("tmdbImportMovieError")}</p>}
+            {failedId === movie.tmdbId && <p className={styles.error} role="alert">{t("tmdbImportMovieError")}</p>}
           </div>
         </div>
       </article>

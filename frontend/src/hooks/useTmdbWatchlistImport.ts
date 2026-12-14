@@ -11,15 +11,16 @@ export function useTmdbWatchlistImport() {
   const navigate = useNavigate();
   const request = useRef<symbol | null>(null);
   const [importingId, setImportingId] = useState<number | null>(null);
-  const [importError, setImportError] = useState(false);
+  const [failedId, setFailedId] = useState<number | null>(null);
 
   useLayoutEffect(() => {
     setImportingId(null);
-    setImportError(false);
+    setFailedId(null);
     return () => { request.current = null; };
   }, [key, isAuth, user?.id]);
 
-  const addToWatchlist = async (tmdbId: number, catalogSearch: string, replace = false) => {
+  const addToWatchlist = async (tmdbId: number, catalogSearch: string,
+    { replace = false, filmResultOrigin }: { replace?: boolean; filmResultOrigin?: { anchor: string } } = {}) => {
     if (!isAuth || !ready || request.current) return;
     const token = Symbol();
     // The browser URL can change before the router finishes rendering the next view.
@@ -27,14 +28,14 @@ export function useTmdbWatchlistImport() {
     request.current = token;
     const isCurrent = () => request.current === token && window.location.href === requestUrl;
     setImportingId(tmdbId);
-    setImportError(false);
+    setFailedId(null);
     try {
       const { data } = await importTmdbMovie(tmdbId, { addToWatchlist: true });
       if (isCurrent()) {
-        navigate(path(`/films/${data.movieId}`), { replace, state: { catalogSearch } });
+        navigate(path(`/films/${data.movieId}`), { replace, state: { catalogSearch, filmResultOrigin } });
       }
     } catch {
-      if (isCurrent()) setImportError(true);
+      if (isCurrent()) setFailedId(tmdbId);
     } finally {
       if (request.current === token) {
         request.current = null;
@@ -43,5 +44,5 @@ export function useTmdbWatchlistImport() {
     }
   };
 
-  return { importingId, importError, addToWatchlist };
+  return { importingId, failedId, addToWatchlist };
 }

@@ -80,7 +80,7 @@ export default function Search() {
   const [tmdbResults, setTmdbResults] = useState<TmdbMovieCandidate[]>([]);
   const [tmdbLoading, setTmdbLoading] = useState(hasTitleQuery);
   const [tmdbError, setTmdbError] = useState(false);
-  const { importingId: tmdbImportId, importError: tmdbImportError, addToWatchlist } = useTmdbWatchlistImport();
+  const { importingId: tmdbImportId, failedId, addToWatchlist } = useTmdbWatchlistImport();
   const [tmdbSearchRetry, setTmdbSearchRetry] = useState(0);
   const [tmdbTotalPages, setTmdbTotalPages] = useState(0);
   const [tmdbDiscoverResults, setTmdbDiscoverResults] = useState<TmdbMovieCandidate[]>([]);
@@ -343,6 +343,30 @@ export default function Search() {
     params.set("tmdb", String(tmdbId));
     return `${path("/films")}?${params}`;
   };
+
+  const importErrorRef = useRef<HTMLParagraphElement>(null);
+  const renderTmdbAction = (id: number, titleAnchor: string, previewPath: string) => {
+    if (!isAuth) return <Link className={styles.tmdbAdd} to={path("/login")} aria-describedby={titleAnchor}
+      {...tmdbResultLink({ anchor: titleAnchor }, {
+        returnTo: previewPath, cancelTo: `${location.pathname}${location.search}${location.hash}`,
+      })}>{t("login")}</Link>;
+    const pending = tmdbImportId === id;
+    const errorId = failedId === id ? `${titleAnchor}-error` : undefined;
+    return <div className={styles.importAction}>
+      <button className={styles.tmdbAdd} type="button" disabled={!ready || (tmdbImportId !== null && !pending)}
+        aria-busy={pending} aria-disabled={pending} aria-describedby={errorId ? `${titleAnchor} ${errorId}` : titleAnchor}
+        onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          void addToWatchlist(id, searchKey, { filmResultOrigin: { anchor: titleAnchor } });
+        }}>{pending ? t("loading") : t("tmdbAddToWatchlist")}</button>
+      {errorId && <p className={styles.importError} id={errorId} role="alert" ref={importErrorRef}>{t("tmdbImportMovieError")}</p>}
+    </div>;
+  };
+
+  useEffect(() => {
+    const actions = importErrorRef.current?.parentElement;
+    if (actions?.contains(document.activeElement)) actions.scrollIntoView({ block: "nearest" });
+  }, [failedId]);
 
   useEffect(() => {
     let focusFrame: number | undefined;
@@ -616,7 +640,6 @@ export default function Search() {
         </div>
         {tmdbLoading && <p role="status" className={styles.tmdbStatus}>{t("loading")}</p>}
         {tmdbError && <div className={styles.alert} role="alert">{t("tmdbSearchError")} <button ref={tmdbRetryButtonRef} type="button" onClick={event => retryTmdbRequest(event.currentTarget)}>{t("retry")}</button></div>}
-        {tmdbImportError && <p className={styles.alert} role="alert">{t("tmdbImportMovieError")}</p>}
         {!tmdbLoading && !tmdbError && tmdbResults.length === 0 && <p className={styles.tmdbStatus}>{t("tmdbNoMatches")}</p>}
         {!tmdbLoading && !tmdbError && tmdbResults.length > 0 && <div className={styles.tmdbGrid}>
           {tmdbResults.map(movie => {
@@ -631,9 +654,7 @@ export default function Search() {
               <h3><Link id={titleAnchor} to={previewPath} {...tmdbResultLink({ anchor: titleAnchor })}>{title}</Link></h3>
               <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))} · TMDB</p>
               {movie.overview?.trim() && <p className={styles.tmdbOverview}>{movie.overview}</p>}
-              {isAuth
-                ? <button className={styles.tmdbAdd} type="button" disabled={!ready || tmdbImportId !== null} onClick={() => void addToWatchlist(movie.tmdbId, searchKey)}>{tmdbImportId === movie.tmdbId ? t("loading") : t("tmdbAddToWatchlist")}</button>
-                : <Link className={styles.tmdbAdd} to={path("/login")} state={{ returnTo: `${location.pathname}${location.search}${location.hash}` }}>{t("login")}</Link>}
+              {renderTmdbAction(movie.tmdbId, titleAnchor, previewPath)}
             </article>;
           })}
         </div>}
@@ -679,7 +700,6 @@ export default function Search() {
         {genreError && <p className={styles.tmdbStatus}>{t("loadGenresError")}</p>}
         {tmdbDiscoverLoading && <p role="status" className={styles.tmdbStatus}>{t("loading")}</p>}
         {tmdbDiscoverError && <div className={styles.alert} role="alert">{t("tmdbDiscoverError")} <button ref={tmdbRetryButtonRef} type="button" onClick={event => retryTmdbRequest(event.currentTarget)}>{t("retry")}</button></div>}
-        {tmdbImportError && <p className={styles.alert} role="alert">{t("tmdbImportMovieError")}</p>}
         {!tmdbDiscoverLoading && !tmdbDiscoverError && tmdbDiscoverResults.length === 0 && <p className={styles.tmdbStatus}>{t("tmdbDiscoverEmpty")}</p>}
         {!tmdbDiscoverLoading && !tmdbDiscoverError && tmdbDiscoverResults.length > 0 && <div className={styles.tmdbGrid}>
           {tmdbDiscoverResults.map(movie => {
@@ -694,9 +714,7 @@ export default function Search() {
               <h3><Link id={titleAnchor} to={previewPath} {...tmdbResultLink({ anchor: titleAnchor })}>{title}</Link></h3>
               <p>{formatMovieYear(movie.releaseDate, t("unknownYear"))}{movie.voteAverage != null ? ` · ★ ${movie.voteAverage.toFixed(1)}` : ""} · TMDB</p>
               {movie.overview?.trim() && <p className={styles.tmdbOverview}>{movie.overview}</p>}
-              {isAuth
-                ? <button className={styles.tmdbAdd} type="button" disabled={!ready || tmdbImportId !== null} onClick={() => void addToWatchlist(movie.tmdbId, searchKey)}>{tmdbImportId === movie.tmdbId ? t("loading") : t("tmdbAddToWatchlist")}</button>
-                : <Link className={styles.tmdbAdd} to={path("/login")} state={{ returnTo: `${location.pathname}${location.search}${location.hash}` }}>{t("login")}</Link>}
+              {renderTmdbAction(movie.tmdbId, titleAnchor, previewPath)}
             </article>;
           })}
         </div>}
