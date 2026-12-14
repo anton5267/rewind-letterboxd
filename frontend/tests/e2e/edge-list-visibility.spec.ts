@@ -40,7 +40,7 @@ test("isolated Edge respects list visibility across separate signed-in browsers"
       await navigate();
       expect((await result).status()).toBe(404);
       expect(await (await result).text()).not.toContain(title);
-      await expect(mobile.locator("main [role=alert]")).toBeVisible();
+      await expect(mobile.locator("main [role=alert]")).toContainText("Цей список недоступний.");
       await expect(mobile.getByText(title)).toHaveCount(0);
     };
     const actor = response(mobile, "/api/users/me");

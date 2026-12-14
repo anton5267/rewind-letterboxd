@@ -27,7 +27,9 @@ for (const lang of ["uk", "en"] as const) {
         attempts++;
         return attempts === 1
           ? route.fulfill({ status: 503, json: {} })
-          : route.fulfill({ json: list });
+          : attempts === 2
+            ? route.fulfill({ status: 404, json: {} })
+            : route.fulfill({ json: list });
       }
       return route.fulfill({ json: [] });
     });
@@ -44,6 +46,9 @@ for (const lang of ["uk", "en"] as const) {
     const captureDirectory = resolve(process.cwd(), "../artifacts/visual-audit-20261124/public-list");
     await mkdir(captureDirectory, { recursive: true });
     await page.screenshot({ path: resolve(captureDirectory, `rewind-public-list-error-${lang}-mobile-393.png`) });
+    await retry.click();
+    await expect(alert).toContainText(lang === "uk" ? "Цей список недоступний." : "This list is unavailable.");
+    await expect(retry).toBeFocused();
     await retry.click();
     const heading = page.getByRole("heading", { name: "Sample list" });
     await expect(heading).toBeVisible();

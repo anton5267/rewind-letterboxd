@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import CommentThread from "../components/comments/CommentThread";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
@@ -57,7 +58,7 @@ export default function PublicList() {
   const [likeBusy, setLikeBusy] = useState(false);
   const [likeError, setLikeError] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<"invalidListId" | "publicListUnavailable" | "loadPublicListError" | null>(null);
   const filmAnchorPrefix = `public-list-film-${listId}-`;
   const { rememberResult } = useFilmResultReturn(!loading && !error && list?.id === listId, filmAnchorPrefix);
   const [attempt, setAttempt] = useState(0);
@@ -141,15 +142,18 @@ export default function PublicList() {
     let current = true;
     setList(null);
     setLoading(true);
-    setError(false);
+    setError(null);
     if (!validListId) {
-      setError(true);
+      setError("invalidListId");
       setLoading(false);
       return;
     }
     getPublicList(listId)
       .then(({ data }) => { if (current) setList(data); })
-      .catch(() => { if (current) setError(true); })
+      .catch(cause => {
+        if (current) setError(isAxiosError(cause) && cause.response?.status === 404
+          ? "publicListUnavailable" : "loadPublicListError");
+      })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [listId, validListId, lang, attempt]);
@@ -216,7 +220,7 @@ export default function PublicList() {
   if (error) return <main className={styles.statePage} aria-labelledby="public-list-state-title" aria-busy={false}>
     <h1 id="public-list-state-title" className="srOnly">{t("lists")}</h1>
     <div ref={errorRef} tabIndex={-1} className={`${styles.stateError} ${lang === "en" ? styles.stateErrorEn : ""}`} role="alert">
-      <p>{!validListId ? t("invalidListId") : t("loadPublicListError")}</p>
+      <p>{t(error)}</p>
       {validListId && <RetryButton label={t("retry")} onClick={() => {
         errorRef.current?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus({ preventScroll: true });
         retryFocus.current = { listId, lang, origin: document.activeElement };
