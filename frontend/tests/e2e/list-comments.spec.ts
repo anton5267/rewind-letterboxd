@@ -140,6 +140,44 @@ async function login(page: Page, lang = "en") {
   await expect(page).toHaveURL(new RegExp(`/${lang}/films/?$`));
 }
 
+test("opening comments during profile loading keeps the discussion open", async ({ context, page }) => {
+  await fixture(context);
+  await login(page);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/users/me", async route => { await gate; await route.fallback(); });
+  const thread = page.getByRole("region", { name: "Comments", exact: true });
+  try {
+    await page.goto("/en/lists/public/8", { waitUntil: "domcontentloaded" });
+    await thread.getByRole("button", { name: "Show comments" }).click();
+    await expect(thread.getByText("Existing reply")).toBeVisible();
+  } finally { release(); }
+  await expect(thread.getByLabel("Your comment")).toBeEnabled();
+  await expect(thread.getByText("Existing reply")).toBeVisible();
+  await expect(thread.getByRole("button", { name: "Hide comments" })).toHaveAttribute("aria-expanded", "true");
+});
+
+test("reopening an unavailable discussion removes previous replies and keeps the unsent draft", async ({ context, page }) => {
+  await fixture(context);
+  await login(page);
+  await page.goto("/en/lists/public/8");
+  const thread = page.getByRole("region", { name: "Comments", exact: true });
+  const open = thread.getByRole("button", { name: "Show comments" });
+  await open.click();
+  await expect(thread.getByText("Existing reply")).toBeVisible();
+  const draft = thread.getByLabel("Your comment");
+  await draft.fill("Still writing");
+  await thread.getByRole("button", { name: "Hide comments" }).click();
+  await page.route("**/api/lists/public/8/comments?*", route => route.fulfill({ status: 404, json: {} }), { times: 1 });
+  await open.click();
+  await expect(thread.getByRole("alert")).toContainText("This list is unavailable.");
+  await expect(thread.getByText("Existing reply")).toHaveCount(0);
+  await expect(draft).toHaveValue("Still writing");
+  await thread.getByRole("button", { name: "Retry" }).click();
+  await expect(thread.getByText("Existing reply")).toBeVisible();
+  await expect(draft).toHaveValue("Still writing");
+});
+
 test("a list becomes private during composition and the reader can recover the draft", async ({ context, page }) => {
   await fixture(context, { commentFailure: 404 });
   await login(page);
