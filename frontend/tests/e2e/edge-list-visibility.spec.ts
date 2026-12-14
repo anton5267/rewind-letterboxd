@@ -99,20 +99,26 @@ test("isolated Edge respects list visibility across separate signed-in browsers"
     await expect(draft).toHaveValue(text);
     await changeVisibility("public", "ANYONE");
     const comment = await send("Спробувати ще", 200);
-    expect(comment).toMatchObject({ text, username: "review-actor", listId: Number(id) });
+    expect(comment).toMatchObject({ text, username: "review-actor", listId: Number(id), publicationPending: false });
     await expect(draft).toHaveValue("");
     await expect(thread.getByText(text, { exact: true })).toBeVisible();
     await thread.getByRole("button", { name: "Редагувати коментар" }).click();
     const revised = text + "!";
     await thread.getByRole("textbox", { name: "Редагувати коментар" }).fill(revised);
+    const updated = response(mobile, "/api/comments/" + comment.id, "PATCH");
     await thread.getByRole("button", { name: "Зберегти", exact: true }).click();
+    expect(await (await updated).json()).toMatchObject({ id: comment.id, text: revised });
     await expect(thread.getByText(revised, { exact: true })).toBeVisible();
     await expect(thread.getByRole("button", { name: "Поскаржитися на коментар" })).toHaveCount(0);
 
     const ownerView = await page.context().newPage();
+    const ownerIdentity = response(ownerView, "/api/users/me");
     await ownerView.goto("/en/lists/public/" + id);
+    expect(await (await ownerIdentity).json()).toMatchObject({ username: "review-owner" });
     const discussion = ownerView.getByRole("region", { name: "Comments", exact: true });
+    const replies = ownerView.waitForResponse(r => new URL(r.url()).pathname === "/api/lists/public/" + id + "/comments");
     await discussion.getByRole("button", { name: "Show comments" }).click();
+    expect(await (await replies).json()).toMatchObject({ content: [{ id: comment.id, text: revised }] });
     await expect(discussion.getByText(revised, { exact: true })).toBeVisible();
     await expect(discussion.getByRole("button", { name: /^(Edit|Delete) comment$/ })).toHaveCount(0);
     await discussion.getByRole("button", { name: "Report comment" }).click();
