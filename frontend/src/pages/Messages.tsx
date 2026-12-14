@@ -4,7 +4,7 @@ import { getConversations, getMessages, isMessageAccessUnavailable, markConversa
 import Pagination from "../components/Pagination";
 import RetryNotice from "../components/RetryNotice";
 import { useAuth } from "../context/AuthContext";
-import { useMessageDrafts } from "../context/MessageDraftContext";
+import { type MessageDraft, useMessageDrafts } from "../context/MessageDraftContext";
 import { editorialText, formatDateTime, useLocale } from "../i18n";
 import { getLastPageIndex, isPageOutOfRange } from "../utils/pagination";
 import { getUserIdentity } from "../utils/userIdentity";
@@ -43,13 +43,16 @@ export default function Messages() {
   const [messagePage, setMessagePage] = useState(0);
   const [messageRevision, setMessageRevision] = useState(0);
   const [messagesLoading, setMessagesLoading] = useState(false);
-  const [messagesError, setMessagesError] = useState(false);
+  const [messageLoadError, setMessagesError] = useState(false);
   const [readError, setReadError] = useState(false);
   const [readRetrying, setReadRetrying] = useState(false);
   const { drafts, deliveries, confirmedMessages, reconcileMessages, setDraft, sendDraft } = useMessageDrafts();
+  const draft = selected ? drafts.get(selected.id) : undefined;
+  const sendDenied = draft?.status === "unavailable";
+  const messagesError = messageLoadError || (sendDenied && !messagesLoading);
   const threadView = messageView && messageView.ownerId === viewerId && messageView.conversationId === selected?.id ? messageView : null;
-  const messages = threadView?.page === messagePage ? threadView.data : null;
-  const threadUnavailable = threadView?.data === null;
+  const messages = !sendDenied && threadView?.page === messagePage ? threadView.data : null;
+  const threadUnavailable = sendDenied || threadView?.data === null;
   const pendingMessages = selected && messagePage === 0 && !threadUnavailable
     ? confirmedMessages.get(selected.id)
     : undefined;
@@ -57,7 +60,6 @@ export default function Messages() {
   const messageItems = unseenMessages?.length
     ? [...(messages?.content ?? []), ...unseenMessages].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id)
     : messages?.content ?? [];
-  const draft = selected ? drafts.get(selected.id) : undefined;
   const body = draft?.text ?? "";
   const sending = draft?.status === "sending";
   const sendError = draft?.status === "failed";
@@ -73,9 +75,9 @@ export default function Messages() {
   const conversationsPanel = useRef<HTMLElement | null>(null);
   const messagePanel = useRef<HTMLElement | null>(null);
   const scrollToLatest = useRef(false);
-  const storeMessagePage = useCallback((ownerId: number, conversationId: number, page: number, data: Page<Message> | null) => {
+  const storeMessagePage = useCallback((ownerId: number, conversationId: number, page: number, data: Page<Message> | null, lockedDraft?: MessageDraft) => {
     setMessageView({ ownerId, conversationId, page, data });
-    reconcileMessages(conversationId, data?.content ?? null);
+    reconcileMessages(conversationId, data?.content ?? null, lockedDraft);
   }, [reconcileMessages]);
   const rememberConversation = useCallback((id: number, page: number) => {
     if (!user?.id) return;
@@ -145,6 +147,12 @@ export default function Messages() {
     if (selected?.id !== pending.conversationId) return;
     const active = document.activeElement;
     if (active !== pending.origin && active !== document.body) return;
+    if (sendDenied) {
+      const notice = messagePanel.current?.querySelector<HTMLElement>("#message-retry-messages");
+      notice?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus({ preventScroll: true });
+      notice?.scrollIntoView({ block: "center", behavior: "instant" });
+      return;
+    }
     if (sendError) {
       if (pending.composerOrigin) {
         messagePanel.current?.querySelector<HTMLInputElement>("form input")?.focus();
@@ -154,7 +162,7 @@ export default function Messages() {
       return;
     }
     messagePanel.current?.querySelector<HTMLInputElement>("form input")?.focus();
-  }, [sending, sendError, selected?.id]);
+  }, [sending, sendError, sendDenied, selected?.id]);
 
   useEffect(() => {
     readRequest.current += 1;
@@ -280,7 +288,7 @@ export default function Messages() {
           return;
         }
         scrollToLatest.current = messagePage === 0;
-        storeMessagePage(requestUserId, selected.id, messagePage, data);
+        storeMessagePage(requestUserId, selected.id, messagePage, data, draft);
         if (isCurrentRead()) {
           void markConversationRead(selected.id)
             .then(() => { if (isCurrentRead()) notifyUnreadCountsChanged("messages"); })
@@ -392,7 +400,8 @@ export default function Messages() {
           {!conversationsLoading && !conversationsError && conversations && conversations.content.length > 0 && <ul className={styles.conversationList}>
             {conversations.content.map(item => {
               const name = getUserIdentity(item.otherUser, t("someone"));
-              return <li key={item.id}><button className={`${styles.conversationButton} ${selected?.id === item.id ? styles.conversationButtonSelected : ""}`} type="button" disabled={sending} onClick={() => chooseConversation(item)} aria-pressed={selected?.id === item.id}><strong>{name}</strong>{item.lastMessage && <small>{editorialText(item.lastMessage.body, t("emptyMessageBody"))}</small>}</button></li>;
+              const unavailable = drafts.get(item.id)?.status === "unavailable" || (selected?.id === item.id && threadUnavailable);
+              return <li key={item.id}><button className={`${styles.conversationButton} ${selected?.id === item.id ? styles.conversationButtonSelected : ""}`} type="button" disabled={sending} onClick={() => chooseConversation(item)} aria-pressed={selected?.id === item.id}><strong>{name}</strong>{!unavailable && item.lastMessage && <small>{editorialText(item.lastMessage.body, t("emptyMessageBody"))}</small>}</button></li>;
             })}
           </ul>}
           {conversations && <Pagination className={styles.pagination} page={conversationPage} totalPages={conversations.totalPages} label={t("conversationsPagination")} busy={conversationsLoading || sending} onPageChange={setConversationPage} />}
@@ -422,6 +431,7 @@ export default function Messages() {
             }}>{t("newMessagesAvailable")}</button>}
             {messages && <Pagination className={styles.pagination} page={messagePage} totalPages={messages.totalPages} label={t("messagesPagination")} busy={messagesLoading || sending} previousLabel={t("newerMessages")} nextLabel={t("olderMessages")} onPageChange={setMessagePage} />}
             <form className={styles.composer} onSubmit={submit} aria-busy={sending}>
+              {draft?.status === "unconfirmed" && !threadUnavailable && <p className={styles.unconfirmed} role="alert">{t("messageDeliveryUnconfirmed")}</p>}
               {sendError && !threadUnavailable && <RetryNotice className={`${styles.error} ${styles.sendError} ${lang === "en" ? styles.compactSendError : ""}`} messageClassName={lang === "en" ? styles.compactSendErrorText : undefined} message={t("sendMessageError")} retryLabel={t("retry")} disabled={sending || !body.trim()} busy={sending} onRetry={sendCurrentMessage} />}
               <input aria-label={t("messageText")} aria-describedby={threadUnavailable && messagesError ? "message-retry-messages" : undefined} value={body} maxLength={2000} readOnly={sending || threadUnavailable} onChange={event => setDraft(selected.id, event.target.value)} placeholder={t("messageText")} />
               <button type="submit" aria-busy={sending} disabled={!body.trim() || sending || threadUnavailable}>{sending ? t("loading") : t("sendMessage")}</button>

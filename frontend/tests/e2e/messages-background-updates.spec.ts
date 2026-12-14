@@ -556,6 +556,80 @@ test("message polling serializes requests and ignores a delayed previous convers
   expect(state.reads.filter((id) => id === 11)).toHaveLength(1);
 });
 
+test("losing access during send retries only the conversation read and retains the draft", async ({ context, page }) => {
+  const { state } = await fixture(context);
+  const posts: string[] = [];
+  await page.route("**/api/conversations/11/messages", route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posts.push(route.request().postDataJSON().body);
+    state.denied = true;
+    return route.fulfill({ status: 404, json: { message: "Conversation not found" } });
+  });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openMessages(page, "en");
+  const composer = page.getByRole("textbox", { name: "Message text" });
+  await composer.fill("Draft for Alice");
+  await composer.press("Enter");
+  const retry = page.getByRole("alert").filter({ hasText: "This conversation is unavailable" }).getByRole("button", { name: "Retry" });
+  await expect(retry).toBeFocused();
+  const textBottom = await page.getByRole("alert").evaluate(alert => {
+    const text = document.createRange();
+    text.setStart(alert, 0);
+    text.setEndBefore(alert.querySelector("button")!);
+    return text.getBoundingClientRect().bottom;
+  });
+  expect((await retry.boundingBox())!.y).toBeGreaterThanOrEqual(textBottom + 4);
+  await expect(page.getByRole("button", { name: /Alice/ })).not.toContainText("First message");
+  await expect(page.getByRole("log")).toHaveCount(0);
+  await expect(composer).not.toBeEditable();
+  await expect(page.locator("form button[type=submit]")).toBeDisabled();
+  await retry.press("Enter");
+  await expect(retry).toBeFocused();
+  await expect(composer).toHaveValue("Draft for Alice");
+  state.denied = false;
+  await retry.press("Enter");
+  await expect(page.getByRole("log")).toContainText("First message");
+  await expect(composer).toBeEditable();
+  await expect(composer).toHaveValue("Draft for Alice");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(posts).toEqual(["Draft for Alice"]);
+});
+
+for (const issue of ["empty", "wrong thread", "wrong author", "wrong text"] as const) {
+  test(`unconfirmed delivery keeps the draft with Alice (${issue})`, async ({ context, page }) => {
+    await fixture(context);
+    const posts: string[] = [];
+    await page.route("**/api/conversations/11/messages", route => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const { body } = route.request().postDataJSON();
+      posts.push(body);
+      return route.fulfill({ status: 200, json: issue === "empty" ? {} : {
+        id: 20, conversationId: issue === "wrong thread" ? 12 : 11,
+        senderId: issue === "wrong author" ? 8 : 7, body: issue === "wrong text" ? "Other text" : body,
+        createdAt: "2026-11-14T01:00:00Z", readAt: null,
+      } });
+    });
+    await openMessages(page, "en");
+    const composer = page.getByRole("textbox", { name: "Message text" });
+    await composer.fill("Draft for Alice");
+    await composer.press("Enter");
+    const warning = page.getByRole("alert").filter({ hasText: "Delivery not confirmed" });
+    await expect(warning).toBeVisible();
+    await expect(composer).toHaveValue("Draft for Alice");
+    await expect(page.getByRole("log")).not.toContainText("Other text");
+    await page.getByRole("button", { name: /Bob/ }).click();
+    await expect(composer).toHaveValue("");
+    await expect(warning).toHaveCount(0);
+    await composer.fill("Only for Bob");
+    await page.getByRole("button", { name: /Alice/ }).click();
+    await expect(warning).toBeVisible();
+    await expect(composer).toHaveValue("Draft for Alice");
+    await composer.fill("Edited draft");
+    await expect(warning).toHaveCount(0);
+    expect(posts).toEqual(["Draft for Alice"]);
+  });
+}
+
 test("a background access denial locks sending until Retry restores the thread and draft", async ({ context, page }) => {
   const { state } = await fixture(context);
   await page.setViewportSize({ width: 393, height: 852 });

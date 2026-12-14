@@ -216,6 +216,17 @@
   padding-inline: 4px;
 }
 .composer .error { flex: 1 0 100%; }
+.unconfirmed {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: #403019;
+  color: #ffe4ad;
+  font-size: 14px;
+  line-height: 1.4;
+}
 
 @media (max-width: 767px) {
   .page { min-height: 100dvh; padding: 96px 12px 94px; }
@@ -274,6 +285,16 @@
   .error { position: relative; flex: none; height: 116px; margin: 0; padding: 13px 16px 10px; border-radius: 5px; background: #4a1f24; color: #ffd2d2; font-size: 14px; line-height: 18px; }
   .error .button,
   .error button { position: absolute; top: 62px; left: 16px; display: block; width: 132px; min-width: 132px; height: 44px; margin: 0; padding: 0 12px; border: 0; border-radius: 5px; background: #6a24ae; color: #fff; font-size: 13px; font-weight: 600; }
+  .error:global(#message-retry-messages) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 13px;
+    height: auto;
+    min-height: 116px;
+  }
+  .error:global(#message-retry-messages) button { position: static; }
   :global(html[lang="en"]) .error button { width: 75px; min-width: 75px; }
   .mutedError button { top: 58px; background: #53272f; color: #ffd2d2; }
   .sendError button { top: 57px; }

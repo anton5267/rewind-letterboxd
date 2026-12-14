@@ -3,7 +3,7 @@ import MobileNavIcon from "./MobileNavIcon";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useLocale } from "../i18n";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { getUnreadMessageCount } from "../api/messages.api";
 import { getUnreadNotificationCount } from "../api/notifications.api";
 import { getAuthReturnTo } from "../auth/authReturnTo";
@@ -12,6 +12,15 @@ import { UNREAD_COUNTS_CHANGED_EVENT } from "../utils/unreadEvents";
 import { isDocumentVisible } from "../utils/documentVisibility";
 import { toTagSlug } from "../utils/tagSlug";
 import { useSiteConfig } from "../context/SiteConfigContext";
+
+// WebKit otherwise blurs the account toggle and dismisses its menu before click.
+function focusMenuControl(event: MouseEvent<HTMLElement>) {
+  if (event.button !== 0 || !(event.target instanceof Element)) return;
+  const control = event.target.closest<HTMLElement>("button, a[href]");
+  if (!control || !event.currentTarget.contains(control)) return;
+  event.preventDefault();
+  control.focus({ preventScroll: true });
+}
 
 export default function Header() {
   const { user } = useAuth();
@@ -249,6 +258,7 @@ function HeaderContent() {
         <Link to={path("/community")}>{t("searchMembers")}</Link>
         {journalEnabled && <Link to={path("/journal")}>{t("journal")}</Link>}
         <div ref={accountAreaRef} className={styles.accountArea}
+          onMouseDown={focusMenuControl}
           onBlurCapture={event => {
             if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setAccountOpen(false);
           }}
@@ -308,7 +318,7 @@ function HeaderContent() {
             <Link to={path("/notifications")}><span>{t("notifications")}</span>{unreadNotifications > 0 && <span className={styles.badge} aria-label={`${t("unread")}: ${unreadNotifications}`}>{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}</Link>
             <Link to={path("/messages")}><span>{t("messages")}</span>{unreadMessages > 0 && <span className={styles.badge} aria-label={`${t("unread")}: ${unreadMessages}`}>{unreadMessages > 99 ? "99+" : unreadMessages}</span>}</Link>
             {user?.role === "ADMIN" && <Link to={path("/admin")}>{t("adminDashboard")}</Link>}
-            <button type="button" aria-disabled={logoutBusy || undefined} aria-busy={logoutBusy} onClick={() => { void handleLogout(); }}>{t("logout")}</button>
+            <button type="button" onMouseDown={focusMenuControl} aria-disabled={logoutBusy || undefined} aria-busy={logoutBusy} onClick={() => { void handleLogout(); }}>{t("logout")}</button>
           </> : <>
             <Link to={path("/auth")} state={guestAuthState}>{t("account")}</Link>
             <Link to={path("/login")} state={guestAuthState}>{t("login")}</Link>
