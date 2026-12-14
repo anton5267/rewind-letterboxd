@@ -193,9 +193,12 @@ for (const width of [1440, 393]) {
     await prepare(page);
     await page.setViewportSize({ width, height: 900 });
     let attempts = 0;
-    await page.route("**/api/movies/search?**", route => {
+    let release = () => {};
+    const slowRetry = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/api/movies/search?**", async route => {
       if (new URL(route.request().url()).searchParams.get("q") !== "retry movie") return route.fulfill({ json: { content: [], totalElements: 0, totalPages: 0, number: 0, size: 8 } });
       attempts += 1;
+      if (attempts === 2) await slowRetry;
       return attempts < 3
         ? route.fulfill({ status: 503, json: {} })
         : route.fulfill({ json: { content: [], totalElements: 0, totalPages: 0, number: 0, size: 8 } });
@@ -208,11 +211,45 @@ for (const width of [1440, 393]) {
     await expect(retry).toBeVisible();
     await retry.focus();
     await retry.press("Enter");
-    const retryAfterFailure = page.getByRole("button", { name: "Спробувати ще", exact: true });
-    await expect(retryAfterFailure).toBeFocused();
-    await retryAfterFailure.press("Enter");
+    try {
+      await expect.poll(() => attempts).toBe(2);
+      await expect(retry).toHaveAttribute("aria-busy", "true");
+      await expect(retry).toBeFocused();
+      await page.keyboard.press("Enter");
+    } finally { release(); }
+    await expect(retry).toHaveAttribute("aria-busy", "false");
+    await expect(retry).toBeFocused();
+    await retry.press("Enter");
     await expect(query).toBeFocused();
+    await expect(query).toHaveValue("retry movie");
     expect(attempts).toBe(3);
+  });
+
+  test(`draft film search retry respects focus moved during recovery at ${width}px`, async ({ page }) => {
+    await prepare(page);
+    await page.setViewportSize({ width, height: 900 });
+    let attempts = 0;
+    let release = () => {};
+    const response = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/api/movies/search?**", async route => {
+      if (++attempts === 1) return route.fulfill({ json: { totalElements: 1 } });
+      await response;
+      return route.fulfill({ json: { content: [{ id: 98316, title: "Recovered film", releaseDate: "2025-01-01" }] } });
+    });
+    await page.goto("/uk/lists");
+    await page.getByRole("button", { name: "Додати фільм", exact: true }).click();
+    const query = page.getByRole("searchbox", { name: "Пошук фільмів" });
+    await query.fill("Recovered");
+    const next = page.locator(width === 393 ? "#draft-film-search-mobile header button" : "#new-list-name");
+    try {
+      await page.getByRole("button", { name: "Спробувати ще", exact: true }).press("Enter");
+      await expect.poll(() => attempts).toBe(2);
+      await next.focus();
+    } finally { release(); }
+    await expect(page.getByRole("button", { name: /Recovered film/ })).toBeVisible();
+    await expect(next).toBeFocused();
+    await expect(query).toHaveValue("Recovered");
+    expect(attempts).toBe(2);
   });
 }
 
