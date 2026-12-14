@@ -34,6 +34,7 @@ export default function FilmsDiscover() {
   // Keep rapid control edits together while the router commits a replace navigation.
   const [params, setParams] = useState(searchParams);
   const filmInput = params.get("q") ?? "";
+  const filmQueryRef = useRef<HTMLInputElement>(null);
   const [filmSuggestions, setFilmSuggestions] = useState<MovieCard[]>([]);
   const [filmSuggestionsLoading, setFilmSuggestionsLoading] = useState(false);
   const [filmSuggestionsError, setFilmSuggestionsError] = useState(false);
@@ -44,6 +45,7 @@ export default function FilmsDiscover() {
   const year = params.get("year") ?? "";
   const minRating = params.get("minRating") ?? "";
   const genreId = params.get("genreId") ?? "";
+  const [filtersOpen, setFiltersOpen] = useState(Boolean(filmInput || year || genreId || minRating));
   function updateFilter(key: "year" | "genreId" | "minRating" | "q", value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
@@ -185,7 +187,7 @@ export default function FilmsDiscover() {
         minRating: minRating || undefined,
         genreId: genreId || undefined,
       })
-        .then(({ data }) => { if (current) setFilmSuggestions(data.content.slice(0, 3)); })
+        .then(({ data }) => { if (current) setFilmSuggestions(feedItems(data).slice(0, 3)); })
         .catch(() => { if (current) setFilmSuggestionsError(true); })
         .finally(() => { if (current) setFilmSuggestionsLoading(false); });
     }, 200);
@@ -296,12 +298,16 @@ export default function FilmsDiscover() {
   return <main className={styles.page} aria-labelledby="films-discover-title" aria-busy={busy}>
     <nav className={styles.mobileToolbar} aria-label={t("browseFilms")}>
       <Link to={path("/films")} aria-label={t("browseFilms")}><span aria-hidden="true"><img src="/images/help-icon-back.png" width={25} height={25} alt="" /></span></Link>
+      <button type="button" aria-controls="discover-filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)}>
+        {filtersOpen ? <span aria-hidden="true">✕</span> : <img src="/images/figma-movie-search.svg" width={22} height={22} alt="" />}
+        {filtersOpen ? t("close") : t("searchFilms")}
+      </button>
       <Link className={styles.mobileViewAll} to={path(`/films?${allFilms}`)} aria-label={t("viewAll")}>
         <span aria-hidden="true"><img src="/images/search-filter.png" width={20} height={20} alt="" /></span>
       </Link>
     </nav>
     <h1 className={styles.visuallyHidden} id="films-discover-title">{t("films")}</h1>
-    <header className={styles.hero} aria-label={t("filters")}>
+    <header id="discover-filters" className={styles.hero} data-open={filtersOpen} aria-label={t("filters")}>
       <div className={styles.desktopToolbar}>
         <div className={styles.filterControls} role="group" aria-label={t("filters")} aria-busy={genresLoading}>
           <label><select aria-label={t("year")} value={year} onChange={event => updateFilter("year", event.target.value)}><option value="">{t("year")}</option>{Array.from({ length: Math.max(0, new Date().getFullYear() - 1887) }, (_, index) => new Date().getFullYear() - index).map(value => <option key={value} value={value}>{value}</option>)}</select></label>
@@ -312,11 +318,17 @@ export default function FilmsDiscover() {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFilmSearchFocused(false);
         }}>
           <label className={styles.visuallyHidden} htmlFor="discover-film-query">{t("searchFilms")}</label>
-          <input id="discover-film-query" role="combobox" aria-autocomplete="list" aria-expanded={filmSuggestionsOpen} aria-controls="discover-film-suggestions" aria-activedescendant={filmSuggestionsOpen && activeFilmSuggestion >= 0 ? `discover-film-suggestion-${filmSuggestions[activeFilmSuggestion]?.id}` : undefined} value={filmInput} onKeyDown={handleFilmSearchKeyDown} onChange={event => { updateFilter("q", event.target.value); setFilmSearchDismissed(false); }} placeholder={t("searchFilms")} />
+          <input ref={filmQueryRef} id="discover-film-query" role="combobox" aria-autocomplete="list" aria-expanded={filmSuggestionsOpen} aria-controls={filmSuggestionsOpen && filmSuggestions.length ? "discover-film-suggestions" : undefined} aria-activedescendant={filmSuggestionsOpen && activeFilmSuggestion >= 0 ? `discover-film-suggestion-${filmSuggestions[activeFilmSuggestion]?.id}` : undefined} value={filmInput} onKeyDown={handleFilmSearchKeyDown} onChange={event => { updateFilter("q", event.target.value); setFilmSearchDismissed(false); }} placeholder={t("searchFilms")} />
           <button type="submit" aria-label={t("search")}><img src="/images/figma-movie-search.svg" width={31} height={31} alt="" /></button>
           {filmSuggestionsOpen && <>
             {filmSuggestionsLoading && <p className={styles.movieSearchStatus} role="status">{t("loading")}</p>}
-            {filmSuggestionsError && <div className={styles.movieSearchStatus} role="alert">{t("loadFilmsError")} <button type="button" onClick={() => setFilmSuggestionsRetry(value => value + 1)}>{t("retry")}</button></div>}
+            {filmSuggestionsError && <div className={styles.movieSearchStatus} role="alert">
+              {t("loadFilmsError")}{" "}
+              <button type="button" onPointerDown={event => event.preventDefault()} onClick={() => {
+                filmQueryRef.current?.focus();
+                setFilmSuggestionsRetry(value => value + 1);
+              }}>{t("retry")}</button>
+            </div>}
             {!filmSuggestionsLoading && !filmSuggestionsError && filmSuggestions.length > 0 && <ul className={styles.movieSuggestions} id="discover-film-suggestions" role="listbox" aria-label={t("searchFilms")}>
               {filmSuggestions.map((movie, index) => <li key={movie.id}>
                 <Link id={`discover-film-suggestion-${movie.id}`} role="option" aria-selected={activeFilmSuggestion === index} to={path(`/films/${movie.id}`)} onPointerDown={event => event.preventDefault()} {...resultLink({ anchor: "discover-film-query", discoverySearch: params.toString() })}>
