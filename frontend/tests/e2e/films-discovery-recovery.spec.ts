@@ -13,6 +13,35 @@ const filmPage = (title: string) => ({
 
 const reviewPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 4 };
 
+test.describe("Discovery touch", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 640 } });
+
+  test("Discovery suggestion retries and links accept a single tap", async ({ page, baseURL }) => {
+    let queries = 0;
+    await page.route(url => appApiPath(url.pathname).startsWith("/api/"), route => {
+      const url = new URL(route.request().url());
+      const path = appApiPath(url.pathname);
+      if (path === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+      if (path === "/api/genres") return route.fulfill({ json: [] });
+      if (path === "/api/movies/search" && url.searchParams.has("q")) {
+        return ++queries === 1 ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: filmPage("Dune") });
+      }
+      return route.fulfill({ json: reviewPage });
+    });
+    await page.goto(new URL("uk/films/discover/", `${baseURL!.replace(/\/$/, "")}/`).href);
+    await page.locator('button[aria-controls="discover-filters"]').tap();
+    const query = page.locator("#discover-film-query");
+    await query.tap();
+    await query.fill("Dun");
+    await page.locator("form [role=alert] button").tap();
+    await expect.poll(() => queries).toBe(2);
+    const option = page.getByRole("option", { name: /Dune/ });
+    await expect(option).toBeInViewport();
+    await option.tap();
+    await expect(page).toHaveURL(/\/uk\/films\/51001\/?$/);
+  });
+});
+
 test("Discovery suggestion retries restore typing and keyboard selection", async ({ page, baseURL }) => {
   let queries = 0;
   await page.route(url => appApiPath(url.pathname).startsWith("/api/"), route => {

@@ -324,14 +324,14 @@ export default function FilmsDiscover() {
             {filmSuggestionsLoading && <p className={styles.movieSearchStatus} role="status">{t("loading")}</p>}
             {filmSuggestionsError && <div className={styles.movieSearchStatus} role="alert">
               {t("loadFilmsError")}{" "}
-              <button type="button" onPointerDown={event => event.preventDefault()} onClick={() => {
+              <button type="button" onMouseDown={event => event.preventDefault()} onClick={() => {
                 filmQueryRef.current?.focus();
                 setFilmSuggestionsRetry(value => value + 1);
               }}>{t("retry")}</button>
             </div>}
             {!filmSuggestionsLoading && !filmSuggestionsError && filmSuggestions.length > 0 && <ul className={styles.movieSuggestions} id="discover-film-suggestions" role="listbox" aria-label={t("searchFilms")}>
               {filmSuggestions.map((movie, index) => <li key={movie.id}>
-                <Link id={`discover-film-suggestion-${movie.id}`} role="option" aria-selected={activeFilmSuggestion === index} to={path(`/films/${movie.id}`)} onPointerDown={event => event.preventDefault()} {...resultLink({ anchor: "discover-film-query", discoverySearch: params.toString() })}>
+                <Link id={`discover-film-suggestion-${movie.id}`} role="option" aria-selected={activeFilmSuggestion === index} to={path(`/films/${movie.id}`)} onMouseDown={event => event.preventDefault()} {...resultLink({ anchor: "discover-film-query", discoverySearch: params.toString() })}>
                   {editorialText(movie.title, t("untitledFilm"))} ({formatMovieYear(movie.releaseDate, t("unknownYear"))})
                 </Link>
               </li>)}
