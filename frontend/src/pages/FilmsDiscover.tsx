@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FocusEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useFilmResultReturn } from "../hooks/useFilmResultReturn";
 import { getGenres, searchMovies, type Genre, type MovieCard } from "../api/search.api";
@@ -194,26 +194,18 @@ export default function FilmsDiscover() {
     return () => { current = false; window.clearTimeout(timer); };
   }, [filmInput, filmSuggestionsRetry, year, minRating, genreId]);
 
-  useEffect(() => {
-    const readyKeys = (Object.keys(retryFocus.current) as FeedKey[]).filter(key => retryFocus.current[key] && !loading[key]);
-    if (readyKeys.length === 0) return;
-    const frame = window.requestAnimationFrame(() => {
-      readyKeys.forEach(key => {
-        const pending = retryFocus.current[key];
-        if (!pending || loading[key]) return;
-        delete retryFocus.current[key];
-        if (pending.lang !== lang) return;
-        const active = document.activeElement;
-        if (pending.origin.isConnected || (active !== document.body && active !== null)) return;
-        const section = document.querySelector<HTMLElement>(`[data-films-feed="${key}"]`);
-        if (errors[key]) section?.querySelector<HTMLButtonElement>("[data-retry-button]")?.focus();
-        else {
-          const headingId = key === "popular" ? "popular-films-title" : key === "recent" ? "recent-films-title" : key === "reviews" ? "popular-reviews-title" : "crew-picks-title";
-          document.getElementById(headingId)?.focus();
-        }
-      });
-    });
-    return () => window.cancelAnimationFrame(frame);
+  useLayoutEffect(() => {
+    // A failed retry keeps its button. Transfer focus on the commit that
+    // replaces it with results, unless the user has moved to another control.
+    for (const key of Object.keys(retryFocus.current) as FeedKey[]) {
+      const pending = retryFocus.current[key];
+      if (!pending || loading[key]) continue;
+      delete retryFocus.current[key];
+      if (pending.lang !== lang || errors[key] || pending.origin.isConnected) continue;
+      const active = document.activeElement;
+      if (active && active !== document.body) continue;
+      document.querySelector<HTMLElement>(`[data-films-feed="${key}"] h2`)?.focus();
+    }
   }, [lang, loading, errors]);
 
   const retryFeed = (key: FeedKey) => {

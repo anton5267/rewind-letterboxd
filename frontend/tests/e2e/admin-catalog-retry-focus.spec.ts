@@ -90,10 +90,14 @@ test("Admin Audit Logs actor details Retry returns focus after repeated failure 
 
 test("Closing an actor profile restores the audit log page and row focus", async ({ page }) => {
   const actor = { ...admin, createdAt: "2026-10-01T12:00:00Z" };
+  let delayReturn = false;
+  let releaseActor = () => {};
+  const actorReady = new Promise<void>(resolve => { releaseActor = resolve; });
   await installHostedAuthFixture(page.context());
   await seedHostedAuthSession(page.context());
-  await page.route(/^https?:\/\/[^/]+\/api\//, route => {
+  await page.route(/^https?:\/\/[^/]+\/api\//, async route => {
     const url = new URL(route.request().url());
+    if (delayReturn && url.pathname === `/api/admin/users/${actor.id}`) await actorReady;
     if (url.pathname === "/api/users/me" || url.pathname === `/api/admin/users/${actor.id}`) return route.fulfill({ json: actor });
     if (url.pathname === `/api/admin/users/${actor.id}/overview`) {
       return route.fulfill({ json: {
@@ -114,15 +118,25 @@ test("Closing an actor profile restores the audit log page and row focus", async
   await page.goto("/en/admin/?view=moderator-logs");
   const logs = page.getByRole("region", { name: "Moderator Logs", exact: true });
   const pagination = logs.getByRole("navigation");
-  await pagination.getByRole("button", { name: "Next", exact: true }).press("Enter");
+  const next = pagination.getByRole("button", { name: "Next", exact: true });
+  await expect(logs.locator('[data-admin-log-profile="91013"]')).toBeVisible();
+  await expect(next).toBeEnabled();
+  await next.press("Enter");
   await expect(pagination.getByRole("status")).toContainText("Page 2 of 2");
   const secondPageActor = logs.locator('[data-admin-log-profile="91014"]');
   await secondPageActor.press("Enter");
   await expect(page).toHaveURL(/view=user-profile/);
   await expect(page.getByRole("region", { name: "User profile" }).getByRole("heading", { name: actor.displayName, exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Close", exact: true }).press("Enter");
-  await expect(pagination.getByRole("status")).toContainText("Page 2 of 2");
+  delayReturn = true;
+  try {
+    await page.getByRole("button", { name: "Close", exact: true }).press("Enter");
+    await expect(pagination.getByRole("status")).toContainText("Page 2 of 2");
+    await expect(logs).toHaveAttribute("aria-busy", "true");
+    await expect(page).toHaveURL(/focusLog=91014/);
+    await expect(secondPageActor).toHaveCount(0);
+  } finally { releaseActor(); }
   await expect(secondPageActor).toBeFocused();
+  await expect(page).not.toHaveURL(/focusLog=/);
   await secondPageActor.press("Enter");
   await expect(page.getByRole("region", { name: "User profile" }).getByRole("heading", { name: actor.displayName, exact: true })).toBeVisible();
   await page.goBack();
