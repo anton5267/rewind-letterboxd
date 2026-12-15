@@ -315,7 +315,8 @@ jobs:
           tests/e2e/person-related-filmographies.spec.ts
           tests/e2e/search-controls.spec.ts
           tests/e2e/films-discovery-recovery.spec.ts
-          --grep "person decade filters compose|Person filmography adapts|verified person roles|quick browser Back|a delayed return to global search|Discovery retries keep|Films Discovery recovers API|Discovery suggestion retries"
+          tests/e2e/admin-catalog-retry-focus.spec.ts
+          --grep "person decade filters compose|Person filmography adapts|verified person roles|quick browser Back|a delayed return to global search|Discovery retries keep|Films Discovery recovers API|Discovery suggestion retries|Closing an actor profile"
           --reporter=line
       - name: Run public-route accessibility regressions
         working-directory: frontend

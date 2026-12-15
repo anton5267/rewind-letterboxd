@@ -110,15 +110,19 @@ export default function AdminAuditLogs({ onOpenUserProfile, className, rowClassN
     if (!focusLogId || loading || actorsLoading || !data) return;
     const parsedId = /^\d+$/.test(focusLogId) ? Number(focusLogId) : NaN;
     if (!Number.isSafeInteger(parsedId) || parsedId <= 0) return;
+    // The log rows arrive one render before the actor lookup starts.
+    // An explicit null is resolved, while a missing key is still pending.
+    const row = data.content.find(log => log.id === parsedId);
+    if (row && actors[row.adminId] === undefined) return;
     const frame = window.requestAnimationFrame(() => {
-      const target = document.querySelector<HTMLButtonElement>(`[data-admin-log-profile="${parsedId}"]`);
+      const target = sectionRef.current?.querySelector<HTMLButtonElement>(`[data-admin-log-profile="${parsedId}"]`);
       (target ?? heading.current)?.focus();
       const next = new URLSearchParams(searchParams);
       next.delete("focusLog");
       setSearchParams(next, { replace: true });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [focusLogId, loading, actorsLoading, data, searchParams, setSearchParams]);
+  }, [focusLogId, loading, actorsLoading, actors, data, searchParams, setSearchParams]);
 
   useEffect(() => {
     const pending = pendingFocus.current;
