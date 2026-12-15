@@ -13,6 +13,52 @@ const filmPage = (title: string) => ({
 
 const reviewPage = { content: [], totalPages: 0, totalElements: 0, number: 0, size: 4 };
 
+test("Discovery suggestion retries restore typing and keyboard selection", async ({ page, baseURL }) => {
+  let queries = 0;
+  await page.route(url => appApiPath(url.pathname).startsWith("/api/"), route => {
+    const url = new URL(route.request().url());
+    const path = appApiPath(url.pathname);
+    if (path === "/api/users/me") return route.fulfill({ status: 401, json: {} });
+    if (path === "/api/genres") return route.fulfill({ json: [] });
+    if (path === "/api/movies/search" && url.searchParams.has("q")) {
+      queries++;
+      if (queries === 1) return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({ json: queries === 2 ? { content: "invalid" } : filmPage("Dune") });
+    }
+    return route.fulfill({ json: reviewPage });
+  });
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto(new URL("uk/films/discover/", `${baseURL!.replace(/\/$/, "")}/`).href);
+  const query = page.locator("#discover-film-query");
+  const toggle = page.locator('button[aria-controls="discover-filters"]');
+  await expect(query).toBeHidden();
+  await toggle.click();
+  await expect(query).toBeInViewport();
+  await query.click();
+  await query.fill("Dun");
+  const retry = page.locator("form [role=alert] button");
+  await expect(retry).toBeVisible();
+  await retry.press("Enter");
+  await expect(query).toBeFocused();
+  await expect.poll(() => queries).toBe(2);
+  await retry.click();
+  await expect(query).toBeFocused();
+  await expect(query).toHaveValue("Dun");
+  await expect(page.getByRole("listbox")).toContainText("Dune");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("option", { name: /Dune/ })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await expect(query).toBeFocused();
+  await toggle.click();
+  await expect(query).toBeHidden();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await toggle.click();
+  await expect(query).toHaveValue("Dun");
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
+  expect(queries).toBe(3);
+});
+
 test("Discovery suggestions follow all filters even when the query stays the same", async ({ page, baseURL }) => {
   await page.route(url => Boolean(appApiPath(url.pathname)), route => {
     const url = new URL(route.request().url());

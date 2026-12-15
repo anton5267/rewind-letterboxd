@@ -43,7 +43,7 @@
 .movieSuggestions a:hover { color: #f5f2ed; }
 .movieSuggestions a:focus-visible { outline: 2px solid var(--rewind-cyan); outline-offset: -3px; }
 .movieSearchStatus { position: absolute; z-index: 1; top: 53px; right: 0; left: 0; box-sizing: border-box; max-height: 136px; overflow: auto; margin: 0; border-radius: 26px; padding: 16px 20px; background: #282828; color: #aaa; font-size: 14px; }
-.movieSearchStatus button { position: static; display: inline; width: auto; height: auto; color: inherit; text-decoration: underline; }
+.movieSearchStatus button { position: static; display: inline; width: auto; height: auto; min-height: 44px; border-radius: 8px; color: var(--rewind-cyan); text-decoration: underline; }
 .hero:has(.genreRetry) { margin-bottom: 96px; }
 .genreRetry { position: absolute; top: calc(100% + 12px); right: max(5vw, calc((100vw - 1200px) / 2)); left: max(5vw, calc((100vw - 1200px) / 2)); }
 .content { display: flex; width: min(100%, 1200px); flex-direction: column; gap: 0; margin: 0 auto; }
@@ -151,8 +151,18 @@
     content: "";
     pointer-events: none;
   }
-  .hero { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; margin: 0; padding: 0; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
-  .mobileToolbar { display: flex; height: 44px; align-items: center; justify-content: space-between; margin: 22px 0 74px; }
+  .hero, .hero:has(.genreRetry) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-height: 0; margin: 0 0 24px; padding: 0; }
+  .hero::before { display: none; }
+  .hero[data-open="false"] { display: none; }
+  .desktopToolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .filterControls, .movieSearch { width: 100%; }
+  .filterControls select { min-width: 0; text-overflow: ellipsis; }
+  .genreRetry { position: static; margin: 0; }
+  .mobileToolbar { display: flex; height: 44px; align-items: center; justify-content: space-between; margin: 22px 0 16px; }
+  .mobileToolbar:has(button[aria-expanded="false"]) { margin-bottom: 74px; }
+  .mobileToolbar button { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 24px; border: 1px solid var(--rewind-line); color: #fff; background: #282828; font: inherit; font-size: 14px; cursor: pointer; }
+  .mobileToolbar button[aria-expanded="true"] { border-color: var(--rewind-cyan); }
+  .mobileToolbar button:focus-visible { outline: 3px solid var(--rewind-cyan); outline-offset: 3px; }
   .mobileToolbar a { display: grid; width: 44px; height: 44px; box-sizing: border-box; place-items: center; border-radius: 50%; background: transparent; color: #fff; text-decoration: none; }
   .mobileToolbar > a:first-child span { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 50%; background: #282828; font-size: 22px; }
   .mobileToolbar .mobileViewAll { transform: translateX(4px); }
