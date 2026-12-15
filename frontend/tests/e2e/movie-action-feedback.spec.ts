@@ -92,6 +92,28 @@ test("the film synopsis shows the localized catalog genre for film 35", async ({
   }
 });
 
+test("short genre stays on one line beside a long mobile film title", async ({ page, baseURL }) => {
+  await installFixture(page);
+  const title = "Spider-Man: Brand New Day";
+  await page.route(url => appApiPath(url.pathname) === "/api/movies/35/details", route =>
+    route.fulfill({ json: { ...film, title, tmdbId: 123, shortPlot: "A new adventure.", genres: [{ id: 1, name: "Action" }] } }));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(new URL("uk/films/35/", `${baseURL!.replace(/\/$/, "")}/`).href);
+  const section = page.locator('section[aria-labelledby="storyline-title"]');
+  const genre = section.getByRole("heading", { name: "Бойовик" });
+  await expect(genre).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 360, 393]) {
+    await page.setViewportSize({ width, height: 640 });
+    expect(await genre.evaluate(element => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    })).toBe(1);
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
+  }
+});
+
 test("a film without catalogue recommendations opens TMDB discovery for its genre", async ({ page }) => {
   await installFixture(page);
   const documentary = { id: 18, name: "Documentary", tmdbId: 99 };

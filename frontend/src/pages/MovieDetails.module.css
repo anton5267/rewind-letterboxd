@@ -1017,7 +1017,7 @@
   .storylineTitleRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .storylineCard h3 { margin: 0; font-size: 14px; line-height: 1.12; overflow-wrap: anywhere; }
   .storylineDesktopCategory { display: none; }
-  .storylineCard h4.storylineMobileCategory { display: block; flex: 0 1 auto; min-width: 0; max-width: 45%; margin: 0; color: var(--rewind-muted); font-size: 11px; font-weight: 500; line-height: 13px; overflow-wrap: anywhere; text-align: end; }
+  .storylineCard h4.storylineMobileCategory { display: block; flex: none; min-width: 0; max-width: 45%; margin: 0; color: var(--rewind-muted); font-size: 11px; font-weight: 500; line-height: 13px; overflow-wrap: anywhere; text-align: end; }
   .storylineCard .storylineTitleRow + p { margin-top: 16px; }
   .storylineCard p { margin: 0; color: var(--rewind-muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-line; }
   .actionSection,
